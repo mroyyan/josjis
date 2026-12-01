@@ -31,8 +31,14 @@ deploy.example.com {
 }
 ```
 
+Add the host name to the panel with a drop-in (`sudo systemctl edit josjis-panel`), not by editing the unit file, which `josjis setup` and updates rewrite:
+
 ```
-josjis panel ... --allow-host deploy.example.com
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/josjis panel --listen 127.0.0.1:8888 --data /var/lib/josjis --agent-socket /run/josjis/agent.sock --allow-host deploy.example.com
 ```
+
+The proxy must pass the sender's address in `X-Forwarded-For` (Caddy does); the panel uses the last entry of that header, and only for requests that arrive from this machine, to rate limit each sender separately.
 
 Nothing but the webhook path is reachable that way: sign-in, the API and the pages stay private.

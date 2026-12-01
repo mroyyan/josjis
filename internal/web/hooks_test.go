@@ -203,3 +203,44 @@ func TestHookRateLimit(t *testing.T) {
 		t.Fatal("no rate limit on the public webhook route")
 	}
 }
+
+func TestWebhookRateLimitIsPerSenderBehindALocalProxy(t *testing.T) {
+	f := setup(t, false)
+	post := func(remote, xff string) int {
+		r := httptest.NewRequest("POST", "http://"+host+"/hooks/example.com", strings.NewReader("{}"))
+		r.RemoteAddr = remote
+		if xff != "" {
+			r.Header.Set("X-Forwarded-For", xff)
+		}
+		w := httptest.NewRecorder()
+		f.h.ServeHTTP(w, r)
+		return w.Code
+	}
+	// A noisy sender behind the proxy uses up only its own allowance.
+	limited := false
+	for i := 0; i < 200; i++ {
+		if post("127.0.0.1:5000", "203.0.113.9") == 429 {
+			limited = true
+		}
+	}
+	if !limited {
+		t.Fatal("the noisy sender was never limited")
+	}
+	if post("127.0.0.1:5000", "198.51.100.20") == 429 {
+		t.Fatal("another sender behind the same proxy was blocked by the first one")
+	}
+	// The last entry is the one the proxy added; earlier ones can be forged by the sender.
+	for i := 0; i < 200; i++ {
+		post("127.0.0.1:5000", "198.51.100.77, 203.0.113.9")
+	}
+	if post("127.0.0.1:5000", "198.51.100.30, 198.51.100.77") == 429 {
+		t.Fatal("a forged first entry was trusted")
+	}
+	// From a non-loopback address the header means nothing.
+	for i := 0; i < 200; i++ {
+		post("192.0.2.5:4000", "198.51.100.99")
+	}
+	if post("192.0.2.5:4001", "198.51.100.98") != 429 {
+		t.Fatal("X-Forwarded-For let a direct sender dodge the limit")
+	}
+}

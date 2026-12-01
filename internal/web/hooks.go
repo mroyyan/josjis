@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -167,6 +168,25 @@ func (g *hookGuard) fresh(id string, now time.Time) bool {
 	return true
 }
 
+// hookClientIP is the address of whoever sent the webhook. The documented
+// setup puts a reverse proxy on this machine in front, so every request
+// arrives from loopback; in that case the address the proxy appended to
+// X-Forwarded-For (its last entry) is used, which a sender cannot forge. From
+// anywhere else the header is ignored. Without this, one noisy sender would
+// use up the shared rate limit and block real deliveries.
+func hookClientIP(r *http.Request) string {
+	ip := clientIP(r)
+	if a, err := netip.ParseAddr(ip); err == nil && a.IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
+				return v.String()
+			}
+		}
+	}
+	return ip
+}
+
 func verifyGitHub(secret string, body []byte, header string) bool {
 	const p = "sha256="
 	if !strings.HasPrefix(header, p) {
@@ -190,7 +210,7 @@ func verifyGitLab(secret, header string) bool {
 // checks out, and every failure looks like "no such site". A valid push to the
 // configured branch redeploys exactly what the administrator set up.
 func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := hookClientIP(r)
 	if !s.hookLimit.Allow(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many requests")

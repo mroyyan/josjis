@@ -12,8 +12,16 @@ On the **other server** (call it `web2`), after installing JosJis and starting i
 
 ```sh
 sudo -u josjis josjis relay-info                       # shows its fingerprint
-# edit /etc/systemd/system/josjis-relay.service: set --listen to a private address, e.g. 10.0.0.3:7443
-sudo systemctl daemon-reload && sudo systemctl enable --now josjis-relay
+sudo systemctl edit josjis-relay   # set the private address, see below
+sudo systemctl enable --now josjis-relay
+```
+
+In the editor that `systemctl edit` opens, put the address this server shares with the others (use a drop-in, not the unit file: `josjis setup` and updates rewrite the unit file):
+
+```
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/josjis relay --listen 10.0.0.3:7443 --data /var/lib/josjis-relay --agent-socket /run/josjis/agent.sock
 ```
 
 In the **panel**, open Servers (click the server name at the top right). Copy "This panel's fingerprint", then on `web2`:

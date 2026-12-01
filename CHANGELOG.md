@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.18.3] - 2026-12-01
+
+### Fixed
+- Webhooks behind the documented reverse proxy all looked like one sender (127.0.0.1), so one noisy sender could use up the shared rate limit and block real GitHub or GitLab deliveries, and the audit log showed the proxy's address. The sender's address is now taken from the proxy's `X-Forwarded-For` (last entry, loopback only) and each sender is limited separately.
+- Docs: the relay and panel examples told you to edit the unit files, which `josjis setup` and updates overwrite; they now use `systemctl edit` drop-ins.
+
 ## [0.18.2] - 2026-12-01
 
 Found by trying the file manager, Docker and webhooks on a real Debian 13 server (all worked as designed, including a hacked site's planted links being refused), and by profiling memory.
