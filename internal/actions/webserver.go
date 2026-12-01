@@ -1,0 +1,322 @@
+package actions
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// A web server driver turns the list of sites into that server's own
+// configuration, checks it, and reloads the server. The rest of the agent does
+// not care which one is installed.
+type webServer interface {
+	ID() string
+	// User is the account the server runs as; PHP sockets are given to it.
+	User() string
+	Apply(ctx context.Context, env *Env, sites []Site) error
+}
+
+const webServerChoice = "/var/lib/josjis-agent/webserver"
+
+// serverPackages maps a web server id to its package.
+var serverPackages = map[string]string{"caddy": "caddy", "nginx": "nginx", "apache": "apache2"}
+
+func driverFor(id string) webServer {
+	switch id {
+	case "caddy":
+		return caddyServer{}
+	case "nginx":
+		return nginxServer{}
+	case "apache":
+		return apacheServer{}
+	}
+	return nil
+}
+
+// installedServers lists the installed web servers, in a fixed order.
+func installedServers(ctx context.Context, env *Env) []string {
+	have := installedPackages(ctx, env)
+	var out []string
+	for _, id := range []string{"caddy", "nginx", "apache"} {
+		if _, ok := have[serverPackages[id]]; ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// activeServer finds the web server sites are written for. A server chosen
+// earlier wins if it is still installed; otherwise it must be the only one.
+func activeServer(ctx context.Context, env *Env) (webServer, error) {
+	if env.WebServer != "" { // forced by tests
+		if d := driverFor(env.WebServer); d != nil {
+			return d, nil
+		}
+	}
+	inst := installedServers(ctx, env)
+	if len(inst) == 0 {
+		return nil, invalid("install a web server from Components first")
+	}
+	if b, err := env.Files.ReadFile(webServerChoice); err == nil {
+		id := strings.TrimSpace(string(b))
+		for _, i := range inst {
+			if i == id {
+				return driverFor(id), nil
+			}
+		}
+	}
+	if len(inst) > 1 {
+		return nil, invalid("more than one web server is installed; choose which one the panel should use")
+	}
+	return driverFor(inst[0]), nil
+}
+
+// ---------------------------------------------------------------- Caddy
+
+type caddyServer struct{}
+
+func (caddyServer) ID() string   { return "caddy" }
+func (caddyServer) User() string { return "caddy" }
+
+func (caddyServer) Apply(ctx context.Context, env *Env, sites []Site) error {
+	text := RenderCaddyfile(sites)
+	if err := env.Files.WriteAtomic(caddyCandidate, []byte(text), 0o644); err != nil {
+		return err
+	}
+	defer env.Files.Remove(caddyCandidate)
+	if err := caddyValidate(ctx, env, caddyCandidate); err != nil {
+		return &Error{Code: CodeFailed, Message: "Caddy rejected the generated configuration"}
+	}
+	old, oldErr := env.Files.ReadFile(caddyfilePath)
+	if oldErr == nil && !bytes.HasPrefix(old, []byte(managedHeader)) && !env.Files.Exists(caddyBackup) {
+		// First time we take over: keep the original once.
+		if err := env.Files.WriteAtomic(caddyBackup, old, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := env.Files.WriteAtomic(caddyfilePath, []byte(text), 0o644); err != nil {
+		return err
+	}
+	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"]); err != nil {
+		if oldErr == nil {
+			_ = env.Files.WriteAtomic(caddyfilePath, old, 0o644)
+			_, _ = env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"])
+		}
+		return &Error{Code: CodeFailed, Message: "Caddy could not reload; the previous configuration was restored"}
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------- per-site files (Nginx, Apache)
+
+const (
+	nginxDir    = "/etc/nginx/conf.d"
+	apacheDir   = "/etc/apache2/sites-enabled"
+	siteFilePfx = "josjis-"
+)
+
+func certPaths(domain string) (full, key string) {
+	return "/etc/letsencrypt/live/" + domain + "/fullchain.pem", "/etc/letsencrypt/live/" + domain + "/privkey.pem"
+}
+
+// applyFiles writes one file per site into dir, removes files of sites that
+// are gone, runs check, and reloads. If the check or the reload fails, every
+// file is put back as it was.
+func applyFiles(ctx context.Context, env *Env, dir, ext, service, label string, sites []Site, render func(Site) string, check func() error) error {
+	want := map[string]string{}
+	for _, s := range sites {
+		want[siteFilePfx+s.Domain+ext] = render(s)
+	}
+	names, _ := env.Files.ReadDir(dir)
+	old := map[string][]byte{}
+	for _, n := range names {
+		if strings.HasPrefix(n, siteFilePfx) && strings.HasSuffix(n, ext) {
+			if b, err := env.Files.ReadFile(dir + "/" + n); err == nil {
+				old[n] = b
+			}
+		}
+	}
+	restore := func() {
+		for n := range want {
+			if b, ok := old[n]; ok {
+				_ = env.Files.WriteAtomic(dir+"/"+n, b, 0o644)
+			} else {
+				_ = env.Files.Remove(dir + "/" + n)
+			}
+		}
+		for n, b := range old {
+			if _, ok := want[n]; !ok {
+				_ = env.Files.WriteAtomic(dir+"/"+n, b, 0o644)
+			}
+		}
+	}
+	for n, text := range want {
+		if err := env.Files.WriteAtomic(dir+"/"+n, []byte(text), 0o644); err != nil {
+			restore()
+			return err
+		}
+	}
+	for n := range old {
+		if _, ok := want[n]; !ok {
+			_ = env.Files.Remove(dir + "/" + n)
+		}
+	}
+	if err := check(); err != nil {
+		restore()
+		return &Error{Code: CodeFailed, Message: label + " rejected the generated configuration"}
+	}
+	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", service); err != nil {
+		restore()
+		_, _ = env.Run.Run(ctx, systemctl, "reload", "--", service)
+		return &Error{Code: CodeFailed, Message: label + " could not reload; the previous configuration was restored"}
+	}
+	return nil
+}
+
+func sortedSites(sites []Site) []Site {
+	l := append([]Site(nil), sites...)
+	sort.Slice(l, func(i, j int) bool { return l[i].Domain < l[j].Domain })
+	return l
+}
+
+// ---------------------------------------------------------------- Nginx
+
+type nginxServer struct{}
+
+func (nginxServer) ID() string   { return "nginx" }
+func (nginxServer) User() string { return "www-data" }
+
+const nginxBin = "/usr/sbin/nginx"
+
+func (nginxServer) Apply(ctx context.Context, env *Env, sites []Site) error {
+	check := func() error {
+		_, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect",
+			"--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes", "--property=TimeoutStartSec=30", nginxBin, "-t")
+		return err
+	}
+	return applyFiles(ctx, env, nginxDir, ".conf", serviceUnits["nginx"], "Nginx", sites, RenderNginxSite, check)
+}
+
+// RenderNginxSite writes one site as an Nginx server block. Only validated
+// fields are used.
+func RenderNginxSite(s Site) string {
+	var b strings.Builder
+	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	root := webRoot + "/" + s.Domain
+	acme := root + "/acme"
+	body := func() {
+		b.WriteString("\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot " + acme + ";\n\t}\n")
+		b.WriteString("\tlocation ~ /\\.(?!well-known) {\n\t\tdeny all;\n\t}\n")
+		switch s.Kind {
+		case "proxy", "app":
+			fmt.Fprintf(&b, "\tlocation / {\n\t\tproxy_pass http://127.0.0.1:%d;\n\t\tproxy_set_header Host $host;\n\t\tproxy_set_header X-Real-IP $remote_addr;\n\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\t\tproxy_set_header X-Forwarded-Proto $scheme;\n\t}\n", s.Port)
+		case "php":
+			fmt.Fprintf(&b, "\troot %s/public;\n\tindex index.php index.html;\n", root)
+			for _, d := range phpNoExecDirs {
+				fmt.Fprintf(&b, "\tlocation ~* ^/%s/.*\\.(php|phtml|phar)$ {\n\t\tdeny all;\n\t}\n", d)
+			}
+			b.WriteString("\tlocation / {\n\t\ttry_files $uri $uri/ /index.php?$args;\n\t}\n")
+			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n\t}\n", siteSocket(s.Domain))
+		default:
+			fmt.Fprintf(&b, "\troot %s/current;\n\tindex index.html index.htm;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n", root)
+		}
+	}
+	if s.TLS {
+		full, key := certPaths(s.Domain)
+		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 https://$host$request_uri;\n\t}\n}\n", s.Domain, acme)
+		fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n", s.Domain, full, key)
+		body()
+		b.WriteString("}\n")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n", s.Domain)
+	body()
+	b.WriteString("}\n")
+	return b.String()
+}
+
+// ---------------------------------------------------------------- Apache
+
+type apacheServer struct{}
+
+func (apacheServer) ID() string   { return "apache" }
+func (apacheServer) User() string { return "www-data" }
+
+const (
+	apacheCtl = "/usr/sbin/apache2ctl"
+	a2enmod   = "/usr/sbin/a2enmod"
+)
+
+var apacheModules = []string{"proxy", "proxy_http", "proxy_fcgi", "rewrite", "headers", "ssl", "socache_shmcb"}
+
+func (apacheServer) Apply(ctx context.Context, env *Env, sites []Site) error {
+	var missing []string
+	for _, m := range apacheModules {
+		if !env.Files.Exists("/etc/apache2/mods-enabled/" + m + ".load") {
+			missing = append(missing, m)
+		}
+	}
+	if len(missing) > 0 {
+		args := append([]string{"--quiet", "--pipe", "--wait", "--collect", a2enmod, "-q"}, missing...)
+		if _, err := env.Run.Run(ctx, systemdRun, args...); err != nil {
+			return &Error{Code: CodeFailed, Message: "Apache modules could not be enabled"}
+		}
+		if _, err := env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits["apache"]); err != nil {
+			return &Error{Code: CodeFailed, Message: "Apache could not restart with its new modules"}
+		}
+	}
+	check := func() error {
+		_, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect",
+			"--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes", "--property=TimeoutStartSec=30", apacheCtl, "configtest")
+		return err
+	}
+	return applyFiles(ctx, env, apacheDir, ".conf", serviceUnits["apache"], "Apache", sites, RenderApacheSite, check)
+}
+
+// RenderApacheSite writes one site as an Apache virtual host. .htaccess files
+// are ignored (AllowOverride None), so a hacked site cannot change its own
+// server rules.
+func RenderApacheSite(s Site) string {
+	var b strings.Builder
+	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	root := webRoot + "/" + s.Domain
+	acme := root + "/acme"
+	inner := func() {
+		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
+		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
+		switch s.Kind {
+		case "proxy", "app":
+			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / http://127.0.0.1:%d/\n\tProxyPassReverse / http://127.0.0.1:%d/\n", s.Port, s.Port)
+		case "php":
+			dir := root + "/public"
+			fmt.Fprintf(&b, "\tDocumentRoot %s\n\tDirectoryIndex index.php index.html\n", dir)
+			fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t\tFallbackResource /index.php\n\t</Directory>\n", dir)
+			for _, d := range phpNoExecDirs {
+				fmt.Fprintf(&b, "\t<LocationMatch \"^/%s/.*\\.(php|phtml|phar)$\">\n\t\tRequire all denied\n\t</LocationMatch>\n", d)
+			}
+			fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:unix:%s|fcgi://localhost\"\n\t</FilesMatch>\n", siteSocket(s.Domain))
+		default:
+			dir := root + "/current"
+			fmt.Fprintf(&b, "\tDocumentRoot %s\n\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n", dir, dir)
+		}
+	}
+	if s.TLS {
+		full, key := certPaths(s.Domain)
+		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ https://%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", s.Domain, acme, acme)
+		fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n", s.Domain, full, key)
+		inner()
+		b.WriteString("</VirtualHost>\n")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n", s.Domain)
+	inner()
+	b.WriteString("</VirtualHost>\n")
+	return b.String()
+}
+
+// phpNoExecDirs are folders where PHP never runs. Uploads, caches and temp
+// folders are where a hacked plugin drops its webshell, and no legitimate site
+// needs to execute code from them.
+var phpNoExecDirs = []string{"wp-content/uploads", "wp-content/cache", "wp-content/upgrade", "tmp"}

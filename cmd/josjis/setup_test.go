@@ -73,7 +73,7 @@ func TestSetupInstallsBinaryUnitsAndUser(t *testing.T) {
 	}
 	joined := strings.Join(*calls, "\n")
 	for _, want := range []string{"useradd --system", "--shell /usr/sbin/nologin josjis", "systemctl daemon-reload",
-		"install -d -m 0700 -o josjis -g josjis /var/lib/josjis", "install -d -m 0700 -o root -g root /var/lib/josjis-agent", "install -d -m 0755 -o root -g root /etc/caddy", "install -d -m 0755 -o root -g root /etc/mysql", "install -d -m 0755 -o root -g root /etc/postgresql", "install -d -m 0755 -o root -g root /etc/php", "install -d -m 0755 -o root -g root /var/www", "install -d -m 0700 -o root -g root /var/backups/josjis"} {
+		"install -d -m 0700 -o josjis -g josjis /var/lib/josjis", "install -d -m 0700 -o root -g root /var/lib/josjis-agent", "install -d -m 0755 -o root -g root /etc/caddy", "install -d -m 0755 -o root -g root /etc/mysql", "install -d -m 0755 -o root -g root /etc/postgresql", "install -d -m 0755 -o root -g root /etc/php", "install -d -m 0755 -o root -g root /etc/nginx", "install -d -m 0755 -o root -g root /etc/apache2", "install -d -m 0755 -o root -g root /var/www", "install -d -m 0700 -o root -g root /var/backups/josjis"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in:\n%s", want, joined)
 		}

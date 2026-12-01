@@ -5,6 +5,8 @@
   var tints = ['u1nceoqx', 'u1bxzfmi', 'ubj9ee2', 'u1n7mywy', 'uhams7u', 'upp8rme'];
   var pending = null;
 
+  var server = '';
+
   function row(s, i) {
     var r = J.el('div', 'uzcumaa');
     var who = J.el('div', 'uai4ie8');
@@ -13,7 +15,7 @@
     r.appendChild(who);
     r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : s.kind === 'php' ? 'PHP · Caddy' : s.kind === 'app' ? 'App · ' + (s.runtime === 'node' ? 'Node.js' : 'Go') + ' :' + s.port : 'Static · Caddy'));
     var ssl = J.el('span', 'ue1ce9j');
-    ssl.appendChild(J.el('span', 'u1dgc9ln', 'Automatic'));
+    ssl.appendChild(J.el('span', 'u1dgc9ln', server === 'caddy' ? 'Automatic' : s.tls ? 'HTTPS' : 'HTTP only'));
     r.appendChild(ssl);
     r.appendChild(J.el('span', 'u1jo41il', '–'));
     var st = J.el('span', 'u15wp71i');
@@ -27,6 +29,13 @@
     var depLink = J.el('a', 'uk4dm40 envlink', 'Deploy');
     depLink.href = '/sites/' + encodeURIComponent(s.domain) + '/deployments';
     depLink.setAttribute('aria-label', 'Deployments of ' + s.domain);
+    if (server && server !== 'caddy' && !s.tls) {
+      var tb = J.el('button', 'uk4dm40 envlink iconbtn', 'HTTPS');
+      tb.type = 'button';
+      tb.setAttribute('aria-label', 'Get an HTTPS certificate for ' + s.domain);
+      tb.addEventListener('click', function () { enableTLS(s); });
+      act.appendChild(tb);
+    }
     if (s.kind === 'static' || s.kind === 'app') { act.appendChild(depLink); }
     if (s.kind === 'app') {
       var rs = J.el('button', 'uk4dm40 envlink iconbtn', 'Restart');
@@ -73,8 +82,25 @@
     J.get('/api/v1/sites').then(function (j) {
       if (!j) { return; }
       if (j.error) { box.textContent = ''; box.appendChild(J.el('div', 'uz70www empty', 'Could not load websites. Is Caddy installed and the agent running?')); return; }
+      server = j.webserver || '';
       render(j.sites || []);
     });
+  }
+
+  function enableTLS(s) {
+    var email = window.prompt('Contact email for Let\'s Encrypt (expiry notices are sent here):');
+    if (!email) { return; }
+    if (!window.confirm('Get a free certificate for ' + s.domain + ' from Let\'s Encrypt?\n\nBy continuing you accept the Let\'s Encrypt Subscriber Agreement (https://letsencrypt.org/repository/). The domain must already point at this server, with port 80 open.')) { return; }
+    var c = window.prompt('Enter the current code from your authenticator app:');
+    if (!c) { return; }
+    J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (r) {
+      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+      return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.trim(), agree: true });
+    }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
+      return pollJob(r.data.job);
+    }).then(function () { window.alert('HTTPS is on for ' + s.domain + '. Renewal is automatic.'); load(); })
+      .catch(function (e) { window.alert(e.message); });
   }
 
   function installWordPress(s) {

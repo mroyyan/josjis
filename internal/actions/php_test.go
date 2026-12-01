@@ -37,6 +37,7 @@ func phpEnv(installed bool) (*Env, *memFS, *phpRunner) {
 	r := &phpRunner{dpkg: dpkg}
 	e := env(&fakeRunner{})
 	e.Run, e.Files = r, fs
+	e.WebServer = "caddy"
 	e.Proc = fakeProc{files: map[string]string{"/proc/meminfo": "MemTotal: 524288 kB\nMemAvailable: 1 kB\n"}}
 	created := false
 	e.LookupUser = func(name string) (int, int, error) {

@@ -83,6 +83,8 @@ type Env struct {
 	Run   Runner
 	Proc  ProcReader
 	Files FS
+	// WebServer forces the web server driver; empty means detect (tests set it).
+	WebServer string
 	// LookupUser finds a system user's ids; nil means the real system.
 	LookupUser func(name string) (uid, gid int, err error)
 	Now        func() time.Time
@@ -141,7 +143,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel, WebServerStatus, WebServerSet, TLSIssue)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

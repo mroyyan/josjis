@@ -6,7 +6,7 @@
 
   var COLUMNS = [
     { title: 'Web server', ids: ['caddy', 'nginx', 'apache'], single: true },
-    { title: 'Runtime', ids: ['golang', 'nodejs', 'php', 'git'], single: false },
+    { title: 'Runtime and tools', ids: ['golang', 'nodejs', 'php', 'git', 'certbot', 'nftables'], single: false },
     { title: 'Database', ids: ['postgresql', 'mariadb', 'redis'], single: false }
   ];
   var comps = {}, est = {}, chosen = {}, ram = 512;

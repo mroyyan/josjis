@@ -44,12 +44,12 @@ func phpVersion(env *Env) (string, error) {
 func phpService(v string) string { return serviceUnits["php"+v+"-fpm"] }
 
 // poolConfig is one site's PHP-FPM pool.
-func poolConfig(domain string, srv tuning.Server) string {
+func poolConfig(domain string, srv tuning.Server, webUser string) string {
 	u := siteUser(domain)
 	var b strings.Builder
 	b.WriteString(phpMarker)
 	fmt.Fprintf(&b, "[%s]\nuser = %s\ngroup = %s\n", u, u, u)
-	fmt.Fprintf(&b, "listen = /run/php/%s.sock\nlisten.owner = caddy\nlisten.group = caddy\nlisten.mode = 0660\n", u)
+	fmt.Fprintf(&b, "listen = /run/php/%s.sock\nlisten.owner = %s\nlisten.group = %s\nlisten.mode = 0660\n", u, webUser, webUser)
 	for _, s := range tuning.PHPPool(srv) {
 		fmt.Fprintf(&b, "%s = %s\n", s.Key, s.Value)
 	}
@@ -105,6 +105,10 @@ func preparePHPSite(ctx context.Context, env *Env, domain string) error {
 	if err != nil {
 		return err
 	}
+	ws, err := activeServer(ctx, env)
+	if err != nil {
+		return err
+	}
 	uid, gid, err := ensureSiteUser(ctx, env, domain)
 	if err != nil {
 		return err
@@ -129,7 +133,7 @@ func preparePHPSite(ctx context.Context, env *Env, domain string) error {
 		}
 	}
 	pool := "/etc/php/" + ver + "/fpm/pool.d/" + siteUser(domain) + ".conf"
-	if err := env.Files.WriteAtomic(pool, []byte(poolConfig(domain, serverFacts(env))), 0o644); err != nil {
+	if err := env.Files.WriteAtomic(pool, []byte(poolConfig(domain, serverFacts(env), ws.User())), 0o644); err != nil {
 		return &Error{Code: CodeFailed, Message: "the PHP pool could not be written"}
 	}
 	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", phpService(ver)); err != nil {

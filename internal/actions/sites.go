@@ -1,7 +1,6 @@
 package actions
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,6 +32,7 @@ type Site struct {
 	Port   int    `json:"port,omitempty"` // proxy or app port on 127.0.0.1
 	// Runtime and Entry describe an app: "go" runs the file app in the release,
 	// "node" runs Entry with Node.
+	TLS     bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
 	Runtime string `json:"runtime,omitempty"`
 	Entry   string `json:"entry,omitempty"`
 }
@@ -121,32 +121,11 @@ func saveSites(env *Env, s []Site) error {
 // applySites writes a candidate Caddyfile, has Caddy check it, swaps it in and
 // reloads. If the reload fails the previous file is put back.
 func applySites(ctx context.Context, env *Env, sites []Site) error {
-	text := RenderCaddyfile(sites)
-	if err := env.Files.WriteAtomic(caddyCandidate, []byte(text), 0o644); err != nil {
+	ws, err := activeServer(ctx, env)
+	if err != nil {
 		return err
 	}
-	defer env.Files.Remove(caddyCandidate)
-	if err := caddyValidate(ctx, env, caddyCandidate); err != nil {
-		return &Error{Code: CodeFailed, Message: "Caddy rejected the generated configuration"}
-	}
-	old, oldErr := env.Files.ReadFile(caddyfilePath)
-	if oldErr == nil && !bytes.HasPrefix(old, []byte(managedHeader)) && !env.Files.Exists(caddyBackup) {
-		// First time we take over: keep the original once.
-		if err := env.Files.WriteAtomic(caddyBackup, old, 0o644); err != nil {
-			return err
-		}
-	}
-	if err := env.Files.WriteAtomic(caddyfilePath, []byte(text), 0o644); err != nil {
-		return err
-	}
-	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"]); err != nil {
-		if oldErr == nil {
-			_ = env.Files.WriteAtomic(caddyfilePath, old, 0o644)
-			_, _ = env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"])
-		}
-		return &Error{Code: CodeFailed, Message: "Caddy could not reload; the previous configuration was restored"}
-	}
-	return nil
+	return ws.Apply(ctx, env, sites)
 }
 
 type siteParams struct {
@@ -184,7 +163,11 @@ var SiteList = &Def{
 		if s == nil {
 			s = []Site{}
 		}
-		return map[string]any{"sites": s}, nil
+		server := ""
+		if ws, err := activeServer(ctx, env); err == nil {
+			server = ws.ID()
+		}
+		return map[string]any{"sites": s, "webserver": server}, nil
 	},
 }
 

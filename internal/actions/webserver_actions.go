@@ -1,0 +1,165 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"regexp"
+	"time"
+
+	"josjis/internal/validate"
+)
+
+const certbotBin = "/usr/bin/certbot"
+
+var emailRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$`)
+
+// WebServerStatus says which web servers are installed and which one sites use.
+var WebServerStatus = &Def{
+	Name: "webserver.status", MinRole: RoleViewer, Timeout: 15 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		inst := installedServers(ctx, env)
+		if inst == nil {
+			inst = []string{}
+		}
+		active := ""
+		if ws, err := activeServer(ctx, env); err == nil {
+			active = ws.ID()
+		}
+		sitesMu.Lock()
+		list, _ := loadSites(env)
+		sitesMu.Unlock()
+		return map[string]any{"installed": inst, "active": active, "can_choose": len(list) == 0}, nil
+	},
+}
+
+type wsParams struct {
+	ID string `json:"id"`
+}
+
+// WebServerSet picks which installed web server the panel writes sites for. It
+// can only change while there are no sites, because a site's files and PHP
+// sockets are set up for one server.
+var WebServerSet = &Def{
+	Name: "webserver.set", MinRole: RoleAdmin, Sensitive: true, Timeout: 15 * time.Second,
+	Target: func(raw json.RawMessage) string {
+		var p wsParams
+		if json.Unmarshal(raw, &p) != nil || serverPackages[p.ID] == "" {
+			return "invalid"
+		}
+		return p.ID
+	},
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p wsParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if serverPackages[p.ID] == "" {
+			return nil, invalid("unknown web server")
+		}
+		ok := false
+		for _, i := range installedServers(ctx, env) {
+			if i == p.ID {
+				ok = true
+			}
+		}
+		if !ok {
+			return nil, invalid("install it from Components first")
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		if list, _ := loadSites(env); len(list) > 0 {
+			return nil, invalid("remove all websites before switching web server")
+		}
+		if err := env.Files.WriteAtomic(webServerChoice, []byte(p.ID+"\n"), 0o600); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the choice could not be saved"}
+		}
+		return map[string]string{"active": p.ID}, nil
+	},
+}
+
+type tlsParams struct {
+	Domain string `json:"domain"`
+	Email  string `json:"email"`
+	Agree  bool   `json:"agree"`
+}
+
+func tlsTarget(raw json.RawMessage) string {
+	var p tlsParams
+	if json.Unmarshal(raw, &p) != nil || validate.Domain(p.Domain) != nil {
+		return "invalid"
+	}
+	return p.Domain
+}
+
+// TLSIssue gets a Let's Encrypt certificate for a site on Nginx or Apache.
+// Caddy does this by itself. The caller must state that they accept the Let's
+// Encrypt subscriber agreement and give the contact address.
+var TLSIssue = &Def{
+	Name: "tls.issue", MinRole: RoleAdmin, Sensitive: true, Timeout: 6 * time.Minute, Target: tlsTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p tlsParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if validate.Domain(p.Domain) != nil {
+			return nil, invalid("the domain is not valid")
+		}
+		if !emailRe.MatchString(p.Email) || len(p.Email) > 100 {
+			return nil, invalid("a valid contact email is required")
+		}
+		if !p.Agree {
+			return nil, invalid("you must accept the Let's Encrypt subscriber agreement")
+		}
+		ws, err := activeServer(ctx, env)
+		if err != nil {
+			return nil, err
+		}
+		if ws.ID() == "caddy" {
+			return nil, invalid("Caddy gets and renews certificates by itself")
+		}
+		if _, ok := installedPackages(ctx, env)["certbot"]; !ok {
+			return nil, invalid("install certbot from Components first")
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		list, err := loadSites(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		}
+		idx := -1
+		for i, s := range list {
+			if s.Domain == p.Domain {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			return nil, invalid("no such site")
+		}
+		acme := webRoot + "/" + p.Domain + "/acme"
+		if err := env.Files.MkdirAll(acme, 0o755); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the challenge folder could not be created"}
+		}
+		// The challenge is answered over plain HTTP, so the site must already be live.
+		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=300",
+			certbotBin, "certonly", "--webroot", "-w", acme, "-d", p.Domain, "--non-interactive", "--agree-tos",
+			"-m", p.Email, "--no-eff-email", "--deploy-hook", "/usr/bin/systemctl reload "+serviceUnits[map[string]string{"nginx": "nginx", "apache": "apache"}[ws.ID()]]); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the certificate could not be issued; check that the domain points at this server and port 80 is open"}
+		}
+		full, _ := certPaths(p.Domain)
+		if !env.Files.Exists(full) {
+			return nil, &Error{Code: CodeFailed, Message: "the certificate was not found after issuing"}
+		}
+		list[idx].TLS = true
+		if err := ws.Apply(ctx, env, list); err != nil {
+			return nil, err
+		}
+		if err := saveSites(env, list); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
+		}
+		return map[string]string{"domain": p.Domain, "result": "https enabled"}, nil
+	},
+}

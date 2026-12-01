@@ -529,3 +529,38 @@ func TestFirewallRoutesAreAdminOnlyForChanges(t *testing.T) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
+
+func TestWebServerAndTLSRoutes(t *testing.T) {
+	f := setup(t, false)
+	viewer, admin := f.browser(), f.browser()
+	viewer.signIn("reader")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/webserver", nil); w.Code != 200 {
+		t.Fatalf("status: %d", w.Code)
+	}
+	if w := viewer.do("POST", "/api/v1/webserver", map[string]string{"id": "nginx"}); w.Code != 403 {
+		t.Fatalf("viewer set: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/webserver", map[string]string{"id": "nginx"}); w.Code != 200 {
+		t.Fatalf("set: %d", w.Code)
+	}
+	w := admin.do("POST", "/api/v1/sites/blog.example.com/tls", map[string]any{"email": "me@example.com", "agree": true})
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("tls without reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	w = admin.do("POST", "/api/v1/sites/blog.example.com/tls", map[string]any{"email": "me@example.com", "agree": true})
+	if w.Code != 202 {
+		t.Fatalf("tls: %d %s", w.Code, body(w))
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(body(admin.do("GET", "/api/v1/jobs/"+jobID(t, body(w)), nil)), `"state":"ok"`) {
+		if time.Now().After(deadline) {
+			t.Fatal("job did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(f.agentCalls(), `tls.issue {"agree":true,"domain":"blog.example.com","email":"me@example.com"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

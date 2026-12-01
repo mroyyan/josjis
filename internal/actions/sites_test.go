@@ -133,6 +133,7 @@ func siteEnv() (*Env, *memFS, *scriptRunner) {
 	fs, r := newMemFS(), &scriptRunner{}
 	e := env(&fakeRunner{})
 	e.Run, e.Files = r, fs
+	e.WebServer = "caddy"
 	return e, fs, r
 }
 

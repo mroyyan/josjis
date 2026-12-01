@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.7.0] - 2026-12-01
+
+### Added
+- Sites now work on Caddy, Nginx or Apache, not only Caddy. Each web server has its own driver: Nginx and Apache get one file per site (`josjis-<domain>.conf`), the configuration is checked before it is applied, and it is put back if the check or the reload fails. Files JosJis did not write are never touched. Apache runs with `.htaccess` ignored and the modules it needs enabled for you.
+- PHP never runs from the uploads, cache, upgrade or tmp folders of a PHP site on any of the three servers, and dotfiles are never served.
+- HTTPS for Nginx and Apache through certbot, which you install yourself from Components. You give a contact email and accept the Let's Encrypt agreement; renewal is automatic. Caddy keeps getting its certificates by itself.
+- `GET/POST /api/v1/webserver`, `POST /api/v1/sites/{domain}/tls`, and an HTTPS button on sites that need it.
+
+### Changed
+- Adding a site now needs a web server to be installed. If more than one is installed you choose which one the panel uses; the choice is locked while sites exist.
+- PHP sockets belong to the active web server's user.
+- `josjis setup` also creates `/etc/nginx` and `/etc/apache2`, which the agent may write to.
+
 ## [0.6.2] - 2026-12-01
 
 ### Fixed
