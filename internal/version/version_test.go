@@ -53,3 +53,15 @@ func TestChangelogMatchesVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestCompare(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{{"0.9.1", "0.10.0", -1}, {"0.10.0", "0.9.1", 1}, {"1.0.0", "1.0.0", 0}, {"1.2.3", "1.2.4", -1}, {"2.0.0", "1.99.99", 1}, {"x", "1.0.0", 0}}
+	for _, c := range cases {
+		if got := Compare(c.a, c.b); got != c.want {
+			t.Errorf("Compare(%s,%s)=%d", c.a, c.b, got)
+		}
+	}
+}

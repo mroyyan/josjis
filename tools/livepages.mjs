@@ -369,8 +369,8 @@ const nav2 = (h) => h;
 {
   let h = nav(screen('Tokens'));
   h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="uum52i2" href="/tokens">API tokens</a>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59 cur">Account</span>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="uum52i2">Account</span>');
   h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Your<br><span class="$1">account.</span>');
   h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
   h = must(h, /NEW TOKEN · COPY IT NOW/, 'SHOWN ONCE · SAVE IT NOW');
@@ -409,6 +409,33 @@ const nav2 = (h) => h;
   h = must(h, /USED, 30 D/, 'EFFECT');
   h = must(h, /<div class="u6jl1mm">[\s\S]*?<\/section>/, '<div id="perms"></div>\n  </section>');
   fs.writeFileSync(path.join(DST, 'permissions.html'), shell(h, 'JosJis · Agent permissions', 'util.js,permissions.js'));
+}
+
+
+// ---- Updates -------------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<a class="ugrwx59" href="/account">Account</a>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Stay<br><span class="$1">current.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'INSTALLED VERSION');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="cur">–</div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, '<span id="latest">Not checked yet.</span>');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>UPDATE<');
+  h = must(h, /(>UPDATE<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <div class="tform">
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="button" id="check">Check for updates</button>
+          <input class="field" id="ucode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (to install or roll back)">
+          <button class="ua7n98 submit" type="button" id="install" hidden>Install update</button>
+          <button class="ua7n98 submit" type="button" id="rollback" hidden>Roll back to the previous version</button>
+        </div>`);
+  h = must(h, />Active tokens</, '>How updates stay safe<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="steps"></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'updates.html'), shell(h, 'JosJis · Updates', 'util.js,updates.js'));
 }
 
 // ---- Databases -----------------------------------------------------------
@@ -519,8 +546,20 @@ const rules = splitRules(uiCss).map((r) => {
   return { text: r, classes: [...sel.matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]), atRule: sel.trim().startsWith('@') };
 });
 const words = (t) => new Set(t.match(/[A-Za-z_][\w-]*/g) || []);
+const TABS = { 'settings.html': 'General', 'tokens.html': 'API tokens', 'account.html': 'Account', 'updates.html': 'Updates' };
+function settingsTabs(html, cur) {
+  const items = [['General', '/settings'], ['API tokens', '/tokens'], ['Account', '/account'], ['Updates', '/updates']];
+  const mk = ([n, href]) => (n === cur ? `<span class="u7fg5i4">${n}</span>` : `<a class="u2mi4wy" href="${href}">${n}</a>`);
+  let i = 0;
+  return html.replace(/<(a|span) class="(?:u2mi4wy|u7fg5i4)[^"]*"[^>]*>(?:General|API tokens|Approvals|Account)<\/\1>/g, () => {
+    const out = mk(items[i]);
+    i++;
+    return i === 3 ? out + '\n        ' + mk(items[3]) : out;
+  });
+}
 for (const f of fs.readdirSync(DST).filter((x) => x.endsWith('.html'))) {
   let html = fs.readFileSync(path.join(DST, f), 'utf8');
+  if (TABS[f]) html = settingsTabs(html, TABS[f]);
   const used = words(html);
   for (const m of html.matchAll(/src="\/static\/([\w.-]+\.js)"/g)) {
     for (const w of words(fs.readFileSync(path.join(DST, m[1]), 'utf8'))) used.add(w);

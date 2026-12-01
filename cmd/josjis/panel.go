@@ -68,7 +68,15 @@ func runPanel(args []string) error {
 		return err
 	}
 	defer box.Zero()
-	db, err := store.Open(filepath.Join(*data, "panel.db"))
+	dbPath := filepath.Join(*data, "panel.db")
+	db, err := store.Open(dbPath)
+	if errors.Is(err, store.ErrNewer) {
+		// A rollback to an older program: use the copy taken before the update.
+		if ok, rerr := store.RestoreSnapshot(dbPath); rerr == nil && ok {
+			log.Warn("database restored from the copy taken before the update; the newer one is kept as panel.db.newer")
+			db, err = store.Open(dbPath)
+		}
+	}
 	if err != nil {
 		return err
 	}

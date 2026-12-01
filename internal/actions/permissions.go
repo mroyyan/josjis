@@ -71,6 +71,9 @@ var permissionDocs = map[string]permissionInfo{
 	"webserver.status":  {EffectRead, "Reports which web servers are installed and active."},
 	"webserver.set":     {EffectChange, "Chooses the active web server and rewrites every site's config for it."},
 	"tls.issue":         {EffectChange, "Gets a Let's Encrypt certificate for a site with certbot."},
+	"update.check":      {EffectRead, "Asks the release page which version is newest. Downloads nothing."},
+	"update.apply":      {EffectChange, "Installs a newer release after verifying its checksum and test-starting it; keeps the old program for rollback."},
+	"update.rollback":   {EffectChange, "Goes back to the previous program and restarts."},
 	"permissions.list":  {EffectRead, "Lists everything the agent can do (this page)."},
 	"hardening.check":   {EffectRead, "Reads SSH, firewall, update and backup state and gives advice. Changes nothing."},
 }

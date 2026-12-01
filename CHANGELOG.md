@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.12.0] - 2026-12-01
+
+### Added
+- Updates page (Settings > Updates) and `josjis rollback`: check for a newer release, install it, and go back if needed. The download is verified against the release's SHA256SUMS, test-started in a sandbox and only then swapped in; the previous program is kept next to it. Only newer versions are accepted, and installing needs an administrator and a fresh second factor.
+- A copy of the panel database is taken before an update. After a rollback to a program that cannot read the newer database, the copy is restored and the newer file is kept as `panel.db.newer`.
+- After installing this version, run `sudo josjis setup` once so the agent may replace `/usr/local/bin/josjis`.
+
 ## [0.11.0] - 2026-12-01
 
 ### Added

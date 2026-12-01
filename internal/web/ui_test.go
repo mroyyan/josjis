@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-var pages = []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html", "tokens.html", "databases.html", "env.html", "deployments.html", "setup.html", "backups.html", "security.html", "protect.html", "account.html", "hardening.html", "permissions.html"}
+var pages = []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html", "tokens.html", "databases.html", "env.html", "deployments.html", "setup.html", "backups.html", "security.html", "protect.html", "account.html", "hardening.html", "permissions.html", "updates.html"}
 
 // The pages and the stylesheet are generated from the designs. These tests
 // keep them consistent with each other and with the strict CSP.
@@ -62,7 +62,7 @@ func TestEveryClassUsedByThePagesIsDefined(t *testing.T) {
 func TestFontsAndStylesAreServedLocally(t *testing.T) {
 	f := setup(t, false)
 	b := f.browser()
-	for _, p := range []string{"/static/ui/login.css", "/static/ui/fonts.css", "/static/app.css", "/static/login.js", "/static/app.js", "/static/util.js", "/static/logs.js", "/static/settings.js", "/logs", "/settings", "/components", "/static/components.js", "/sites", "/sites/new", "/static/sites.js", "/static/add-site.js", "/tokens", "/static/tokens.js", "/databases", "/static/databases.js", "/sites/example.com/env", "/static/env.js", "/sites/example.com/deployments", "/static/deployments.js", "/setup", "/static/setup.js", "/backups", "/static/backups.js", "/security", "/static/firewall.js", "/sites/example.com/protect", "/static/protect.js", "/account", "/static/account.js", "/security/hardening", "/static/hardening.js", "/security/permissions", "/static/permissions.js"} {
+	for _, p := range []string{"/static/ui/login.css", "/static/ui/fonts.css", "/static/app.css", "/static/login.js", "/static/app.js", "/static/util.js", "/static/logs.js", "/static/settings.js", "/logs", "/settings", "/components", "/static/components.js", "/sites", "/sites/new", "/static/sites.js", "/static/add-site.js", "/tokens", "/static/tokens.js", "/databases", "/static/databases.js", "/sites/example.com/env", "/static/env.js", "/sites/example.com/deployments", "/static/deployments.js", "/setup", "/static/setup.js", "/backups", "/static/backups.js", "/security", "/static/firewall.js", "/sites/example.com/protect", "/static/protect.js", "/account", "/static/account.js", "/security/hardening", "/static/hardening.js", "/security/permissions", "/static/permissions.js", "/updates", "/static/updates.js"} {
 		if w := b.do("GET", p, nil); w.Code != http.StatusOK {
 			t.Errorf("%s: %d", p, w.Code)
 		}

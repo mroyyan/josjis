@@ -298,3 +298,57 @@ func TestTokensStoreOnlyAHashAndHonourRevocation(t *testing.T) {
 		t.Fatalf("token outlived its owner: %v", err)
 	}
 }
+
+func TestSnapshotAndRestoreAfterARollback(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "p.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := d.CreateUser(ctx, "before", "h", RoleAdmin, []byte{1}, nil)
+	if err != nil || id == 0 {
+		t.Fatal(err)
+	}
+	if err := d.Snapshot(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Snapshot(ctx); err != nil {
+		t.Fatalf("second snapshot: %v", err)
+	}
+	if _, err := d.CreateUser(ctx, "after", "h", RoleViewer, []byte{1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// A newer program leaves a schema version this one does not know.
+	if _, err := d.sql.ExecContext(ctx, `UPDATE schema_version SET v = ?`, len(migrations)+1); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	if _, err := Open(path); !errors.Is(err, ErrNewer) {
+		t.Fatalf("want ErrNewer, got %v", err)
+	}
+	ok, err := RestoreSnapshot(path)
+	if err != nil || !ok {
+		t.Fatalf("restore: %v %v", ok, err)
+	}
+	d2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+	if _, err := d2.UserByName(ctx, "before"); err != nil {
+		t.Fatal("snapshot content missing")
+	}
+	if _, err := d2.UserByName(ctx, "after"); err == nil {
+		t.Fatal("changes made after the snapshot should be gone")
+	}
+	if _, err := os.Stat(path + ".newer"); err != nil {
+		t.Fatal("the newer database was not kept aside")
+	}
+	if ok, _ := RestoreSnapshot(path); ok {
+		t.Fatal("restored twice")
+	}
+	if fi, _ := os.Stat(path); fi.Mode().Perm()&0o077 != 0 {
+		t.Fatalf("restored database mode %v", fi.Mode())
+	}
+}

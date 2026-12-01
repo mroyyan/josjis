@@ -18,6 +18,7 @@ import (
 type DB struct {
 	sql   *sql.DB
 	clock func() time.Time
+	path  string
 }
 
 // Clock lets tests control time.
@@ -28,6 +29,54 @@ func (d *DB) SetClock(f func() time.Time) { d.clock = f }
 
 // SQL exposes the underlying handle for tests that must tamper with data.
 func (d *DB) SQL() *sql.DB { return d.sql }
+
+// ErrNewer means the database was written by a newer program.
+var ErrNewer = errors.New("store: the database is newer than this program")
+
+// Path returns the file the database lives in.
+func (d *DB) Path() string { return d.path }
+
+// SnapshotSuffix names the copy taken before an update.
+const SnapshotSuffix = ".pre-update"
+
+// Snapshot writes a consistent copy of the database next to it, replacing an
+// older copy. It is taken before an update so that going back is possible even
+// if the newer program changed the schema.
+func (d *DB) Snapshot(ctx context.Context) error {
+	dest := d.path + SnapshotSuffix
+	for _, f := range []string{dest, dest + "-wal", dest + "-shm"} {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if _, err := d.sql.ExecContext(ctx, `VACUUM INTO ?`, dest); err != nil {
+		return err
+	}
+	// The copy holds every secret the database holds.
+	return os.Chmod(dest, 0o600)
+}
+
+// RestoreSnapshot puts the pre-update copy back after a rollback: the newer
+// database is kept aside as path+".newer". It reports whether anything changed.
+func RestoreSnapshot(path string) (bool, error) {
+	snap := path + SnapshotSuffix
+	if _, err := os.Stat(snap); err != nil {
+		return false, nil
+	}
+	aside := path + ".newer"
+	for _, f := range []string{aside, aside + "-wal", aside + "-shm"} {
+		_ = os.Remove(f)
+	}
+	for _, suf := range []string{"", "-wal", "-shm"} {
+		if err := os.Rename(path+suf, aside+suf); err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
+	}
+	if err := os.Rename(snap, path); err != nil {
+		return false, err
+	}
+	return true, nil
+}
 
 // Close closes the database.
 func (d *DB) Close() error { return d.sql.Close() }
@@ -65,7 +114,7 @@ func Open(path string) (*DB, error) {
 	}
 	sdb.SetMaxOpenConns(4)
 	sdb.SetConnMaxLifetime(0)
-	d := &DB{sql: sdb, clock: time.Now}
+	d := &DB{sql: sdb, clock: time.Now, path: path}
 	if err := d.migrate(context.Background()); err != nil {
 		_ = sdb.Close()
 		return nil, err
@@ -166,7 +215,7 @@ func (d *DB) migrate(ctx context.Context) error {
 		return err
 	}
 	if cur > len(migrations) {
-		return fmt.Errorf("store: database is newer (%d) than this program (%d)", cur, len(migrations))
+		return fmt.Errorf("%w (%d, this program knows %d)", ErrNewer, cur, len(migrations))
 	}
 	for i := cur; i < len(migrations); i++ {
 		tx, err := d.sql.BeginTx(ctx, nil)
