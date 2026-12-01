@@ -33,8 +33,8 @@ type SiteRoot interface {
 	List(rel string, limit int) (entries []FileEntry, truncated bool, err error)
 	Read(rel string, max int64) (data []byte, size int64, err error)
 	// Write replaces or creates a regular file atomically and gives it to uid:gid.
-	Write(rel string, data []byte, uid, gid int, overwrite bool) error
-	Mkdir(rel string, uid, gid int) error
+	Write(rel string, data []byte, uid, gid int, newMode fs.FileMode, overwrite bool) error
+	Mkdir(rel string, uid, gid int, mode fs.FileMode) error
 	Remove(rel string, recursive bool) error
 	Rename(from, to string) error
 }
@@ -156,8 +156,8 @@ func (o osRoot) Read(p string, max int64) ([]byte, int64, error) {
 	return b, int64(len(b)), nil
 }
 
-func (o osRoot) Write(p string, data []byte, uid, gid int, overwrite bool) error {
-	mode := fs.FileMode(0o640)
+func (o osRoot) Write(p string, data []byte, uid, gid int, newMode fs.FileMode, overwrite bool) error {
+	mode := newMode
 	if li, err := o.r.Lstat(p); err == nil {
 		if !overwrite {
 			return ErrExists
@@ -207,8 +207,8 @@ func (o osRoot) Write(p string, data []byte, uid, gid int, overwrite bool) error
 	return nil
 }
 
-func (o osRoot) Mkdir(p string, uid, gid int) error {
-	if err := o.r.Mkdir(p, 0o750); err != nil {
+func (o osRoot) Mkdir(p string, uid, gid int, mode fs.FileMode) error {
+	if err := o.r.Mkdir(p, mode); err != nil {
 		return err
 	}
 	if uid >= 0 {

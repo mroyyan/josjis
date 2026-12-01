@@ -191,3 +191,66 @@ func TestSelectedServerIsPerBrowserAndCannotBeForgedIntoAnUnknownOne(t *testing.
 		t.Fatalf("unknown server in the cookie: %d %s", w.Code, body(w))
 	}
 }
+
+func TestEnvironmentVariablesAndWebhooksAreKeptPerServer(t *testing.T) {
+	f := withRemote(t)
+	addr, fp := f.remoteServer(t, "alpha")
+	admin := f.browser()
+	admin.signIn("owner")
+	admin.reauthed("owner")
+	if w := admin.do("POST", "/api/v1/servers", map[string]string{"name": "alpha", "addr": addr, "fingerprint": fp}); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, body(w))
+	}
+	set := func(value string) {
+		admin.reauthed("owner")
+		if w := admin.do("PUT", "/api/v1/sites/shop.example.com/env/TOKEN", map[string]string{"value": value}); w.Code != 200 {
+			t.Fatalf("set: %d %s", w.Code, body(w))
+		}
+	}
+	reveal := func() string {
+		admin.reauthed("owner")
+		w := admin.do("POST", "/api/v1/sites/shop.example.com/env/TOKEN/reveal", nil)
+		if w.Code != 200 {
+			return "ERR " + body(w)
+		}
+		var o struct{ Value string }
+		decodeBody(t, w.Body.String(), &o)
+		return o.Value
+	}
+	set("local-value")
+	admin.do("POST", "/api/v1/servers/select", map[string]string{"name": "alpha"})
+	if w := admin.do("GET", "/api/v1/sites/shop.example.com/env", nil); strings.Contains(body(w), "TOKEN") {
+		t.Fatalf("the other server sees this server's variables: %s", body(w))
+	}
+	set("alpha-value")
+	if got := reveal(); got != "alpha-value" {
+		t.Fatalf("alpha reveals %q", got)
+	}
+	admin.do("POST", "/api/v1/servers/select", map[string]string{"name": "local"})
+	if got := reveal(); got != "local-value" {
+		t.Fatalf("local reveals %q: setting it on alpha overwrote it", got)
+	}
+	// Webhook secrets are scoped the same way and the public path names the server.
+	f.agent.replies = map[string]string{"deploy.autostatus": `{"enabled":true,"ref":"main"}`}
+	admin.reauthed("owner")
+	w := admin.do("POST", "/api/v1/sites/example.com/webhook", map[string]string{"provider": "github", "repo": "https://github.com/a/b.git", "ref": "main"})
+	if !strings.Contains(body(w), `"path":"/hooks/example.com"`) {
+		t.Fatalf("local hook path: %s", body(w))
+	}
+	admin.do("POST", "/api/v1/servers/select", map[string]string{"name": "alpha"})
+	admin.reauthed("owner")
+	w = admin.do("POST", "/api/v1/sites/example.com/webhook", map[string]string{"provider": "gitlab", "repo": "https://github.com/a/b.git", "ref": "main"})
+	if !strings.Contains(body(w), `"path":"/hooks/alpha/example.com"`) {
+		t.Fatalf("remote hook path: %s", body(w))
+	}
+	if _, err := f.db.GetSetting(t.Context(), "hook:example.com"); err != nil {
+		t.Fatal("the local hook was lost")
+	}
+	if _, err := f.db.GetSetting(t.Context(), "hook:alpha/example.com"); err != nil {
+		t.Fatal("the remote hook was not stored under its own key")
+	}
+	// An unknown server in the public path is simply not found.
+	if w := f.hookPost("nosuch/example.com", []byte("{}"), nil); w.Code != 404 {
+		t.Fatalf("%d", w.Code)
+	}
+}

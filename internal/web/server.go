@@ -246,6 +246,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/v1/sites/{domain}/webhook", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHookClear)))
 	// Called by GitHub or GitLab, not by a browser: no session, the secret is the credential.
 	mux.HandleFunc("POST /hooks/{domain}", s.handleHook)
+	mux.HandleFunc("POST /hooks/{server}/{domain}", s.handleHook)
 	mux.Handle("GET /api/v1/sites/{domain}/files", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleFileList)))
 	mux.Handle("POST /api/v1/sites/{domain}/files/read", s.authed(store.RoleAdmin, s.fileAction("fm.read")))
 	mux.Handle("POST /api/v1/sites/{domain}/files/write", s.authed(store.RoleAdmin, s.fileAction("fm.write")))
@@ -270,6 +271,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /security/hardening", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "hardening.html") })
 	mux.HandleFunc("GET /security/permissions", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "permissions.html") })
 	mux.HandleFunc("GET /updates", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "updates.html") })
+	mux.HandleFunc("GET /files", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "files-index.html") })
 	mux.HandleFunc("GET /account", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "account.html") })
 	mux.HandleFunc("GET /security", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "security.html") })
 	mux.HandleFunc("GET /sites/{domain}/protect", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "protect.html") })

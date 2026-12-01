@@ -201,6 +201,12 @@ var UpdateApply = &Def{
 		if !runsAs(ctx, env, dl, want) {
 			return nil, &Error{Code: CodeFailed, Message: "the downloaded program did not start correctly, so nothing was changed"}
 		}
+		// New versions may change how a service is sandboxed. Rewrite the unit
+		// files from the new program now; they take effect at the restart below.
+		unitsNote := "refreshed"
+		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", dl, "setup", "--refresh-units"); err != nil {
+			unitsNote = "not refreshed; run: sudo josjis setup"
+		}
 		if err := copyFile(env, dl, binNew, 0o755); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the new program could not be put in place"}
 		}
@@ -217,7 +223,7 @@ var UpdateApply = &Def{
 		if err := restartSoon(ctx, env); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "installed, but the restart could not be scheduled; restart josjis-panel and josjis-agent yourself"}
 		}
-		return map[string]string{"result": "installed", "version": want, "restart": "in a few seconds"}, nil
+		return map[string]string{"result": "installed", "version": want, "restart": "in a few seconds", "units": unitsNote}, nil
 	},
 }
 

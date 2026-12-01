@@ -218,3 +218,44 @@ func TestFileManagerRolesAndSensitivity(t *testing.T) {
 }
 
 func marshalForTest(v any) ([]byte, error) { return json.Marshal(v) }
+
+func TestStaticSitesGetTheFileManagerToo(t *testing.T) {
+	e, _, outside := fmEnv(t, `[{"domain":"blog.example.com","kind":"php"},{"domain":"static.example.com","kind":"static"}]`)
+	base := filepath.Dir(outside)
+	cur := filepath.Join(base, "static.example.com", "current")
+	if err := os.MkdirAll(cur, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cur, "index.html"), []byte("<p>hi</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(FMWrite, e, `{"domain":"static.example.com","path":"index.html","content":"<p>edited</p>","overwrite":true}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(FMMkdir, e, `{"domain":"static.example.com","path":"img"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(FMWrite, e, `{"domain":"static.example.com","path":"img/note.txt","content":"x"}`); err != nil {
+		t.Fatal(err)
+	}
+	fi, _ := os.Stat(filepath.Join(cur, "img", "note.txt"))
+	di, _ := os.Stat(filepath.Join(cur, "img"))
+	if fi.Mode().Perm() != 0o644 || di.Mode().Perm() != 0o755 {
+		t.Fatalf("a static site's files must stay readable by the web server: %v %v", fi.Mode(), di.Mode())
+	}
+	b, _ := os.ReadFile(filepath.Join(cur, "index.html"))
+	if string(b) != "<p>edited</p>" {
+		t.Fatalf("%q", b)
+	}
+	// The same confinement applies.
+	if err := os.Symlink(outside, filepath.Join(cur, "leak")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(FMRead, e, `{"domain":"static.example.com","path":"leak"}`); err == nil {
+		t.Fatal("followed a link out of a static site")
+	}
+	// Other kinds are still refused.
+	if _, err := run(FMList, e, `{"domain":"nosuch.example.com"}`); err == nil {
+		t.Fatal("listed a site that does not exist")
+	}
+}

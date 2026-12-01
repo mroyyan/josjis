@@ -24,20 +24,20 @@ import (
 
 const maxHookBody = 10 << 20
 
-func hookKey(domain string) string     { return "hook:" + domain }
-func hookContext(domain string) string { return "hook:" + domain }
+func hookKey(key string) string     { return "hook:" + key }
+func hookContext(key string) string { return "hook:" + key }
 
 type hookSecret struct {
 	Provider string `json:"provider"`
 	Secret   string `json:"secret"`
 }
 
-func (s *Server) loadHook(ctx context.Context, domain string) (hookSecret, bool) {
-	b, err := s.cfg.DB.GetSetting(ctx, hookKey(domain))
+func (s *Server) loadHook(ctx context.Context, key string) (hookSecret, bool) {
+	b, err := s.cfg.DB.GetSetting(ctx, hookKey(key))
 	if err != nil {
 		return hookSecret{}, false
 	}
-	plain, err := s.cfg.Box.Open(b, hookContext(domain))
+	plain, err := s.cfg.Box.Open(b, hookContext(key))
 	if err != nil {
 		return hookSecret{}, false
 	}
@@ -70,10 +70,10 @@ func (s *Server) handleHookStatus(w http.ResponseWriter, r *http.Request) {
 	if st == nil {
 		st = map[string]any{}
 	}
-	if h, ok := s.loadHook(r.Context(), d); ok {
+	if h, ok := s.loadHook(r.Context(), s.scoped(r, d)); ok {
 		st["provider"] = h.Provider
 	}
-	st["path"] = "/hooks/" + d
+	st["path"] = "/hooks/" + s.scoped(r, d)
 	writeJSON(w, http.StatusOK, st)
 }
 
@@ -109,16 +109,16 @@ func (s *Server) handleHookSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plain, _ := json.Marshal(hookSecret{Provider: req.Provider, Secret: secret})
-	sealed, err := s.cfg.Box.Seal(plain, hookContext(d))
+	sealed, err := s.cfg.Box.Seal(plain, hookContext(s.scoped(r, d)))
 	if err == nil {
-		err = s.cfg.DB.SetSetting(r.Context(), hookKey(d), sealed)
+		err = s.cfg.DB.SetSetting(r.Context(), hookKey(s.scoped(r, d)), sealed)
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	s.audit(r.Context(), userFrom(r).Username, "webhook.set", d, clientIP(r), "ok", req.Provider+" "+req.Ref)
-	writeJSON(w, http.StatusOK, map[string]any{"provider": req.Provider, "path": "/hooks/" + d, "secret": secret})
+	writeJSON(w, http.StatusOK, map[string]any{"provider": req.Provider, "path": "/hooks/" + s.scoped(r, d), "secret": secret})
 }
 
 func (s *Server) handleHookClear(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +132,7 @@ func (s *Server) handleHookClear(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.callAgent(w, r, "deploy.autoset", map[string]any{"domain": d, "enabled": false}); !ok {
 		return
 	}
-	_ = s.cfg.DB.DeleteSetting(r.Context(), hookKey(d))
+	_ = s.cfg.DB.DeleteSetting(r.Context(), hookKey(s.scoped(r, d)))
 	s.audit(r.Context(), userFrom(r).Username, "webhook.clear", d, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -222,7 +222,21 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 		notFound()
 		return
 	}
-	hs, ok := s.loadHook(r.Context(), d)
+	// /hooks/{server}/{domain} deploys on another server; /hooks/{domain} on this one.
+	key, ag := d, s.cfg.Agent
+	if srv := r.PathValue("server"); srv != "" {
+		if s.cfg.Remote == nil {
+			notFound()
+			return
+		}
+		c, err := s.cfg.Remote.Client(r.Context(), srv)
+		if err != nil {
+			notFound()
+			return
+		}
+		key, ag = srv+"/"+d, c
+	}
+	hs, ok := s.loadHook(r.Context(), key)
 	if !ok {
 		notFound()
 		return
@@ -267,13 +281,13 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"result": "duplicate"})
 		return
 	}
-	if s.cfg.Agent == nil {
+	if ag == nil {
 		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	res, err := s.cfg.Agent.Do(ctx, "deploy.autostatus", map[string]string{"domain": d}, wire.Actor{User: "webhook", Role: "operator", IP: ip}, 0)
+	res, err := ag.Do(ctx, "deploy.autostatus", map[string]string{"domain": d}, wire.Actor{User: "webhook", Role: "operator", IP: ip}, 0)
 	var st struct {
 		Enabled bool   `json:"enabled"`
 		Ref     string `json:"ref"`
@@ -291,19 +305,19 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too many deployments waiting")
 		return
 	}
-	go s.runHookDeploy(d, hs.Provider, ip)
+	go s.runHookDeploy(ag, d, hs.Provider, ip)
 	writeJSON(w, http.StatusAccepted, map[string]string{"result": "deploying"})
 }
 
 // runHookDeploy waits for the single task slot (a deployment may already be
 // running) and then redeploys.
-func (s *Server) runHookDeploy(domain, provider, ip string) {
+func (s *Server) runHookDeploy(ag Agent, domain, provider, ip string) {
 	defer s.hooks.waiting.Add(-1)
 	deadline := time.Now().Add(10 * time.Minute)
 	for {
 		jb, ok := s.jobs.begin("deploy.auto", domain, s.cfg.DB.Now())
 		if ok {
-			s.deployFromHook(jb.ID, domain, provider, ip)
+			s.deployFromHook(ag, jb.ID, domain, provider, ip)
 			return
 		}
 		if time.Now().After(deadline) {
@@ -315,11 +329,11 @@ func (s *Server) runHookDeploy(domain, provider, ip string) {
 	}
 }
 
-func (s *Server) deployFromHook(jobID, domain, provider, ip string) {
+func (s *Server) deployFromHook(ag Agent, jobID, domain, provider, ip string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 7*time.Minute)
 	defer cancel()
 	s.audit(ctx, "webhook", "deploy.auto", domain, ip, "started", provider)
-	out, err := s.cfg.Agent.Do(ctx, "deploy.auto", map[string]string{"domain": domain}, wire.Actor{User: "webhook", Role: "operator", IP: ip}, 0)
+	out, err := ag.Do(ctx, "deploy.auto", map[string]string{"domain": domain}, wire.Actor{User: "webhook", Role: "operator", IP: ip}, 0)
 	msg := ""
 	if err != nil {
 		var re *agentclient.RemoteError

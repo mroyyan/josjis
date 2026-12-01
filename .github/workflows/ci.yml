@@ -26,6 +26,8 @@ jobs:
       - run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      # Builds the real programs and fails if they hold much more memory than their budget at idle.
+      - run: JOSJIS_MEMCHECK=1 go test -count=1 ./cmd/josjis -run TestIdleMemoryBudget -v
 
   vuln:
     runs-on: ubuntu-latest

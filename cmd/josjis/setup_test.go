@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,5 +98,31 @@ func TestSetupIsRepeatableAndKeepsExistingUser(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(*calls, "\n"), "useradd") {
 		t.Fatal("tried to create a user that exists")
+	}
+}
+
+func TestRefreshUnitsWritesOnlyUnitFilesAndReloads(t *testing.T) {
+	root := t.TempDir()
+	var ran []string
+	e := setupEnv{Root: root, IsUID: 0, UnitsOnly: true, Out: io.Discard, Run: func(n string, a ...string) error {
+		ran = append(ran, n+" "+strings.Join(a, " "))
+		return nil
+	}}
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 1 || ran[0] != "systemctl daemon-reload" {
+		t.Fatalf("a refresh ran %v", ran)
+	}
+	for _, u := range []string{"josjis-agent.service", "josjis-panel.service", "josjis-relay.service"} {
+		if _, err := os.Stat(filepath.Join(root, unitsDir, u)); err != nil {
+			t.Errorf("%s not written", u)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, binPath)); err == nil {
+		t.Error("a refresh must not install the binary")
+	}
+	if err := doSetup(setupEnv{Root: root, IsUID: 1000, UnitsOnly: true, Run: e.Run, Out: io.Discard}); err == nil {
+		t.Error("a refresh ran without root")
 	}
 }

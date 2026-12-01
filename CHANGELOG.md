@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.19.0] - 2026-12-01
+
+### Added
+- Environment variables and webhook secrets are now kept per server. A site called `shop` on this server and one called `shop` on another no longer share or overwrite each other's variables; a webhook for another server's site lives at `/hooks/<server>/<site>`. Existing data is unchanged (this server's keys are the plain site name).
+- Updates rewrite the systemd unit files from the new program before the restart (`josjis setup --refresh-units`), so a change in how a service is sandboxed takes effect without a manual `josjis setup`.
+- The file manager works on static sites too (the live release; files stay readable by the web server), and the Files item in the top bar opens a list of sites.
+- `make memcheck` builds the programs and fails if they hold much more memory than their budget at idle.
+
+### Changed
+- The agent's memory target is now 20 MB (it measures 17 MB resident, 10 MB of it anonymous).
+
 ## [0.18.4] - 2026-12-01
 
 ### Changed

@@ -171,3 +171,14 @@ func (s *Server) handleServerSelect(w http.ResponseWriter, r *http.Request) {
 	s.audit(r.Context(), userFrom(r).Username, "server.select", req.Name, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]string{"selected": req.Name})
 }
+
+// scoped names a site's panel-side data (environment variables, webhook
+// secrets) for the server it lives on. This server's keys are the plain site
+// name, as before; another server's are "server/site", so two servers that
+// both have a site called shop never share or overwrite each other's data.
+func (s *Server) scoped(r *http.Request, site string) string {
+	if n := s.selectedServer(r); n != "" {
+		return n + "/" + site
+	}
+	return site
+}

@@ -39,7 +39,8 @@ func (s *Server) handleEnvList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	vars, err := s.cfg.DB.EnvVars(r.Context(), site)
+	key := s.scoped(r, site)
+	vars, err := s.cfg.DB.EnvVars(r.Context(), key)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -64,6 +65,7 @@ func (s *Server) handleEnvSet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	key := s.scoped(r, site)
 	name := r.PathValue("name")
 	if validate.EnvName(name) != nil {
 		writeError(w, http.StatusBadRequest, "the name must be capital letters, digits and underscores")
@@ -80,7 +82,7 @@ func (s *Server) handleEnvSet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the value is too long or contains a line break")
 		return
 	}
-	cur, err := s.cfg.DB.EnvVars(r.Context(), site)
+	cur, err := s.cfg.DB.EnvVars(r.Context(), key)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -95,13 +97,13 @@ func (s *Server) handleEnvSet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "too many variables for this site")
 		return
 	}
-	sealed, err := s.cfg.Box.Seal([]byte(req.Value), envContext(site, name))
-	if err != nil || s.cfg.DB.SetEnvVar(r.Context(), site, name, sealed) != nil {
+	sealed, err := s.cfg.Box.Seal([]byte(req.Value), envContext(key, name))
+	if err != nil || s.cfg.DB.SetEnvVar(r.Context(), key, name, sealed) != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	// The name is recorded, the value never is.
-	s.audit(r.Context(), userFrom(r).Username, "env.set", site+"/"+name, clientIP(r), "ok", "")
+	s.audit(r.Context(), userFrom(r).Username, "env.set", key+"/"+name, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "applied": s.pushEnv(r, site)})
 }
 
@@ -110,6 +112,7 @@ func (s *Server) handleEnvDelete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	key := s.scoped(r, site)
 	name := r.PathValue("name")
 	if validate.EnvName(name) != nil || !s.needReauth(w, r) {
 		if validate.EnvName(name) != nil {
@@ -117,7 +120,7 @@ func (s *Server) handleEnvDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	found, err := s.cfg.DB.DeleteEnvVar(r.Context(), site, name)
+	found, err := s.cfg.DB.DeleteEnvVar(r.Context(), key, name)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -126,7 +129,7 @@ func (s *Server) handleEnvDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "no such variable")
 		return
 	}
-	s.audit(r.Context(), userFrom(r).Username, "env.delete", site+"/"+name, clientIP(r), "ok", "")
+	s.audit(r.Context(), userFrom(r).Username, "env.delete", key+"/"+name, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "applied": s.pushEnv(r, site)})
 }
 
@@ -137,6 +140,7 @@ func (s *Server) handleEnvReveal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	key := s.scoped(r, site)
 	name := r.PathValue("name")
 	if validate.EnvName(name) != nil {
 		writeError(w, http.StatusNotFound, "no such variable")
@@ -145,18 +149,18 @@ func (s *Server) handleEnvReveal(w http.ResponseWriter, r *http.Request) {
 	if !s.needReauth(w, r) {
 		return
 	}
-	v, err := s.cfg.DB.EnvVar(r.Context(), site, name)
+	v, err := s.cfg.DB.EnvVar(r.Context(), key, name)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "no such variable")
 		return
 	}
-	plain, err := s.cfg.Box.Open(v.Sealed, envContext(site, name))
+	plain, err := s.cfg.Box.Open(v.Sealed, envContext(key, name))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	// The reveal is on record before the value leaves the server.
-	if _, err := s.cfg.DB.AuditAppend(r.Context(), userFrom(r).Username, "env.reveal", site+"/"+name, clientIP(r), "ok", ""); err != nil {
+	if _, err := s.cfg.DB.AuditAppend(r.Context(), userFrom(r).Username, "env.reveal", key+"/"+name, clientIP(r), "ok", ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -171,13 +175,14 @@ func (s *Server) pushEnv(r *http.Request, site string) bool {
 	if !ok {
 		return false
 	}
-	vars, err := s.cfg.DB.EnvVars(r.Context(), site)
+	key := s.scoped(r, site)
+	vars, err := s.cfg.DB.EnvVars(r.Context(), key)
 	if err != nil {
 		return false
 	}
 	plain := make(map[string]string, len(vars))
 	for _, v := range vars {
-		b, err := s.cfg.Box.Open(v.Sealed, envContext(site, v.Name))
+		b, err := s.cfg.Box.Open(v.Sealed, envContext(key, v.Name))
 		if err != nil {
 			return false
 		}

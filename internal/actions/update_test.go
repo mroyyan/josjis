@@ -220,3 +220,45 @@ func TestUpdateWorkFolderIsReachableByTheDownloader(t *testing.T) {
 		t.Fatalf("work folder %s", updateWork)
 	}
 }
+
+func TestUpdateRefreshesUnitFilesFromTheNewProgramAndToleratesFailure(t *testing.T) {
+	e, r, _ := updEnv(t, true)
+	res, err := UpdateApply.Run(context.Background(), e, []byte(fmt.Sprintf(`{"version":"v%s"}`, newer())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.(map[string]string)["units"] != "refreshed" {
+		t.Fatalf("%v", res)
+	}
+	refresh, restart := -1, -1
+	for i, c := range r.calls {
+		if strings.Contains(c, "setup --refresh-units") {
+			refresh = i
+			if !strings.Contains(c, updateWork) {
+				t.Errorf("the units must come from the downloaded program: %s", c)
+			}
+		}
+		if strings.Contains(c, "--on-active=") {
+			restart = i
+		}
+	}
+	if refresh < 0 || restart < 0 || refresh > restart {
+		t.Fatalf("refresh %d, restart %d: units must be rewritten before the restart", refresh, restart)
+	}
+	// A failing refresh must not stop the update.
+	e2, r2, _ := updEnv(t, true)
+	e2.Run = &refreshFails{r2}
+	res2, err := UpdateApply.Run(context.Background(), e2, []byte(fmt.Sprintf(`{"version":"v%s"}`, newer())))
+	if err != nil || !strings.Contains(res2.(map[string]string)["units"], "not refreshed") {
+		t.Fatalf("%v %v", res2, err)
+	}
+}
+
+type refreshFails struct{ inner *updRunner }
+
+func (f *refreshFails) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	if strings.Contains(strings.Join(args, " "), "--refresh-units") {
+		return nil, errors.New("boom")
+	}
+	return f.inner.Run(ctx, bin, args...)
+}

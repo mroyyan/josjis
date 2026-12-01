@@ -1,4 +1,4 @@
-.PHONY: build ui test vuln fuzz fmt
+.PHONY: build ui test vuln fuzz fmt memcheck
 
 # Regenerates the embedded web UI from design/source (needs Node 20+, network for fonts).
 ui:
@@ -12,6 +12,10 @@ build:
 test:
 	go vet ./...
 	go test -race -count=1 ./...
+
+# Builds the programs and checks what they hold at idle.
+memcheck:
+	JOSJIS_MEMCHECK=1 go test -count=1 ./cmd/josjis -run TestIdleMemoryBudget -v
 
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...

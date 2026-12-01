@@ -21,6 +21,8 @@ type setupEnv struct {
 	IsUID int    // effective uid
 	Run   func(name string, args ...string) error
 	Out   io.Writer
+	// UnitsOnly rewrites the unit files and nothing else.
+	UnitsOnly bool
 }
 
 const (
@@ -31,6 +33,7 @@ const (
 
 func runSetup(args []string) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
@@ -39,7 +42,7 @@ func runSetup(args []string) error {
 		return err
 	}
 	return doSetup(setupEnv{
-		Self: self, IsUID: os.Geteuid(), Out: os.Stdout,
+		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh,
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -55,6 +58,9 @@ func runSetup(args []string) error {
 // doSetup installs the binary and the systemd units and creates the service
 // user. It does not start anything: there is no administrator yet.
 func doSetup(e setupEnv) error {
+	if e.UnitsOnly {
+		return refreshUnits(e)
+	}
 	if e.IsUID != 0 {
 		return errors.New("setup must run as root")
 	}
@@ -117,6 +123,29 @@ The panel listens on 127.0.0.1:8888 only. From your computer:
   ssh -L 8888:127.0.0.1:8888 you@server
 `)
 	return nil
+}
+
+// refreshUnits rewrites the unit files from the ones built into this program,
+// so an update that changes how a service is sandboxed takes effect at the next
+// restart. The running services are not touched.
+func refreshUnits(e setupEnv) error {
+	if e.IsUID != 0 {
+		return errors.New("refreshing units must run as root")
+	}
+	entries, err := fs.ReadDir(deploy.Units, "systemd")
+	if err != nil {
+		return err
+	}
+	for _, ent := range entries {
+		data, err := fs.ReadFile(deploy.Units, "systemd/"+ent.Name())
+		if err != nil {
+			return err
+		}
+		if err := writeAtomic(e.path(filepath.Join(unitsDir, ent.Name())), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return e.Run("systemctl", "daemon-reload")
 }
 
 func (e setupEnv) path(p string) string { return filepath.Join(e.Root, p) }

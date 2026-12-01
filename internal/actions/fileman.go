@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -53,6 +54,15 @@ func (e *Env) siteFiles() SiteFiles {
 }
 
 // fmOpen validates the common parameters and opens the site's public folder.
+// fmDir is the folder the file manager works in: a PHP site's public folder,
+// or the release a static site is serving now.
+func fmDir(s Site) string {
+	if s.Kind == "static" {
+		return webRoot + "/" + s.Domain + "/current"
+	}
+	return webRoot + "/" + s.Domain + "/public"
+}
+
 func fmOpen(env *Env, raw json.RawMessage, p *fmParams, limit int, allowEmptyPath bool) (SiteRoot, Site, error) {
 	if err := DecodeLimit(raw, p, limit); err != nil {
 		return nil, Site{}, err
@@ -75,14 +85,14 @@ func fmOpen(env *Env, raw json.RawMessage, p *fmParams, limit int, allowEmptyPat
 	var site Site
 	found := false
 	for _, s := range list {
-		if s.Domain == p.Domain && s.Kind == "php" {
+		if s.Domain == p.Domain && (s.Kind == "php" || s.Kind == "static") {
 			site, found = s, true
 		}
 	}
 	if !found {
-		return nil, Site{}, invalid("the file manager is for PHP sites the panel manages")
+		return nil, Site{}, invalid("the file manager is for PHP and static sites the panel manages")
 	}
-	root, err := env.siteFiles().OpenRoot(webRoot + "/" + p.Domain + "/public")
+	root, err := env.siteFiles().OpenRoot(fmDir(site))
 	if err != nil {
 		return nil, Site{}, &Error{Code: CodeFailed, Message: "the site folder could not be opened"}
 	}
@@ -125,20 +135,27 @@ func canWrite(site Site, rel string) error {
 	return invalid("this site's code is read-only; switch it to writable on the protection page to change files here")
 }
 
-func fmOwner(ctx context.Context, env *Env, domain string) (int, int, error) {
+// fmOwner decides who owns what the file manager creates. A PHP site's files
+// belong to its own user. A static site has no user: its files stay owned by
+// root and readable by the web server (-1 means "do not change the owner").
+func fmOwner(ctx context.Context, env *Env, site Site) (uid, gid int, fileMode, dirMode fs.FileMode, err error) {
+	if site.Kind == "static" {
+		return -1, -1, 0o644, 0o755, nil
+	}
+	domain := site.Domain
 	ws, err := activeServer(ctx, env)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, err
 	}
-	uid, _, err := lookupUser(env, siteUser(domain))
+	uid, _, err = lookupUser(env, siteUser(domain))
 	if err != nil {
-		return 0, 0, invalid("the site has no user yet")
+		return 0, 0, 0, 0, invalid("the site has no user yet")
 	}
-	_, gid, err := lookupUser(env, ws.User())
+	_, gid, err = lookupUser(env, ws.User())
 	if err != nil {
-		return 0, 0, &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
+		return 0, 0, 0, 0, &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
 	}
-	return uid, gid, nil
+	return uid, gid, 0o640, 0o750, nil
 }
 
 // FMList lists a folder of a PHP site.
@@ -209,11 +226,11 @@ var FMWrite = &Def{
 		if err := canWrite(site, p.Path); err != nil {
 			return nil, err
 		}
-		uid, gid, err := fmOwner(ctx, env, p.Domain)
+		uid, gid, fmode, _, err := fmOwner(ctx, env, site)
 		if err != nil {
 			return nil, err
 		}
-		if err := root.Write(p.Path, []byte(p.Content), uid, gid, p.Overwrite); err != nil {
+		if err := root.Write(p.Path, []byte(p.Content), uid, gid, fmode, p.Overwrite); err != nil {
 			return nil, fmFail(err)
 		}
 		return map[string]any{"path": p.Path, "size": len(p.Content)}, nil
@@ -240,11 +257,11 @@ var FMUpload = &Def{
 		if err := canWrite(site, p.Path); err != nil {
 			return nil, err
 		}
-		uid, gid, err := fmOwner(ctx, env, p.Domain)
+		uid, gid, fmode, _, err := fmOwner(ctx, env, site)
 		if err != nil {
 			return nil, err
 		}
-		if err := root.Write(p.Path, data, uid, gid, p.Overwrite); err != nil {
+		if err := root.Write(p.Path, data, uid, gid, fmode, p.Overwrite); err != nil {
 			return nil, fmFail(err)
 		}
 		return map[string]any{"path": p.Path, "size": len(data)}, nil
@@ -267,11 +284,11 @@ var FMMkdir = &Def{
 		if err := canWrite(site, p.Path); err != nil {
 			return nil, err
 		}
-		uid, gid, err := fmOwner(ctx, env, p.Domain)
+		uid, gid, _, dmode, err := fmOwner(ctx, env, site)
 		if err != nil {
 			return nil, err
 		}
-		if err := root.Mkdir(p.Path, uid, gid); err != nil {
+		if err := root.Mkdir(p.Path, uid, gid, dmode); err != nil {
 			return nil, fmFail(err)
 		}
 		return map[string]string{"path": p.Path, "result": "created"}, nil

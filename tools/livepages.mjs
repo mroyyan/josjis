@@ -95,7 +95,7 @@ function shell(html, title, script) {
   return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelTasks.html': '/backups', 'PanelSecurity.html': '/security', 'PanelAddSite.html': '/sites/new', 'PanelDocker.html': '/docker' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelTasks.html': '/backups', 'PanelSecurity.html': '/security', 'PanelAddSite.html': '/sites/new', 'PanelDocker.html': '/docker', 'PanelFiles.html': '/files' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -477,7 +477,7 @@ const nav2 = (h) => h;
   h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
   h = must(h, /NEW TOKEN · COPY IT NOW/, 'FOLDER');
   h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="cwd">/</div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Only PHP sites. Files stay inside the site folder; links that point elsewhere are refused.');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'PHP and static sites. Files stay inside the site folder; links that point elsewhere are refused. On a static site you edit the live release: the next deploy replaces it.');
   h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
   h = must(h, />TOKEN RULES</, '>ACTIONS<');
   h = must(h, /(>ACTIONS<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
@@ -564,6 +564,29 @@ const nav2 = (h) => h;
   h = must(h, />Active tokens</, '>Servers you manage<');
   h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="list"></div>\n    </section>');
   fs.writeFileSync(path.join(DST, 'servers.html'), shell(h, 'JosJis · Servers', 'util.js,servers.js'));
+}
+
+
+// ---- Files (pick a site) -------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">Files</span>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Your<br><span class="$1">files.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'HOW IT WORKS');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="fcount">–</div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Pick a site. You can browse, edit, upload, rename and delete inside its own folder only.');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>GOOD TO KNOW<');
+  h = must(h, /(>GOOD TO KNOW<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <div class="tform">
+          <div class="u1qazhe3">Reading, saving and deleting ask for your authenticator code. Files are limited to 256 KB; use a deploy or SFTP for more.</div>
+        </div>`);
+  h = must(h, />Active tokens</, '>Sites with files<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="list"></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'files-index.html'), shell(h, 'JosJis · Files', 'util.js,files-index.js'));
 }
 
 // ---- Databases -----------------------------------------------------------
