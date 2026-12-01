@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5" //nolint:gosec // WordPress publishes MD5 checksums of its files
 	"encoding/hex"
@@ -196,6 +197,9 @@ type fileFinding struct {
 }
 
 func capFindings(f []fileFinding) []fileFinding {
+	if f == nil {
+		return []fileFinding{} // an empty list, not null, so pages can always loop over it
+	}
 	sort.Slice(f, func(i, j int) bool { return f[i].Path < f[j].Path })
 	if len(f) > maxFindings {
 		return f[:maxFindings]
@@ -245,7 +249,7 @@ var WordPressVerify = &Def{
 			locale = string(l[1])
 		}
 		url := "https://api.wordpress.org/core/checksums/1.0/?version=" + version + "&locale=" + locale
-		out, err := env.Run.Run(ctx, systemdRun, sandboxArgv("", true, curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "5000000", url)...)
+		out, err := runBig(ctx, env, systemdRun, sandboxArgv("", true, curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "5000000", url)...)
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the published checksums could not be downloaded"}
 		}
@@ -292,6 +296,36 @@ var WordPressVerify = &Def{
 			"clean": len(modified) == 0 && len(missing) == 0 && len(unknown) == 0 && len(inUploads) == 0,
 		}, nil
 	},
+}
+
+// runBig runs a command whose answer may be larger than the runner's normal
+// output limit (WordPress's checksum list is a few hundred kilobytes). The
+// answer is still bounded, at 8 MB.
+func runBig(ctx context.Context, env *Env, bin string, args ...string) ([]byte, error) {
+	if sr, ok := env.Run.(StreamRunner); ok {
+		var buf bytes.Buffer
+		err := sr.RunStream(ctx, bin, &limitWriter{w: &buf, left: 8 << 20}, args...)
+		return buf.Bytes(), err
+	}
+	return env.Run.Run(ctx, bin, args...)
+}
+
+// limitWriter stops accepting data after left bytes, without failing the writer.
+type limitWriter struct {
+	w    io.Writer
+	left int
+}
+
+func (l *limitWriter) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(p) > l.left {
+		p = p[:l.left]
+	}
+	l.left -= len(p)
+	if _, err := l.w.Write(p); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 func isPHPName(p string) bool {
@@ -348,7 +382,7 @@ var WordPressPlugins = &Def{
 				ver = string(m[1])
 			}
 			info := pluginInfo{Slug: n, Version: ver, Status: "unlisted"}
-			res, err := env.Run.Run(ctx, systemdRun, sandboxArgv("", true, curlBin, "--fail", "--silent", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "2000000",
+			res, err := runBig(ctx, env, systemdRun, sandboxArgv("", true, curlBin, "--fail", "--silent", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "2000000",
 				"https://api.wordpress.org/plugins/info/1.0/"+n+".json")...)
 			if err == nil {
 				var doc struct {

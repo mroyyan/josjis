@@ -80,7 +80,7 @@ func TestPHPSiteGetsItsOwnUserAndPool(t *testing.T) {
 		t.Fatalf("user %q", u)
 	}
 	joined := strings.Join(r.calls, "\n")
-	for _, want := range []string{"/usr/sbin/useradd --system --user-group --no-create-home --home-dir /var/www/blog.example.com --shell /usr/sbin/nologin " + u, "systemctl reload -- php8.4-fpm.service", "systemctl reload -- caddy.service"} {
+	for _, want := range []string{"/usr/sbin/useradd --system --user-group --no-create-home --home-dir /var/www/blog.example.com --shell /usr/sbin/nologin " + u, "systemctl reload-or-restart -- php8.4-fpm.service", "systemctl reload -- caddy.service"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in\n%s", want, joined)
 		}
@@ -100,7 +100,7 @@ func TestPHPSiteGetsItsOwnUserAndPool(t *testing.T) {
 	if fs.modes["/var/www/blog.example.com/public/**"] != 0o750 || fs.modes["/var/www/blog.example.com"] != 0o750 {
 		t.Errorf("the site is not closed to other users: %v", fs.modes)
 	}
-	if fs.owner["/var/www/blog.example.com/tmp/**"] != [2]int{990, 990} || fs.modes["/var/www/blog.example.com/tmp/**"] != 0o700 {
+	if fs.owner["/var/www/blog.example.com/tmp/**"] != [2]int{990, 989} || fs.modes["/var/www/blog.example.com/tmp/**"] != 0o700 {
 		t.Error("the site's temp folder is not private")
 	}
 	for _, want := range []string{"sys_temp_dir] = /var/www/blog.example.com/tmp", "session.save_path] = /var/www/blog.example.com/tmp", "disable_functions] = exec,passthru,shell_exec,system,proc_open,popen"} {
@@ -109,6 +109,9 @@ func TestPHPSiteGetsItsOwnUserAndPool(t *testing.T) {
 		}
 	}
 	caddy := string(fs.files[caddyfilePath])
+	if !strings.Contains(caddy, `@noexec path_regexp ^/(wp-content/uploads|wp-content/cache|wp-content/upgrade|tmp)/.*\.(php|phtml|phar)$`) || !strings.Contains(caddy, "respond @noexec 403") {
+		t.Errorf("Caddy does not block PHP in uploads:\n%s", caddy)
+	}
 	if !strings.Contains(caddy, "root * /var/www/blog.example.com/public\n\tphp_fastcgi unix//run/php/"+u+".sock") {
 		t.Errorf("Caddyfile:\n%s", caddy)
 	}
@@ -136,7 +139,7 @@ func TestUsersAreDistinctPerSite(t *testing.T) {
 
 func TestFailedPoolReloadLeavesNoPoolBehind(t *testing.T) {
 	e, fs, r := phpEnv(true)
-	r.failOn = "reload -- php8.4-fpm.service"
+	r.failOn = "reload-or-restart -- php8.4-fpm.service"
 	if err := addPHP(t, e, "blog.example.com"); err == nil {
 		t.Fatal("expected failure")
 	}

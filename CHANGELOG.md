@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.9.1] - 2026-12-01
+
+Found by testing all of the above on a real Debian 13 server with Nginx, Apache and Caddy.
+
+### Fixed
+- Caddy sites did not get the rules that stop PHP running from uploads and serving dotfiles; Nginx and Apache already had them. All three now behave the same.
+- WordPress could not be downloaded once site folders were closed, because the unprivileged downloader could no longer reach its work folder. Downloads and unpacking now happen beside the site and root moves the result in.
+- A private PHP service could not start (its log target is not openable under systemd); it now logs through the journal.
+- In read-only mode, a private PHP service could not read `wp-config.php`, because it did not carry the site's own group.
+- The shared PHP-FPM refuses to run with no pool, so after the last PHP site was removed it failed and later sites could not be added. It is now stopped when the last pool goes and started again with the next one.
+- The WordPress file check failed because the list of official checksums is larger than the runner's normal output limit; it is now read through a bounded stream.
+- A PHP site's temp folder got the wrong group.
+- Reports return empty lists instead of null.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added

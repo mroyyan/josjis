@@ -98,6 +98,11 @@ func (s Site) validate() error {
 	return nil
 }
 
+// caddyDotfileRule refuses files and folders whose name starts with a dot,
+// except /.well-known (certificate challenges). Caddy's regular expressions
+// have no look-ahead, so the exception is a separate matcher.
+const caddyDotfileRule = "\t@dotfile {\n\t\tpath_regexp (^|/)\\.\n\t\tnot path /.well-known/*\n\t}\n\trespond @dotfile 403\n"
+
 // RenderCaddyfile produces the whole Caddyfile from validated sites. Every
 // value interpolated here has already passed strict validation; nothing from a
 // client is written as free text.
@@ -117,8 +122,12 @@ func RenderCaddyfile(sites []Site) string {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
 		case "php":
+			// PHP never runs from uploads, caches or temp folders, and dotfiles are never served.
+			fmt.Fprintf(&b, "\t@noexec path_regexp ^/(%s)/.*\\.(php|phtml|phar)$\n\trespond @noexec 403\n", strings.Join(phpNoExecDirs, "|"))
+			b.WriteString(caddyDotfileRule)
 			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, phpSocket(s))
 		default:
+			b.WriteString(caddyDotfileRule)
 			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
 		}
 		b.WriteString("}\n")

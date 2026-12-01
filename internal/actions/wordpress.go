@@ -168,12 +168,19 @@ var WordPressInstall = &Def{
 // removed, except under wp-content, which belongs to the site.
 func wpFetchAndUnpack(ctx context.Context, env *Env, base string, keepContent bool) error {
 	pub := base + "/public"
-	work := base + "/.josjis-tmp"
-	if err := env.Files.MkdirAll(work, 0o755); err != nil {
+	// The work happens beside the site, not in it: the site's folder is closed
+	// to everyone but its owner, and the downloader runs as an unprivileged user.
+	work := webRoot + "/.josjis-work-" + strings.TrimPrefix(base, webRoot+"/")
+	extract := work + "/x"
+	_ = env.Files.RemoveAll(work)
+	if err := env.Files.MkdirAll(extract, 0o755); err != nil {
 		return &Error{Code: CodeFailed, Message: "the work folder could not be created"}
 	}
 	defer env.Files.RemoveAll(work)
 	if err := env.Files.Chown(work, unprivileged, unprivileged); err != nil {
+		return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
+	}
+	if err := env.Files.Chown(extract, unprivileged, unprivileged); err != nil {
 		return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
 	}
 	curl := func(url, out string) ([]byte, error) {
@@ -203,35 +210,41 @@ func wpFetchAndUnpack(ctx context.Context, env *Env, base string, keepContent bo
 	if want != hex.EncodeToString(h[:]) {
 		return &Error{Code: CodeFailed, Message: "the WordPress download did not match its published checksum, so it was discarded"}
 	}
-	if !keepContent {
-		_ = env.Files.Remove(pub + "/index.php")
-	}
-	if err := env.Files.Chown(pub, unprivileged, unprivileged); err != nil {
-		return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
-	}
-	args := []string{tarBin, "-xzf", tarball, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", pub}
+	args := []string{tarBin, "-xzf", tarball, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", extract}
 	if keepContent {
 		args = append(args, "--exclude=wordpress/wp-content")
-		// The core folders are about to be replaced, so the unprivileged
-		// user must be able to overwrite what is in them.
-		if err := env.Files.ChownTree(pub+"/wp-admin", unprivileged, unprivileged); err != nil {
-			return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
-		}
-		if err := env.Files.ChownTree(pub+"/wp-includes", unprivileged, unprivileged); err != nil {
-			return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
-		}
 	}
-	if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(pub, false, args...)...); err != nil {
+	if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(work, false, args...)...); err != nil {
 		return &Error{Code: CodeFailed, Message: "WordPress could not be unpacked"}
 	}
-	for _, d := range []string{pub + "/wp-admin", pub + "/wp-includes"} {
-		if _, err := env.Files.StripSymlinks(d); err != nil {
-			return &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
-		}
+	// Links in the unpacked tree would be followed by the web server.
+	if _, err := env.Files.StripSymlinks(extract); err != nil {
+		return &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
 	}
 	if !keepContent {
-		if _, err := env.Files.StripSymlinks(pub); err != nil {
-			return &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+		// A fresh install replaces the placeholder page.
+		if err := env.Files.RemoveAll(pub); err != nil {
+			return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
+		}
+		if err := env.Files.Rename(extract, pub); err != nil {
+			return &Error{Code: CodeFailed, Message: "WordPress could not be put in place"}
+		}
+		return nil
+	}
+	// An update replaces WordPress's own files and leaves wp-content and wp-config alone.
+	names, err := env.Files.ReadDir(extract)
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the unpacked files could not be read"}
+	}
+	for _, n := range names {
+		if n == "wp-content" || n == "wp-config.php" {
+			continue
+		}
+		if err := env.Files.RemoveAll(pub + "/" + n); err != nil {
+			return &Error{Code: CodeFailed, Message: "the old WordPress files could not be removed"}
+		}
+		if err := env.Files.Rename(extract+"/"+n, pub+"/"+n); err != nil {
+			return &Error{Code: CodeFailed, Message: "the new WordPress files could not be put in place"}
 		}
 	}
 	return nil

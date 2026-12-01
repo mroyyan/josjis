@@ -93,10 +93,17 @@ func TestWordPressIsVerifiedUnpackedAndConfigured(t *testing.T) {
 	for _, want := range []string{
 		"--proto =https --tlsv1.2", "https://wordpress.org/latest.tar.gz", "https://wordpress.org/latest.tar.gz.sha1",
 		"--property=User=65534", "--property=ProtectSystem=strict", "--property=RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
-		"/usr/bin/tar -xzf /var/www/blog.example.com/.josjis-tmp/wp.tar.gz --strip-components=1 --no-same-owner --no-same-permissions -C /var/www/blog.example.com/public",
+		"/usr/bin/tar -xzf /var/www/.josjis-work-blog.example.com/wp.tar.gz --strip-components=1 --no-same-owner --no-same-permissions -C /var/www/.josjis-work-blog.example.com/x",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q\n%s", want, joined)
+		}
+	}
+	// The downloader runs as an unprivileged user and the site's folder is
+	// closed to it, so none of its folders may be inside the site's own.
+	for _, c := range r.calls {
+		if strings.Contains(c, "ReadWritePaths=/var/www/blog.example.com") || strings.Contains(c, "-C /var/www/blog.example.com/") {
+			t.Errorf("the downloader was given a path inside the closed site folder: %s", c)
 		}
 	}
 	// Unpacking has no network at all.
@@ -117,7 +124,7 @@ func TestWordPressIsVerifiedUnpackedAndConfigured(t *testing.T) {
 	if fs.owner["/var/www/blog.example.com/public/**"] != [2]int{990, 989} {
 		t.Error("files not handed to the site user")
 	}
-	if fs.dirs["/var/www/blog.example.com/.josjis-tmp"] || len(fs.files["/var/www/blog.example.com/.josjis-tmp/wp.tar.gz"]) != 0 {
+	if fs.dirs["/var/www/.josjis-work-blog.example.com"] || len(fs.files["/var/www/.josjis-work-blog.example.com/wp.tar.gz"]) != 0 {
 		t.Error("the work folder was not cleaned up")
 	}
 	if !strings.Contains(strings.Join(r.stdin, "\n"), "CREATE DATABASE `"+m["database"]+"`") {

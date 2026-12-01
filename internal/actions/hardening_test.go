@@ -40,7 +40,7 @@ func TestAPrivateServiceSeesOnlyItsOwnSite(t *testing.T) {
 	u := siteUser("blog.example.com")
 	unit := string(fs.files["/etc/systemd/system/josjis-php-"+u+".service"])
 	for _, want := range []string{
-		"User=" + u, "Group=caddy", "UMask=0007", "RuntimeDirectory=josjis-php-" + u,
+		"User=" + u, "Group=caddy", "SupplementaryGroups=" + u, "UMask=0007", "RuntimeDirectory=josjis-php-" + u,
 		"ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/php/8.4/fpm/josjis/" + u + ".conf",
 		"TemporaryFileSystem=/var/www:ro", "BindPaths=/var/www/blog.example.com", "ReadWritePaths=/var/www/blog.example.com",
 		"InaccessiblePaths=-/var/lib/josjis -/var/lib/josjis-agent -/var/backups -/etc/letsencrypt -/etc/ssh",
@@ -51,7 +51,7 @@ func TestAPrivateServiceSeesOnlyItsOwnSite(t *testing.T) {
 		}
 	}
 	cfg := string(fs.files["/etc/php/8.4/fpm/josjis/"+u+".conf"])
-	for _, want := range []string{"daemonize = no", "listen = /run/josjis-php-" + u + "/php.sock", "listen.mode = 0660", "open_basedir] = /var/www/blog.example.com/"} {
+	for _, want := range []string{"daemonize = no", "error_log = syslog", "listen = /run/josjis-php-" + u + "/php.sock", "listen.mode = 0660", "open_basedir] = /var/www/blog.example.com/"} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("config lacks %q\n%s", want, cfg)
 		}
@@ -191,4 +191,29 @@ func TestEgressNeedsNftablesAndIsReportedHonestly(t *testing.T) {
 	if !strings.Contains(string(fs.files[egressRuleset]), "delete table inet josjis_egress") {
 		t.Fatal("rules not written")
 	}
+}
+
+func TestTheSharedPHPStopsWhenItsLastPoolIsGoneAndStartsAgain(t *testing.T) {
+	e, fs, r := phpEnv(true)
+	// Remove the stock pool the way the agent does, so only the site's pool counts.
+	if err := addPHP(t, e, "blog.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	r.calls = nil
+	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"blog.example.com"}`)); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(r.calls, "\n")
+	if !strings.Contains(joined, "systemctl stop -- php8.4-fpm.service") || strings.Contains(joined, "reload-or-restart -- php8.4-fpm") {
+		t.Fatalf("an FPM with no pool would fail to run, so it must be stopped:\n%s", joined)
+	}
+	// Adding a site again starts it, even though it is not running.
+	r.calls = nil
+	if err := addPHP(t, e, "other.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(r.calls, "\n"), "systemctl reload-or-restart -- php8.4-fpm.service") {
+		t.Fatal("the shared PHP was not started for the new site")
+	}
+	_ = fs
 }

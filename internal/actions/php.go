@@ -93,7 +93,7 @@ func serviceConfig(s Site, srv tuning.Server) string {
 	u := siteUser(s.Domain)
 	var b strings.Builder
 	b.WriteString(phpMarker)
-	fmt.Fprintf(&b, "[global]\npid = /run/josjis-php-%s/php-fpm.pid\nerror_log = /proc/self/fd/2\ndaemonize = no\n\n", u)
+	fmt.Fprintf(&b, "[global]\npid = /run/josjis-php-%s/php-fpm.pid\nerror_log = syslog\nsyslog.ident = josjis-php-%s\ndaemonize = no\n\n", u, u)
 	fmt.Fprintf(&b, "[%s]\nlisten = %s\nlisten.mode = 0660\n", u, phpSocket(s))
 	b.WriteString(phpSettings(s, srv))
 	return b.String()
@@ -108,7 +108,9 @@ func serviceUnit(s Site, ver, webGroup string, srv tuning.Server) string {
 	var b strings.Builder
 	b.WriteString(unitMarker)
 	fmt.Fprintf(&b, "[Unit]\nDescription=JosJis PHP for %s\nAfter=network.target\n\n[Service]\nType=simple\n", s.Domain)
-	fmt.Fprintf(&b, "User=%s\nGroup=%s\nUMask=0007\nRuntimeDirectory=josjis-php-%s\nRuntimeDirectoryMode=0750\n", u, webGroup, u)
+	// The web server's group owns the socket; the site's own group is added so it can
+	// still read files that belong to root:<site> (the read-only code mode).
+	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSupplementaryGroups=%s\nUMask=0007\nRuntimeDirectory=josjis-php-%s\nRuntimeDirectoryMode=0750\n", u, webGroup, u, u)
 	fmt.Fprintf(&b, "ExecStart=/usr/sbin/php-fpm%s --nodaemonize --fpm-config /etc/php/%s/fpm/josjis/%s.conf\nExecReload=/bin/kill -USR2 $MAINPID\nRestart=on-failure\nRestartSec=2s\n\n", ver, ver, u)
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
@@ -177,7 +179,7 @@ func preparePHPSite(ctx context.Context, env *Env, s Site) error {
 	if err != nil {
 		return err
 	}
-	uid, _, err := ensureSiteUser(ctx, env, s.Domain)
+	uid, ugid, err := ensureSiteUser(ctx, env, s.Domain)
 	if err != nil {
 		return err
 	}
@@ -202,7 +204,7 @@ func preparePHPSite(ctx context.Context, env *Env, s Site) error {
 	if err := env.Files.ChownTreeMode(pub, uid, webGID, 0o750, 0o640); err != nil {
 		return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
 	}
-	if err := env.Files.ChownTreeMode(root+"/tmp", uid, uid, 0o700, 0o600); err != nil {
+	if err := env.Files.ChownTreeMode(root+"/tmp", uid, ugid, 0o700, 0o600); err != nil {
 		return &Error{Code: CodeFailed, Message: "the site's temp folder could not be prepared"}
 	}
 	if err := lockSiteRoot(env, s.Domain, uid, webGID); err != nil {
@@ -243,7 +245,7 @@ func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
 		}
 		if env.Files.Exists(pool) { // leaving the shared pool
 			_ = env.Files.Remove(pool)
-			_, _ = env.Run.Run(ctx, systemctl, "reload", "--", phpService(ver))
+			_ = refreshSharedFPM(ctx, env, ver)
 		}
 		if _, err := env.Run.Run(ctx, systemctl, "daemon-reload"); err != nil {
 			return &Error{Code: CodeFailed, Message: "systemd did not accept the PHP service"}
@@ -265,8 +267,9 @@ func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
 	if err := env.Files.WriteAtomic(pool, []byte(poolConfig(s, srv, ws.User())), 0o644); err != nil {
 		return &Error{Code: CodeFailed, Message: "the PHP pool could not be written"}
 	}
-	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", phpService(ver)); err != nil {
+	if err := refreshSharedFPM(ctx, env, ver); err != nil {
 		_ = env.Files.Remove(pool)
+		_ = refreshSharedFPM(ctx, env, ver)
 		return &Error{Code: CodeFailed, Message: "PHP-FPM did not accept the new pool"}
 	}
 	return nil
@@ -288,6 +291,26 @@ func removePHP(ctx context.Context, env *Env, s Site) {
 	pool := "/etc/php/" + ver + "/fpm/pool.d/" + u + ".conf"
 	if env.Files.Exists(pool) {
 		_ = env.Files.Remove(pool)
-		_, _ = env.Run.Run(ctx, systemctl, "reload", "--", phpService(ver))
+		_ = refreshSharedFPM(ctx, env, ver)
 	}
+}
+
+// refreshSharedFPM makes the shared PHP-FPM match the pools on disk. It has to
+// have at least one pool to run at all, so when the last one is gone it is
+// stopped (which also frees its memory); otherwise it is reloaded, or started
+// if it was not running.
+func refreshSharedFPM(ctx context.Context, env *Env, ver string) error {
+	names, _ := env.Files.ReadDir("/etc/php/" + ver + "/fpm/pool.d")
+	pools := 0
+	for _, n := range names {
+		if strings.HasSuffix(n, ".conf") {
+			pools++
+		}
+	}
+	if pools == 0 {
+		_, _ = env.Run.Run(ctx, systemctl, "stop", "--", phpService(ver))
+		return nil
+	}
+	_, err := env.Run.Run(ctx, systemctl, "reload-or-restart", "--", phpService(ver))
+	return err
 }

@@ -190,6 +190,11 @@ func TestCaddyfileIsRenderedFromValidatedFieldsOnly(t *testing.T) {
 	want := managedHeader + `
 a.example.com {
 	encode zstd gzip
+	@dotfile {
+		path_regexp (^|/)\.
+		not path /.well-known/*
+	}
+	respond @dotfile 403
 	root * /var/www/a.example.com/current
 	file_server
 }
