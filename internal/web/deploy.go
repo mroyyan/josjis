@@ -88,6 +88,14 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "check the repository address, the branch and the folder")
 		return
 	}
+	s.startAgentJob(w, r, "deploy.run", d, map[string]string{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}, req.Ref, 6*time.Minute)
+}
+
+// startAgentJob runs one agent action in the background and answers with the
+// job id. It is used for work that takes longer than a request. Only one such
+// task runs at a time; a fresh second factor is required; the start is audited
+// before anything happens.
+func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, limit time.Duration) {
 	if s.cfg.Agent == nil {
 		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
 		return
@@ -96,22 +104,21 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, sess := userFrom(r), sessionFrom(r)
-	now := s.cfg.DB.Now()
-	jb, ok := s.jobs.begin("deploy.run", d, now)
+	jb, ok := s.jobs.begin(action, target, s.cfg.DB.Now())
 	if !ok {
 		writeError(w, http.StatusConflict, "another task is already running")
 		return
 	}
 	actor, reauth, ip := actorOf(r), sess.ReauthAt, clientIP(r)
-	if _, err := s.cfg.DB.AuditAppend(r.Context(), user.Username, "deploy.run", d, ip, "started", req.Ref); err != nil {
+	if _, err := s.cfg.DB.AuditAppend(r.Context(), user.Username, action, target, ip, "started", detail); err != nil {
 		s.jobs.finish(jb.ID, s.cfg.DB.Now(), "audit write failed")
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
-		_, err := s.cfg.Agent.Do(ctx, "deploy.run", map[string]string{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}, actor, reauth)
+		_, err := s.cfg.Agent.Do(ctx, action, params, actor, reauth)
 		msg := ""
 		if err != nil {
 			var re *agentclient.RemoteError
@@ -125,8 +132,16 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 		if msg != "" {
 			res = "failed"
 		}
-		s.audit(context.Background(), user.Username, "deploy.run", d, ip, res, req.Ref)
+		s.audit(context.Background(), user.Username, action, target, ip, res, detail)
 		s.jobs.finish(jb.ID, s.cfg.DB.Now(), msg)
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]string{"job": jb.ID})
+}
+
+func (s *Server) handleWordPress(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.deploySite(w, r)
+	if !ok {
+		return
+	}
+	s.startAgentJob(w, r, "wordpress.install", d, map[string]string{"domain": d}, "", 12*time.Minute)
 }

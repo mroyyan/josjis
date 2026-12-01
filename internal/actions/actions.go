@@ -83,7 +83,9 @@ type Env struct {
 	Run   Runner
 	Proc  ProcReader
 	Files FS
-	Now   func() time.Time
+	// LookupUser finds a system user's ids; nil means the real system.
+	LookupUser func(name string) (uid, gid int, err error)
+	Now        func() time.Time
 }
 
 // ProcReader reads small system files such as /proc/meminfo.
@@ -139,7 +141,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

@@ -41,9 +41,9 @@ func (s Site) validate() error {
 		return invalid("the domain is not valid")
 	}
 	switch s.Kind {
-	case "static":
+	case "static", "php":
 		if s.Port != 0 {
-			return invalid("a static site has no port")
+			return invalid("a %s site has no port", s.Kind)
 		}
 	case "proxy":
 		if err := validate.UnprivilegedPort(s.Port); err != nil {
@@ -72,6 +72,8 @@ func RenderCaddyfile(sites []Site) string {
 		switch s.Kind {
 		case "proxy":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
+		case "php":
+			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, siteSocket(s.Domain))
 		default:
 			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
 		}
@@ -219,8 +221,16 @@ var SiteAdd = &Def{
 				}
 			}
 		}
+		if site.Kind == "php" {
+			if err := preparePHPSite(ctx, env, site.Domain); err != nil {
+				return nil, err
+			}
+		}
 		next := append(cur, site)
 		if err := applySites(ctx, env, next); err != nil {
+			if site.Kind == "php" {
+				removePHPPool(ctx, env, site.Domain)
+			}
 			return nil, err
 		}
 		if err := saveSites(env, next); err != nil {
@@ -267,6 +277,11 @@ var SiteRemove = &Def{
 		}
 		if err := applySites(ctx, env, next); err != nil {
 			return nil, err
+		}
+		for _, s := range cur {
+			if s.Domain == p.Domain && s.Kind == "php" {
+				removePHPPool(ctx, env, p.Domain)
+			}
 		}
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}

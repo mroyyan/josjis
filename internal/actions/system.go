@@ -25,9 +25,11 @@ var serviceUnits = map[string]string{
 	"redis":         "redis-server.service",
 	"docker":        "docker.service",
 	"crowdsec":      "crowdsec.service",
+	"php8.5-fpm":    "php8.5-fpm.service",
 	"php8.4-fpm":    "php8.4-fpm.service",
 	"php8.3-fpm":    "php8.3-fpm.service",
 	"php8.2-fpm":    "php8.2-fpm.service",
+	"php8.1-fpm":    "php8.1-fpm.service",
 }
 
 // ServiceNames lists the services the agent is willing to manage.

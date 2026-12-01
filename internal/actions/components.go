@@ -35,6 +35,7 @@ var catalog = []Component{
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
 	{ID: "apache", Name: "Apache", Kind: KindWebServer, RAMMB: 30, Packages: []string{"apache2"}, Service: "apache"},
+	{ID: "php", Name: "PHP-FPM", Kind: KindRuntime, RAMMB: 40, Packages: []string{"php-fpm", "php-cli", "php-mysql", "php-curl", "php-gd", "php-mbstring", "php-xml", "php-zip", "php-intl", "curl"}},
 	{ID: "golang", Name: "Go", Kind: KindRuntime, RAMMB: 0, Packages: []string{"golang-go"}},
 	{ID: "nodejs", Name: "Node.js", Kind: KindRuntime, RAMMB: 0, Packages: []string{"nodejs"}},
 	{ID: "postgresql", Name: "PostgreSQL", Kind: KindDatabase, RAMMB: 60, Packages: []string{"postgresql"}, Service: "postgresql"},

@@ -24,6 +24,8 @@ type FS interface {
 	// StripSymlinks deletes every symlink under dir and reports how many.
 	StripSymlinks(dir string) (int, error)
 	Chown(path string, uid, gid int) error
+	// ChownTree gives every file and folder under dir (not following links) to uid:gid.
+	ChownTree(dir string, uid, gid int) error
 }
 
 // OSFS is the real file system, limited to Roots.
@@ -205,4 +207,16 @@ func (f OSFS) StripSymlinks(dir string) (int, error) {
 		return nil
 	})
 	return n, err
+}
+
+func (f OSFS) ChownTree(dir string, uid, gid int) error {
+	if err := f.check(dir); err != nil {
+		return err
+	}
+	return filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Lchown(p, uid, gid)
+	})
 }

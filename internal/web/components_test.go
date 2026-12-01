@@ -388,3 +388,35 @@ func TestTuningRoutes(t *testing.T) {
 		t.Fatalf("anonymous: %d", w.Code)
 	}
 }
+
+func TestWordPressRouteIsAdminOnlyAndGated(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/wordpress", ""); w.Code != 403 {
+		t.Fatalf("operator: %d", w.Code)
+	}
+	w := admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", "")
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("no reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	if w := admin.do("POST", "/api/v1/sites/bad%20domain/wordpress", ""); w.Code != 404 {
+		t.Fatalf("bad domain: %d", w.Code)
+	}
+	w = admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", "")
+	if w.Code != 202 {
+		t.Fatalf("start: %d %s", w.Code, body(w))
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(body(admin.do("GET", "/api/v1/jobs/"+jobID(t, body(w)), nil)), `"state":"ok"`) {
+		if time.Now().After(deadline) {
+			t.Fatal("job did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(f.agentCalls(), `wordpress.install {"domain":"blog.example.com"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

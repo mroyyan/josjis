@@ -184,44 +184,54 @@ var DBCreate = &Def{
 		if err := p.validate(); err != nil {
 			return nil, err
 		}
-		dbMu.Lock()
-		defer dbMu.Unlock()
-		cur, err := loadDBs(env)
+		pass, err := createDatabase(ctx, env, p.Engine, p.Name)
 		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
-		}
-		if len(cur) >= maxDatabases {
-			return nil, invalid("too many databases")
-		}
-		for _, d := range cur {
-			if d.Engine == p.Engine && d.Name == p.Name {
-				return nil, invalid("that database already exists")
-			}
-		}
-		pass, err := newPassword()
-		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "could not create a password"}
-		}
-		for _, stmt := range createSQL(p.Engine, p.Name, pass) {
-			if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
-				// Undo what was made so a retry starts clean.
-				for _, d := range dropSQL(p.Engine, p.Name) {
-					_ = runSQL(ctx, env, p.Engine, d)
-				}
-				return nil, &Error{Code: CodeFailed, Message: "the database could not be created; is the engine installed and running?"}
-			}
-		}
-		now := time.Now()
-		if env.Now != nil {
-			now = env.Now()
-		}
-		next := append(cur, Database{Engine: p.Engine, Name: p.Name, User: p.Name, Created: now.Unix()})
-		if err := saveDBs(env, next); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the database was created but could not be recorded"}
+			return nil, err
 		}
 		// The password is returned once and stored nowhere.
 		return map[string]string{"engine": p.Engine, "name": p.Name, "user": p.Name, "password": pass}, nil
 	},
+}
+
+// createDatabase makes a database and a user of the same name with a random
+// password, and records it. The password is returned and stored nowhere.
+func createDatabase(ctx context.Context, env *Env, engine, name string) (string, error) {
+	dbMu.Lock()
+	defer dbMu.Unlock()
+	cur, err := loadDBs(env)
+	if err != nil {
+		return "", &Error{Code: CodeFailed, Message: "the database list could not be read"}
+	}
+	if len(cur) >= maxDatabases {
+		return "", invalid("too many databases")
+	}
+	for _, d := range cur {
+		if d.Engine == engine && d.Name == name {
+			return "", invalid("that database already exists")
+		}
+	}
+	pass, err := newPassword()
+	if err != nil {
+		return "", &Error{Code: CodeFailed, Message: "could not create a password"}
+	}
+	for _, stmt := range createSQL(engine, name, pass) {
+		if err := runSQL(ctx, env, engine, stmt); err != nil {
+			// Undo what was made so a retry starts clean.
+			for _, d := range dropSQL(engine, name) {
+				_ = runSQL(ctx, env, engine, d)
+			}
+			return "", &Error{Code: CodeFailed, Message: "the database could not be created; is the engine installed and running?"}
+		}
+	}
+	now := time.Now()
+	if env.Now != nil {
+		now = env.Now()
+	}
+	next := append(cur, Database{Engine: engine, Name: name, User: name, Created: now.Unix()})
+	if err := saveDBs(env, next); err != nil {
+		return "", &Error{Code: CodeFailed, Message: "the database was created but could not be recorded"}
+	}
+	return pass, nil
 }
 
 // DBDrop deletes a database the panel created, after the caller types its name.

@@ -11,7 +11,7 @@
     who.appendChild(J.el('span', 'd ' + tints[i % tints.length], s.domain.slice(0, 2).toUpperCase()));
     who.appendChild(J.el('span', 'u86xm2j', s.domain));
     r.appendChild(who);
-    r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : 'Static · Caddy'));
+    r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : s.kind === 'php' ? 'PHP · Caddy' : 'Static · Caddy'));
     var ssl = J.el('span', 'ue1ce9j');
     ssl.appendChild(J.el('span', 'u1dgc9ln', 'Automatic'));
     r.appendChild(ssl);
@@ -28,6 +28,13 @@
     depLink.href = '/sites/' + encodeURIComponent(s.domain) + '/deployments';
     depLink.setAttribute('aria-label', 'Deployments of ' + s.domain);
     if (s.kind === 'static') { act.appendChild(depLink); }
+    if (s.kind === 'php') {
+      var wpBtn = J.el('button', 'uk4dm40 envlink iconbtn', 'WordPress');
+      wpBtn.type = 'button';
+      wpBtn.setAttribute('aria-label', 'Install WordPress on ' + s.domain);
+      wpBtn.addEventListener('click', function () { installWordPress(s); });
+      act.appendChild(wpBtn);
+    }
     act.appendChild(envLink);
     var del = J.el('button', 'uk4dm40 iconbtn', '×');
     del.type = 'button';
@@ -54,6 +61,32 @@
       if (!j) { return; }
       if (j.error) { box.textContent = ''; box.appendChild(J.el('div', 'uz70www empty', 'Could not load websites. Is Caddy installed and the agent running?')); return; }
       render(j.sites || []);
+    });
+  }
+
+  function installWordPress(s) {
+    if (!window.confirm('Install WordPress on ' + s.domain + '? It downloads WordPress from wordpress.org, checks it, creates a MariaDB database and writes the configuration.')) { return; }
+    var c = window.prompt('Enter the current code from your authenticator app:');
+    if (!c) { return; }
+    J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (r) {
+      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+      return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/wordpress');
+    }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the installation.'); }
+      return pollJob(r.data.job);
+    }).then(function () {
+      window.alert('WordPress is installed. Open https://' + s.domain + '/ and finish the setup right away: until then, anyone who reaches the site can claim it.');
+    }).catch(function (e) { window.alert(e.message); });
+  }
+
+  function pollJob(id) {
+    return new Promise(function (resolve, reject) {
+      (function tick() {
+        J.get('/api/v1/jobs/' + id).then(function (j) {
+          if (j && j.state === 'running') { setTimeout(tick, 2500); return; }
+          if (j && j.state === 'ok') { resolve(); } else { reject(new Error((j && j.error) || 'The task did not finish.')); }
+        });
+      })();
     });
   }
 

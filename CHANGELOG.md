@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- PHP sites: each gets its own system user and its own PHP-FPM pool (`ondemand`, sized by the tuning profile, confined by `open_basedir`), served by Caddy over a private socket. The stock pool is switched off so no idle workers run.
+- PHP-FPM as an installable component (with the extensions WordPress needs).
+- One-click WordPress for PHP sites: downloaded from wordpress.org in a sandboxed unit, checked against the published checksum, unpacked with no network, given a MariaDB database and a `wp-config.php` with fresh salts, `DISALLOW_FILE_EDIT` and `FORCE_SSL_ADMIN`.
+- `POST /api/v1/sites/{domain}/wordpress`, and a PHP option when adding a website.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

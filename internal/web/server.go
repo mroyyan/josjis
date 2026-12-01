@@ -151,6 +151,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/sites/{domain}/deployments", s.authed(store.RoleOperator, http.HandlerFunc(s.handleDeployList)))
 	mux.Handle("POST /api/v1/sites/{domain}/deploy-key", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeployKey)))
 	mux.Handle("POST /api/v1/sites/{domain}/deploy", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeploy)))
+	mux.Handle("POST /api/v1/sites/{domain}/wordpress", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleWordPress)))
 	mux.Handle("POST /api/v1/sites/{domain}/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeployRollback)))
 	mux.Handle("GET /api/v1/tuning", s.authed(store.RoleViewer, http.HandlerFunc(s.handleTuning)))
 	mux.Handle("POST /api/v1/tuning/{component}/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTuningApply)))

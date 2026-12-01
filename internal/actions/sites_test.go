@@ -65,8 +65,9 @@ func (m *memFS) RemoveAll(p string) error {
 	}
 	return nil
 }
-func (m *memFS) StripSymlinks(string) (int, error) { return m.symlinksInTree, nil }
-func (m *memFS) Chown(p string, u, g int) error    { m.owner[p] = [2]int{u, g}; return nil }
+func (m *memFS) StripSymlinks(string) (int, error)  { return m.symlinksInTree, nil }
+func (m *memFS) Chown(p string, u, g int) error     { m.owner[p] = [2]int{u, g}; return nil }
+func (m *memFS) ChownTree(p string, u, g int) error { m.owner[p+"/**"] = [2]int{u, g}; return nil }
 func (m *memFS) ReadFile(p string) ([]byte, error) {
 	b, ok := m.files[p]
 	if !ok {

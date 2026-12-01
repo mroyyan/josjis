@@ -697,7 +697,7 @@ func TestUnauthenticatedAccessIsRefusedEverywhere(t *testing.T) {
 	f := setup(t, false)
 	b := f.browser()
 	for _, c := range [][2]string{
-		{"GET", "/api/v1/me"}, {"GET", "/api/v1/system"}, {"GET", "/api/v1/audit"}, {"GET", "/api/v1/users"}, {"GET", "/api/v1/components"}, {"GET", "/api/v1/sites"}, {"GET", "/api/v1/tuning"}, {"POST", "/api/v1/tuning/mariadb/apply"}, {"GET", "/api/v1/sites/example.com/deployments"}, {"POST", "/api/v1/sites/example.com/deploy"}, {"GET", "/api/v1/sites/example.com/env"}, {"PUT", "/api/v1/sites/example.com/env/A"}, {"GET", "/api/v1/databases"}, {"POST", "/api/v1/databases"}, {"POST", "/api/v1/sites"}, {"DELETE", "/api/v1/sites/example.com"}, {"POST", "/api/v1/components/nginx/install"}, {"POST", "/api/v1/auth/reauth"}, {"GET", "/api/v1/settings"}, {"GET", "/api/v1/services/nginx"},
+		{"GET", "/api/v1/me"}, {"GET", "/api/v1/system"}, {"GET", "/api/v1/audit"}, {"GET", "/api/v1/users"}, {"GET", "/api/v1/components"}, {"GET", "/api/v1/sites"}, {"POST", "/api/v1/sites/example.com/wordpress"}, {"GET", "/api/v1/tuning"}, {"POST", "/api/v1/tuning/mariadb/apply"}, {"GET", "/api/v1/sites/example.com/deployments"}, {"POST", "/api/v1/sites/example.com/deploy"}, {"GET", "/api/v1/sites/example.com/env"}, {"PUT", "/api/v1/sites/example.com/env/A"}, {"GET", "/api/v1/databases"}, {"POST", "/api/v1/databases"}, {"POST", "/api/v1/sites"}, {"DELETE", "/api/v1/sites/example.com"}, {"POST", "/api/v1/components/nginx/install"}, {"POST", "/api/v1/auth/reauth"}, {"GET", "/api/v1/settings"}, {"GET", "/api/v1/services/nginx"},
 		{"POST", "/api/v1/services/nginx/restart"}, {"POST", "/api/v1/auth/logout"},
 	} {
 		if w := b.do(c[0], c[1], nil); w.Code != 401 {

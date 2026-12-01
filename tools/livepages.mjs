@@ -267,6 +267,7 @@ const nav2 = (h) => h;
       <div class="u1fno1o8" id="kinds">
           <button class="u13axn9l" type="button" data-kind="static">Static files</button>
           <button class="u1qg1q6p" type="button" data-kind="proxy">Proxy to a port</button>
+          <button class="u1qg1q6p" type="button" data-kind="php">PHP site</button>
       </div>
     </div>
     <div class="u1nbmbbb" id="port-row" hidden><label class="l" for="port">Port of your app on this server</label><input class="f" id="port" name="port" inputmode="numeric" placeholder="3000" autocomplete="off"></div>
