@@ -27,6 +27,10 @@ type FS interface {
 	Chown(path string, uid, gid int) error
 	// ChownTree gives every file and folder under dir (not following links) to uid:gid.
 	ChownTree(dir string, uid, gid int) error
+	// ChownTreeMode also sets every folder to dirMode and every file to fileMode.
+	ChownTreeMode(dir string, uid, gid int, dirMode, fileMode os.FileMode) error
+	// Chmod sets the mode of one folder or file.
+	Chmod(path string, mode os.FileMode) error
 	// Create opens a file for streaming writes; it appears at path only when closed.
 	Create(path string, mode os.FileMode) (io.WriteCloser, error)
 	Open(path string) (io.ReadCloser, error)
@@ -299,4 +303,33 @@ func (f OSFS) Size(p string) (int64, error) {
 		return 0, err
 	}
 	return st.Size(), nil
+}
+
+func (f OSFS) ChownTreeMode(dir string, uid, gid int, dirMode, fileMode os.FileMode) error {
+	if err := f.check(dir); err != nil {
+		return err
+	}
+	return filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := os.Lchown(p, uid, gid); err != nil {
+			return err
+		}
+		switch {
+		case d.Type()&os.ModeSymlink != 0:
+			return nil // never follow or change where a link points
+		case d.IsDir():
+			return os.Chmod(p, dirMode)
+		default:
+			return os.Chmod(p, fileMode)
+		}
+	})
+}
+
+func (f OSFS) Chmod(p string, mode os.FileMode) error {
+	if err := f.check(p); err != nil {
+		return err
+	}
+	return os.Chmod(p, mode)
 }

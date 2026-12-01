@@ -90,3 +90,7 @@ body { margin: 0; }
 .fwbanner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 18px; margin: 4px 0 12px; border-radius: 22px; background: #2A2A2A; }
 .fwbanner .fwtext { flex: 1 1 320px; font-size: 13px; color: #E6E6E6; }
 .fwtoggle { width: auto; margin: 0 0 12px; padding: 0 22px; }
+
+/* Site protection */
+.protrow { overflow: visible; }
+.protpick { flex: 0 1 280px; min-width: 200px; margin-left: auto; }

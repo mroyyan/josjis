@@ -36,6 +36,12 @@
       tb.addEventListener('click', function () { enableTLS(s); });
       act.appendChild(tb);
     }
+    if (s.kind === 'php' || s.kind === 'app') {
+      var prot = J.el('a', 'uk4dm40 envlink', 'Protect');
+      prot.href = '/sites/' + encodeURIComponent(s.domain) + '/protect';
+      prot.setAttribute('aria-label', 'Protection settings of ' + s.domain);
+      act.appendChild(prot);
+    }
     if (s.kind === 'static' || s.kind === 'app') { act.appendChild(depLink); }
     if (s.kind === 'app') {
       var rs = J.el('button', 'uk4dm40 envlink iconbtn', 'Restart');

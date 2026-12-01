@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.8.0] - 2026-12-01
+
+### Added
+- Containment between sites. A hacked site should not be able to reach the others:
+  - Each site's folder is closed to every other site (`0750`, owned by the site's user, readable by the web server's group). Files are `0640`. A webshell in one site can no longer read another site, even through a shell command.
+  - Each PHP site has its own temp and session folder, and PHP may only touch its own folder (`open_basedir` no longer includes the shared `/tmp`).
+  - Shell functions (`exec`, `system`, `shell_exec`, `proc_open`, `popen` and similar) are blocked in PHP by default, with an option per site to allow them.
+  - Optional private PHP service per site: its own sandboxed PHP-FPM that does not even see the other sites' folders, the panel's data or the backups. Costs some memory, so it is a choice per site.
+  - Network limits per site, enforced on the user the site runs as: block outgoing mail (default), allow only web and DNS, or no limit. They need nftables, which you install yourself from Components; without it the setting is saved and the page says it is not enforced.
+- A Protection page for each PHP site or app, and `POST /api/v1/sites/{domain}/options`.
+
+### Changed
+- WordPress files are written with `FS_CHMOD_DIR` 0750 and `FS_CHMOD_FILE` 0640.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

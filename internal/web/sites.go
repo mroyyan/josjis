@@ -33,6 +33,30 @@ func (s *Server) handleSiteAdd(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(res)
 }
 
+type optionsRequest struct {
+	Isolation string `json:"isolation"`
+	AllowExec bool   `json:"allow_exec"`
+	Egress    string `json:"egress"`
+}
+
+// handleSiteOptions changes a site's isolation and limits.
+func (s *Server) handleSiteOptions(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.deploySite(w, r)
+	if !ok {
+		return
+	}
+	var req optionsRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	res, ok := s.callAgent(w, r, "site.options", map[string]any{"domain": d, "isolation": req.Isolation, "allow_exec": req.AllowExec, "egress": req.Egress})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
 func (s *Server) handleSiteRemove(w http.ResponseWriter, r *http.Request) {
 	res, ok := s.callAgent(w, r, "site.remove", map[string]string{"domain": r.PathValue("domain")})
 	if !ok {

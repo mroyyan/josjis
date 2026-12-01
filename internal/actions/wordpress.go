@@ -64,7 +64,7 @@ func wpConfig(db, user, pass string, salts map[string]string) string {
 	for _, k := range []string{"AUTH_KEY", "SECURE_AUTH_KEY", "LOGGED_IN_KEY", "NONCE_KEY", "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"} {
 		fmt.Fprintf(&b, "define('%s', '%s');\n", k, salts[k])
 	}
-	b.WriteString("$table_prefix = 'wp_';\ndefine('WP_DEBUG', false);\ndefine('DISALLOW_FILE_EDIT', true);\ndefine('FORCE_SSL_ADMIN', true);\n")
+	b.WriteString("$table_prefix = 'wp_';\ndefine('WP_DEBUG', false);\ndefine('DISALLOW_FILE_EDIT', true);\ndefine('FORCE_SSL_ADMIN', true);\ndefine('FS_CHMOD_DIR', 0750);\ndefine('FS_CHMOD_FILE', 0640);\n")
 	b.WriteString("if (!defined('ABSPATH')) {\n\tdefine('ABSPATH', __DIR__ . '/');\n}\nrequire_once ABSPATH . 'wp-settings.php';\n")
 	return b.String()
 }
@@ -116,9 +116,17 @@ var WordPressInstall = &Def{
 		if _, ok := have["mariadb-server"]; !ok {
 			return nil, invalid("install MariaDB from Components first")
 		}
-		uid, gid, err := lookupUser(env, siteUser(p.Domain))
+		uid, _, err := lookupUser(env, siteUser(p.Domain))
 		if err != nil {
 			return nil, invalid("the site has no user yet")
+		}
+		ws, err := activeServer(ctx, env)
+		if err != nil {
+			return nil, err
+		}
+		_, webGID, err := lookupUser(env, ws.User())
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
 		}
 
 		work := base + "/.josjis-tmp"
@@ -187,7 +195,9 @@ var WordPressInstall = &Def{
 		if err := env.Files.WriteAtomic(pub+"/wp-config.php", []byte(wpConfig(db, db, pass, salts)), 0o640); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be written"}
 		}
-		if err := env.Files.ChownTree(pub, uid, gid); err != nil {
+		// The site user owns its files; the web server's group may read them;
+		// nobody else may even look.
+		if err := env.Files.ChownTreeMode(pub, uid, webGID, 0o750, 0o640); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site files could not be handed to the site user"}
 		}
 		return map[string]string{"domain": p.Domain, "url": "https://" + p.Domain + "/", "database": db,

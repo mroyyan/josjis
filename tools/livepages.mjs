@@ -276,6 +276,20 @@ const nav2 = (h) => h;
   fs.writeFileSync(path.join(DST, 'security.html'), shell(h, 'JosJis · Security', 'util.js,firewall.js'));
 }
 
+// ---- Site protection -----------------------------------------------------
+{
+  let h = nav(screen('Components'));
+  h = h.replace('class="uet4i4" href="/components"', 'class="u1f364pg" href="/components"').replace('class="u1f364pg" href="/sites"', 'class="uet4i4" href="/sites"');
+  h = must(h, /<h1 class="d u305g2u">Components\.<\/h1>/, '<h1 class="d u305g2u">Protection.</h1>');
+  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
+    '<span class="umi4u2l" id="site">–</span>\n      <span class="u1b29gzr" id="state">–</span>');
+  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">How this site is contained</div>');
+  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
+  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
+    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
+  fs.writeFileSync(path.join(DST, 'protect.html'), shell(h, 'JosJis · Site protection', 'util.js,protect.js'));
+}
+
 // ---- Sites ---------------------------------------------------------------
 {
   let h = nav(screen('Sites'));

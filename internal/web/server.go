@@ -155,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/sites/{domain}/app", s.authed(store.RoleOperator, s.appCall("app.status")))
 	mux.Handle("POST /api/v1/sites/{domain}/app/restart", s.authed(store.RoleOperator, s.appCall("app.restart")))
 	mux.Handle("GET /api/v1/sites/{domain}/app/logs", s.authed(store.RoleAdmin, s.appCall("app.logs")))
+	mux.Handle("POST /api/v1/sites/{domain}/options", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSiteOptions)))
 	mux.Handle("POST /api/v1/sites/{domain}/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeployRollback)))
 	mux.Handle("GET /api/v1/tuning", s.authed(store.RoleViewer, http.HandlerFunc(s.handleTuning)))
 	mux.Handle("POST /api/v1/tuning/{component}/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTuningApply)))
@@ -196,6 +197,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "setup.html") })
 	mux.HandleFunc("GET /backups", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "backups.html") })
 	mux.HandleFunc("GET /security", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "security.html") })
+	mux.HandleFunc("GET /sites/{domain}/protect", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "protect.html") })
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
 
 	return s.recoverer(s.headers(s.hostCheck(mux)))

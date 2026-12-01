@@ -1,0 +1,16 @@
+[Unit]
+Description=JosJis outgoing network rules for sites
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/security.md
+Wants=network-pre.target
+Before=network-pre.target
+ConditionPathExists=/var/lib/josjis-agent/egress.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Replaces only the "josjis_egress" table.
+ExecStart=/usr/sbin/nft -f /var/lib/josjis-agent/egress.nft
+ExecReload=/usr/sbin/nft -f /var/lib/josjis-agent/egress.nft
+
+[Install]
+WantedBy=multi-user.target

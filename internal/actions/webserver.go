@@ -218,7 +218,7 @@ func RenderNginxSite(s Site) string {
 				fmt.Fprintf(&b, "\tlocation ~* ^/%s/.*\\.(php|phtml|phar)$ {\n\t\tdeny all;\n\t}\n", d)
 			}
 			b.WriteString("\tlocation / {\n\t\ttry_files $uri $uri/ /index.php?$args;\n\t}\n")
-			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n\t}\n", siteSocket(s.Domain))
+			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n\t}\n", phpSocket(s))
 		default:
 			fmt.Fprintf(&b, "\troot %s/current;\n\tindex index.html index.htm;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n", root)
 		}
@@ -296,7 +296,7 @@ func RenderApacheSite(s Site) string {
 			for _, d := range phpNoExecDirs {
 				fmt.Fprintf(&b, "\t<LocationMatch \"^/%s/.*\\.(php|phtml|phar)$\">\n\t\tRequire all denied\n\t</LocationMatch>\n", d)
 			}
-			fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:unix:%s|fcgi://localhost\"\n\t</FilesMatch>\n", siteSocket(s.Domain))
+			fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:unix:%s|fcgi://localhost\"\n\t</FilesMatch>\n", phpSocket(s))
 		default:
 			dir := root + "/current"
 			fmt.Fprintf(&b, "\tDocumentRoot %s\n\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n", dir, dir)

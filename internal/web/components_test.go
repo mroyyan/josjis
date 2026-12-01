@@ -564,3 +564,26 @@ func TestWebServerAndTLSRoutes(t *testing.T) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
+
+func TestSiteOptionsRouteIsAdminOnlyAndForwardsTypedValues(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	payload := map[string]any{"isolation": "service", "allow_exec": false, "egress": "smtp"}
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/options", payload); w.Code != 403 {
+		t.Fatalf("operator: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/options", `{"isolation":"service","extra":1}`); w.Code != 400 {
+		t.Fatalf("extra field: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/sites/bad%20domain/options", payload); w.Code != 404 {
+		t.Fatalf("bad domain: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/options", payload); w.Code != 200 {
+		t.Fatalf("admin: %d %s", w.Code, body(w))
+	}
+	if !strings.Contains(f.agentCalls(), `site.options {"allow_exec":false,"domain":"blog.example.com","egress":"smtp","isolation":"service"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

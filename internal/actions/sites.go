@@ -32,6 +32,14 @@ type Site struct {
 	Port   int    `json:"port,omitempty"` // proxy or app port on 127.0.0.1
 	// Runtime and Entry describe an app: "go" runs the file app in the release,
 	// "node" runs Entry with Node.
+	// Isolation is "pool" (a pool in the shared PHP-FPM, the default) or
+	// "service" (its own sandboxed PHP-FPM service that cannot see other sites).
+	Isolation string `json:"isolation,omitempty"`
+	// AllowExec lets PHP run shell commands; off by default.
+	AllowExec bool `json:"allow_exec,omitempty"`
+	// Egress limits what the site's code may reach on the network: "" or
+	// "smtp" blocks outgoing mail, "strict" allows only web and DNS, "off" nothing.
+	Egress  string `json:"egress,omitempty"`
 	TLS     bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
 	Runtime string `json:"runtime,omitempty"`
 	Entry   string `json:"entry,omitempty"`
@@ -46,6 +54,21 @@ func (s Site) validate() error {
 	}
 	if s.Kind != "app" && (s.Runtime != "" || s.Entry != "") {
 		return invalid("only an app has a runtime")
+	}
+	if s.Isolation != "" && s.Isolation != "pool" && s.Isolation != "service" {
+		return invalid("the isolation must be pool or service")
+	}
+	if s.Isolation == "service" && s.Kind != "php" {
+		return invalid("only a PHP site has a private PHP service")
+	}
+	if s.AllowExec && s.Kind != "php" {
+		return invalid("only a PHP site has PHP functions to allow")
+	}
+	if s.Egress != "" && s.Egress != "smtp" && s.Egress != "strict" && s.Egress != "off" {
+		return invalid("the network limit must be smtp, strict or off")
+	}
+	if s.Egress != "" && s.Kind != "php" && s.Kind != "app" {
+		return invalid("network limits are for PHP sites and apps")
 	}
 	switch s.Kind {
 	case "static", "php":
@@ -86,7 +109,7 @@ func RenderCaddyfile(sites []Site) string {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
 		case "php":
-			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, siteSocket(s.Domain))
+			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, phpSocket(s))
 		default:
 			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
 		}
@@ -129,11 +152,14 @@ func applySites(ctx context.Context, env *Env, sites []Site) error {
 }
 
 type siteParams struct {
-	Domain  string `json:"domain"`
-	Kind    string `json:"kind"`
-	Port    int    `json:"port"`
-	Runtime string `json:"runtime"`
-	Entry   string `json:"entry"`
+	Domain    string `json:"domain"`
+	Kind      string `json:"kind"`
+	Port      int    `json:"port"`
+	Runtime   string `json:"runtime"`
+	Entry     string `json:"entry"`
+	Isolation string `json:"isolation"`
+	AllowExec bool   `json:"allow_exec"`
+	Egress    string `json:"egress"`
 }
 
 func siteTarget(raw json.RawMessage) string {
@@ -183,7 +209,7 @@ var SiteAdd = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress}
 		if err := site.validate(); err != nil {
 			return nil, err
 		}
@@ -220,7 +246,7 @@ var SiteAdd = &Def{
 			}
 		}
 		if site.Kind == "php" {
-			if err := preparePHPSite(ctx, env, site.Domain); err != nil {
+			if err := preparePHPSite(ctx, env, site); err != nil {
 				return nil, err
 			}
 		}
@@ -237,7 +263,7 @@ var SiteAdd = &Def{
 		next := append(cur, site)
 		if err := applySites(ctx, env, next); err != nil {
 			if site.Kind == "php" {
-				removePHPPool(ctx, env, site.Domain)
+				removePHP(ctx, env, site)
 			}
 			if site.Kind == "app" {
 				removeAppUnit(ctx, env, site.Domain)
@@ -247,7 +273,8 @@ var SiteAdd = &Def{
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
-		return map[string]string{"domain": site.Domain, "result": "added"}, nil
+		enforced, _ := applyEgress(ctx, env, next)
+		return map[string]any{"domain": site.Domain, "result": "added", "egress_enforced": enforced}, nil
 	},
 }
 
@@ -291,7 +318,7 @@ var SiteRemove = &Def{
 		}
 		for _, s := range cur {
 			if s.Domain == p.Domain && s.Kind == "php" {
-				removePHPPool(ctx, env, p.Domain)
+				removePHP(ctx, env, s)
 			}
 			if s.Domain == p.Domain && s.Kind == "app" {
 				removeAppUnit(ctx, env, p.Domain)
@@ -300,6 +327,7 @@ var SiteRemove = &Def{
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
+		_, _ = applyEgress(ctx, env, next)
 		return map[string]string{"domain": p.Domain, "result": "removed"}, nil
 	},
 }

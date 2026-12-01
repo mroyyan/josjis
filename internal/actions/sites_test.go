@@ -19,12 +19,13 @@ type memFS struct {
 	dirs  map[string]bool
 	links map[string]string
 	owner map[string][2]int
+	modes map[string]os.FileMode
 	// symlinksInTree is what StripSymlinks pretends to find.
 	symlinksInTree int
 }
 
 func newMemFS() *memFS {
-	return &memFS{files: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, owner: map[string][2]int{}}
+	return &memFS{files: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, owner: map[string][2]int{}, modes: map[string]os.FileMode{}}
 }
 
 func (m *memFS) ReadDir(p string) ([]string, error) {
@@ -96,6 +97,12 @@ func (m *memFS) Size(p string) (int64, error) {
 }
 func (m *memFS) Chown(p string, u, g int) error     { m.owner[p] = [2]int{u, g}; return nil }
 func (m *memFS) ChownTree(p string, u, g int) error { m.owner[p+"/**"] = [2]int{u, g}; return nil }
+func (m *memFS) ChownTreeMode(p string, u, g int, d, f os.FileMode) error {
+	m.owner[p+"/**"] = [2]int{u, g}
+	m.modes[p+"/**"] = d
+	return nil
+}
+func (m *memFS) Chmod(p string, mode os.FileMode) error { m.modes[p] = mode; return nil }
 func (m *memFS) ReadFile(p string) ([]byte, error) {
 	b, ok := m.files[p]
 	if !ok {
@@ -121,6 +128,9 @@ type scriptRunner struct {
 }
 
 func (s *scriptRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	if bin == dpkgQuery {
+		return nil, nil // package queries are not what these tests are about
+	}
 	c := bin + " " + strings.Join(args, " ")
 	s.calls = append(s.calls, c)
 	if s.failOn != "" && strings.Contains(c, s.failOn) {

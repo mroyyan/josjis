@@ -86,7 +86,7 @@ func TestPHPSiteGetsItsOwnUserAndPool(t *testing.T) {
 		}
 	}
 	pool := string(fs.files["/etc/php/8.4/fpm/pool.d/"+u+".conf"])
-	for _, want := range []string{"[" + u + "]", "user = " + u, "listen = /run/php/" + u + ".sock", "listen.owner = caddy", "pm = ondemand", "pm.max_children = 3", "open_basedir] = /var/www/blog.example.com/:/tmp/", "security.limit_extensions = .php"} {
+	for _, want := range []string{"[" + u + "]", "user = " + u, "listen = /run/php/" + u + ".sock", "listen.owner = caddy", "pm = ondemand", "pm.max_children = 3", "open_basedir] = /var/www/blog.example.com/\n", "security.limit_extensions = .php"} {
 		if !strings.Contains(pool, want) {
 			t.Errorf("pool lacks %q\n%s", want, pool)
 		}
@@ -94,8 +94,19 @@ func TestPHPSiteGetsItsOwnUserAndPool(t *testing.T) {
 	if _, ok := fs.files["/etc/php/8.4/fpm/pool.d/www.conf"]; ok {
 		t.Error("the stock pool is still active")
 	}
-	if fs.owner["/var/www/blog.example.com/**"] != [2]int{990, 989} {
-		t.Error("the site folder was not given to the site user")
+	if fs.owner["/var/www/blog.example.com/public/**"] != [2]int{990, 989} {
+		t.Error("the site's files were not given to the site user and the web server's group")
+	}
+	if fs.modes["/var/www/blog.example.com/public/**"] != 0o750 || fs.modes["/var/www/blog.example.com"] != 0o750 {
+		t.Errorf("the site is not closed to other users: %v", fs.modes)
+	}
+	if fs.owner["/var/www/blog.example.com/tmp/**"] != [2]int{990, 990} || fs.modes["/var/www/blog.example.com/tmp/**"] != 0o700 {
+		t.Error("the site's temp folder is not private")
+	}
+	for _, want := range []string{"sys_temp_dir] = /var/www/blog.example.com/tmp", "session.save_path] = /var/www/blog.example.com/tmp", "disable_functions] = exec,passthru,shell_exec,system,proc_open,popen"} {
+		if !strings.Contains(pool, want) {
+			t.Errorf("pool lacks %q", want)
+		}
 	}
 	caddy := string(fs.files[caddyfilePath])
 	if !strings.Contains(caddy, "root * /var/www/blog.example.com/public\n\tphp_fastcgi unix//run/php/"+u+".sock") {
