@@ -18,34 +18,34 @@ Goal: an empty, secure panel that can be installed and reached.
 - [x] Non-root web UI and API, login with 2FA, roles
 - [x] Initial access through an SSH tunnel (panel on `127.0.0.1`)
 - [ ] Footprint budget: measure idle RSS in CI and fail the build if it exceeds the target ([performance.md](performance.md))
-- [ ] RAM, CPU, and disk detection to choose a tuning profile
+- [x] RAM, CPU, and disk detection to choose a tuning profile
 - [x] Install script and signed releases
-- [ ] First-run wizard
+- [x] First-run wizard
 - [ ] Shared service layer for UI and API, with audit log
 
 ## Phase 2: First useful slice
 
 Goal: deploy a Go application from Git, safely.
 
-- [ ] Caddy driver, with tuning profile
-- [ ] Go runtime driver, with tuning profile
-- [ ] PostgreSQL driver, with tuning profile
-- [ ] Firewall driver (optional) and private network (optional)
-- [ ] Wizard shows estimated RAM cost per component
+- [x] Caddy driver, with tuning profile
+- [x] Go runtime driver, with tuning profile
+- [x] PostgreSQL driver, with tuning profile
+- [x] Firewall driver (optional) and private network (optional)
+- [x] Wizard shows estimated RAM cost per component
 - [ ] Version selection at install time and component settings pages (starting with Nginx, PostgreSQL, and one runtime)
 - [ ] Testing on 256 MB and 512 MB VMs
 - [x] Add website, automatic SSL
-- [ ] Deploy from Git: deploy key, build log, releases, rollback
+- [x] Deploy from Git: deploy key, build log, releases, rollback
 - [x] Encrypted environment variables
 - [x] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification (partly)
 - [ ] CrowdSec (optional)
-- [ ] Encrypted backups and cron jobs
+- [x] Encrypted backups and cron jobs
 
 ## Phase 3: Broaden the options
 
-- [ ] Nginx driver
-- [ ] Node.js driver
-- [ ] MySQL or MariaDB driver
+- [x] Nginx driver
+- [x] Node.js driver
+- [x] MySQL or MariaDB driver
 - [ ] Lightweight protection mode for low-RAM servers
 - [ ] Artifact mode for deploys (build in CI)
 - [ ] Outgoing webhooks and the `panelctl` CLI
@@ -54,7 +54,7 @@ Goal: deploy a Go application from Git, safely.
 
 ## Phase 4: Extras
 
-- [ ] PHP-FPM
+- [x] PHP-FPM
 - [ ] MongoDB, Redis
 - [ ] Apache, OpenLiteSpeed
 - [ ] File manager and Docker

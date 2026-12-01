@@ -53,6 +53,18 @@ func (f OSFS) check(p string) error {
 	return fmt.Errorf("actions: path %q is outside the allowed directories", p)
 }
 
+// checkRead is like check but also accepts an allowed folder itself, so its
+// contents can be listed. Writing and removing still require a path inside it:
+// the allowed folders themselves can never be deleted or replaced.
+func (f OSFS) checkRead(p string) error {
+	for _, r := range f.Roots {
+		if p == r {
+			return nil
+		}
+	}
+	return f.check(p)
+}
+
 func (f OSFS) ReadFile(p string) ([]byte, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
@@ -61,7 +73,7 @@ func (f OSFS) ReadFile(p string) ([]byte, error) {
 }
 
 func (f OSFS) Exists(p string) bool {
-	if f.check(p) != nil {
+	if f.checkRead(p) != nil {
 		return false
 	}
 	_, err := os.Lstat(p)
@@ -72,8 +84,16 @@ func (f OSFS) Exists(p string) bool {
 // process umask (0077 for the agent) would otherwise make web folders private
 // to root, and the web server could not read them.
 func (f OSFS) MkdirAll(p string, mode os.FileMode) error {
-	if err := f.check(p); err != nil {
+	if err := f.checkRead(p); err != nil {
 		return err
+	}
+	for _, r := range f.Roots {
+		if p == r { // an allowed folder itself: create only that one, never its parents
+			if err := os.Mkdir(p, mode); err != nil && !os.IsExist(err) {
+				return err
+			}
+			return os.Chmod(p, mode)
+		}
 	}
 	var missing []string
 	for d := p; ; d = filepath.Dir(d) {
@@ -141,7 +161,7 @@ func (f OSFS) WriteAtomic(p string, data []byte, mode os.FileMode) error {
 }
 
 func (f OSFS) ReadDir(p string) ([]string, error) {
-	if err := f.check(p); err != nil {
+	if err := f.checkRead(p); err != nil {
 		return nil, err
 	}
 	ents, err := os.ReadDir(p)

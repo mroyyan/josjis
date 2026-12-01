@@ -305,7 +305,7 @@ func TestSiteChangesAreAdminOnlyAndSensitive(t *testing.T) {
 func TestOSFSStaysInsideItsRoots(t *testing.T) {
 	root := t.TempDir()
 	f := OSFS{Roots: []string{root}}
-	for _, p := range []string{"/etc/passwd", root + "/../etc/passwd", root, "relative", root + "/a/../../x", root + "//x", ""} {
+	for _, p := range []string{"/etc/passwd", root + "/../etc/passwd", "relative", root + "/a/../../x", root + "//x", ""} {
 		if _, err := f.ReadFile(p); err == nil {
 			t.Errorf("read %q allowed", p)
 		}

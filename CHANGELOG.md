@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.6.1] - 2026-12-01
+
+### Fixed
+- Found by testing on a real Debian 13 server: the agent could not list or create the folders it is allowed to use (`/etc/php`, `/etc/postgresql`, `/var/backups/josjis`, `/var/lib/josjis-agent`), which broke PHP sites, PostgreSQL tuning, backups and the backup key. Listing and creating an allowed folder is now permitted; removing or replacing one still is not.
+- The package listing no longer fills the journal with warnings.
+
 ## [0.6.0] - 2026-12-01
 
 ### Added

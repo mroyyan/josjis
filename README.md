@@ -35,7 +35,10 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Secrets encrypted at rest (XChaCha20-Poly1305) | ✅ |
 | Sign-in, dashboard, logs and settings UI, self-hosted fonts, strict CSP | ✅ |
 | Install web servers, runtimes and databases from distribution repositories (2FA-confirmed, audited) | ✅ |
-| Websites on Caddy, static deploys from Git with rollback, databases, encrypted environment variables, scoped API tokens | ✅ |
+| Websites on Caddy: static, PHP (per-site pools, one-click WordPress) and Go or Node.js apps as sandboxed services | ✅ |
+| Static and app deploys from Git with rollback, databases, encrypted environment variables, scoped API tokens | ✅ |
+| Tuning profiles by RAM and CPU, first-run setup page with a memory budget | ✅ |
+| Encrypted backups (with an offline decrypt tool) and an nftables firewall that undoes itself unless confirmed | ✅ |
 | Remaining screens ([designs](docs/screens.md)) | planned |
 | Installer, component drivers, tuning, Git deploy | planned |
 

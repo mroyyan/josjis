@@ -93,6 +93,9 @@ func (OSProc) Hostname() (string, error) { return os.Hostname() }
 // database clients are left out: their error messages can quote the statement,
 // and a statement can contain a password.
 func logFailure(bin string, err error, out []byte) {
+	if bin == "/usr/bin/dpkg-query" {
+		return // it exits 1 whenever a package in the list is not known, which is normal
+	}
 	if bin == "/usr/bin/mariadb" {
 		slog.Warn("command failed", "bin", bin, "err", err)
 		return
