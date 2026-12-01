@@ -1,0 +1,38 @@
+# Command line
+
+`josjis` is also a client for a running panel. The same binary that runs the panel and the agent talks to it over the HTTP API, with exactly the power of a browser: it signs in with your password and authenticator code, or uses an API token, and asks for a fresh code when the panel wants one.
+
+```sh
+josjis login                      # password and authenticator code, typed at the terminal
+josjis status                     # host, uptime, load, memory, panel version
+josjis sites                      # websites
+josjis services nginx             # state of a service
+josjis services restart nginx     # restart it
+josjis components                 # what can be installed, and what is
+josjis components install nginx   # asks for a code, follows the task to the end
+josjis backups | databases | firewall | hardening | audit -n 10 | users
+josjis update check | update apply
+josjis api GET /api/v1/system     # any API call, printed as JSON
+josjis api POST /api/v1/sites '{"domain":"example.com","kind":"static","port":0}'
+```
+
+Add `--json` to print the raw answer for scripts. The panel address is `--url`, `JOSJIS_URL`, the one you last signed in to, or `http://127.0.0.1:8888`. Reach a remote panel through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`); the panel only accepts the Host names it was started with (`--allow-host`).
+
+## Two ways to sign in
+
+* **A session** (`josjis login`): you type the password and a code, and a private file (`~/.config/josjis/session.json`, mode 0600) keeps the session cookie. It ends after 30 minutes idle or 12 hours, like a browser session. Commands that need a fresh second factor ask for a code at the terminal, once, and repeat the call.
+* **An API token** (`JOSJIS_TOKEN`, or `--token-file`): for scripts. Create it in Settings > API tokens. A token is never more than an operator and can never run anything that needs an authenticator code, so the install, firewall and deploy commands do not work with one. It is read from the environment or a file, never from the command line, where `ps` would show it.
+
+The password and the code are never read from arguments, files or pipes: `josjis login` refuses to run without a terminal.
+
+## Safety rules the client keeps
+
+* Credentials go over plain `http` only to loopback or private addresses; anything else needs `https` (or `--insecure`, which you should not use).
+* Redirects are never followed, so a credential cannot be sent to another host.
+* A session file that other users can read is ignored.
+* Answers larger than 4 MB are refused.
+* `josjis api` accepts only paths under `/api/v1/` and refuses `..`.
+
+## Token scopes for scripts
+
+`system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read` and `update:read`. Read scopes are enough for `status`, `sites`, `components`, `databases`, `backups`, `firewall`, `hardening` and `update check`; `services restart` needs `services:write`. `audit` and `users` are for administrators with a session.

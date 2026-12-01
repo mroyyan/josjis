@@ -207,3 +207,38 @@ func TestGuessingTokensIsRateLimited(t *testing.T) {
 		t.Fatal("guessing was never throttled")
 	}
 }
+
+func TestReadScopesOpenOnlyTheirOwnRoutesAndRespectTheOwnersRole(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	admin.reauthed("owner")
+	sec := admin.makeToken("sec", []string{"security:read", "backups:read", "update:read", "firewall:read"}, 30)
+	sys := admin.makeToken("sys", []string{"system:read"}, 30)
+	for _, c := range []struct{ path string }{{"/api/v1/security/hardening"}, {"/api/v1/security/crowdsec"}, {"/api/v1/backups"}, {"/api/v1/update"}, {"/api/v1/firewall"}} {
+		if w := f.bearer("GET", c.path, sec, ""); w.Code != 200 {
+			t.Errorf("%s with its scope: %d", c.path, w.Code)
+		}
+		if w := f.bearer("GET", c.path, sys, ""); w.Code != 403 {
+			t.Errorf("%s with the wrong scope: %d", c.path, w.Code)
+		}
+	}
+	// A scope never opens a route that changes something or needs a second factor.
+	for _, c := range []struct{ m, p string }{{"POST", "/api/v1/backups"}, {"POST", "/api/v1/update/apply"}, {"POST", "/api/v1/firewall/enable"}, {"DELETE", "/api/v1/backups/x"}} {
+		if w := f.bearer(c.m, c.p, sec, "{}"); w.Code != 401 && w.Code != 403 {
+			t.Errorf("%s %s with a read token: %d", c.m, c.p, w.Code)
+		}
+	}
+	// A viewer's token cannot carry an operator scope's reach.
+	reader := f.browser()
+	reader.signIn("reader")
+	reader.reauthed("reader")
+	vt := reader.do("POST", "/api/v1/tokens", map[string]any{"name": "v", "scopes": []string{"security:read"}, "expires_days": 30})
+	if vt.Code == 201 {
+		var o struct{ Token string }
+		decodeBody(t, vt.Body.String(), &o)
+		if w := f.bearer("GET", "/api/v1/security/hardening", o.Token, ""); w.Code != 403 {
+			t.Errorf("a viewer's token reached an operator route: %d", w.Code)
+		}
+	}
+}

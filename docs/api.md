@@ -43,13 +43,13 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
 | `GET /audit` | admin | latest entries |
 
-Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`.
+Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`. The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.
 
 Errors are `{"error": "message"}` (some add `"code"`, for example `reauth_required`). Unknown fields in a request body are refused.
 
 ## Design notes (not all built)
 
-The rest of this document is the original design. Parts that do **not** exist yet: the OpenAPI specification, pagination, `application/problem+json` errors, `Idempotency-Key`, per-token IP lists, rate-limit headers, approval requests for tokens (tokens simply cannot run sensitive actions), cron jobs (`/tasks`), log endpoints, job events over SSE, and the `panelctl` CLI.
+The rest of this document is the original design. Parts that do **not** exist yet: the OpenAPI specification, pagination, `application/problem+json` errors, `Idempotency-Key`, per-token IP lists, rate-limit headers, approval requests for tokens (tokens simply cannot run sensitive actions), cron jobs (`/tasks`), log endpoints, job events over SSE.
 
 ## Principles
 

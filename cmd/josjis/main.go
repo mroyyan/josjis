@@ -10,6 +10,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"josjis/internal/cli"
 	"os"
 
 	"josjis/internal/version"
@@ -42,10 +43,13 @@ func main() {
 		err = runInitAdmin(os.Args[2:])
 	case "audit-verify":
 		err = runAuditVerify(os.Args[2:])
+	case "login", "logout", "status", "sites", "services", "components", "databases", "backups", "firewall", "hardening", "update", "audit", "users", "api", "mcp":
+		err = runClient(os.Args[1:])
 	case "version", "--version", "-v":
 		fmt.Println("josjis", version.Current())
 	case "help", "--help", "-h":
 		usage()
+		fmt.Fprint(os.Stderr, "\n"+cli.Usage)
 	default:
 		usage()
 		os.Exit(2)
@@ -76,6 +80,8 @@ Usage:
   josjis relay        let another server's panel manage this one (off by default)
   josjis relay-info   show this server's fingerprint for pinning
   josjis relay-authorize  allow one panel to connect
+  josjis login | status | sites | services | components | backups | firewall | hardening | update | audit | api | mcp
+                      talk to a panel from the command line (see: josjis help)
   josjis rollback     go back to the previous program after an update (root)
   josjis backup-decrypt --key FILE --in FILE [--out FILE]
   josjis init-admin   [--data DIR] [--user NAME]

@@ -3,7 +3,7 @@
   var J = window.JJ;
   var list = document.getElementById('tokens');
   var msg = document.getElementById('msg');
-  var SCOPES = ['system:read', 'services:read', 'services:write', 'components:read', 'sites:read'];
+  var SCOPES = ['system:read', 'services:read', 'services:write', 'components:read', 'sites:read', 'deployments:read', 'databases:read', 'backups:read', 'firewall:read', 'security:read', 'update:read'];
 
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
 

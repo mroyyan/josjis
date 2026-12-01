@@ -1,0 +1,588 @@
+// Package cli is the command line client: `josjis status`, `josjis sites` and
+// the rest talk to a panel over its HTTP API, the same way a browser does.
+package cli
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"sort"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"josjis/internal/panelclient"
+)
+
+// Env is everything the commands need from the outside, so tests can supply it.
+type Env struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	Getenv func(string) string
+	// ReadSecret reads a password without echo; it must refuse non-terminals.
+	ReadSecret func(prompt string) (string, error)
+	// Interactive says whether a person is at the keyboard.
+	Interactive bool
+}
+
+// DefaultURL is where a panel listens unless told otherwise.
+const DefaultURL = "http://127.0.0.1:8888"
+
+// Names lists the client commands, so the main program knows which words are ours.
+var Names = map[string]bool{
+	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
+	"databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
+	"users": true, "api": true, "mcp": true,
+}
+
+// Usage is the help text for the client commands.
+const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / --url):
+  josjis login [--user NAME]        sign in with your password and authenticator code
+  josjis logout                     forget the saved session
+  josjis status                     server facts and the panel version
+  josjis sites                      list websites
+  josjis services NAME              state of a service; "services restart NAME" restarts it
+  josjis components                 list components; "components install ID" or "remove ID"
+  josjis databases                  list databases the panel made
+  josjis backups                    list backups; "backups create [sites]" makes one
+  josjis firewall                   firewall state and rules
+  josjis hardening                  the read-only hardening checklist
+  josjis update                     "update check" or "update apply" (needs a code)
+  josjis audit [-n 20]              the latest audit entries (administrators)
+  josjis users                      the panel's accounts (administrators)
+  josjis api METHOD PATH [JSON]     any API call; JSON may be - to read stdin
+  josjis mcp [--allow-write]        an MCP server on stdin/stdout for AI assistants
+
+Sign-in: "josjis login" keeps a private session file (30 min idle, 12 h at most).
+For scripts, set JOSJIS_TOKEN to an API token (Settings > API tokens): it can read
+and restart services but never runs anything that needs an authenticator code.
+Add --json to print the raw answer.
+`
+
+type opts struct {
+	url, tokenFile string
+	json, insecure bool
+}
+
+func (o *opts) register(fs *flag.FlagSet) {
+	fs.StringVar(&o.url, "url", "", "panel address (default $JOSJIS_URL or "+DefaultURL+")")
+	fs.StringVar(&o.tokenFile, "token-file", "", "file holding an API token (or set JOSJIS_TOKEN)")
+	fs.BoolVar(&o.json, "json", false, "print the raw JSON answer")
+	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
+}
+
+func (e *Env) token(o *opts) (string, error) {
+	if o.tokenFile != "" {
+		b, err := os.ReadFile(o.tokenFile)
+		if err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(string(b)), nil
+	}
+	return strings.TrimSpace(e.Getenv("JOSJIS_TOKEN")), nil
+}
+
+func (e *Env) prompt(what string) (string, error) {
+	if !e.Interactive {
+		return "", errors.New("this needs " + strings.ToLower(what) + ", but no terminal is available to ask for it")
+	}
+	fmt.Fprintf(e.Stderr, "%s: ", what)
+	line, err := bufio.NewReader(e.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return "", err
+	}
+	return strings.TrimSpace(line), nil
+}
+
+// client builds a signed-in client from the flags, the environment and the saved session.
+func (e *Env) client(o *opts) (*panelclient.Client, error) {
+	base := o.url
+	if base == "" {
+		base = e.Getenv("JOSJIS_URL")
+	}
+	tok, err := e.token(o)
+	if err != nil {
+		return nil, err
+	}
+	if base == "" && tok == "" {
+		base = panelclient.SavedBase()
+	}
+	if base == "" {
+		base = DefaultURL
+	}
+	c, err := panelclient.New(base, tok, o.insecure)
+	if err != nil {
+		return nil, err
+	}
+	c.Prompt = e.prompt
+	if tok == "" && !c.LoadSession() {
+		return nil, errors.New("not signed in: run `josjis login`, or set JOSJIS_TOKEN to an API token")
+	}
+	return c, nil
+}
+
+// Run executes one client command.
+func Run(ctx context.Context, e Env, args []string) error {
+	if len(args) == 0 {
+		fmt.Fprint(e.Stderr, Usage)
+		return errors.New("no command given")
+	}
+	cmd, rest := args[0], args[1:]
+	switch cmd {
+	case "login":
+		return e.login(ctx, rest)
+	case "logout":
+		return e.logout(rest)
+	case "mcp":
+		return e.mcp(ctx, rest)
+	}
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(e.Stderr)
+	var o opts
+	o.register(fs)
+	n := fs.Int("n", 20, "how many entries")
+	if err := fs.Parse(reorder(rest)); err != nil {
+		return err
+	}
+	pos := fs.Args()
+	c, err := e.client(&o)
+	if err != nil {
+		return err
+	}
+	switch cmd {
+	case "status":
+		return e.status(ctx, c, &o)
+	case "sites":
+		return e.sites(ctx, c, &o)
+	case "services":
+		return e.services(ctx, c, &o, pos)
+	case "components":
+		return e.components(ctx, c, &o, pos)
+	case "databases":
+		return e.list(ctx, c, &o, "/api/v1/databases", "databases", []string{"engine", "name", "user"})
+	case "backups":
+		return e.backups(ctx, c, &o, pos)
+	case "firewall":
+		return e.firewall(ctx, c, &o)
+	case "hardening":
+		return e.hardening(ctx, c, &o)
+	case "update":
+		return e.update(ctx, c, &o, pos)
+	case "audit":
+		return e.audit(ctx, c, &o, *n)
+	case "users":
+		return e.list(ctx, c, &o, "/api/v1/users", "users", []string{"username", "role", "mfa", "disabled"})
+	case "api":
+		return e.api(ctx, c, &o, pos)
+	}
+	return fmt.Errorf("unknown command %q", cmd)
+}
+
+// reorder lets flags come after the words (josjis audit -n 5 or josjis sites --json).
+func reorder(args []string) []string {
+	var flags, words []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.HasPrefix(a, "-") && a != "-" {
+			flags = append(flags, a)
+			if (a == "-n" || a == "--n" || a == "-url" || a == "--url" || a == "--token-file" || a == "-token-file") && i+1 < len(args) {
+				i++
+				flags = append(flags, args[i])
+			}
+		} else {
+			words = append(words, a)
+		}
+	}
+	return append(flags, words...)
+}
+
+func (e *Env) printJSON(v any) error {
+	enc := json.NewEncoder(e.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+func (e *Env) login(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("login", flag.ContinueOnError)
+	fs.SetOutput(e.Stderr)
+	var o opts
+	o.register(fs)
+	user := fs.String("user", "owner", "account name")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	base := o.url
+	if base == "" {
+		base = e.Getenv("JOSJIS_URL")
+	}
+	if base == "" {
+		base = DefaultURL
+	}
+	c, err := panelclient.New(base, "", o.insecure)
+	if err != nil {
+		return err
+	}
+	if !e.Interactive {
+		return errors.New("login needs a terminal: the password and the code are never read from arguments, files or pipes")
+	}
+	pw, err := e.ReadSecret("Password: ")
+	if err != nil {
+		return err
+	}
+	code, err := e.prompt("Authenticator code")
+	if err != nil {
+		return err
+	}
+	if err := c.Login(ctx, *user, pw, code); err != nil {
+		return err
+	}
+	if err := c.SaveSession(); err != nil {
+		return err
+	}
+	fmt.Fprintln(e.Stdout, "Signed in to", c.Base)
+	return nil
+}
+
+func (e *Env) logout(args []string) error {
+	_ = args
+	if err := panelclient.ForgetSession(); err != nil {
+		return err
+	}
+	fmt.Fprintln(e.Stdout, "Signed out on this computer. (The session on the panel ends by itself; use the Account page to end it now.)")
+	return nil
+}
+
+func table(w io.Writer, rows [][]string) {
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	for _, r := range rows {
+		fmt.Fprintln(tw, strings.Join(r, "\t"))
+	}
+	_ = tw.Flush()
+}
+
+func str(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "-"
+	case string:
+		return x
+	case float64:
+		if x == float64(int64(x)) {
+			return fmt.Sprint(int64(x))
+		}
+		return fmt.Sprint(x)
+	}
+	return fmt.Sprint(v)
+}
+
+// get fetches a JSON object.
+func get(ctx context.Context, c *panelclient.Client, path string) (map[string]any, error) {
+	var out map[string]any
+	if err := c.Do(ctx, "GET", path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (e *Env) status(ctx context.Context, c *panelclient.Client, o *opts) error {
+	sys, err := get(ctx, c, "/api/v1/system")
+	if err != nil {
+		return err
+	}
+	set, _ := get(ctx, c, "/api/v1/settings")
+	if o.json {
+		return e.printJSON(map[string]any{"system": sys, "panel": set})
+	}
+	rows := [][]string{{"Host", str(sys["hostname"])}}
+	if s, ok := sys["uptime_seconds"].(float64); ok {
+		rows = append(rows, []string{"Uptime", (time.Duration(s) * time.Second).Round(time.Minute).String()})
+	}
+	if l, ok := sys["load"].([]any); ok && len(l) == 3 {
+		rows = append(rows, []string{"Load", fmt.Sprintf("%s %s %s", str(l[0]), str(l[1]), str(l[2]))})
+	}
+	if t, ok := sys["mem_total_kb"].(float64); ok {
+		a, _ := sys["mem_available_kb"].(float64)
+		rows = append(rows, []string{"Memory", fmt.Sprintf("%d MB used of %d MB", int64(t-a)/1024, int64(t)/1024)})
+	}
+	if v, ok := set["version"]; ok {
+		rows = append(rows, []string{"Panel", "v" + str(v)})
+	}
+	table(e.Stdout, rows)
+	return nil
+}
+
+func (e *Env) list(ctx context.Context, c *panelclient.Client, o *opts, path, key string, cols []string) error {
+	out, err := get(ctx, c, path)
+	if err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	items, _ := out[key].([]any)
+	if len(items) == 0 {
+		fmt.Fprintln(e.Stdout, "(none)")
+		return nil
+	}
+	rows := [][]string{upper(cols)}
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		var r []string
+		for _, col := range cols {
+			r = append(r, str(m[col]))
+		}
+		rows = append(rows, r)
+	}
+	table(e.Stdout, rows)
+	return nil
+}
+
+func upper(s []string) []string {
+	o := make([]string, len(s))
+	for i, x := range s {
+		o[i] = strings.ToUpper(x)
+	}
+	return o
+}
+
+func (e *Env) sites(ctx context.Context, c *panelclient.Client, o *opts) error {
+	return e.list(ctx, c, o, "/api/v1/sites", "sites", []string{"domain", "kind", "port", "tls"})
+}
+
+func segment(s string) string { return url.PathEscape(s) }
+
+func (e *Env) services(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	var out map[string]any
+	switch {
+	case len(pos) == 1:
+		if err := c.Do(ctx, "GET", "/api/v1/services/"+segment(pos[0]), nil, &out); err != nil {
+			return err
+		}
+	case len(pos) == 2 && pos[0] == "restart":
+		if err := c.Do(ctx, "POST", "/api/v1/services/"+segment(pos[1])+"/restart", map[string]any{}, &out); err != nil {
+			return err
+		}
+	default:
+		return errors.New("usage: josjis services NAME | josjis services restart NAME")
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	if st, ok := out["state"]; ok {
+		fmt.Fprintf(e.Stdout, "%s: %s\n", str(out["service"]), str(st))
+	} else {
+		fmt.Fprintf(e.Stdout, "%s: %s\n", str(out["service"]), str(out["result"]))
+	}
+	return nil
+}
+
+// job waits for a background task the panel started.
+func (e *Env) job(ctx context.Context, c *panelclient.Client, o *opts, method, path string, body any) error {
+	var started struct {
+		Job string `json:"job"`
+	}
+	if err := c.Do(ctx, method, path, body, &started); err != nil {
+		return err
+	}
+	if started.Job == "" {
+		return errors.New("the panel did not start a task")
+	}
+	fmt.Fprintln(e.Stderr, "Working...")
+	res, err := c.WaitJob(ctx, started.Job, nil)
+	if err != nil {
+		return err
+	}
+	if o.json {
+		var v any
+		_ = json.Unmarshal(res, &v)
+		return e.printJSON(v)
+	}
+	fmt.Fprintln(e.Stdout, "Done.")
+	return nil
+}
+
+func (e *Env) components(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	if len(pos) == 2 && (pos[0] == "install" || pos[0] == "remove") {
+		return e.job(ctx, c, o, "POST", "/api/v1/components/"+segment(pos[1])+"/"+pos[0], map[string]any{})
+	}
+	if len(pos) != 0 {
+		return errors.New("usage: josjis components | josjis components install ID | josjis components remove ID")
+	}
+	return e.list(ctx, c, o, "/api/v1/components", "components", []string{"id", "kind", "installed", "version", "ram_mb"})
+}
+
+func (e *Env) backups(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	if len(pos) >= 1 && pos[0] == "create" {
+		scope := "sites"
+		if len(pos) > 1 {
+			scope = pos[1]
+		}
+		if scope != "sites" {
+			return errors.New("usage: josjis backups create [sites]  (database backups: use `josjis api POST /api/v1/backups`)")
+		}
+		return e.job(ctx, c, o, "POST", "/api/v1/backups", map[string]string{"scope": "sites"})
+	}
+	return e.list(ctx, c, o, "/api/v1/backups", "backups", []string{"file", "scope", "created", "size"})
+}
+
+func (e *Env) firewall(ctx context.Context, c *panelclient.Client, o *opts) error {
+	out, err := get(ctx, c, "/api/v1/firewall")
+	if err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	fmt.Fprintf(e.Stdout, "Installed: %s   Enabled: %s\n", str(out["installed"]), str(out["enabled"]))
+	rules, _ := out["rules"].([]any)
+	rows := [][]string{{"PORT", "PROTO", "FROM", "LABEL"}}
+	for _, r := range rules {
+		m, _ := r.(map[string]any)
+		src := str(m["source"])
+		if src == "-" || src == "" {
+			src = "anywhere"
+		}
+		rows = append(rows, []string{str(m["port"]), str(m["proto"]), src, str(m["label"])})
+	}
+	if len(rows) > 1 {
+		table(e.Stdout, rows)
+	}
+	return nil
+}
+
+func (e *Env) hardening(ctx context.Context, c *panelclient.Client, o *opts) error {
+	out, err := get(ctx, c, "/api/v1/security/hardening")
+	if err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	checks, _ := out["checks"].([]any)
+	mark := map[string]string{"ok": "PASS", "warn": "FIX ", "info": "TIP "}
+	for _, ch := range checks {
+		m, _ := ch.(map[string]any)
+		fmt.Fprintf(e.Stdout, "%s  %s\n      %s\n", mark[str(m["status"])], str(m["title"]), str(m["detail"]))
+	}
+	return nil
+}
+
+func (e *Env) update(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	switch {
+	case len(pos) == 1 && pos[0] == "check":
+		out, err := get(ctx, c, "/api/v1/update")
+		if err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		fmt.Fprintf(e.Stdout, "Installed v%s, latest v%s", str(out["current"]), str(out["latest"]))
+		if out["newer"] == true {
+			fmt.Fprint(e.Stdout, " (an update is available: josjis update apply)")
+		}
+		fmt.Fprintln(e.Stdout)
+		return nil
+	case len(pos) == 1 && pos[0] == "apply":
+		var st map[string]any
+		if err := c.Do(ctx, "GET", "/api/v1/update", nil, &st); err != nil {
+			return err
+		}
+		if st["newer"] != true {
+			fmt.Fprintln(e.Stdout, "Already on the latest version.")
+			return nil
+		}
+		return e.job(ctx, c, o, "POST", "/api/v1/update/apply", map[string]string{"version": "v" + str(st["latest"])})
+	}
+	return errors.New("usage: josjis update check | josjis update apply")
+}
+
+func (e *Env) audit(ctx context.Context, c *panelclient.Client, o *opts, n int) error {
+	out, err := get(ctx, c, "/api/v1/audit")
+	if err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	entries, _ := out["entries"].([]any)
+	if n > 0 && len(entries) > n {
+		entries = entries[:n]
+	}
+	rows := [][]string{{"TIME", "ACTOR", "ACTION", "TARGET", "RESULT"}}
+	for _, it := range entries {
+		m, _ := it.(map[string]any)
+		ts := "-"
+		if f, ok := m["ts"].(float64); ok {
+			ts = time.Unix(int64(f), 0).Format("2006-01-02 15:04:05")
+		}
+		rows = append(rows, []string{ts, str(m["actor"]), str(m["action"]), str(m["target"]), str(m["result"])})
+	}
+	table(e.Stdout, rows)
+	return nil
+}
+
+// api is the escape hatch: any call, printed as JSON.
+func (e *Env) api(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	if len(pos) < 2 || len(pos) > 3 {
+		return errors.New("usage: josjis api METHOD /api/v1/PATH [JSON | -]")
+	}
+	method := strings.ToUpper(pos[0])
+	switch method {
+	case "GET", "POST", "PUT", "DELETE":
+	default:
+		return errors.New("the method must be GET, POST, PUT or DELETE")
+	}
+	if !strings.HasPrefix(pos[1], "/api/v1/") || strings.ContainsAny(pos[1], " \r\n\\") || strings.Contains(pos[1], "..") {
+		return errors.New("the path must start with /api/v1/")
+	}
+	var body any
+	if len(pos) == 3 {
+		raw := pos[2]
+		if raw == "-" {
+			b, err := io.ReadAll(io.LimitReader(e.Stdin, 1<<20))
+			if err != nil {
+				return err
+			}
+			raw = string(b)
+		}
+		if err := json.Unmarshal([]byte(raw), &body); err != nil {
+			return errors.New("the body is not valid JSON")
+		}
+	}
+	var out any
+	if err := c.Do(ctx, method, pos[1], body, &out); err != nil {
+		return err
+	}
+	// A background task is followed to its end.
+	if m, ok := out.(map[string]any); ok {
+		if id, ok := m["job"].(string); ok && len(m) == 1 {
+			fmt.Fprintln(e.Stderr, "Working...")
+			res, err := c.WaitJob(ctx, id, nil)
+			if err != nil {
+				return err
+			}
+			var v any
+			_ = json.Unmarshal(res, &v)
+			return e.printJSON(v)
+		}
+	}
+	return e.printJSON(out)
+}
+
+// SortedKeys is a small helper for stable output.
+func SortedKeys(m map[string]any) []string {
+	k := make([]string, 0, len(m))
+	for x := range m {
+		k = append(k, x)
+	}
+	sort.Strings(k)
+	return k
+}

@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.23.0] - 2026-12-02
+
+### Added
+- A command-line client in the same binary ([docs/cli.md](docs/cli.md)): `josjis login`, `status`, `sites`, `services`, `components`, `databases`, `backups`, `firewall`, `hardening`, `update`, `audit`, `users` and `api METHOD PATH [JSON]`. It signs in with a password and an authenticator code (typed at a terminal, never from arguments or files) and keeps a private session file, or uses an API token from `JOSJIS_TOKEN`. It asks for a fresh code when the panel wants one, follows background tasks to the end, sends credentials over plain http only to loopback or private addresses, and never follows redirects.
+- An MCP server, `josjis mcp` ([docs/mcp.md](docs/mcp.md)): read-only tools for status, sites, services, components, databases, backups, firewall, hardening, CrowdSec, updates and deployments, and with `--allow-write` a service restart. It uses an API token, so it can never run anything that needs an authenticator code; arguments are validated and escaped, and results are bounded.
+- More token scopes for read-only routes: `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`.
+
 ## [0.22.0] - 2026-12-01
 
 ### Added

@@ -26,6 +26,13 @@ var tokenScopes = map[string]store.Role{
 	"services:write":  store.RoleOperator,
 	"components:read": store.RoleViewer,
 	"sites:read":      store.RoleViewer,
+
+	"deployments:read": store.RoleOperator,
+	"databases:read":   store.RoleOperator,
+	"backups:read":     store.RoleOperator,
+	"firewall:read":    store.RoleViewer,
+	"security:read":    store.RoleOperator,
+	"update:read":      store.RoleOperator,
 }
 
 const (

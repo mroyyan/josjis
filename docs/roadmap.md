@@ -49,7 +49,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] Lightweight protection mode for low-RAM servers
 - [ ] Artifact mode for deploys (build in CI)
 - [x] Outgoing webhook alerts
-- [ ] The `panelctl` CLI
+- [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks
 - [x] Log viewer and dashboard charts
 

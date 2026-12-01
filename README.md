@@ -46,11 +46,12 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
 | Deploy on push from GitHub or GitLab; a confined file manager for PHP and static sites; Docker containers with fixed limits | ✅ |
 | Manage several servers from one panel (pinned mutual TLS), balance a site across them, share a floating address for the entry server and copy a site to another server ([docs](docs/multi-server.md)) | ✅ |
+| Command line (`josjis status`, `josjis sites`, `josjis api ...`) and an MCP server for AI assistants, both through the panel's API ([CLI](docs/cli.md), [MCP](docs/mcp.md)) | ✅ |
 | WordPress cron from a systemd timer; webhook alerts for failed tasks and backups, isolation, lockouts and a full disk | ✅ |
 
 Footprint, measured on a 2 GB Debian 13 VM: panel about 23 MB and agent about 17 MB at idle, nothing else running ([numbers](docs/performance.md)).
 
-Not built: OpenLiteSpeed (it is not in the distribution repositories), failover of databases, and a command-line client. See the [roadmap](docs/roadmap.md).
+Not built: OpenLiteSpeed (it is not in the distribution repositories), failover of databases, and a TUI. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
@@ -121,7 +122,7 @@ docs/             design notes and decisions
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Verifying releases](docs/verifying-releases.md) · [Webhooks](docs/webhooks.md) · [Several servers](docs/multi-server.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
+[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Verifying releases](docs/verifying-releases.md) · [Command line](docs/cli.md) · [MCP](docs/mcp.md) · [Webhooks](docs/webhooks.md) · [Several servers](docs/multi-server.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
 
 ## Security
 
