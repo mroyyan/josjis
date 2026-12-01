@@ -1,0 +1,66 @@
+// Command josjis is the JosJis server panel: one binary with several modes.
+//
+//	josjis panel         web interface, runs as an unprivileged user
+//	josjis agent         privileged helper, listens on a unix socket
+//	josjis init-admin    create the first administrator on the server
+//	josjis audit-verify  check an audit log for tampering
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+)
+
+var version = "dev"
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	var err error
+	switch os.Args[1] {
+	case "panel":
+		err = runPanel(os.Args[2:])
+	case "agent":
+		err = runAgent(os.Args[2:])
+	case "init-admin":
+		err = runInitAdmin(os.Args[2:])
+	case "audit-verify":
+		err = runAuditVerify(os.Args[2:])
+	case "version", "--version", "-v":
+		fmt.Println("josjis", version)
+	case "help", "--help", "-h":
+		usage()
+	default:
+		usage()
+		os.Exit(2)
+	}
+	if err != nil {
+		var ue usageError
+		if errors.As(err, &ue) {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(2)
+		}
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+type usageError string
+
+func (e usageError) Error() string { return string(e) }
+
+func usage() {
+	fmt.Fprint(os.Stderr, `JosJis server panel
+
+Usage:
+  josjis panel        [--listen 127.0.0.1:8888] [--data DIR] [--agent-socket PATH] [--allow-host HOST:PORT]...
+                      [--tls-cert FILE --tls-key FILE]
+  josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
+  josjis init-admin   [--data DIR] [--user NAME]
+  josjis audit-verify (--db FILE | --file FILE)
+  josjis version
+`)
+}

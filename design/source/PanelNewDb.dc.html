@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel New Database</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#9FD8FF}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+.f{height:52px;box-sizing:border-box;width:100%;padding:0 22px;border-radius:999px;background:#F1EFE8;border:2px solid #111;color:#111;font-size:15px;outline:0}
+.l{font-size:12px;font-weight:700;padding-left:6px}
+</style>
+</helmet>
+<div style="width:960px;height:720px;box-sizing:border-box;padding:28px;display:flex;align-items:center;justify-content:center;background:#9FD8FF;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+  <section style="width:620px;box-sizing:border-box;padding:34px;border-radius:40px;background:#fff;display:flex;flex-direction:column;gap:16px">
+    <h1 class="d" style="margin:0;font-size:40px;line-height:1;font-weight:800;letter-spacing:-.05em">New database</h1>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Engine</div>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{engines}}" as="e" hint-placeholder-count="3">
+          <button style="flex:1;height:48px;border-radius:999px;border:2px solid #111;background:{{e.bg}};font-size:14px;font-weight:700;cursor:pointer">{{e.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="n1">Database name</label><input id="n1" class="f m" value="shop_prod" style="font-size:14px"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="n2">User</label><input id="n2" class="f m" value="shop_user" style="font-size:14px"></div>
+    </div>
+    <div style="box-sizing:border-box;padding:14px 18px;border-radius:24px;background:#111;color:#fff;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#CFFF4A;flex:1">GENERATED PASSWORD · SHOWN ONCE</span><button style="height:30px;padding:0 14px;border-radius:999px;border:1.5px solid #555;background:transparent;color:#fff;font-size:12px;font-weight:700;cursor:pointer">Copy</button></div>
+      <div class="m" style="font-size:15px;letter-spacing:.04em">Vq7•••••••••••••••Zx2</div>
+      <div style="font-size:12px;color:#C9C9C9">32 random characters. Only a hash is kept by the panel.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+        <button style="height:42px;padding:0 18px;border-radius:999px;border:2px solid #111;background:{{o.bg}};font-size:13px;font-weight:700;cursor:pointer">{{o.label}}</button>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <a href="PanelDatabases.dc.html" style="height:56px;padding:0 28px;border-radius:999px;border:2px solid #111;display:flex;align-items:center;font-size:15px;font-weight:700;text-decoration:none;color:#111;box-sizing:border-box">Cancel</a>
+      <a href="PanelDatabases.dc.html" style="flex:1;height:56px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">Create database</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const engines = [{ label: 'PostgreSQL', bg: '#CFFF4A' }, { label: 'MySQL', bg: '#fff' }, { label: 'MongoDB (not installed)', bg: '#F1EFE8' }];
+    const opts = [
+      { label: 'Only from this server', bg: '#CFFF4A' },
+      { label: 'Daily backup', bg: '#CFFF4A' },
+      { label: 'Allow remote access', bg: '#fff' }
+    ];
+    return { engines, opts };
+  }
+}
+</script>
+</body>
+</html>

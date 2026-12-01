@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Files Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Files.</h1>
+    <div style="display:flex;gap:8px;padding-bottom:6px">
+      <sc-for list="{{actions}}" as="a" hint-placeholder-count="4">
+        <button style="height:48px;padding:0 22px;border-radius:999px;border:2px solid {{a.line}};background:{{a.bg}};color:{{a.fg}};font-size:14px;font-weight:700;cursor:pointer">{{a.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <aside style="width:300px;flex:none;box-sizing:border-box;padding:22px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#A8A8AE;padding:0 10px 8px">LOCATIONS</div>
+      <sc-for list="{{tree}}" as="t" hint-placeholder-count="7">
+        <a href="#" style="display:flex;align-items:center;gap:10px;height:44px;padding:0 10px 0 {{t.pad}}px;border-radius:14px;text-decoration:none;font-size:14px;font-weight:{{t.w}};color:{{t.fg}};background:{{t.bg}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>{{t.name}}
+        </a>
+      </sc-for>
+      <div style="margin-top:auto;box-sizing:border-box;padding:18px;border-radius:24px;background:#B79CFF;color:#111;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.06em">DISK</div>
+        <div class="d" style="font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1">58 GB free</div>
+        <div style="height:10px;border-radius:999px;background:rgba(17,17,17,.2);overflow:hidden;margin-top:6px"><div style="width:61%;height:100%;background:#111"></div></div>
+      </div>
+    </aside>
+
+    <section style="flex:1;min-width:0;box-sizing:border-box;padding:20px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+        <span class="m" style="padding:10px 16px;border-radius:999px;background:#0E0E10;font-size:14px">/www/wwwroot/example.com</span>
+        <div style="flex:1"></div>
+        <span style="font-size:13px;color:#A8A8AE">8 items · 1 selected</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;height:34px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#A8A8AE">
+        <span style="flex:3;padding-left:8px">NAME</span><span style="flex:1">SIZE</span><span style="flex:1.4">MODIFIED</span><span style="flex:1">PERMS</span><span style="flex:1">OWNER</span>
+      </div>
+      <sc-for list="{{files}}" as="f" hint-placeholder-count="8">
+        <div style="display:flex;align-items:center;gap:8px;height:52px;border-top:1.5px solid #2C2C32;background:{{f.bg}};color:{{f.fg}}">
+          <span style="flex:3;display:flex;align-items:center;gap:12px;padding-left:8px;font-size:15px;font-weight:700">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{f.icon}}"/></svg>{{f.name}}
+          </span>
+          <span style="flex:1;font-size:14px;opacity:.75">{{f.size}}</span>
+          <span style="flex:1.4;font-size:14px;opacity:.75">{{f.mod}}</span>
+          <span class="m" style="flex:1;font-size:13px">{{f.perm}}</span>
+          <span class="m" style="flex:1;font-size:13px;opacity:.75">{{f.owner}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDashDark', Sites: 'PanelSitesDark', Databases: 'PanelDatabasesDark', Files: 'PanelFilesDark', Docker: 'PanelDockerDark', Security: 'PanelSecurityDark', Components: 'PanelComponentsDark', Tasks: 'PanelTasksDark', Logs: 'PanelLogsDark', Settings: 'PanelSettingsDark' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 3 ? '#111' : '#F4F2EC', bg: i === 3 ? '#CFFF4A' : 'transparent' }));
+    const actions = [
+      { label: 'Upload', bg: '#CFFF4A', fg: '#111', line: '#CFFF4A' },
+      { label: 'New folder', bg: 'transparent', fg: '#F4F2EC', line: '#4A4A52' },
+      { label: 'Compress', bg: 'transparent', fg: '#F4F2EC', line: '#4A4A52' },
+      { label: 'Permissions', bg: 'transparent', fg: '#F4F2EC', line: '#4A4A52' }
+    ];
+    const tr = [['/', 10, 500], ['www', 28, 500], ['wwwroot', 46, 500], ['example.com', 64, 700], ['api.example.com', 64, 500], ['backup', 28, 500], ['etc/nginx', 28, 500]];
+    const tree = tr.map((r) => ({ name: r[0], pad: r[1], w: r[2], bg: r[0] === 'example.com' ? '#CFFF4A' : 'transparent', fg: r[0] === 'example.com' ? '#111' : '#F4F2EC' }));
+    const F = 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z';
+    const D = 'M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5';
+    const raw = [
+      ['assets', F, '—', 'Nov 28, 14:20', 'drwxr-xr-x', 'www', false],
+      ['storage', F, '—', 'Dec 1, 08:02', 'drwxrwx---', 'www', false],
+      ['vendor', F, '—', 'Nov 20, 09:41', 'drwxr-xr-x', 'www', false],
+      ['.env', D, '1.2 KB', 'Nov 30, 22:10', '-rw-------', 'www', true],
+      ['index.php', D, '3.4 KB', 'Nov 28, 14:20', '-rw-r--r--', 'www', false],
+      ['composer.json', D, '2.1 KB', 'Nov 20, 09:41', '-rw-r--r--', 'www', false],
+      ['robots.txt', D, '88 B', 'Oct 11, 10:00', '-rw-r--r--', 'www', false],
+      ['error.log', D, '412 KB', 'Today, 09:14', '-rw-r-----', 'www', false]
+    ];
+    const files = raw.map((r) => ({ name: r[0], icon: r[1], size: r[2], mod: r[3], perm: r[4], owner: r[5], bg: r[6] ? '#CFFF4A' : 'transparent', fg: r[6] ? '#111' : '#F4F2EC' }));
+    return { nav, actions, tree, files };
+  }
+}
+</script>
+</body>
+</html>

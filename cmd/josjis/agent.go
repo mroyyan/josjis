@@ -1,0 +1,80 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"syscall"
+
+	"josjis/internal/actions"
+	"josjis/internal/agent"
+	"josjis/internal/audit"
+)
+
+func runAgent(args []string) error {
+	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
+	sock := fs.String("socket", "/run/josjis/agent.sock", "unix socket path")
+	group := fs.String("group", "josjis", "group that may connect to the socket")
+	panelUser := fs.String("panel-user", "josjis", "the only user allowed to talk to the agent")
+	auditPath := fs.String("audit", "/var/lib/josjis-agent/audit.log", "tamper evident audit log")
+	allowNonRoot := fs.Bool("allow-non-root", false, "development only: run without root")
+	if err := fs.Parse(args); err != nil {
+		return usageError(err.Error())
+	}
+	if os.Geteuid() != 0 && !*allowNonRoot {
+		return errors.New("the agent must run as root (use --allow-non-root only for development)")
+	}
+	u, err := user.Lookup(*panelUser)
+	if err != nil {
+		return fmt.Errorf("panel user %q: %w", *panelUser, err)
+	}
+	uid, err := strconv.ParseUint(u.Uid, 10, 32)
+	if err != nil {
+		return err
+	}
+	if uid == 0 {
+		return errors.New("the panel user must not be root")
+	}
+
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	logFile, err := audit.OpenFile(*auditPath, nil)
+	if err != nil {
+		return fmt.Errorf("audit log: %w", err)
+	}
+	defer logFile.Close()
+	if n, err := audit.VerifyFile(*auditPath); err != nil {
+		return err
+	} else {
+		log.Info("audit log verified", "entries", n)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(*sock), 0o750); err != nil {
+		return err
+	}
+	grp := *group
+	if *allowNonRoot {
+		grp = "" // cannot chown to another group without privilege
+	}
+	ln, err := agent.Listen(*sock, grp)
+	if err != nil {
+		return err
+	}
+	srv := &agent.Server{
+		Registry:    actions.Default(),
+		Env:         &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}},
+		Audit:       logFile,
+		AllowedUIDs: []uint32{uint32(uid)},
+		Log:         log,
+	}
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	go func() { <-sigs; _ = ln.Close() }()
+	log.Info("agent listening", "socket", *sock, "panel_uid", uid)
+	return srv.Serve(ln)
+}

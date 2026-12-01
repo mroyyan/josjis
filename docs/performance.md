@@ -1,0 +1,103 @@
+# Performance and footprint
+
+Goal: the panel feels light on the smallest VPS, and services the user installs through the panel are tuned too, so users never feel "this panel is heavy".
+
+The numbers in this document are **targets and starting points**, not measurements. All of them must be measured and verified before becoming promises (see "How to verify").
+
+## 1. The panel's own footprint
+
+The panel is installed empty, so only the panel and the agent count.
+
+| Metric | Target |
+|---|---|
+| Binary size (single file, panel and agent) | ≤ 15 MB |
+| Panel idle RAM (non-root) | ≤ 25 MB |
+| Agent idle RAM (root) | ≤ 15 MB |
+| CPU at idle | close to 0% (no continuous polling) |
+| Start time | < 1 second |
+| Disk (binary, data, logs) on a fresh install | < 50 MB |
+| Dependencies installed with the panel | none |
+| Minimum server RAM to install the panel | 256 MB |
+
+## 2. Design rules to stay light
+
+**Process**
+- One static Go binary. No runtime, no interpreter, no extra packages.
+- The agent is quiet when idle: it only waits on the unix socket, with no polling loop.
+- No scanners or background tasks run unless requested.
+- A Go memory limit is set (`GOMEMLIMIT`) and the number of goroutines is capped.
+
+**UI**
+- Server-rendered HTML, with htmx as the only script (~14 KB). No SPA and no frontend build step.
+- All assets are embedded in the binary (`go:embed`) and precompressed (brotli and gzip).
+- Self-hosted fonts, only the subsets in use (woff2). No CDN.
+- Icons are inline SVG, no icon fonts.
+- No large charting library; simple charts are drawn as SVG on the server.
+
+**Data**
+- SQLite in WAL mode with a small cache. No extra database server.
+- Metrics are read directly from `/proc` and kept in a small ring buffer. No Prometheus or metrics agent.
+- Metrics sampling is slow (for example every 60 seconds) when nobody has the UI open, and faster (every 2 to 5 seconds) only while the dashboard page is open.
+- Logs and history have size and age limits, and are rotated automatically.
+
+**Realtime**
+- Server-Sent Events for build logs and live metrics, active only while the page is open.
+
+## 3. Tuning services the user installs
+
+When the user chooses components, the panel detects the server's RAM, CPU, and disk, then picks a **profile** to generate suitable configuration.
+
+| Profile | Server RAM | Character |
+|---|---|---|
+| Tiny | < 512 MB | As frugal as possible, processes started on demand |
+| Small | 512 MB to 1 GB | Frugal, with a little headroom |
+| Medium | 1 to 4 GB | Balanced |
+| Large | > 4 GB | Makes use of the resources |
+
+Each driver implements `tune(profile)`, which generates configuration from templates with validated values. Example starting points (to be benchmarked before becoming defaults):
+
+| Component | What is tuned |
+|---|---|
+| Nginx | `worker_processes` follows core count, small `worker_connections` on Tiny, compression, `keepalive`, small buffers |
+| Caddy | `GOMEMLIMIT` and connection limits |
+| Apache | `mpm_event`, small `MaxRequestWorkers`; flagged as heavier for low RAM |
+| OpenLiteSpeed | process limits and cache |
+| PHP-FPM | `pm = ondemand` on Tiny, `pm.max_children` computed as RAM divided by worker size, small `opcache` |
+| PostgreSQL | small `shared_buffers`, low `max_connections`, small `work_mem`, autovacuum tuning |
+| MySQL or MariaDB | small `innodb_buffer_pool_size`, `performance_schema` off on Tiny, low `max_connections` |
+| MongoDB | small `wiredTigerCacheSizeGB`; flagged as heavy for low RAM |
+| Redis | `maxmemory` and eviction policy |
+| Go or Node.js apps | `GOMEMLIMIT` or `--max-old-space-size`, and `MemoryMax` in systemd |
+
+System-level tuning (always ask for the user's approval first):
+- Journal size limits (`journald`) and log rotation.
+- Offering swap or zram for low-RAM servers.
+- An appropriate `vm.swappiness`.
+- Unused distro-bundled services can be offered for disabling.
+
+Tuning rules:
+- Values always enter through templates, never free-form strings.
+- The panel shows a configuration **diff** before applying.
+- The old configuration is backed up, so it can be restored.
+- Users may change the profile or override values themselves.
+- Every change is recorded in the audit log.
+
+## 4. RAM cost in the wizard
+
+The first-run wizard and the "Install component" screen show each component's estimated RAM and a total budget bar compared against the server's RAM. This is **informational only**, not a restriction. Users may choose anything, and the panel warns when a choice would strain the server.
+
+## 5. Features that can be heavy and how they are handled
+
+| Feature | Problem | Mitigation |
+|---|---|---|
+| Git builds on a small server | `go build` and `npm install` can exhaust RAM | Artifact mode (build in CI, the panel only receives the result), local builds with RAM and time limits, warnings on low RAM |
+| Backups | Compression and encryption use CPU and RAM | Streaming without loading everything into memory, low priority (`nice` and `ionice`) |
+| Log viewer | Reading large log files | Read from the tail of the file, paginate, never load it fully |
+
+## 6. How to verify
+
+- **Budget test in CI**: measure idle RSS of the panel and agent, fail the build if it exceeds the target.
+- **256 MB and 512 MB test VMs**: install the panel, then install components one by one and record actual RAM usage.
+- **Benchmark each tuning profile** with a simple load test before making it the default.
+- **Binary size** is tracked at every release.
+- Measurement results are recorded in the repo so anyone can check the "lightweight" claim.

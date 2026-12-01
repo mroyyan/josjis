@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Setup Access</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1EFE8}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#F1EFE8;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav aria-label="Setup steps" style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#111">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+        <span style="height:44px;padding:0 20px;display:flex;align-items:center;border-radius:999px;font-size:14px;font-weight:700;color:{{s.color}};background:{{s.bg}}">{{s.label}}</span>
+      </sc-for>
+    </nav>
+    <span class="m" style="font-size:13px;color:#555">127.0.0.1:8888 · via SSH tunnel</span>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Secure access<br>first.</h1>
+    <div style="max-width:400px;padding-bottom:8px;font-size:15px;line-height:1.5;color:#444">Choose how you will reach this panel, then protect your account with a second factor. The panel never listens on the public internet.</div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <section style="flex:1.1;min-width:0;box-sizing:border-box;padding:22px;border-radius:36px;background:#fff;display:flex;flex-direction:column;gap:10px">
+      <div class="d" style="font-size:22px;font-weight:800;letter-spacing:-.03em;padding:0 6px 2px">How will you reach the panel?</div>
+      <sc-for list="{{ways}}" as="w" hint-placeholder-count="4">
+        <button style="text-align:left;box-sizing:border-box;padding:16px 18px;border-radius:24px;border:2px solid {{w.border}};background:{{w.bg}};cursor:pointer;display:flex;align-items:center;gap:14px;color:#111">
+          <span style="flex:1">
+            <span style="display:block;font-size:17px;font-weight:700">{{w.name}}</span>
+            <span style="display:block;margin-top:3px;font-size:13px;line-height:1.4;color:#333">{{w.desc}}</span>
+          </span>
+          <span class="m" style="font-size:12px">{{w.ram}}</span>
+          <span style="font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;background:{{w.tagBg}};color:{{w.tagFg}}">{{w.tag}}</span>
+        </button>
+      </sc-for>
+      <div class="m" style="margin-top:auto;box-sizing:border-box;padding:14px 18px;border-radius:20px;background:#111;color:#CFFF4A;font-size:13px">$ ssh -L 8888:127.0.0.1:8888 you@203.0.113.40</div>
+    </section>
+
+    <section style="flex:1;min-width:0;box-sizing:border-box;padding:26px 28px;border-radius:36px;background:#CFFF4A;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">TWO-FACTOR AUTHENTICATION</div>
+      <div style="display:flex;gap:20px;align-items:flex-start">
+        <div style="padding:12px;border-radius:20px;background:#fff;display:grid;grid-template-columns:repeat(11, 14px);gap:0">
+          <sc-for list="{{qr}}" as="q" hint-placeholder-count="121">
+            <span style="width:14px;height:14px;background:{{q.c}}"></span>
+          </sc-for>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:14px;line-height:1.5">Scan the code with an authenticator app, or enter the key by hand.</div>
+          <div class="m" style="box-sizing:border-box;padding:10px 12px;border-radius:14px;background:#111;color:#CFFF4A;font-size:12px;word-break:break-all">JBSW Y3DP EHPK 3PXP</div>
+          <div style="font-size:11px;opacity:.7">Demo code for the design only.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input aria-label="6 digit code" placeholder="123 456" class="m" style="flex:1;height:52px;box-sizing:border-box;padding:0 22px;border-radius:999px;border:2px solid #111;background:#fff;font-size:16px;letter-spacing:.2em;outline:0">
+        <button style="height:52px;padding:0 24px;border-radius:999px;border:0;background:#111;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Verify</button>
+      </div>
+      <div style="font-size:12px;font-weight:700;letter-spacing:.06em;margin-top:4px">BACKUP CODES · SAVE THEM NOW</div>
+      <div class="m" style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:6px;font-size:12px">
+        <sc-for list="{{codes}}" as="c" hint-placeholder-count="8">
+          <span style="text-align:center;padding:8px 0;border-radius:12px;background:rgba(17,17,17,.1)">{{c}}</span>
+        </sc-for>
+      </div>
+      <a href="PanelSetup.dc.html" style="margin-top:auto;height:56px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 28px;text-decoration:none;box-sizing:border-box">Continue
+        <span style="width:40px;height:40px;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [['1  Access', 'on'], ['2  Components', 'off'], ['3  Tuning', 'off'], ['4  Install', 'off']].map((s) => ({
+      label: s[0], color: s[1] === 'on' ? '#111' : '#fff', bg: s[1] === 'on' ? '#CFFF4A' : 'transparent'
+    }));
+    const way = (name, desc, ram, sel, tag) => ({
+      name, desc, ram, tag, bg: sel ? '#CFFF4A' : '#F1EFE8', border: sel ? '#111' : 'transparent',
+      tagBg: sel ? '#111' : '#fff', tagFg: sel ? '#fff' : '#111'
+    });
+    const ways = [
+      way('SSH tunnel', 'No extra software. Forward a local port to the panel when you need it.', '0 MB', true, 'Default'),
+      way('WireGuard', 'A private network that runs in the kernel. Open one UDP port.', '~0 MB', false, 'Install'),
+      way('Tailscale', 'Private network with easy device setup. Control server is run by Tailscale Inc.', '~25 MB', false, 'Install'),
+      way('Headscale', 'Self-hosted control server for Tailscale clients. Needs its own host.', 'separate host', false, 'Advanced')
+    ];
+    const qr = [];
+    for (let r = 0; r < 11; r++) {
+      for (let c = 0; c < 11; c++) {
+        const finder = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
+        const on = finder ? !(r % 2 === 1 && c % 2 === 1 && r < 3) : ((r * 7 + c * 13 + r * c) % 3 === 0);
+        qr.push({ c: on ? '#111' : '#fff' });
+      }
+    }
+    const codes = ['4F8K-2QXA', '9M3T-7LBD', 'R2ZP-5WNE', 'H6YC-1JVU', 'T8DQ-4SKF', 'B3XN-9GAM', 'L7EW-2RPH', 'Y5UV-6CTZ'];
+    return { steps, ways, qr, codes };
+  }
+}
+</script>
+</body>
+</html>

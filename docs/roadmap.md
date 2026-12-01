@@ -1,0 +1,71 @@
+# Roadmap
+
+Principle: ship a thin slice safely and cleanly first, then add options through the driver system. A loose foundation is hard to fix later.
+
+## Phase 0: Design and decisions
+
+- [x] UI design: 40 panel screens (light and dark) and the SSH vault app
+- [x] Feature, architecture, and security documents
+- [x] Additional screens (first-run, deploy, env, security checklist, permission review, component settings)
+- [ ] Missing screens: mobile view, error and loading states, website and SSL details, change password
+- [ ] Settle the items in [decisions.md](decisions.md)
+
+## Phase 1: Foundation
+
+Goal: an empty, secure panel that can be installed and reached.
+
+- [ ] Privileged agent with a fixed action list and audit log
+- [ ] Non-root web UI and API, login with 2FA, roles
+- [ ] Initial access through an SSH tunnel (panel on `127.0.0.1`)
+- [ ] Footprint budget: measure idle RSS in CI and fail the build if it exceeds the target ([performance.md](performance.md))
+- [ ] RAM, CPU, and disk detection to choose a tuning profile
+- [ ] Install script and signed releases
+- [ ] First-run wizard
+- [ ] Shared service layer for UI and API, with audit log
+
+## Phase 2: First useful slice
+
+Goal: deploy a Go application from Git, safely.
+
+- [ ] Caddy driver, with tuning profile
+- [ ] Go runtime driver, with tuning profile
+- [ ] PostgreSQL driver, with tuning profile
+- [ ] Firewall driver (optional) and private network (optional)
+- [ ] Wizard shows estimated RAM cost per component
+- [ ] Version selection at install time and component settings pages (starting with Nginx, PostgreSQL, and one runtime)
+- [ ] Testing on 256 MB and 512 MB VMs
+- [ ] Add website, automatic SSL
+- [ ] Deploy from Git: deploy key, build log, releases, rollback
+- [ ] Encrypted environment variables
+- [ ] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification
+- [ ] CrowdSec (optional)
+- [ ] Encrypted backups and cron jobs
+
+## Phase 3: Broaden the options
+
+- [ ] Nginx driver
+- [ ] Node.js driver
+- [ ] MySQL or MariaDB driver
+- [ ] Lightweight protection mode for low-RAM servers
+- [ ] Artifact mode for deploys (build in CI)
+- [ ] Outgoing webhooks and the `panelctl` CLI
+- [ ] GitHub and GitLab webhooks
+- [ ] Log viewer and dashboard charts
+
+## Phase 4: Extras
+
+- [ ] PHP-FPM
+- [ ] MongoDB, Redis
+- [ ] Apache, OpenLiteSpeed
+- [ ] File manager and Docker
+- [ ] Per-branch preview
+- [ ] Full security checklist and permission review
+- [ ] Dark UI version
+
+## Before the first public release
+
+- [ ] Self-audit of the agent action list and parameter validation
+- [ ] Malicious-input tests for every action
+- [ ] `SECURITY.md` and a disclosure policy
+- [ ] Signed releases and a verification guide
+- [ ] License chosen

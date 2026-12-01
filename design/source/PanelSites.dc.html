@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Websites</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1EFE8}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#F1EFE8;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;flex-direction:column;gap:3px">
+        <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+        <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+      </div>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#111">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #111;background:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#2BB673"></span>sg-vps-01
+    </button>
+    <a href="PanelLogin.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #111;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Websites.</h1>
+    <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:#fff;margin-bottom:10px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+        <a href="{{t.href}}" style="height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:{{t.color}};background:{{t.bg}}">{{t.label}}</a>
+      </sc-for>
+    </div>
+    <a href="PanelAddSite.dc.html" style="height:60px;padding:0 10px 0 28px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;gap:18px;text-decoration:none;box-sizing:border-box">Add website
+      <span style="width:42px;height:42px;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    </a>
+  </div>
+
+  <div style="display:flex;gap:20px;height:170px">
+    <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#CFFF4A;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">TOTAL SITES</div>
+      <div class="d" style="font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:1">8</div>
+    </section>
+    <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#111;color:#fff;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">REQUESTS TODAY</div>
+      <div class="d" style="font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:1">128k</div>
+    </section>
+    <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#FF9F6B;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">SSL EXPIRING SOON</div>
+      <div style="display:flex;align-items:flex-end;gap:14px"><div class="d" style="font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:1">1</div><div style="font-size:14px;font-weight:700;padding-bottom:8px">blog.example.com · 9 days</div></div>
+    </section>
+    <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#B79CFF;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">AUTO-RENEW (LET'S ENCRYPT)</div>
+      <div class="d" style="font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1">Enabled</div>
+    </section>
+  </div>
+
+  <section style="flex:1;min-height:0;box-sizing:border-box;padding:20px 28px;border-radius:36px;background:#fff;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;height:34px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#555">
+      <span style="flex:2">DOMAIN</span><span style="flex:1.2">STACK</span><span style="flex:1.2">SSL</span><span style="flex:1">REQUESTS</span><span style="width:110px">STATUS</span><span style="width:96px"></span>
+    </div>
+    <sc-for list="{{sites}}" as="s" hint-placeholder-count="6">
+      <div style="display:flex;align-items:center;gap:8px;height:58px;border-top:1.5px solid #ECEAE2">
+        <div style="flex:2;display:flex;align-items:center;gap:14px">
+          <span class="d" style="width:38px;height:38px;border-radius:50%;background:{{s.bg}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px">{{s.init}}</span>
+          <a href="PanelDeploy.dc.html" style="font-size:16px;font-weight:700;color:#111;text-decoration:underline">{{s.domain}}</a>
+        </div>
+        <span class="m" style="flex:1.2;font-size:13px">{{s.stack}}</span>
+        <span style="flex:1.2"><span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:{{s.sslBg}}">{{s.ssl}}</span></span>
+        <span style="flex:1;font-size:14px;color:#555">{{s.req}}</span>
+        <span style="width:110px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700"><span style="width:10px;height:10px;border-radius:50%;background:{{s.dot}}"></span>{{s.status}}</span>
+        <span style="width:96px;display:flex;gap:6px;justify-content:flex-end">
+          <a href="PanelEnv.dc.html" aria-label="Open site settings" style="width:38px;height:38px;border-radius:50%;border:2px solid #111;display:flex;align-items:center;justify-content:center;box-sizing:border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg></a>
+          <a href="PanelFiles.dc.html" aria-label="Open files" style="width:38px;height:38px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
+        </span>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDash', Sites: 'PanelSites', Databases: 'PanelDatabases', Files: 'PanelFiles', Docker: 'PanelDocker', Security: 'PanelSecurity', Components: 'PanelComponents', Tasks: 'PanelTasks', Logs: 'PanelLogs', Settings: 'PanelSettings' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 1 ? '#111' : '#fff', bg: i === 1 ? '#CFFF4A' : 'transparent' }));
+    const ok = { sslBg: '#D9F7B0' };
+    const raw = [
+      ['example.com', 'EX', '#CFFF4A', 'PHP 8.3 · Nginx', 'Valid · 62 d', ok.sslBg, '84k', true],
+      ['api.example.com', 'AP', '#B79CFF', 'Node 22 · Proxy', 'Valid · 71 d', ok.sslBg, '31k', true],
+      ['blog.example.com', 'BL', '#FF9F6B', 'PHP 8.3 · Nginx', 'Expires · 9 d', '#FFD3B8', '9.2k', true],
+      ['shop.example.com', 'SH', '#9FD8FF', 'Docker · Proxy', 'Valid · 48 d', ok.sslBg, '3.1k', true],
+      ['docs.example.com', 'DC', '#FFE27A', 'Static · Nginx', 'Valid · 55 d', ok.sslBg, '640', true],
+      ['staging.example.com', 'ST', '#E6E3D8', 'Node 22 · Proxy', 'No SSL', '#E6E3D8', '0', false]
+    ];
+    const sites = raw.map((r) => ({ domain: r[0], init: r[1], bg: r[2], stack: r[3], ssl: r[4], sslBg: r[5], req: r[6], dot: r[7] ? '#2BB673' : '#999', status: r[7] ? 'Running' : 'Stopped' }));
+    const tabs = [['Websites', 'PanelSites'], ['Deployments', 'PanelDeploy'], ['Environment', 'PanelEnv']].map((t, i) => ({ label: t[0], href: t[1] + '.dc.html', color: i === 0 ? '#CFFF4A' : '#111', bg: i === 0 ? '#111' : 'transparent' }));
+    return { tabs, nav, sites };
+  }
+}
+</script>
+</body>
+</html>

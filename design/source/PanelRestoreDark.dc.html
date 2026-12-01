@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Restore Backup Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+.l{font-size:12px;font-weight:700;padding-left:6px}
+</style>
+</helmet>
+<div style="width:960px;height:720px;box-sizing:border-box;padding:28px;display:flex;align-items:center;justify-content:center;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+  <section style="width:660px;box-sizing:border-box;padding:34px;border-radius:40px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;gap:14px">
+    <h1 class="d" style="margin:0;font-size:40px;line-height:1;font-weight:800;letter-spacing:-.05em">Restore a backup</h1>
+    <div class="l">Pick a restore point</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{points}}" as="p" hint-placeholder-count="4">
+        <button style="text-align:left;box-sizing:border-box;padding:14px 18px;border-radius:22px;border:2px solid {{p.border}};background:{{p.bg}};cursor:pointer;display:flex;align-items:center;gap:12px;color:{{p.fg}}">
+          <span style="width:20px;height:20px;border-radius:50%;border:2px solid {{p.ring}};background:{{p.dot}};flex:none"></span>
+          <span style="flex:1;font-size:15px;font-weight:700">{{p.when}}</span>
+          <span class="m" style="font-size:12px">{{p.size}}</span>
+          <span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:{{p.chip}};color:{{p.chipFg}}">{{p.where}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div class="l">What to restore</div>
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{what}}" as="w" hint-placeholder-count="3">
+        <button style="flex:1;height:46px;border-radius:999px;border:2px solid {{w.line}};background:{{w.bg}};color:{{w.fg}};font-size:13px;font-weight:700;cursor:pointer">{{w.label}}</button>
+      </sc-for>
+    </div>
+    <div style="box-sizing:border-box;padding:14px 18px;border-radius:22px;background:#FFB38A;color:#111;font-size:13px;line-height:1.5">Current data for shop.example.com will be replaced. A safety snapshot of today's state is saved first, so you can undo this.</div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input aria-label="2FA code" value="482 9" class="m" style="width:150px;height:56px;box-sizing:border-box;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#0E0E10;color:#F4F2EC;font-size:15px;letter-spacing:.2em;outline:0">
+      <a href="PanelTasksDark.dc.html" style="height:56px;padding:0 26px;border-radius:999px;border:2px solid #4A4A52;display:flex;align-items:center;font-size:15px;font-weight:700;text-decoration:none;color:#F4F2EC;box-sizing:border-box">Cancel</a>
+      <a href="PanelTasksDark.dc.html" style="flex:1;height:56px;border-radius:999px;background:#CFFF4A;color:#111;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">Restore</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pt = (when, size, where, sel) => ({
+      when, size, where, bg: sel ? '#CFFF4A' : '#0E0E10', fg: sel ? '#111' : '#F4F2EC', border: sel ? '#CFFF4A' : '#2C2C32',
+      dot: sel ? '#111' : 'transparent', ring: sel ? '#111' : '#4A4A52', chip: sel ? '#fff' : '#34343A', chipFg: sel ? '#111' : '#F4F2EC'
+    });
+    const points = [
+      pt('Today, 03:00', '2.4 GB', 'This server', true),
+      pt('Yesterday, 03:00', '2.4 GB', 'This server', false),
+      pt('Nov 29, 03:00', '2.3 GB', 'Off-site (S3)', false),
+      pt('Nov 28, 03:00', '2.3 GB', 'Off-site (S3)', false)
+    ];
+    const on = { bg: '#CFFF4A', fg: '#111', line: '#CFFF4A' };
+    const off = { bg: 'transparent', fg: '#F4F2EC', line: '#4A4A52' };
+    const what = [{ label: 'Files and database', ...on }, { label: 'Database only', ...off }, { label: 'Files only', ...off }];
+    return { points, what };
+  }
+}
+</script>
+</body>
+</html>

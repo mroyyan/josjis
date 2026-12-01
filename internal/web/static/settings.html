@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Settings</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelSettings">
+
+<div class="u16rx7q3">
+
+  <header class="u150ijaj">
+    <div class="ugdui7e">
+      <div class="u1c1kudc">
+        <span class="d u1lgc5me">JosJis</span>
+        <span class="u1oozovc">Server Panel</span>
+      </div>
+    </div>
+    <nav class="uq5i1bt">
+      
+        <a class="u1f364pg" href="/">Dashboard</a>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Sites</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Databases</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Security</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Components</span>
+      
+        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Tasks</span>
+      
+        <a class="u1f364pg" href="/logs">Logs</a>
+      
+        <a class="uet4i4" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u8fich7" type="button" tabindex="-1"><span class="ucubldv"></span><span id="host">server</span></button>
+    <button class="u1v3jtza iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="ul7e0yt">
+    <div class="uq1hwb9">
+      <div class="uz1zaw9">
+        
+          <span class="uum52i2">General</span>
+        
+          <span class="ugrwx59 soon" aria-disabled="true">API tokens</span>
+        
+          <span class="ugrwx59 soon" aria-disabled="true">Approvals</span>
+        
+      </div>
+      <h1 class="d u1rvl4u6">Panel<br>settings.</h1>
+      <section class="ufi0lvt">
+        <div class="u1ji4um5">TWO-FACTOR AUTH</div>
+        <div class="d u19j1utx">Required</div>
+        <div class="uc5cz4b">All users sign in with an authenticator app.</div>
+      </section>
+      <div class="ul7e0yt">
+        <section class="u1gd46rm">
+          <div class="u1siyic0">PANEL PORT</div>
+          <div class="d u19j1utx" id="port">–</div>
+        </section>
+        <section class="u1pm71n3">
+          <div class="u1yk2lxh">HTTPS</div>
+          <div class="d uympujk" id="https">–</div>
+        </section>
+      </div>
+    </div>
+
+    <div class="u18p3o6">
+      <section class="u1wf4l5i">
+        <div class="u1oa84rd">
+          <div class="d u1sp4o11">Users and access</div>
+        </div>
+        
+          <div id="users"></div>
+      </section>
+      <section class="u7qacix">
+        <div class="u1oa84rd"><div class="d u1sp4o11">Audit log</div><span class="u1cgaq5y">Every action is recorded</span></div>
+        
+          <div id="recent"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/settings.js"></script>
+</body>
+</html>

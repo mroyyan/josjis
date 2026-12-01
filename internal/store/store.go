@@ -1,0 +1,163 @@
+// Package store wraps the SQLite database used by the panel. Every query is
+// parameterised. The database file is created with mode 0600.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite" // pure Go SQLite driver, no cgo.
+)
+
+// DB is the panel database.
+type DB struct {
+	sql   *sql.DB
+	clock func() time.Time
+}
+
+// Clock lets tests control time.
+func (d *DB) Now() time.Time { return d.clock() }
+
+// SetClock replaces the time source. Only tests should call it.
+func (d *DB) SetClock(f func() time.Time) { d.clock = f }
+
+// SQL exposes the underlying handle for tests that must tamper with data.
+func (d *DB) SQL() *sql.DB { return d.sql }
+
+// Close closes the database.
+func (d *DB) Close() error { return d.sql.Close() }
+
+// Open opens or creates the database at path and applies migrations.
+func Open(path string) (*DB, error) {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	// Create the file ourselves so its mode is 0600 from the first byte.
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := f.Stat()
+	_ = f.Close()
+	if err != nil {
+		return nil, err
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("store: %s must not be accessible by group or others", path)
+	}
+
+	dsn := "file:" + path +
+		"?_pragma=foreign_keys(1)" +
+		"&_pragma=busy_timeout(5000)" +
+		"&_pragma=journal_mode(WAL)" +
+		"&_pragma=synchronous(FULL)" +
+		"&_pragma=trusted_schema(0)" +
+		"&_txlock=immediate"
+	sdb, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	sdb.SetMaxOpenConns(4)
+	sdb.SetConnMaxLifetime(0)
+	d := &DB{sql: sdb, clock: time.Now}
+	if err := d.migrate(context.Background()); err != nil {
+		_ = sdb.Close()
+		return nil, err
+	}
+	return d, nil
+}
+
+var migrations = []string{
+	// 1: core tables
+	`CREATE TABLE users (
+		id            INTEGER PRIMARY KEY AUTOINCREMENT,
+		username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		pass_hash     TEXT NOT NULL,
+		role          TEXT NOT NULL CHECK (role IN ('admin','operator','viewer')),
+		totp_secret   BLOB,
+		totp_enabled  INTEGER NOT NULL DEFAULT 0,
+		totp_last_step INTEGER NOT NULL DEFAULT 0,
+		failed_count  INTEGER NOT NULL DEFAULT 0,
+		locked_until  INTEGER NOT NULL DEFAULT 0,
+		disabled      INTEGER NOT NULL DEFAULT 0,
+		created_at    INTEGER NOT NULL
+	);
+	CREATE TABLE recovery_codes (
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		hash    TEXT NOT NULL,
+		used_at INTEGER,
+		PRIMARY KEY (user_id, hash)
+	);
+	CREATE TABLE sessions (
+		id         TEXT PRIMARY KEY,
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		kind       TEXT NOT NULL CHECK (kind IN ('pending','full')),
+		csrf       TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		last_seen  INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL,
+		ip         TEXT NOT NULL,
+		ua_hash    TEXT NOT NULL
+	);
+	CREATE INDEX sessions_user ON sessions(user_id);
+	CREATE INDEX sessions_expiry ON sessions(expires_at);`,
+	// 2: tamper evident audit log. Rows can be added but never changed or removed.
+	`CREATE TABLE audit (
+		seq       INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts        INTEGER NOT NULL,
+		actor     TEXT NOT NULL,
+		action    TEXT NOT NULL,
+		target    TEXT NOT NULL,
+		ip        TEXT NOT NULL,
+		result    TEXT NOT NULL,
+		detail    TEXT NOT NULL,
+		prev_hash TEXT NOT NULL,
+		hash      TEXT NOT NULL
+	);
+	CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit
+		BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;
+	CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
+		BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;`,
+}
+
+func (d *DB) migrate(ctx context.Context) error {
+	if _, err := d.sql.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)`); err != nil {
+		return err
+	}
+	var cur int
+	err := d.sql.QueryRowContext(ctx, `SELECT v FROM schema_version`).Scan(&cur)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := d.sql.ExecContext(ctx, `INSERT INTO schema_version(v) VALUES (0)`); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	if cur > len(migrations) {
+		return fmt.Errorf("store: database is newer (%d) than this program (%d)", cur, len(migrations))
+	}
+	for i := cur; i < len(migrations); i++ {
+		tx, err := d.sql.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("store: migration %d: %w", i+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE schema_version SET v = ?`, i+1); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -1,0 +1,69 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+type SessionRow struct {
+	ID        string
+	UserID    int64
+	Kind      string
+	CSRF      string
+	CreatedAt int64
+	LastSeen  int64
+	ExpiresAt int64
+	IP        string
+	UAHash    string
+}
+
+func (d *DB) InsertSession(ctx context.Context, s SessionRow) error {
+	_, err := d.sql.ExecContext(ctx,
+		`INSERT INTO sessions(id,user_id,kind,csrf,created_at,last_seen,expires_at,ip,ua_hash) VALUES (?,?,?,?,?,?,?,?,?)`,
+		s.ID, s.UserID, s.Kind, s.CSRF, s.CreatedAt, s.LastSeen, s.ExpiresAt, s.IP, s.UAHash)
+	return err
+}
+
+func (d *DB) SessionByID(ctx context.Context, id string) (*SessionRow, error) {
+	var s SessionRow
+	err := d.sql.QueryRowContext(ctx,
+		`SELECT id,user_id,kind,csrf,created_at,last_seen,expires_at,ip,ua_hash FROM sessions WHERE id = ?`, id).
+		Scan(&s.ID, &s.UserID, &s.Kind, &s.CSRF, &s.CreatedAt, &s.LastSeen, &s.ExpiresAt, &s.IP, &s.UAHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+func (d *DB) TouchSession(ctx context.Context, id string, now int64) error {
+	_, err := d.sql.ExecContext(ctx, `UPDATE sessions SET last_seen = ? WHERE id = ?`, now, id)
+	return err
+}
+
+func (d *DB) DeleteSession(ctx context.Context, id string) error {
+	_, err := d.sql.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	return err
+}
+
+func (d *DB) DeleteUserSessions(ctx context.Context, userID int64) error {
+	_, err := d.sql.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
+	return err
+}
+
+func (d *DB) DeleteExpiredSessions(ctx context.Context, now int64) (int64, error) {
+	res, err := d.sql.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func (d *DB) CountSessions(ctx context.Context) (int, error) {
+	var n int
+	err := d.sql.QueryRowContext(ctx, `SELECT COUNT(*) FROM sessions`).Scan(&n)
+	return n, err
+}

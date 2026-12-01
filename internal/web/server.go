@@ -1,0 +1,153 @@
+// Package web is the panel's HTTP interface. It runs without any special
+// privilege and can only act on the server through the agent.
+package web
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"josjis/internal/ratelimit"
+	"josjis/internal/secretbox"
+	"josjis/internal/session"
+	"josjis/internal/store"
+	"josjis/internal/wire"
+)
+
+//go:embed static
+var staticFS embed.FS
+
+// Agent is the privileged helper. The real implementation is agentclient.Client.
+type Agent interface {
+	Do(ctx context.Context, action string, params any, actor wire.Actor, reauthAt int64) (json.RawMessage, error)
+}
+
+type Config struct {
+	DB       *store.DB
+	Box      *secretbox.Box
+	Sessions *session.Manager
+	Agent    Agent
+	Log      *slog.Logger
+
+	// AllowedHosts lists the exact Host header values accepted, for example
+	// "127.0.0.1:8888" and "localhost:8888". Requests with any other Host are
+	// refused, which defeats DNS rebinding.
+	AllowedHosts []string
+	// CookieSecure marks cookies Secure and adds HSTS. Set it when the panel is
+	// served over HTTPS.
+	CookieSecure bool
+	Issuer       string
+}
+
+type Server struct {
+	cfg        Config
+	hosts      map[string]bool
+	ipLimit    *ratelimit.Limiter // login attempts per client address
+	userLimit  *ratelimit.Limiter // login attempts per account name
+	apiLimit   *ratelimit.Limiter // general API requests per client address
+	dummyHash  string
+	static     fs.FS
+	cookieName string
+	pendName   string
+}
+
+func New(cfg Config) *Server {
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.NewTextHandler(discard{}, nil))
+	}
+	if cfg.Issuer == "" {
+		cfg.Issuer = "JosJis"
+	}
+	s := &Server{
+		cfg:       cfg,
+		hosts:     map[string]bool{},
+		ipLimit:   ratelimit.New(12, 6, 10000),
+		userLimit: ratelimit.New(6, 6, 10000),
+		apiLimit:  ratelimit.New(600, 120, 10000),
+		dummyHash: dummyHash(),
+	}
+	for _, h := range cfg.AllowedHosts {
+		s.hosts[strings.ToLower(h)] = true
+	}
+	s.cookieName, s.pendName = "jj_session", "jj_pending"
+	if cfg.CookieSecure {
+		// The __Host- prefix makes browsers refuse cookies that are not Secure,
+		// not scoped to the whole host, or set by a sibling domain.
+		s.cookieName, s.pendName = "__Host-jj_session", "__Host-jj_pending"
+	}
+	sub, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		panic(err)
+	}
+	s.static = sub
+	return s
+}
+
+type discard struct{}
+
+func (discard) Write(p []byte) (int, error) { return len(p), nil }
+
+// HTTPServer returns an http.Server with strict timeouts.
+func (s *Server) HTTPServer(addr string) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
+		ErrorLog:          slog.NewLogLogger(s.cfg.Log.Handler(), slog.LevelWarn),
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+
+	// Authentication endpoints: no session yet, same-origin JSON only.
+	mux.Handle("POST /api/v1/auth/login", s.public(http.HandlerFunc(s.handleLogin)))
+	mux.Handle("POST /api/v1/auth/totp", s.public(http.HandlerFunc(s.handleTOTP)))
+	mux.Handle("POST /api/v1/auth/recovery", s.public(http.HandlerFunc(s.handleRecovery)))
+
+	// Everything else needs a full session.
+	mux.Handle("POST /api/v1/auth/logout", s.authed(store.RoleViewer, http.HandlerFunc(s.handleLogout)))
+	mux.Handle("GET /api/v1/me", s.authed(store.RoleViewer, http.HandlerFunc(s.handleMe)))
+	mux.Handle("GET /api/v1/system", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSystem)))
+	mux.Handle("GET /api/v1/services/{service}", s.authed(store.RoleViewer, http.HandlerFunc(s.handleServiceStatus)))
+	mux.Handle("POST /api/v1/services/{service}/restart", s.authed(store.RoleOperator, http.HandlerFunc(s.handleServiceRestart)))
+	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))
+	mux.Handle("GET /api/v1/settings", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSettings)))
+	mux.Handle("GET /api/v1/audit", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAudit)))
+
+	// Unknown API paths answer with JSON, never with the HTML shell.
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	})
+
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
+	mux.HandleFunc("GET /{$}", s.handleIndex)
+	mux.HandleFunc("GET /login", s.handleLoginPage)
+	mux.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "logs.html") })
+	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
+
+	return s.recoverer(s.headers(s.hostCheck(mux)))
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}

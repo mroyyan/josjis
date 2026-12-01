@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Databases Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Databases.</h1>
+    <a href="PanelNewDbDark.dc.html" style="height:60px;padding:0 10px 0 28px;border-radius:999px;background:#CFFF4A;color:#111;font-size:16px;font-weight:700;display:flex;align-items:center;gap:18px;text-decoration:none;box-sizing:border-box">Add database
+      <span style="width:42px;height:42px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    </a>
+  </div>
+
+  <div style="display:flex;gap:20px;height:190px">
+    <sc-for list="{{engines}}" as="e" hint-placeholder-count="3">
+      <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:{{e.bg}};color:{{e.fg}};border:1.5px solid {{e.line}};display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center"><div style="font-size:13px;font-weight:700;letter-spacing:.06em;flex:1">{{e.kind}}</div><span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:{{e.chipBg}};color:{{e.chipFg}}">Running</span></div>
+        <div class="d" style="margin-top:8px;font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1">{{e.name}}</div>
+        <div class="m" style="margin-top:auto;font-size:13px">{{e.meta}}</div>
+      </section>
+    </sc-for>
+    <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#1B1B1F;border:2px solid #4A4A52;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">TOTAL SIZE</div>
+      <div class="d" style="font-size:56px;font-weight:800;letter-spacing:-.05em;line-height:1">6.4<span style="font-size:24px"> GB</span></div>
+    </section>
+  </div>
+
+  <section style="flex:1;min-height:0;box-sizing:border-box;padding:20px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;height:34px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#A8A8AE">
+      <span style="flex:2">DATABASE</span><span style="flex:1.2">ENGINE</span><span style="flex:1">SIZE</span><span style="flex:1.2">USER</span><span style="flex:1.2">LAST BACKUP</span><span style="width:310px"></span>
+    </div>
+    <sc-for list="{{dbs}}" as="d" hint-placeholder-count="6">
+      <div style="display:flex;align-items:center;gap:8px;height:56px;border-top:1.5px solid #2C2C32">
+        <span class="m" style="flex:2;font-size:15px;font-weight:500">{{d.name}}</span>
+        <span style="flex:1.2"><span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:{{d.bg}};color:#111">{{d.engine}}</span></span>
+        <span style="flex:1;font-size:14px;color:#A8A8AE">{{d.size}}</span>
+        <span class="m" style="flex:1.2;font-size:13px;color:#A8A8AE">{{d.user}}</span>
+        <span style="flex:1.2;font-size:14px;color:#A8A8AE">{{d.backup}}</span>
+        <span style="width:310px;display:flex;gap:8px;justify-content:flex-end">
+          <button style="height:38px;padding:0 16px;border-radius:999px;border:2px solid #4A4A52;background:transparent;color:#F4F2EC;font-size:13px;font-weight:700;cursor:pointer">Manage</button>
+          <button style="height:38px;padding:0 16px;border-radius:999px;border:0;background:#CFFF4A;color:#111;font-size:13px;font-weight:700;cursor:pointer">Backup</button>
+          <a href="PanelConfirmDark.dc.html" style="height:38px;padding:0 16px;border-radius:999px;background:#FFB38A;color:#111;font-size:13px;font-weight:700;display:flex;align-items:center;text-decoration:none;box-sizing:border-box">Delete</a>
+        </span>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDashDark', Sites: 'PanelSitesDark', Databases: 'PanelDatabasesDark', Files: 'PanelFilesDark', Docker: 'PanelDockerDark', Security: 'PanelSecurityDark', Components: 'PanelComponentsDark', Tasks: 'PanelTasksDark', Logs: 'PanelLogsDark', Settings: 'PanelSettingsDark' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 2 ? '#111' : '#F4F2EC', bg: i === 2 ? '#CFFF4A' : 'transparent' }));
+    const engines = [
+      { kind: 'MYSQL', name: '8.4.3', meta: '4 databases · port 3306 (local)', bg: '#CFFF4A', fg: '#111', line: 'transparent', chipBg: '#111', chipFg: '#fff' },
+      { kind: 'POSTGRESQL', name: '17.1', meta: '2 databases · port 5432 (local)', bg: '#B79CFF', fg: '#111', line: 'transparent', chipBg: '#111', chipFg: '#fff' },
+      { kind: 'REDIS', name: '7.4.1', meta: '1 instance · port 6379 (local)', bg: '#232327', fg: '#fff', line: '#34343A', chipBg: '#CFFF4A', chipFg: '#111' }
+    ];
+    const raw = [
+      ['shop_prod', 'MySQL', '#CFFF4A', '2.1 GB', 'shop_user', 'Today, 03:00'],
+      ['blog_wp', 'MySQL', '#CFFF4A', '640 MB', 'blog_user', 'Today, 03:00'],
+      ['api_main', 'PostgreSQL', '#B79CFF', '3.2 GB', 'api_user', 'Today, 03:00'],
+      ['analytics', 'PostgreSQL', '#B79CFF', '410 MB', 'stats_user', 'Yesterday'],
+      ['docs_cms', 'MySQL', '#CFFF4A', '88 MB', 'docs_user', 'Yesterday'],
+      ['session_cache', 'Redis', '#FF9F6B', '24 MB', 'default', 'Not backed up']
+    ];
+    const dbs = raw.map((r) => ({ name: r[0], engine: r[1], bg: r[2], size: r[3], user: r[4], backup: r[5] }));
+    return { nav, engines, dbs };
+  }
+}
+</script>
+</body>
+</html>

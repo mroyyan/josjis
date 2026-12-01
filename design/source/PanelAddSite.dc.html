@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Add Website</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FF9F6B}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.f{height:52px;box-sizing:border-box;width:100%;padding:0 22px;border-radius:999px;background:#F1EFE8;border:2px solid #111;color:#111;font-size:15px;outline:0}
+.l{font-size:12px;font-weight:700;padding-left:6px}
+</style>
+</helmet>
+<div style="width:960px;height:720px;box-sizing:border-box;padding:28px;display:flex;gap:20px;background:#FF9F6B;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <section style="width:300px;flex:none;box-sizing:border-box;padding:32px 28px;border-radius:40px;background:#111;color:#fff;display:flex;flex-direction:column">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">WHAT WILL BE CREATED</div>
+    <div style="margin-top:22px;display:flex;flex-direction:column;gap:14px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:12px;font-size:15px;font-weight:500">
+          <span style="width:28px;height:28px;flex:none;border-radius:50%;background:{{s.bg}};display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>{{s.t}}
+        </div>
+      </sc-for>
+    </div>
+    <div class="d" style="margin-top:auto;font-size:26px;font-weight:800;letter-spacing:-.04em;line-height:1.05">Live in<br>about a minute.</div>
+  </section>
+
+  <section style="flex:1;box-sizing:border-box;padding:32px;border-radius:40px;background:#fff;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center">
+      <div style="flex:1">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#555">STEP 1 OF 2</div>
+        <h1 class="d" style="margin:2px 0 0;font-size:38px;line-height:1;font-weight:800;letter-spacing:-.05em">Add website</h1>
+      </div>
+      <a href="PanelSites.dc.html" aria-label="Close" style="width:48px;height:48px;border-radius:50%;border:2px solid #111;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px"><label class="l" for="d1">Domain</label><input id="d1" class="f" value="shop.example.com"></div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Where does the code come from?</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{sources}}" as="s" hint-placeholder-count="4">
+          <button style="height:46px;padding:0 18px;border-radius:999px;border:2px solid #111;background:{{s.bg}};font-size:14px;font-weight:700;cursor:pointer">{{s.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Runtime (only installed ones can be chosen)</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{runtimes}}" as="r" hint-placeholder-count="4">
+          <button style="height:46px;padding:0 18px;border-radius:999px;border:2px {{r.style}} #111;background:{{r.bg}};color:#111;font-size:14px;font-weight:700;cursor:pointer;opacity:{{r.op}}">{{r.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Options</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+          <button style="height:44px;padding:0 20px;border-radius:999px;border:2px solid #111;background:{{o.bg}};font-size:13px;font-weight:700;cursor:pointer">{{o.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:auto">
+      <a href="PanelSites.dc.html" style="height:56px;padding:0 28px;border-radius:999px;border:2px solid #111;display:flex;align-items:center;font-size:15px;font-weight:700;text-decoration:none;color:#111;box-sizing:border-box">Cancel</a>
+      <a href="PanelAddGit.dc.html" style="flex:1;height:56px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 28px;text-decoration:none;box-sizing:border-box">Continue
+        <span style="width:40px;height:40px;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [
+      { t: 'Web server virtual host', bg: '#CFFF4A' },
+      { t: 'Site user and directory', bg: '#B79CFF' },
+      { t: "Let's Encrypt SSL", bg: '#9FD8FF' },
+      { t: 'Release folders and rollback', bg: '#FF9F6B' },
+      { t: 'Daily backup job', bg: '#FFE27A' }
+    ];
+    const sources = [
+      { label: 'Git repository', bg: '#CFFF4A' },
+      { label: 'Upload files', bg: '#fff' },
+      { label: 'Proxy to a port', bg: '#fff' },
+      { label: 'Static files', bg: '#fff' }
+    ];
+    const runtimes = [
+      { label: 'Go', bg: '#CFFF4A', style: 'solid', op: 1 },
+      { label: 'Node.js', bg: '#fff', style: 'solid', op: 1 },
+      { label: 'PHP 8.3', bg: '#fff', style: 'solid', op: 1 },
+      { label: 'Python (not installed)', bg: '#fff', style: 'dashed', op: 0.55 }
+    ];
+    const opts = [
+      { label: 'Free SSL', bg: '#CFFF4A' },
+      { label: 'Force HTTPS', bg: '#CFFF4A' },
+      { label: 'Create database', bg: '#fff' },
+      { label: 'Daily backup', bg: '#fff' }
+    ];
+    return { steps, sources, runtimes, opts };
+  }
+}
+</script>
+</body>
+</html>

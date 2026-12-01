@@ -1,0 +1,71 @@
+# Component matrix
+
+The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
+
+Each component is installed through a **driver**. Components in the same category share the same interface, so adding a new option does not change the panel core. See [architecture.md](architecture.md).
+
+## Web server
+
+Interface: create vhost, reverse proxy, SSL, reload, configuration check.
+
+| Component | Phase | Notes |
+|---|---|---|
+| Caddy | MVP | Automatic HTTPS, simplest configuration |
+| Nginx | Later (phase 2) | Most widely used |
+| Apache | Later | |
+| OpenLiteSpeed | Later | |
+
+## Application runtime
+
+Interface: detect project, build, run, restart, health check, stop.
+
+| Component | Phase | Notes |
+|---|---|---|
+| Go | MVP | Build a binary, then run it behind a reverse proxy |
+| Node.js | Later (phase 2) | Much like Go: a process behind the proxy |
+| PHP-FPM | Later | Different pattern (FPM pools), the most special cases |
+
+## Database
+
+Interface: create database and user, delete, backup, restore, size.
+
+| Component | Phase | Backup tool |
+|---|---|---|
+| PostgreSQL | MVP | `pg_dump` |
+| MySQL or MariaDB | Later (phase 2) | `mysqldump` |
+| MongoDB | Later | `mongodump` |
+| Redis | Later | RDB snapshot |
+
+## Security
+
+| Component | Phase | Notes |
+|---|---|---|
+| Firewall (nftables) | MVP | Default deny |
+| CrowdSec | MVP | Detects and blocks attacker IPs, uses community blocklists |
+| Private network | MVP | Optional: WireGuard (lightest), Tailscale, or Headscale. Initial access is still through an SSH tunnel |
+
+## Adding a new component
+
+1. Pick a category and read its interface.
+2. Write the driver: installation (from the official repo, with signature verification), configuration from templates, supported actions, and tuning profiles for Tiny, Small, Medium, and Large ([performance.md](performance.md)).
+3. Register the new actions in the agent's allowlist ([security.md](security.md)).
+4. Add tests, including tests that malicious input is rejected.
+5. Define the supported versions and their status (latest, stable, security-only, EOL), as well as its settings page.
+
+## Versions and per-component settings
+
+Each component declares the versions that can be installed and the options that may be changed. An option is listed only if it is safe to change through the panel. Values always go through templates and are validated, then shown as a diff before being applied.
+
+| Component | Versions | Main settings | Restart needed |
+|---|---|---|---|
+| PHP-FPM | 8.4, 8.3, 8.2 (security-only), 8.1 (EOL). Multiple versions active at once | `memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, opcache, `display_errors`, FPM pool (`pm`, worker count), extensions (mbstring, intl, gd, redis, imagick, and others) | FPM reload |
+| Nginx | stable, mainline | `worker_processes`, `worker_connections`, `keepalive_timeout`, `client_max_body_size`, gzip, brotli, HTTP/3, `server_tokens` | Reload (validated with `nginx -t`) |
+| PostgreSQL | 17, 16 | `shared_buffers`, `work_mem`, `maintenance_work_mem`, `effective_cache_size`, `max_connections`, autovacuum, slow query log, extensions (pg_trgm, pgcrypto, postgis, pgvector) | Restart for `shared_buffers` and `max_connections` |
+| MySQL or MariaDB | 8.4 LTS, 8.0 | `innodb_buffer_pool_size`, `innodb_log_file_size`, `max_connections`, slow query log, charset, `performance_schema` | Restart for some InnoDB options |
+| Redis | 7.4 | `maxmemory`, `maxmemory-policy`, persistence (RDB, AOF), password, `databases` | Not for most options |
+| Node.js and Go | Node 24, 22 LTS, 20, 18 (EOL), Go 1.23 | Default version, package manager, Corepack, per-app memory limit (`--max-old-space-size`, `GOMEMLIMIT`), restart policy, build cache | Per app |
+| Docker | 27.x | `data-root`, log limits, `live-restore`, `userns-remap`, scheduled cleanup, registry mirror | Daemon restart for some options |
+| CrowdSec | 1.6 | Detection scenarios, ban duration, bouncers, whitelist, community blocklists | Reload |
+| MongoDB | 8.0, 7.0, 6.0 (maintenance) | WiredTiger cache, authentication (always on), bind to localhost | Restart |
+
+Options locked for security (cannot simply be changed): remote access to databases and Redis, MongoDB authentication. Opening them requires a firewall rule approved with 2FA.

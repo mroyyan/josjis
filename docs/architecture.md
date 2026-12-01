@@ -1,0 +1,95 @@
+# Architecture
+
+## Overview
+
+```
+ Browser (over a private network)
+        │  HTTPS + 2FA
+        ▼
+ ┌───────────────┐        ┌──────────────────────┐
+ │  Web UI / API │  unix  │  Agent (root)         │
+ │  non-root     │ socket │  fixed action list    │
+ └───────────────┘ ─────► │  ┌────────────────┐   │
+                          │  │ drivers        │   │
+                          │  │ web server     │   │
+                          │  │ runtime        │   │
+                          │  │ database       │   │
+                          │  │ security       │   │
+                          │  └────────────────┘   │
+                          └──────────┬───────────┘
+                                     ▼
+                      Server: systemd, nftables, Docker
+```
+
+## Three layers
+
+### 1. Web UI and API (non-root)
+
+- Runs as a regular user and listens only on a private network interface.
+- Handles login, 2FA, sessions, roles, and presentation.
+- **Never runs commands on the server.** It only asks the agent to perform actions.
+
+The REST API ([api.md](api.md)) lives in this layer, on the same listener as the UI. The UI and the API call the same service layer, so both are subject to the same role, audit, and agent action list rules.
+
+### 2. Agent (privileged)
+
+- A small process that runs as root.
+- Connects only through a local unix socket and opens no network ports.
+- Accepts only **named actions with typed parameters** from a fixed list, for example `vhost.create`, `service.restart`, `db.create`. There is no "run this command" action.
+- Every parameter is validated (domain, path, user name, port) before use.
+- Every action is recorded in the audit log before it runs.
+
+### 3. Drivers
+
+A driver wraps one component and implements its category's interface.
+
+| Category | Required actions |
+|---|---|
+| Web server | `install`, `vhost.create`, `vhost.delete`, `proxy.set`, `ssl.issue`, `reload`, `check` |
+| Runtime | `install`, `detect`, `build`, `start`, `stop`, `restart`, `health` |
+| Database | `install`, `db.create`, `db.delete`, `user.create`, `backup`, `restore`, `size` |
+| Security | `firewall.rule.add`, `firewall.rule.remove`, `ban.list`, `ban.add`, `ban.remove` |
+
+Configuration is generated from **templates** with validated values. User-supplied strings are never concatenated directly into shell commands or configuration files.
+
+## Application isolation
+
+- One Linux user per website, with its own directory.
+- Apps run as sandboxed systemd services: `NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, resource limits.
+- How an app runs (native systemd or container) is chosen by the user per app. Runtime drivers support both when the component is installed.
+- The panel does not force Docker. Docker is used only if the user chooses to install it.
+
+## Panel data storage
+
+- Panel data (users, roles, configuration, deploy history) is stored in local SQLite.
+- Secrets (env vars, database passwords, tokens) are encrypted with a key derived from a secret held by the agent, not stored in a regular configuration file.
+- Panel backups are encrypted as well.
+
+## Network access
+
+The panel is installed empty, so first access must not depend on additional software.
+
+- By default the panel listens only on `127.0.0.1`.
+- First access is through an **SSH tunnel** (`ssh -L`). No extra software and no extra RAM.
+- In the wizard, the user may install a private network as an optional component: WireGuard (lightest), Tailscale, or Headscale. The panel can then listen on that private network interface.
+- Listening on any other interface happens only if the user deliberately configures it, and the panel shows a warning.
+- Ports 80 and 443 are opened only if the user installs a web server and adds a website.
+- The panel is designed not to be locked to a single provider: the contract is "a specific private network interface".
+
+## Tech stack
+
+Only the panel and the agent are installed on the server. Every other component is installed by the user through the wizard. For that reason the stack is chosen to be as small as possible. Target numbers are in [performance.md](performance.md).
+
+| Part | Choice | Rationale |
+|---|---|---|
+| Language | Go | Static binary with no runtime, easy cross-compilation to amd64 and arm64 |
+| Process | One binary, two modes: `panel` (non-root) and `agent` (root) | Process separation is kept, but only one file is installed |
+| UI | Server-rendered HTML (`html/template` or `templ`) plus htmx, embedded via `go:embed` | No Node, no SPA, no frontend build step on the server |
+| Data | SQLite in WAL mode, pure-Go driver (`modernc.org/sqlite`) | No database server, no CGO, binary stays static |
+| Realtime | Server-Sent Events | Lighter than WebSocket, active only while a page is open |
+| Metrics | Read from `/proc`, small ring buffer | No Prometheus or metrics agent |
+| Auth | Argon2id, TOTP, sessions in SQLite | Covered by the Go standard library and `x/crypto` |
+| Installation | One script: download the binary, verify the signature, create systemd units | No extra packages |
+| Fonts and assets | Self-hosted, woff2 subsets, inline SVG | No CDN, works without internet |
+
+First supported operating systems: Ubuntu LTS and Debian (amd64 and arm64).

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Setup Tuning</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1EFE8}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#F1EFE8;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav aria-label="Setup steps" style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#111">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+        <span style="height:44px;padding:0 20px;display:flex;align-items:center;border-radius:999px;font-size:14px;font-weight:700;color:{{s.color}};background:{{s.bg}}">{{s.label}}</span>
+      </sc-for>
+    </nav>
+    <span class="m" style="font-size:13px;color:#555">127.0.0.1:8888 · via SSH tunnel</span>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Tune it for<br>this server.</h1>
+    <div style="display:flex;gap:10px;padding-bottom:8px">
+      <span class="m" style="padding:12px 18px;border-radius:999px;background:#fff;font-size:13px">512 MB RAM</span>
+      <span class="m" style="padding:12px 18px;border-radius:999px;background:#fff;font-size:13px">1 CPU core</span>
+      <span class="m" style="padding:12px 18px;border-radius:999px;background:#fff;font-size:13px">10 GB disk</span>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <section style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));grid-template-rows:repeat(2, minmax(0, 1fr));gap:16px">
+      <sc-for list="{{profiles}}" as="p" hint-placeholder-count="4">
+        <button style="text-align:left;box-sizing:border-box;padding:24px;border-radius:36px;border:3px solid {{p.border}};background:{{p.bg}};cursor:pointer;display:flex;flex-direction:column;color:#111">
+          <span style="display:flex;align-items:center;width:100%">
+            <span style="font-size:12px;font-weight:700;letter-spacing:.06em;flex:1">{{p.range}}</span>
+            <span style="font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;background:#111;color:#fff;visibility:{{p.vis}}">Detected</span>
+          </span>
+          <span class="d" style="margin-top:auto;font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">{{p.name}}</span>
+          <span style="margin-top:6px;font-size:13px;line-height:1.45">{{p.desc}}</span>
+        </button>
+      </sc-for>
+    </section>
+
+    <aside style="width:430px;flex:none;display:flex;flex-direction:column;gap:20px">
+      <section style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#111;color:#fff;display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">WILL BE WRITTEN</div>
+        <sc-for list="{{writes}}" as="w" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1.5px solid #2A2A2A">
+            <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">{{w.t}}</div><div class="m" style="margin-top:2px;font-size:12px;color:#C9C9C9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{w.f}}</div></div>
+            <span style="flex:none;white-space:nowrap;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:#2A2A2A;color:#CFFF4A">{{w.n}}</span>
+          </div>
+        </sc-for>
+        <a href="PanelComponents.dc.html" style="margin-top:auto;font-size:14px;font-weight:700;color:#CFFF4A">Review every change as a diff</a>
+      </section>
+      <section style="box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#CFFF4A;display:flex;flex-direction:column;gap:12px">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.06em">AFTER TUNING</div>
+        <div style="display:flex;align-items:baseline;gap:8px"><span class="d" style="font-size:52px;font-weight:800;letter-spacing:-.05em;line-height:1">~110</span><span style="font-size:15px;font-weight:700">of 512 MB</span></div>
+        <a href="PanelSetup.dc.html" style="font-size:13px;font-weight:700;color:#111;text-decoration:none">‹ Back to components</a>
+        <a href="PanelSetupInstall.dc.html" style="height:56px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 28px;text-decoration:none;box-sizing:border-box">Install now
+          <span style="width:40px;height:40px;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [['1  Access', 'done'], ['2  Components', 'done'], ['3  Tuning', 'on'], ['4  Install', 'off']].map((s) => ({
+      label: s[0], color: s[1] === 'on' ? '#111' : '#fff', bg: s[1] === 'on' ? '#CFFF4A' : 'transparent'
+    }));
+    const prof = (name, range, desc, sel) => ({ name, range, desc, vis: sel ? 'visible' : 'hidden', bg: sel ? '#CFFF4A' : '#fff', border: sel ? '#111' : 'transparent' });
+    const profiles = [
+      prof('Tiny', 'UNDER 512 MB', 'Start services only when needed. Smallest caches and connection limits.', false),
+      prof('Small', '512 MB TO 1 GB', 'Lean settings with a little headroom for your apps.', true),
+      prof('Medium', '1 TO 4 GB', 'Balanced defaults for a few sites and a database.', false),
+      prof('Large', 'OVER 4 GB', 'Bigger caches and more workers to use the hardware.', false)
+    ];
+    const writes = [
+      { t: 'Nginx', f: '/etc/nginx/conf.d/panel.conf', n: '6 changes' },
+      { t: 'PostgreSQL', f: '/etc/postgresql/17/main/conf.d/panel.conf', n: '8 changes' },
+      { t: 'systemd limits', f: 'panel.service, agent.service', n: '4 changes' },
+      { t: 'Log rotation', f: '/etc/logrotate.d/panel', n: '1 file' }
+    ];
+    return { steps, profiles, writes };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"josjis/internal/agentclient"
+	"josjis/internal/netpolicy"
+	"josjis/internal/secretbox"
+	"josjis/internal/session"
+	"josjis/internal/store"
+	"josjis/internal/web"
+)
+
+type listFlag []string
+
+func (l *listFlag) String() string     { return strings.Join(*l, ",") }
+func (l *listFlag) Set(v string) error { *l = append(*l, v); return nil }
+
+func runPanel(args []string) error {
+	fs := flag.NewFlagSet("panel", flag.ContinueOnError)
+	listen := fs.String("listen", "127.0.0.1:8888", "address to listen on (loopback or private network only)")
+	data := fs.String("data", "/var/lib/josjis", "data directory")
+	sock := fs.String("agent-socket", "/run/josjis/agent.sock", "agent socket")
+	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS)")
+	keyFile := fs.String("tls-key", "", "TLS key")
+	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address")
+	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
+	var extra listFlag
+	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
+	if err := fs.Parse(args); err != nil {
+		return usageError(err.Error())
+	}
+
+	if os.Geteuid() == 0 && !*allowRoot {
+		return errors.New("refusing to run the panel as root; run it as an unprivileged user (see deploy/systemd)")
+	}
+	if err := netpolicy.CheckBind(*listen, *allowPublic); err != nil {
+		return fmt.Errorf("%w: the panel is only for loopback or private networks such as WireGuard or Tailscale", err)
+	}
+	if (*certFile == "") != (*keyFile == "") {
+		return usageError("--tls-cert and --tls-key must be given together")
+	}
+	useTLS := *certFile != ""
+
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+
+	key, err := secretbox.LoadOrCreateKey(filepath.Join(*data, "master.key"))
+	if err != nil {
+		return err
+	}
+	box, err := secretbox.New(key)
+	if err != nil {
+		return err
+	}
+	defer box.Zero()
+	db, err := store.Open(filepath.Join(*data, "panel.db"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	if n, err := db.AuditVerify(context.Background()); err != nil {
+		return fmt.Errorf("the audit log failed verification and the panel will not start: %w", err)
+	} else {
+		log.Info("audit log verified", "entries", n)
+	}
+	if n, _ := db.CountUsers(context.Background()); n == 0 {
+		log.Warn("no accounts exist yet; run: josjis init-admin")
+	}
+
+	_, port, _ := net.SplitHostPort(*listen)
+	hosts := []string{*listen}
+	if netpolicy.IsLoopback(*listen) {
+		hosts = append(hosts, "localhost:"+port)
+	}
+	hosts = append(hosts, extra...)
+
+	srv := web.New(web.Config{
+		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
+		Log: log, AllowedHosts: hosts, CookieSecure: useTLS,
+	})
+	hs := srv.HTTPServer(*listen)
+	if useTLS {
+		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		sm := session.NewManager(db)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				_, _ = sm.Cleanup(context.Background())
+			}
+		}
+	}()
+
+	errc := make(chan error, 1)
+	go func() {
+		log.Info("panel listening", "addr", *listen, "tls", useTLS)
+		if useTLS {
+			errc <- hs.ListenAndServeTLS(*certFile, *keyFile)
+		} else {
+			errc <- hs.ListenAndServe()
+		}
+	}()
+	select {
+	case err := <-errc:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	case <-ctx.Done():
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return hs.Shutdown(sctx)
+	}
+	return nil
+}

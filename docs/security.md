@@ -1,0 +1,92 @@
+# Security
+
+Security is a design requirement. This document lists the rules that must not be broken and the threat model.
+
+## Principles that must not be broken
+
+1. **Separate the processes.** The UI runs without root. A small privileged agent accepts only actions from a fixed list.
+2. **The panel is not exposed to the internet.** By default it listens only on `127.0.0.1` (access through an SSH tunnel). A private network or an IP allowlist applies only if the user configures it.
+3. **2FA is mandatory** for all users, with a login attempt limit.
+4. **One Linux user per website**, and apps run sandboxed.
+5. **No arbitrary command execution.** All actions go through templates and validated parameters. No string is ever concatenated into a shell.
+6. **Append-only audit log**, which panel users cannot modify or delete.
+7. **Secrets are encrypted at rest.** They never appear in logs or API responses.
+8. **Components are installed from official repos** with signature verification. No `curl | bash` from third-party servers.
+9. **Open source code, signed releases**, with reproducible builds where possible.
+10. **Safe defaults**: databases listen only on localhost, the firewall defaults to deny, remote access is off.
+
+## Threat model
+
+### Defended against
+
+| Threat | Defense |
+|---|---|
+| Brute force against panel login and SSH | Not publicly exposed, 2FA, attempt limits |
+| Scanners and bots hitting websites | CrowdSec, default-deny firewall |
+| Web UI vulnerabilities (XSS, CSRF, injection) | Non-root UI, strict validation, security headers, CSRF tokens |
+| Command injection through user input | Named actions with typed parameters, no shell |
+| A compromised app reading other apps | One user per website, systemd sandbox |
+| Leaked git credentials or tokens | Read-only deploy keys, encrypted secrets |
+| Session theft | Secure cookies, short sessions, 2FA re-confirmation for sensitive actions |
+| History tampering after a compromise | Append-only audit log |
+| Fake component packages | Official repos and signature verification |
+
+### Not defended against
+
+- An attacker who already has root access to the server.
+- A VPS provider that accesses the virtual machine's disk.
+- A deliberately malicious panel Admin (an Admin has full power over the server).
+- Attacks on applications deployed by users (app code is its owner's responsibility).
+
+## Agent allowlist
+
+The agent may only perform registered actions. Each action has: a name, typed parameters, a minimum role, and whether re-confirmation is required.
+
+| Action | Minimum role | Re-confirmation |
+|---|---|---|
+| `service.restart` | Operator | No |
+| `release.switch` | Operator | No |
+| `vhost.create` | Operator | No |
+| `vhost.delete` | Admin | Yes |
+| `db.create` | Operator | No |
+| `db.delete` | Admin | Yes |
+| `firewall.rule.add` | Admin | Yes |
+| `firewall.rule.remove` | Admin | Yes |
+| `component.install` | Admin | Yes |
+| `user.create` | Admin | Yes |
+
+The full list becomes the **Permission review** screen in the panel, so it is clear what the panel can do to the server.
+
+## API security
+
+Full details in [api.md](api.md). The main rules:
+
+- The API and the UI use the same service layer and agent action list. The API has no extra privileges.
+- Tokens have narrow scopes, an expiry, and an optional IP restriction. The secret is shown only once and stored as a hash.
+- Tokens cannot do 2FA, so sensitive actions become pending requests that an Admin must approve in the UI with 2FA.
+- There is no endpoint for running shell commands, and no reading secrets through the API.
+- Every call is recorded in the audit log with the actor and IP address.
+- Rate limiting and temporary IP blocking for repeated invalid tokens.
+
+## Network access security
+
+- **SSH tunnel** is the initial access. The panel listens on `127.0.0.1`, so no extra software is needed.
+- A private network is an optional component chosen by the user in the wizard:
+  - **Plain WireGuard**: lightest and minimal, runs in the kernel.
+  - **Tailscale**: easiest. The client is open source, but the coordination server is closed. Traffic is still end-to-end encrypted.
+  - **Headscale**: an open source implementation of the coordination server, self-hostable, compatible with Tailscale clients.
+- The panel depends only on "a private network interface exists", so the provider can be swapped.
+- **HTTPS for the panel**: over an SSH tunnel to `127.0.0.1`, plain HTTP is acceptable because the tunnel already encrypts it. Over a private network or a domain, the panel uses HTTPS with automatic certificates, and the remaining certificate validity is shown in Settings.
+
+## CrowdSec (optional component)
+
+Installed only if the user chooses it. For servers with little RAM, the wizard offers a lightweight mode consisting of nftables rate limiting and a small log watcher in the agent.
+
+- The CrowdSec agent reads logs (SSH, web server) and decides who is malicious.
+- A firewall bouncer blocks the IPs.
+- Uses community blocklists, so IPs already known to attack are blocked early.
+- Since the panel and SSH are not publicly exposed, the main focus is web traffic on ports 80 and 443.
+
+## Vulnerability disclosure
+
+Provide a `SECURITY.md` in the repo with a reporting contact and a disclosure policy before the first public release.

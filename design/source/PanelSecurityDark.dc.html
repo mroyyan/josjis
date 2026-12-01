@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Security Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <div style="width:430px;flex:none;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;align-self:flex-start">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+          <a href="{{t.href}}" style="height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:{{t.color}};background:{{t.bg}}">{{t.label}}</a>
+        </sc-for>
+      </div>
+      <h1 class="d" style="margin:0;font-size:64px;line-height:.95;font-weight:800;letter-spacing:-.045em">Lock the<br><span style="color:#CFFF4A">doors.</span></h1>
+      <section style="flex:1;position:relative;overflow:hidden;box-sizing:border-box;padding:28px;border-radius:36px;background:#CFFF4A;color:#111;display:flex;flex-direction:column">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.06em">FIREWALL</div>
+        <div class="d" style="margin-top:8px;font-size:56px;font-weight:800;letter-spacing:-.05em;line-height:1">Active</div>
+        <div style="margin-top:6px;font-size:14px;font-weight:500">Default deny · 6 rules</div>
+        <svg width="150" height="150" viewBox="0 0 150 150" style="position:absolute;right:28px;bottom:28px" aria-hidden="true">
+          <circle cx="75" cy="75" r="75" fill="#111"/>
+          <path d="M44 78L65 99L106 52" fill="none" stroke="#CFFF4A" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </section>
+      <div style="display:flex;gap:20px;height:190px">
+        <section style="flex:1;box-sizing:border-box;padding:22px 24px;border-radius:36px;background:#232327;border:1.5px solid #34343A;color:#fff;display:flex;flex-direction:column;justify-content:space-between">
+          <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">CROWDSEC BANS</div>
+          <div class="d" style="font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:1">47</div>
+        </section>
+        <section style="flex:1;box-sizing:border-box;padding:22px 24px;border-radius:36px;background:#B79CFF;color:#111;display:flex;flex-direction:column;justify-content:space-between">
+          <div style="font-size:12px;font-weight:700;letter-spacing:.06em">SSH PORT</div>
+          <div class="d" style="font-size:52px;font-weight:800;letter-spacing:-.05em;line-height:1">2222</div>
+        </section>
+      </div>
+    </div>
+
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:20px">
+      <section style="box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;margin-bottom:6px">
+          <div class="d" style="font-size:24px;font-weight:800;letter-spacing:-.03em;flex:1">Firewall rules</div>
+          <button style="height:40px;padding:0 18px;border-radius:999px;border:2px solid #4A4A52;background:transparent;color:#F4F2EC;font-size:13px;font-weight:700;cursor:pointer">Add rule</button>
+        </div>
+        <sc-for list="{{rules}}" as="r" hint-placeholder-count="6">
+          <div style="display:flex;align-items:center;gap:12px;height:48px;border-top:1.5px solid #2C2C32">
+            <span class="m" style="width:70px;font-size:15px;font-weight:500">{{r.port}}</span>
+            <span style="flex:1;font-size:14px;font-weight:700">{{r.name}}</span>
+            <span class="m" style="width:130px;font-size:13px;color:#A8A8AE">{{r.src}}</span>
+            <span style="width:84px;text-align:center;font-size:12px;font-weight:700;padding:6px 0;border-radius:999px;background:{{r.bg}};color:#111">{{r.action}}</span>
+          </div>
+        </sc-for>
+      </section>
+      <section style="flex:1;min-height:0;box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#232327;border:1.5px solid #34343A;color:#fff;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;margin-bottom:6px">
+          <div class="d" style="font-size:24px;font-weight:800;letter-spacing:-.03em;flex:1">Recent SSH attempts</div>
+          <span style="font-size:12px;font-weight:700;color:#CFFF4A">Blocked by CrowdSec</span>
+        </div>
+        <sc-for list="{{attempts}}" as="a" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:14px;height:46px;border-top:1.5px solid #34343A">
+            <span style="width:10px;height:10px;border-radius:50%;background:{{a.dot}}"></span>
+            <span class="m" style="width:130px;font-size:14px">{{a.ip}}</span>
+            <span style="flex:1;font-size:14px;color:#D6D6D6">{{a.msg}}</span>
+            <span style="font-size:12px;color:#C9C9C9">{{a.when}}</span>
+            <span style="width:76px;text-align:center;font-size:12px;font-weight:700;padding:6px 0;border-radius:999px;background:{{a.bg}};color:#111">{{a.res}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDashDark', Sites: 'PanelSitesDark', Databases: 'PanelDatabasesDark', Files: 'PanelFilesDark', Docker: 'PanelDockerDark', Security: 'PanelSecurityDark', Components: 'PanelComponentsDark', Tasks: 'PanelTasksDark', Logs: 'PanelLogsDark', Settings: 'PanelSettingsDark' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 5 ? '#111' : '#F4F2EC', bg: i === 5 ? '#CFFF4A' : 'transparent' }));
+    const tabs = [['Firewall', 'PanelSecurityDark'], ['Hardening', 'PanelChecklistDark'], ['Agent permissions', 'PanelPermissionsDark']].map((t, i) => ({ label: t[0], href: t[1] + '.dc.html', color: i === 0 ? '#111' : '#F4F2EC', bg: i === 0 ? '#CFFF4A' : 'transparent' }));
+    const A = { action: 'Allow', bg: '#D9F7B0' };
+    const rules = [
+      { port: '2222', name: 'SSH', src: 'My IP only', ...A },
+      { port: '80', name: 'HTTP', src: 'Anywhere', ...A },
+      { port: '443', name: 'HTTPS', src: 'Anywhere', ...A },
+      { port: '51820', name: 'WireGuard (UDP)', src: 'Anywhere', ...A },
+      { port: '3306', name: 'MySQL', src: 'Anywhere', action: 'Deny', bg: '#FFD3B8' },
+      { port: '6379', name: 'Redis', src: 'Anywhere', action: 'Deny', bg: '#FFD3B8' }
+    ];
+    const bad = { dot: '#FF9F6B', res: 'Banned', bg: '#FF9F6B' };
+    const attempts = [
+      { ip: '198.51.100.23', msg: 'Failed password for root', when: '2 min ago', ...bad },
+      { ip: '203.0.113.91', msg: 'Invalid user admin', when: '14 min ago', ...bad },
+      { ip: '192.0.2.15', msg: 'Accepted publickey for deploy', when: '1 h ago', dot: '#CFFF4A', res: 'Allowed', bg: '#CFFF4A' },
+      { ip: '198.51.100.88', msg: 'Failed password for ubuntu', when: '3 h ago', ...bad }
+    ];
+    return { nav, tabs, rules, attempts };
+  }
+}
+</script>
+</body>
+</html>

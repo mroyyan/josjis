@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Empty Dashboard Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:96px;line-height:.92;font-weight:800;letter-spacing:-.05em;flex:1">Nothing is<br><span style="color:#CFFF4A">running yet.</span></h1>
+    <div style="max-width:380px;padding-bottom:10px;font-size:16px;line-height:1.5;color:#A8A8AE">That is on purpose. This server only runs the panel until you choose what to add.</div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <a href="PanelSetupDark.dc.html" style="flex:1.6;position:relative;overflow:hidden;box-sizing:border-box;padding:32px;border-radius:40px;background:#CFFF4A;color:#111;text-decoration:none;display:flex;flex-direction:column">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.06em">NEXT STEP</div>
+      <div class="d" style="margin-top:10px;font-size:64px;font-weight:800;letter-spacing:-.05em;line-height:1">Choose your<br>first components</div>
+      <div style="margin-top:12px;max-width:420px;font-size:16px;line-height:1.5">Pick a web server, a runtime, and a database. You will see what each one costs in RAM before anything is installed.</div>
+      <span style="margin-top:auto;align-self:flex-start;height:60px;padding:0 10px 0 30px;border-radius:999px;background:#111;color:#fff;font-size:17px;font-weight:700;display:flex;align-items:center;gap:20px">Start setup
+        <span style="width:42px;height:42px;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </span>
+      <svg width="240" height="240" viewBox="0 0 240 240" style="position:absolute;right:24px;bottom:-30px" aria-hidden="true">
+        <circle cx="120" cy="120" r="110" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="6 10"/>
+        <circle cx="120" cy="120" r="64" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="6 10"/>
+        <circle cx="120" cy="120" r="22" fill="#111"/>
+      </svg>
+    </a>
+
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:20px">
+      <section style="box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;gap:2px">
+        <div class="d" style="font-size:24px;font-weight:800;letter-spacing:-.03em;margin-bottom:6px">Getting started</div>
+        <sc-for list="{{todo}}" as="t" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:14px;height:58px;border-top:1.5px solid #2C2C32">
+            <span style="width:30px;height:30px;flex:none;border-radius:50%;background:{{t.bg}};color:#111;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">{{t.mark}}</span>
+            <span style="flex:1;font-size:15px;font-weight:700;color:{{t.fg}}">{{t.label}}</span>
+          </div>
+        </sc-for>
+      </section>
+      <section style="box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#232327;border:1.5px solid #34343A;color:#fff;display:flex;flex-direction:column;gap:12px">
+        <div style="font-size:13px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">THIS SERVER NOW</div>
+        <div style="display:flex;align-items:baseline;gap:8px"><span class="d" style="font-size:52px;font-weight:800;letter-spacing:-.05em;line-height:1">38</span><span style="font-size:15px;font-weight:700">MB of 512 MB</span></div>
+        <div style="height:12px;border-radius:999px;background:#34343A;overflow:hidden"><div style="width:7%;height:100%;background:#CFFF4A"></div></div>
+        <div style="font-size:13px;color:#C9C9C9">Panel and agent only. No open ports to the internet.</div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const items = [['Dashboard', 'PanelEmptyDark', true], ['Components', 'PanelAppsDark', false], ['Security', 'PanelChecklistDark', false], ['Settings', 'PanelSettingsDark', false]];
+    const nav = items.map((i) => ({ label: i[0], href: i[1] + '.dc.html', color: i[2] ? '#111' : '#F4F2EC', bg: i[2] ? '#CFFF4A' : 'transparent' }));
+    const todo = [
+      { label: 'Secure access and 2FA', bg: '#CFFF4A', mark: '✓', fg: '#F4F2EC' },
+      { label: 'Choose components', bg: '#B79CFF', mark: '2', fg: '#F4F2EC' },
+      { label: 'Add your first website', bg: '#34343A', mark: '3', fg: '#A8A8AE' }
+    ];
+    return { nav, todo };
+  }
+}
+</script>
+</body>
+</html>

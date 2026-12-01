@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Permissions Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">What the<br>agent can do.</h1>
+    <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;margin-bottom:10px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+        <a href="{{t.href}}" style="height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:{{t.color}};background:{{t.bg}}">{{t.label}}</a>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:12px;padding-bottom:6px">
+      <div style="width:200px;box-sizing:border-box;padding:16px 22px;border-radius:28px;background:#CFFF4A;color:#111"><div class="d" style="font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1">26</div><div style="margin-top:2px;font-size:12px;font-weight:700">allowed actions</div></div>
+      <div style="width:200px;box-sizing:border-box;padding:16px 22px;border-radius:28px;background:#232327;border:1.5px solid #34343A;color:#fff"><div class="d" style="font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1;color:#CFFF4A">0</div><div style="margin-top:2px;font-size:12px;font-weight:700">free-form shell commands</div></div>
+    </div>
+  </div>
+
+  <section style="flex:1;min-height:0;box-sizing:border-box;padding:20px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;height:34px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#A8A8AE">
+      <span style="flex:1.2">ACTION</span><span style="flex:2">WHAT IT DOES</span><span style="width:110px">MIN. ROLE</span><span style="width:150px">NEEDS 2FA</span><span style="width:110px;text-align:right">USED, 30 D</span>
+    </div>
+    <sc-for list="{{actions}}" as="a" hint-placeholder-count="9">
+      <div style="display:flex;align-items:center;gap:8px;height:54px;border-top:1.5px solid #2C2C32">
+        <span class="m" style="flex:1.2;font-size:14px;font-weight:500">{{a.name}}</span>
+        <span style="flex:2;font-size:14px;color:#C9C9CF">{{a.desc}}</span>
+        <span style="width:110px"><span style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:{{a.roleBg}};color:#111">{{a.role}}</span></span>
+        <span style="width:150px;font-size:13px;font-weight:700">{{a.fa}}</span>
+        <span class="m" style="width:110px;text-align:right;font-size:13px;color:#A8A8AE">{{a.used}}</span>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDashDark', Sites: 'PanelSitesDark', Databases: 'PanelDatabasesDark', Files: 'PanelFilesDark', Docker: 'PanelDockerDark', Security: 'PanelSecurityDark', Components: 'PanelComponentsDark', Tasks: 'PanelTasksDark', Logs: 'PanelLogsDark', Settings: 'PanelSettingsDark' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 5 ? '#111' : '#F4F2EC', bg: i === 5 ? '#CFFF4A' : 'transparent' }));
+    const tabs = [['Firewall', 'PanelSecurityDark'], ['Hardening', 'PanelChecklistDark'], ['Agent permissions', 'PanelPermissionsDark']].map((t, i) => ({ label: t[0], href: t[1] + '.dc.html', color: i === 2 ? '#111' : '#F4F2EC', bg: i === 2 ? '#CFFF4A' : 'transparent' }));
+    const roles = { Operator: '#B79CFF', Admin: '#CFFF4A' };
+    const raw = [
+      ['service.restart', 'Restart one managed service', 'Operator', 'No', '42'],
+      ['vhost.create', 'Create a virtual host from a template', 'Operator', 'No', '6'],
+      ['vhost.delete', 'Remove a virtual host and its config', 'Admin', 'Yes, every time', '1'],
+      ['db.create', 'Create a database and a limited user', 'Operator', 'No', '3'],
+      ['db.delete', 'Drop a database', 'Admin', 'Yes, every time', '0'],
+      ['firewall.rule.add', 'Open a port for a source', 'Admin', 'Yes, every time', '2'],
+      ['firewall.rule.remove', 'Close a port', 'Admin', 'Yes, every time', '1'],
+      ['component.install', 'Install a component from the official repo', 'Admin', 'Yes, every time', '3'],
+      ['release.switch', 'Point current to another release', 'Operator', 'No', '19']
+    ];
+    const actions = raw.map((r) => ({ name: r[0], desc: r[1], role: r[2], roleBg: roles[r[2]], fa: r[3], used: r[4] }));
+    return { nav, tabs, actions };
+  }
+}
+</script>
+</body>
+</html>

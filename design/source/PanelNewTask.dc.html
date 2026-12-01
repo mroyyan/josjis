@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel New Task</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#B79CFF}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+.f{height:52px;box-sizing:border-box;width:100%;padding:0 22px;border-radius:999px;background:#F1EFE8;border:2px solid #111;color:#111;font-size:15px;outline:0}
+.l{font-size:12px;font-weight:700;padding-left:6px}
+</style>
+</helmet>
+<div style="width:960px;height:720px;box-sizing:border-box;padding:28px;display:flex;align-items:center;justify-content:center;background:#B79CFF;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+  <section style="width:640px;box-sizing:border-box;padding:34px;border-radius:40px;background:#fff;display:flex;flex-direction:column;gap:16px">
+    <h1 class="d" style="margin:0;font-size:40px;line-height:1;font-weight:800;letter-spacing:-.05em">New task</h1>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Type</div>
+      <div style="display:flex;gap:8px">
+        <sc-for list="{{types}}" as="t" hint-placeholder-count="3">
+          <button style="flex:1;height:48px;border-radius:999px;border:2px solid #111;background:{{t.bg}};font-size:14px;font-weight:700;cursor:pointer">{{t.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="t1">Name</label><input id="t1" class="f" value="Nightly backup" style="font-size:14px"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="t2">Run as</label><input id="t2" class="f m" value="shop (site user)" style="font-size:13px"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="l">Schedule</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{when}}" as="w" hint-placeholder-count="4">
+          <button style="height:42px;padding:0 18px;border-radius:999px;border:2px solid #111;background:{{w.bg}};font-size:13px;font-weight:700;cursor:pointer">{{w.label}}</button>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <input aria-label="Cron expression" class="f m" value="0 3 * * *" style="width:200px;font-size:15px">
+        <span style="font-size:14px;font-weight:700">Every day at 03:00 (server time, UTC)</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="t3">Time limit</label><input id="t3" class="f m" value="30 min" style="font-size:14px"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:5px"><label class="l" for="t4">If it fails</label><input id="t4" class="f" value="Email me, keep log" style="font-size:14px"></div>
+    </div>
+    <div style="font-size:12px;color:#555;padding-left:6px">Tasks run as the chosen user, never as root, with the time limit enforced.</div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <a href="PanelTasks.dc.html" style="height:56px;padding:0 28px;border-radius:999px;border:2px solid #111;display:flex;align-items:center;font-size:15px;font-weight:700;text-decoration:none;color:#111;box-sizing:border-box">Cancel</a>
+      <a href="PanelTasks.dc.html" style="flex:1;height:56px;border-radius:999px;background:#111;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">Create task</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const types = [{ label: 'Backup', bg: '#CFFF4A' }, { label: 'Shell script', bg: '#fff' }, { label: 'HTTP check', bg: '#fff' }];
+    const when = [{ label: 'Hourly', bg: '#fff' }, { label: 'Daily 03:00', bg: '#CFFF4A' }, { label: 'Weekly', bg: '#fff' }, { label: 'Custom', bg: '#fff' }];
+    return { types, when };
+  }
+}
+</script>
+</body>
+</html>

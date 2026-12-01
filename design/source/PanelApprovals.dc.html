@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Approvals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1EFE8}
+button,input{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#F1EFE8;color:#111;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;flex-direction:column;gap:3px">
+        <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+        <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+      </div>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#111">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #111;background:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#2BB673"></span>sg-vps-01
+    </button>
+    <a href="PanelLogin.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #111;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Waiting for<br>your OK.</h1>
+    <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:#fff;margin-bottom:10px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+        <a href="{{t.href}}" style="height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:{{t.color}};background:{{t.bg}}">{{t.label}}</a>
+      </sc-for>
+    </div>
+    <span style="margin-bottom:8px;padding:12px 20px;border-radius:999px;background:#FFB38A;font-size:14px;font-weight:700">2 pending</span>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <div style="flex:1.2;min-width:0;display:flex;flex-direction:column;gap:20px">
+      <article style="box-sizing:border-box;padding:26px 28px;border-radius:36px;background:#CFFF4A;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:700;letter-spacing:.06em;flex:1">REQUESTED BY DEPLOY BOT · TOKEN jj_77be</span><span class="m" style="font-size:13px;font-weight:500">expires in 08:42</span></div>
+        <div class="d" style="font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1">Drop database staging_old</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="m" style="font-size:12px;padding:6px 12px;border-radius:999px;background:#111;color:#CFFF4A">db.delete</span>
+          <span class="m" style="font-size:12px;padding:6px 12px;border-radius:999px;background:#fff">from 198.51.100.7</span>
+          <span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#FFB38A">Cannot be undone</span>
+        </div>
+        <div style="margin-top:6px;display:flex;align-items:center;gap:10px">
+          <input aria-label="Authenticator code" value="48" placeholder="2FA code" class="m" style="width:150px;height:52px;box-sizing:border-box;padding:0 20px;border-radius:999px;border:2px solid #111;background:#fff;font-size:16px;letter-spacing:.2em;outline:0">
+          <button style="height:52px;padding:0 28px;border-radius:999px;border:0;background:#111;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Approve</button>
+          <button style="height:52px;padding:0 26px;border-radius:999px;border:2px solid #111;background:transparent;font-size:15px;font-weight:700;cursor:pointer">Reject</button>
+        </div>
+      </article>
+      <article style="flex:1;box-sizing:border-box;padding:24px 28px;border-radius:36px;background:#fff;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:700;letter-spacing:.06em;flex:1;color:#555">REQUESTED BY DEPLOY BOT · TOKEN jj_77be</span><span class="m" style="font-size:13px;color:#555">expires in 02:15</span></div>
+        <div class="d" style="font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1">Open port 5432 to 198.51.100.7</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="m" style="font-size:12px;padding:6px 12px;border-radius:999px;background:#111;color:#CFFF4A">firewall.rule.add</span>
+          <span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#FFB38A">Exposes the database</span>
+        </div>
+        <div style="margin-top:auto;display:flex;gap:10px">
+          <button style="height:48px;padding:0 24px;border-radius:999px;border:0;background:#111;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Review</button>
+          <button style="height:48px;padding:0 24px;border-radius:999px;border:2px solid #111;background:transparent;font-size:14px;font-weight:700;cursor:pointer">Reject</button>
+        </div>
+      </article>
+    </div>
+
+    <section style="flex:1;min-width:0;box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#111;color:#fff;display:flex;flex-direction:column;overflow:hidden">
+      <div class="d" style="font-size:24px;font-weight:800;letter-spacing:-.03em;margin-bottom:6px">History</div>
+      <sc-for list="{{history}}" as="h" hint-placeholder-count="6">
+        <div style="display:flex;align-items:center;gap:12px;min-height:60px;border-top:1.5px solid #2A2A2A">
+          <div style="flex:1"><div style="font-size:14px;font-weight:700">{{h.what}}</div><div style="margin-top:2px;font-size:12px;color:#C9C9C9">{{h.who}} · {{h.when}}</div></div>
+          <span style="font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:{{h.bg}};color:#111">{{h.res}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDash', Sites: 'PanelSites', Databases: 'PanelDatabases', Files: 'PanelFiles', Docker: 'PanelDocker', Security: 'PanelSecurity', Components: 'PanelComponents', Tasks: 'PanelTasks', Logs: 'PanelLogs', Settings: 'PanelSettings' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 9 ? '#111' : '#fff', bg: i === 9 ? '#CFFF4A' : 'transparent' }));
+    const OK = { res: 'Approved', bg: '#CFFF4A' };
+    const NO = { res: 'Rejected', bg: '#FFB38A' };
+    const EX = { res: 'Expired', bg: '#E6E6E6' };
+    const history = [
+      { what: 'Install component Redis', who: 'Owner approved', when: 'Yesterday, 16:20', ...OK },
+      { what: 'Delete site old.example.com', who: 'Owner approved', when: 'Nov 29', ...OK },
+      { what: 'Close port 3306', who: 'Owner approved', when: 'Nov 28', ...OK },
+      { what: 'Create user freelancer', who: 'Owner rejected', when: 'Nov 26', ...NO },
+      { what: 'Restore backup 20261120', who: 'No response', when: 'Nov 24', ...EX },
+      { what: 'Drop database test_tmp', who: 'Owner approved', when: 'Nov 20', ...OK }
+    ];
+    const tabs = [['General', 'PanelSettings'], ['API tokens', 'PanelTokens'], ['Approvals', 'PanelApprovals']].map((t, i) => ({ label: t[0], href: t[1] + '.dc.html', color: i === 2 ? '#CFFF4A' : '#111', bg: i === 2 ? '#111' : 'transparent' }));
+    return { tabs, nav, history };
+  }
+}
+</script>
+</body>
+</html>

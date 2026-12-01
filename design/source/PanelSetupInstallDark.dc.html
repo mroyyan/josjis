@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Setup Install Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav aria-label="Setup steps" style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+        <span style="height:44px;padding:0 20px;display:flex;align-items:center;border-radius:999px;font-size:14px;font-weight:700;color:{{s.color}};background:{{s.bg}}">{{s.label}}</span>
+      </sc-for>
+    </nav>
+    <span class="m" style="font-size:13px;color:#A8A8AE">127.0.0.1:8888 · via SSH tunnel</span>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Setting it<br><span style="color:#CFFF4A">up.</span></h1>
+    <div style="max-width:400px;padding-bottom:8px;font-size:15px;line-height:1.5;color:#A8A8AE">Packages come from official repositories and their signatures are checked before anything is installed.</div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <section style="width:470px;flex:none;box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{tasks}}" as="t" hint-placeholder-count="7">
+        <div style="display:flex;align-items:center;gap:14px;height:58px;border-top:1.5px solid #2C2C32">
+          <span style="width:30px;height:30px;flex:none;border-radius:50%;background:{{t.bg}};color:#111;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">{{t.mark}}</span>
+          <span style="flex:1;font-size:15px;font-weight:700;color:{{t.fg}}">{{t.label}}</span>
+          <span class="m" style="font-size:12px;color:#A8A8AE">{{t.time}}</span>
+        </div>
+      </sc-for>
+      <div style="margin-top:auto;height:14px;border-radius:999px;background:#34343A;overflow:hidden"><div style="width:58%;height:100%;background:#CFFF4A"></div></div>
+      <div style="margin-top:8px;font-size:13px;color:#A8A8AE">4 of 7 steps done</div>
+    </section>
+
+    <section style="flex:1;min-width:0;border-radius:36px;background:#000;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:center;padding:20px 28px 10px"><span style="font-size:13px;font-weight:700;letter-spacing:.06em;color:#CFFF4A;flex:1">INSTALL LOG</span><span style="font-size:12px;font-weight:700;color:#CFFF4A">Live</span></div>
+      <div class="m" style="flex:1;box-sizing:border-box;padding:6px 28px 20px;font-size:13px;line-height:1.85;display:flex;flex-direction:column;overflow:hidden">
+        <sc-for list="{{lines}}" as="l" hint-placeholder-count="12">
+          <div style="display:flex;gap:14px;white-space:nowrap"><span style="color:#777">{{l.t}}</span><span style="color:{{l.c}}">{{l.msg}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:16px 28px 22px">
+        <span style="flex:1;font-size:13px;color:#C9C9C9">You can leave this page. Setup continues on the server.</span>
+        <a href="PanelDashDark.dc.html" style="height:48px;padding:0 24px;border-radius:999px;background:#CFFF4A;color:#111;font-size:14px;font-weight:700;display:flex;align-items:center;text-decoration:none;box-sizing:border-box">Go to dashboard</a>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [['1  Access', 'done'], ['2  Components', 'done'], ['3  Tuning', 'done'], ['4  Install', 'on']].map((s) => ({
+      label: s[0], color: s[1] === 'on' ? '#111' : '#F4F2EC', bg: s[1] === 'on' ? '#CFFF4A' : 'transparent'
+    }));
+    const D = { bg: '#CFFF4A', mark: '✓', fg: '#F4F2EC' };
+    const R = { bg: '#B79CFF', mark: '…', fg: '#F4F2EC' };
+    const W = { bg: '#34343A', mark: '', fg: '#8A8A92', time: '' };
+    const tasks = [
+      { label: 'Verify package signatures', time: '2 s', ...D },
+      { label: 'Install Nginx', time: '14 s', ...D },
+      { label: 'Install Go runtime', time: '9 s', ...D },
+      { label: 'Apply tuning profile: Small', time: '1 s', ...D },
+      { label: 'Install PostgreSQL', time: '34 s', ...R },
+      { label: 'Start services and health checks', ...W },
+      { label: 'Write audit log entry', ...W }
+    ];
+    const G = '#CFFF4A', T = '#E6E6E6', M = '#8A8A8A';
+    const lines = [
+      { t: '09:01:02', c: M, msg: 'Fetching signing key for the official Nginx repository' },
+      { t: '09:01:03', c: G, msg: 'Signature OK (fingerprint matches the pinned key)' },
+      { t: '09:01:04', c: T, msg: 'Installing nginx 1.26 ...' },
+      { t: '09:01:18', c: G, msg: 'nginx installed, 7.9 MB resident after start' },
+      { t: '09:01:19', c: T, msg: 'Installing Go 1.23 toolchain ...' },
+      { t: '09:01:28', c: G, msg: 'Go installed' },
+      { t: '09:01:29', c: M, msg: 'Writing /etc/nginx/conf.d/panel.conf (backup saved)' },
+      { t: '09:01:30', c: T, msg: 'nginx -t: syntax is ok' },
+      { t: '09:01:31', c: T, msg: 'Installing postgresql-17 ...' },
+      { t: '09:01:48', c: M, msg: 'Creating cluster main with the Small profile' }
+    ];
+    return { steps, tasks, lines };
+  }
+}
+</script>
+</body>
+</html>

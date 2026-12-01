@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Component Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1EFE8}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:{{T.bg}};color:{{T.ink}};font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:{{T.navBg}}">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid {{T.line}};background:{{T.chipBg}};color:{{T.ink}};font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:{{T.ok}}"></span>sg-vps-01
+    </button>
+    <a href="{{signout}}" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid {{T.line}};display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{T.ink}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <div style="flex:1">
+      <a href="{{back}}" style="font-size:13px;font-weight:700;color:{{T.link}}">‹ Installed components</a>
+      <h1 class="d" style="margin:4px 0 0;font-size:64px;line-height:.95;font-weight:800;letter-spacing:-.045em">{{c.title}}</h1>
+    </div>
+    <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:{{T.navBg}};margin-bottom:8px">
+      <sc-for list="{{c.versions}}" as="v" hint-placeholder-count="2">
+        <button style="height:36px;padding:0 16px;border-radius:999px;border:0;font-size:13px;font-weight:700;cursor:pointer;color:{{v.fg}};background:{{v.bg}}">{{v.label}}</button>
+      </sc-for>
+    </div>
+    <span style="margin-bottom:8px;padding:10px 18px;border-radius:999px;background:#CFFF4A;color:#111;font-size:13px;font-weight:700">{{c.status}}</span>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <aside style="width:250px;flex:none;box-sizing:border-box;padding:18px;border-radius:36px;background:{{T.card}};border:1.5px solid {{T.cardLine}};display:flex;flex-direction:column;gap:4px">
+      <sc-for list="{{c.sections}}" as="s" hint-placeholder-count="5">
+        <a href="#" style="height:44px;padding:0 16px;display:flex;align-items:center;border-radius:16px;text-decoration:none;font-size:14px;font-weight:700;color:{{s.fg}};background:{{s.bg}}">{{s.label}}</a>
+      </sc-for>
+      <div style="margin-top:auto;box-sizing:border-box;padding:14px 16px;border-radius:20px;background:{{T.input}};font-size:12px;line-height:1.5;color:{{T.muted}}">Every change is shown as a diff first. The old config is backed up.</div>
+    </aside>
+
+    <section style="flex:1;min-width:0;box-sizing:border-box;padding:20px 28px;border-radius:36px;background:{{T.card}};border:1.5px solid {{T.cardLine}};display:flex;flex-direction:column;overflow:hidden">
+      <sc-for list="{{c.groups}}" as="g" hint-placeholder-count="2">
+        <div class="d" style="font-size:22px;font-weight:800;letter-spacing:-.03em;margin:8px 0 2px">{{g.title}}</div>
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="5">
+          <div style="display:flex;align-items:center;gap:16px;min-height:56px;border-top:1.5px solid {{T.row}}">
+            <div style="flex:1;min-width:0"><div class="m" style="font-size:14px;font-weight:500">{{r.label}}</div><div style="margin-top:2px;font-size:12px;color:{{T.muted}}">{{r.hint}}</div></div>
+            <sc-if value="{{r.isText}}" hint-placeholder-val="{{ true }}">
+              <span class="m" style="min-width:110px;box-sizing:border-box;text-align:center;padding:9px 16px;border-radius:999px;border:2px solid {{r.line}};background:{{T.input}};font-size:13px;color:{{r.vc}}">{{r.value}}</span>
+            </sc-if>
+            <sc-if value="{{r.isToggle}}" hint-placeholder-val="{{ false }}">
+              <span style="width:52px;height:30px;border-radius:999px;background:{{r.tbg}};display:flex;align-items:center;padding:0 3px;box-sizing:border-box;justify-content:{{r.tj}}"><span style="width:24px;height:24px;border-radius:50%;background:{{r.knob}}"></span></span>
+            </sc-if>
+          </div>
+        </sc-for>
+      </sc-for>
+      <sc-if value="{{c.hasChips}}" hint-placeholder-val="{{ false }}">
+        <div class="d" style="font-size:22px;font-weight:800;letter-spacing:-.03em;margin:14px 0 8px;border-top:1.5px solid {{T.row}};padding-top:14px">{{c.chipTitle}}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <sc-for list="{{c.chips}}" as="p" hint-placeholder-count="8">
+            <span class="m" style="padding:8px 14px;border-radius:999px;font-size:12px;font-weight:500;background:{{p.bg}};color:{{p.fg}};border:2px solid {{p.line}}">{{p.label}}</span>
+          </sc-for>
+          <button style="height:36px;padding:0 16px;border-radius:999px;border:2px dashed {{T.line}};background:transparent;color:{{T.ink}};font-size:12px;font-weight:700;cursor:pointer">{{c.addLabel}}</button>
+        </div>
+      </sc-if>
+    </section>
+
+    <aside style="width:340px;flex:none;display:flex;flex-direction:column;gap:20px">
+      <section style="flex:1;min-height:0;box-sizing:border-box;padding:22px 24px;border-radius:36px;background:{{T.tileBg}};border:1.5px solid {{T.tileLine}};color:#fff;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;margin-bottom:8px"><span style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#CFFF4A;flex:1">PENDING CHANGES</span><span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#CFFF4A;color:#111">{{c.count}}</span></div>
+        <div class="m" style="font-size:12px;line-height:1.85">
+          <sc-for list="{{c.changes}}" as="d" hint-placeholder-count="6">
+            <div style="white-space:pre;overflow:hidden;text-overflow:ellipsis;color:{{d.c}};background:{{d.bg}}">{{d.t}}</div>
+          </sc-for>
+        </div>
+      </section>
+      <section style="box-sizing:border-box;padding:20px 24px;border-radius:36px;background:#CFFF4A;color:#111;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.06em">MEMORY</div>
+        <div style="font-size:14px;line-height:1.45;font-weight:500">{{c.ram}}</div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <a href="#" style="flex:1;height:50px;border-radius:999px;background:#111;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none">Apply and reload</a>
+          <a href="#" style="height:50px;padding:0 18px;border-radius:999px;border:2px solid #111;color:#111;font-size:14px;font-weight:700;display:flex;align-items:center;text-decoration:none;box-sizing:border-box">Discard</a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"text","default":"php"},"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = !!this.props.dark;
+    const page = this.props.page || 'php';
+    const s = dark ? 'Dark' : '';
+    const T = dark
+      ? { bg: '#0E0E10', ink: '#F4F2EC', muted: '#A8A8AE', card: '#1B1B1F', cardLine: '#2C2C32', row: '#2C2C32', input: '#0E0E10', line: '#4A4A52', navBg: '#1E1E22', tileBg: '#000', tileLine: '#2C2C32', chipBg: '#1E1E22', link: '#CFFF4A', ok: '#CFFF4A', off: '#34343A', knobOff: '#8A8A92' }
+      : { bg: '#F1EFE8', ink: '#111', muted: '#555', card: '#fff', cardLine: 'transparent', row: '#ECEAE2', input: '#F1EFE8', line: '#111', navBg: '#111', tileBg: '#111', tileLine: 'transparent', chipBg: '#fff', link: '#111', ok: '#2BB673', off: '#D9D6CB', knobOff: '#fff' };
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDash', Sites: 'PanelSites', Databases: 'PanelDatabases', Files: 'PanelFiles', Docker: 'PanelDocker', Security: 'PanelSecurity', Components: 'PanelComponents', Tasks: 'PanelTasks', Logs: 'PanelLogs', Settings: 'PanelSettings' };
+    const navFg = dark ? '#F4F2EC' : '#fff';
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + s + '.dc.html', label: l, color: i === 6 ? '#111' : navFg, bg: i === 6 ? '#CFFF4A' : 'transparent' }));
+
+    const t = (label, hint, value, locked) => ({ label, hint, value, isText: true, isToggle: false, line: locked ? T.row : T.line, vc: locked ? T.muted : T.ink });
+    const g = (label, hint, on) => ({ label, hint, isText: false, isToggle: true, tbg: on ? '#CFFF4A' : T.off, tj: on ? 'flex-end' : 'flex-start', knob: on ? '#111' : T.knobOff });
+    const chip = (label, on) => ({ label, bg: on ? '#CFFF4A' : 'transparent', fg: on ? '#111' : T.ink, line: on ? '#CFFF4A' : T.line });
+    const A = { c: '#7CE3A0', bg: 'rgba(124,227,160,.10)' };
+    const R = { c: '#FF9F6B', bg: 'rgba(255,159,107,.10)' };
+    const N = { c: '#C9C9C9', bg: 'transparent' };
+    const vers = (list, act) => list.map((l, i) => ({ label: l, bg: i === act ? '#CFFF4A' : 'transparent', fg: i === act ? '#111' : (dark ? '#F4F2EC' : '#fff') }));
+    const secs = (list) => list.map((l, i) => ({ label: l, bg: i === 0 ? '#CFFF4A' : 'transparent', fg: i === 0 ? '#111' : T.ink }));
+    const df = (title, rows) => ({ title, rows });
+
+    const DATA = {
+      php: {
+        title: 'PHP-FPM', status: 'Running · 2 versions', versions: vers(['8.4', '8.3'], 1),
+        sections: secs(['General', 'Extensions', 'FPM pool', 'php.ini editor', 'Security']),
+        groups: [df('Limits and behaviour', [
+          t('memory_limit', 'Most memory one request can use', '256M'), t('upload_max_filesize', 'Largest single upload', '64M'),
+          t('post_max_size', 'Largest form submission', '64M'), t('max_execution_time', 'Seconds before a script is stopped', '60'),
+          g('opcache.enable', 'Keep compiled scripts in memory', true), g('display_errors', 'Show errors to visitors. Keep off in production.', false)])],
+        chipTitle: 'Extensions for PHP 8.3', addLabel: '+ Install extension',
+        chips: [chip('mbstring', true), chip('curl', true), chip('intl', true), chip('gd', true), chip('zip', true), chip('pdo_mysql', true), chip('pdo_pgsql', true), chip('opcache', true), chip('redis', true), chip('imagick', false), chip('xdebug (dev only)', false)],
+        changes: [{ t: '# php 8.3 · php.ini', ...N }, { t: '- memory_limit = 128M', ...R }, { t: '+ memory_limit = 256M', ...A }, { t: '- opcache.memory_consumption = 64', ...R }, { t: '+ opcache.memory_consumption = 128', ...A }, { t: '+ extension = redis', ...A }],
+        count: '3', ram: 'About 30 MB idle, plus ~25 MB for each busy worker. Pool allows up to 5 workers.'
+      },
+      nginx: {
+        title: 'Nginx', status: 'Running · config OK', versions: vers(['1.26 stable', '1.27 mainline'], 0),
+        sections: secs(['Workers', 'Compression', 'Limits', 'TLS', 'Rate limiting']),
+        groups: [df('Workers', [
+          t('worker_processes', 'Follows the number of CPU cores', 'auto'), t('worker_connections', 'Connections each worker can hold', '1024'), t('keepalive_timeout', 'How long idle connections stay open', '30 s')]),
+          df('Requests and responses', [
+          t('client_max_body_size', 'Largest upload', '64M'), g('gzip', 'Compress text responses', true), g('brotli', 'Better compression, needs a module', false),
+          g('http3', 'QUIC over UDP 443', false), g('server_tokens off', 'Hide the Nginx version in headers', true)])],
+        hasChips: false,
+        changes: [{ t: '# /etc/nginx/nginx.conf', ...N }, { t: '- client_max_body_size 1m;', ...R }, { t: '+ client_max_body_size 64m;', ...A }, { t: '+ server_tokens off;', ...A }, { t: '+ gzip_comp_level 5;', ...A }],
+        count: '3', ram: 'About 15 MB idle. The config is checked with nginx -t before every reload.'
+      },
+      postgres: {
+        title: 'PostgreSQL', status: 'Running · localhost only', versions: vers(['17.1', '16.4'], 0),
+        sections: secs(['Memory', 'Connections', 'Extensions', 'Logging', 'Backups']),
+        groups: [df('Memory', [
+          t('shared_buffers', 'Cache inside PostgreSQL', '2GB'), t('work_mem', 'Per sort or hash step', '16MB'), t('maintenance_work_mem', 'Vacuum and index builds', '512MB'), t('effective_cache_size', 'Hint for the query planner', '6GB')]),
+          df('Access and upkeep', [
+          t('max_connections', 'Concurrent connections', '200'), t('listen_addresses', 'Remote access is off by default', 'localhost', true),
+          g('autovacuum', 'Clean up dead rows automatically', true), t('log_min_duration_statement', 'Log queries slower than this', '500 ms')])],
+        chipTitle: 'Extensions', addLabel: '+ Install extension',
+        chips: [chip('pg_trgm', true), chip('pgcrypto', true), chip('uuid-ossp', true), chip('postgis', false), chip('pgvector', false)],
+        changes: [{ t: '# postgresql.conf (conf.d/panel.conf)', ...N }, { t: '- shared_buffers = 128MB', ...R }, { t: '+ shared_buffers = 2GB', ...A }, { t: '+ work_mem = 16MB', ...A }, { t: '+ log_min_duration_statement = 500', ...A }],
+        count: '3', ram: 'About 600 MB at this profile. Changing shared_buffers needs a restart.'
+      },
+      mysql: {
+        title: 'MySQL', status: 'Running · localhost only', versions: vers(['8.4 LTS', '8.0'], 0),
+        sections: secs(['InnoDB', 'Connections', 'Logging', 'Character set', 'Backups']),
+        groups: [df('InnoDB', [
+          t('innodb_buffer_pool_size', 'Main cache for data and indexes', '4G'), t('innodb_log_file_size', 'Redo log size', '1G'), t('max_connections', 'Concurrent connections', '150'), t('table_open_cache', 'Open table handles', '4000')]),
+          df('Behaviour', [
+          g('slow_query_log', 'Record slow queries', true), t('long_query_time', 'Slow means longer than', '1 s'), t('character_set_server', 'Default encoding', 'utf8mb4'),
+          t('bind-address', 'Remote access is off by default', '127.0.0.1', true), g('performance_schema', 'Detailed metrics, uses extra RAM', false)])],
+        hasChips: false,
+        changes: [{ t: '# /etc/mysql/conf.d/panel.cnf', ...N }, { t: '- innodb_buffer_pool_size = 128M', ...R }, { t: '+ innodb_buffer_pool_size = 4G', ...A }, { t: '+ slow_query_log = 1', ...A }, { t: '+ performance_schema = OFF', ...A }],
+        count: '3', ram: 'About 900 MB at this profile. Turning off performance_schema saves ~200 MB.'
+      },
+      redis: {
+        title: 'Redis', status: 'Running · localhost only', versions: vers(['7.4'], 0),
+        sections: secs(['Memory', 'Persistence', 'Access', 'Slow log']),
+        groups: [df('Memory and persistence', [
+          t('maxmemory', 'Hard memory limit', '512mb'), t('maxmemory-policy', 'What to remove when full', 'allkeys-lru'), g('appendonly', 'Log every write to disk', false), t('save', 'Snapshot rule', '3600 1 300 100')]),
+          df('Access', [
+          t('bind', 'Remote access is off by default', '127.0.0.1', true), t('requirepass', 'Password required to connect', '••••••••••••'), t('databases', 'Number of logical databases', '16'), g('protected-mode', 'Refuse outside connections', true)])],
+        hasChips: false,
+        changes: [{ t: '# /etc/redis/redis.conf', ...N }, { t: '- maxmemory 0', ...R }, { t: '+ maxmemory 512mb', ...A }, { t: '+ maxmemory-policy allkeys-lru', ...A }],
+        count: '2', ram: 'About 50 MB plus your data, never more than the maxmemory limit.'
+      },
+      node: {
+        title: 'Node.js and Go', status: 'Ready · 3 runtimes', versions: vers(['Node 22 LTS', 'Node 20 LTS', 'Go 1.23'], 0),
+        sections: secs(['Runtime', 'Processes', 'Packages', 'Build cache']),
+        groups: [df('Runtime', [
+          t('Default version', 'Used by new sites', '22 LTS'), t('Package manager', 'Installs dependencies with', 'npm'), g('Corepack', 'Pin pnpm or yarn per project', true), t('--max-old-space-size', 'Memory limit for each Node app', '512 MB')]),
+          df('Processes', [
+          t('Restart policy', 'systemd Restart=', 'on-failure'), t('Max restarts', 'In 10 minutes before giving up', '5'), g('Build cache', 'Faster builds, uses disk', true), t('GOMEMLIMIT', 'Soft memory limit for Go apps', '384 MiB')])],
+        chipTitle: 'Global tools', addLabel: '+ Add tool',
+        chips: [chip('pnpm', true), chip('yarn', false), chip('typescript', true), chip('tsx', true), chip('pm2 (not needed)', false)],
+        changes: [{ t: '# runtime defaults', ...N }, { t: '- max-old-space-size = 256', ...R }, { t: '+ max-old-space-size = 512', ...A }, { t: '+ corepack enable', ...A }, { t: '+ GOMEMLIMIT = 384MiB', ...A }],
+        count: '3', ram: 'No daemon of its own. Each app uses the limit you set here.'
+      },
+      docker: {
+        title: 'Docker', status: 'Running · 5 containers', versions: vers(['27.3'], 0),
+        sections: secs(['Daemon', 'Logging', 'Cleanup', 'Registries', 'Security']),
+        groups: [df('Daemon', [
+          t('data-root', 'Where images and volumes live', '/var/lib/docker'), t('log-driver', 'How container logs are stored', 'json-file'), t('log-opts', 'Stops logs filling the disk', '10m x 3'),
+          g('live-restore', 'Keep containers up when the daemon restarts', true)]),
+          df('Safety and cleanup', [
+          g('userns-remap', 'Run containers as unprivileged users', true), g('iptables', 'Let Docker manage firewall rules', true), t('Prune unused images', 'Schedule', 'Weekly'), t('Default memory limit', 'Per container', 'None')])],
+        hasChips: false,
+        changes: [{ t: '# /etc/docker/daemon.json', ...N }, { t: '+ "log-opts": { "max-size": "10m" }', ...A }, { t: '+ "log-opts": { "max-file": "3" }', ...A }, { t: '+ "live-restore": true', ...A }],
+        count: '3', ram: 'About 80 MB for the daemon, plus whatever your containers use.'
+      },
+      crowdsec: {
+        title: 'CrowdSec', status: 'Running · 47 bans', versions: vers(['1.6'], 0),
+        sections: secs(['Detection', 'Response', 'Whitelist', 'Alerts']),
+        groups: [df('Detection', [
+          g('crowdsecurity/nginx', 'Web attacks and probes', true), g('crowdsecurity/sshd', 'SSH brute force', true), g('crowdsecurity/base-http-scenarios', 'Generic web scanners', true), g('crowdsecurity/wordpress', 'WordPress attacks', false)]),
+          df('Response', [
+          t('Ban duration', 'How long an IP stays blocked', '4 h'), t('Bouncer', 'What applies the bans', 'nftables'), g('Community blocklist', 'Share and receive attack signals', true), t('Whitelist', 'Never banned', '192.0.2.15')])],
+        hasChips: false,
+        changes: [{ t: '# crowdsec profiles.yaml', ...N }, { t: '- duration: 1h', ...R }, { t: '+ duration: 4h', ...A }, { t: '+ whitelist: 192.0.2.15', ...A }],
+        count: '2', ram: 'About 80 MB. A light mode with plain nftables rate limits is available for small servers.'
+      }
+    };
+    const c = Object.assign({ hasChips: true, chips: [], chipTitle: '', addLabel: '' }, DATA[page] || DATA.php);
+    return { T, nav, c, back: 'PanelComponents' + s + '.dc.html', signout: 'PanelLogin' + s + '.dc.html' };
+  }
+}
+</script>
+</body>
+</html>

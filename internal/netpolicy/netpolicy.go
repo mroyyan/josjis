@@ -1,0 +1,73 @@
+// Package netpolicy decides which addresses the panel may listen on. The
+// panel must never be reachable from the public internet by accident.
+package netpolicy
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"strconv"
+)
+
+var ErrPublic = errors.New("netpolicy: refusing to listen on a public or unspecified address")
+
+var allowedPrefixes = mustPrefixes(
+	"127.0.0.0/8",    // loopback
+	"::1/128",        // loopback
+	"10.0.0.0/8",     // private
+	"172.16.0.0/12",  // private
+	"192.168.0.0/16", // private
+	"100.64.0.0/10",  // carrier grade NAT range used by Tailscale and Headscale
+	"fc00::/7",       // unique local
+	"fd7a:115c:a1e0::/48",
+)
+
+func mustPrefixes(list ...string) []netip.Prefix {
+	out := make([]netip.Prefix, 0, len(list))
+	for _, s := range list {
+		out = append(out, netip.MustParsePrefix(s))
+	}
+	return out
+}
+
+// CheckBind validates a "host:port" listen address. Only loopback and private
+// network addresses are accepted. Host names, empty hosts and unspecified
+// addresses (0.0.0.0, ::) are always refused. allowPublic must be set by an
+// explicit operator decision to accept any other IP address.
+func CheckBind(addr string, allowPublic bool) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("netpolicy: bad listen address %q: %w", addr, err)
+	}
+	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
+		return fmt.Errorf("netpolicy: bad port in %q", addr)
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return fmt.Errorf("netpolicy: host must be an IP address, got %q", host)
+	}
+	ip = ip.Unmap()
+	if ip.IsUnspecified() || ip.IsMulticast() {
+		return ErrPublic
+	}
+	for _, p := range allowedPrefixes {
+		if p.Contains(ip) {
+			return nil
+		}
+	}
+	if allowPublic {
+		return nil
+	}
+	return ErrPublic
+}
+
+// IsLoopback reports whether the listen address is loopback only.
+func IsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
+}

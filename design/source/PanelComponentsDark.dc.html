@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel Components Dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0E10}
+button{font-family:inherit}
+.d{font-family:'Bricolage Grotesque',sans-serif}
+.m{font-family:'DM Mono',monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden">
+
+  <header style="display:flex;align-items:center;gap:20px;height:60px">
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="d" style="font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1">JosJis</span>
+      <span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65">Server Panel</span>
+    </div>
+    <nav style="margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="10">
+        <a href="{{n.href}}" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:{{n.color}};background:{{n.bg}}">{{n.label}}</a>
+      </sc-for>
+    </nav>
+    <button style="height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px">
+      <span style="width:10px;height:10px;border-radius:50%;background:#CFFF4A"></span>sg-vps-01
+    </button>
+    <a href="PanelLoginDark.dc.html" aria-label="Sign out" style="width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></a>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <h1 class="d" style="margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1">Components.</h1>
+    <div style="display:flex;gap:10px;padding-bottom:8px">
+      <span style="padding:12px 20px;border-radius:999px;background:#1E1E22;font-size:14px;font-weight:700">Profile: Large · 8 GB</span>
+      <span style="padding:12px 20px;border-radius:999px;background:#CFFF4A;color:#111;font-size:14px;font-weight:700">~1.2 of 8 GB</span>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:20px;flex:1;min-height:0">
+    <section style="flex:1.1;min-width:0;box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:center;margin-bottom:6px">
+        <div class="d" style="font-size:24px;font-weight:800;letter-spacing:-.03em;flex:1">Installed</div>
+        <a href="PanelAppsDark.dc.html" style="height:40px;padding:0 18px;border-radius:999px;background:#CFFF4A;color:#111;font-size:13px;font-weight:700;display:flex;align-items:center;text-decoration:none;box-sizing:border-box">Add component</a>
+      </div>
+      <sc-for list="{{items}}" as="c" hint-placeholder-count="7">
+        <div style="display:flex;align-items:center;gap:12px;height:58px;border-top:1.5px solid #2C2C32">
+          <div style="flex:1.3"><div style="font-size:16px;font-weight:700">{{c.name}}</div><div style="margin-top:2px;font-size:12px;color:#A8A8AE">{{c.kind}} · {{c.ver}}</div></div>
+          <span class="m" style="width:70px;font-size:13px">{{c.ram}}</span>
+          <span style="width:84px;text-align:center;font-size:12px;font-weight:700;padding:6px 0;border-radius:999px;background:{{c.bg}};color:#111">{{c.tag}}</span>
+          <a href="{{c.href}}" style="height:36px;padding:0 14px;border-radius:999px;border:2px solid {{c.tuneLine}};background:{{c.tuneBg}};color:{{c.tuneFg}};font-size:12px;font-weight:700;display:flex;align-items:center;text-decoration:none;box-sizing:border-box">Settings</a>
+          <button style="height:36px;padding:0 14px;border-radius:999px;border:2px solid #4A4A52;background:transparent;color:#F4F2EC;font-size:12px;font-weight:700;cursor:pointer">Switch</button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="flex:1;min-width:0;border-radius:36px;background:#000;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:22px 28px 10px;display:flex;align-items:center">
+        <div style="flex:1"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#CFFF4A">REVIEW BEFORE APPLYING</div><div class="d" style="margin-top:4px;font-size:26px;font-weight:800;letter-spacing:-.04em;color:#fff">PostgreSQL · Large profile</div></div>
+      </div>
+      <div class="m" style="flex:1;box-sizing:border-box;padding:6px 28px;font-size:13px;line-height:1.9;overflow:hidden">
+        <sc-for list="{{diff}}" as="d" hint-placeholder-count="9">
+          <div style="white-space:pre;color:{{d.c}};background:{{d.bg}}">{{d.t}}</div>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding:16px 28px 22px">
+        <span style="flex:1;font-size:12px;color:#C9C9C9">Old config is backed up. You can restore it any time.</span>
+        <button style="height:46px;padding:0 20px;border-radius:999px;border:1.5px solid #555;background:transparent;color:#fff;font-size:13px;font-weight:700;cursor:pointer">Edit values</button>
+        <button style="height:46px;padding:0 22px;border-radius:999px;border:0;background:#CFFF4A;color:#111;font-size:13px;font-weight:700;cursor:pointer">Apply and reload</button>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const labels = ['Dashboard', 'Sites', 'Databases', 'Files', 'Docker', 'Security', 'Components', 'Tasks', 'Logs', 'Settings'];
+    const HREFS = { Dashboard: 'PanelDashDark', Sites: 'PanelSitesDark', Databases: 'PanelDatabasesDark', Files: 'PanelFilesDark', Docker: 'PanelDockerDark', Security: 'PanelSecurityDark', Components: 'PanelComponentsDark', Tasks: 'PanelTasksDark', Logs: 'PanelLogsDark', Settings: 'PanelSettingsDark' };
+    const nav = labels.map((l, i) => ({ href: HREFS[l] + '.dc.html', label: l, color: i === 6 ? '#111' : '#F4F2EC', bg: i === 6 ? '#CFFF4A' : 'transparent' }));
+    const ok = { tag: 'Tuned', bg: '#CFFF4A', tuneBg: 'transparent', tuneFg: '#F4F2EC', tuneLine: '#4A4A52' };
+    const items = [
+      { name: 'Nginx', kind: 'Web server', ver: '1.26', ram: '~15 MB', ...ok },
+      { name: 'PHP-FPM', kind: 'Runtime', ver: '8.4 · 8.3', ram: '~110 MB', ...ok },
+      { name: 'Node.js', kind: 'Runtime', ver: '22 LTS', ram: '~60 MB', ...ok },
+      { name: 'PostgreSQL', kind: 'Database', ver: '17.1', ram: '~600 MB', tag: 'Pending', bg: '#FFB38A', tuneBg: '#FFB38A', tuneFg: '#111', tuneLine: '#FFB38A' },
+      { name: 'MySQL', kind: 'Database', ver: '8.4.3', ram: '~900 MB', ...ok },
+      { name: 'Redis', kind: 'Cache', ver: '7.4.1', ram: '~50 MB', ...ok },
+      { name: 'Docker', kind: 'Containers', ver: '27.3', ram: '~80 MB', ...ok },
+      { name: 'CrowdSec', kind: 'Security', ver: '1.6', ram: '~80 MB', ...ok }
+    ];
+    const A = { c: '#7CE3A0', bg: 'rgba(124,227,160,.10)' };
+    const R = { c: '#FF9F6B', bg: 'rgba(255,159,107,.10)' };
+    const N = { c: '#C9C9C9', bg: 'transparent' };
+    const diff = [
+      { t: '# /etc/postgresql/17/main/conf.d/panel.conf', ...N },
+      { t: '  max_connections = 100', ...R },
+      { t: '+ max_connections = 200', ...A },
+      { t: '  shared_buffers = 128MB', ...R },
+      { t: '+ shared_buffers = 2GB', ...A },
+      { t: '+ work_mem = 16MB', ...A },
+      { t: '+ maintenance_work_mem = 512MB', ...A },
+      { t: '+ effective_cache_size = 6GB', ...A },
+      { t: '  autovacuum_max_workers = 3', ...R },
+      { t: '+ autovacuum_max_workers = 4', ...A }
+    ];
+    const H = { 'Nginx': 'PanelCompNginxDark', 'PHP-FPM': 'PanelCompPhpDark', 'Node.js': 'PanelCompNodeDark', 'PostgreSQL': 'PanelCompPostgresDark', 'MySQL': 'PanelCompMysqlDark', 'Redis': 'PanelCompRedisDark', 'Docker': 'PanelCompDockerDark', 'CrowdSec': 'PanelCompCrowdsecDark' };
+    items.forEach((c) => { c.href = (H[c.name] || 'PanelComponentsDark') + '.dc.html'; });
+    return { nav, items, diff };
+  }
+}
+</script>
+</body>
+</html>

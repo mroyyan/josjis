@@ -1,0 +1,53 @@
+[Unit]
+Description=JosJis agent (privileged helper)
+Documentation=https://example.invalid/josjis/docs/architecture
+After=network.target
+Before=josjis-panel.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/josjis agent --socket /run/josjis/agent.sock --group josjis --panel-user josjis --audit /var/lib/josjis-agent/audit.log
+Restart=on-failure
+RestartSec=2s
+
+# The agent needs root to manage services, but nothing else.
+User=root
+RuntimeDirectory=josjis
+RuntimeDirectoryMode=0750
+StateDirectory=josjis-agent
+StateDirectoryMode=0700
+UMask=0077
+
+# Sandbox
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/run/josjis /var/lib/josjis-agent
+
+# The agent only talks to systemd through systemctl, so it needs very little.
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETGID CAP_SETUID
+AmbientCapabilities=
+
+# Keep it small
+MemoryMax=64M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

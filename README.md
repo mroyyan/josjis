@@ -1,0 +1,102 @@
+# JosJis
+
+**The server panel that installs empty, stays tiny, and trusts nothing.**
+
+Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a single service running until *you* choose it. Pick your web server, runtime and database, and manage them all from one beautiful place, even on a 256 MB VPS.
+
+> **Status: early development.** The security core and the sign-in and dashboard screens are in place and tested. The installer, component drivers and the remaining screens are not. Do not run it in production yet.
+
+<p align="center">
+  <img src="docs/img/dashboard.png" alt="JosJis dashboard" width="49%">
+  <img src="docs/img/dashboard-dark.png" alt="JosJis dashboard, dark mode" width="49%">
+</p>
+<p align="center">
+  <img src="docs/img/setup.png" alt="First-run setup: pick your web server, runtime and database" width="60%">
+</p>
+<p align="center"><sub>Design previews with sample data. Sign-in, dashboard, logs and settings are built; the rest is in progress.</sub></p>
+
+## Principles
+
+- **Empty by default.** Nothing is installed until you choose it.
+- **Two processes.** The web panel runs unprivileged. A small root agent does the work and only accepts actions from a fixed list. There is no "run this command" action.
+- **Private by default.** The panel refuses to listen on public addresses. Reach it over an SSH tunnel, WireGuard or Tailscale.
+- **2FA required.** The first admin is created on the server with the CLI. There is no sign-up page.
+- **Tamper-evident audit log.** Entries are hash-chained. The panel and the agent refuse to start if the chain is broken, and refuse to act if they cannot write to it.
+
+## What works today
+
+| | |
+|---|---|
+| Agent with a closed action list and strict, typed parameters | ✅ |
+| Peer-credential check on the agent socket | ✅ |
+| Login: argon2id, TOTP, single-use recovery codes | ✅ |
+| Sessions, CSRF protection, rate limiting, account lockout | ✅ |
+| Hash-chained audit log (panel and agent) | ✅ |
+| Secrets encrypted at rest (XChaCha20-Poly1305) | ✅ |
+| Sign-in, dashboard, logs and settings UI, self-hosted fonts, strict CSP | ✅ |
+| Remaining screens ([designs](docs/screens.md)) | planned |
+| Installer, component drivers, tuning, Git deploy | planned |
+
+See the [roadmap](docs/roadmap.md).
+
+## Quick start
+
+Requires Linux and Go. The right Go toolchain is downloaded automatically.
+
+```sh
+go build -o josjis ./cmd/josjis
+
+./josjis init-admin --data ./.dev-data        # create the first admin (prompts for a password)
+./josjis panel --data ./.dev-data             # listens on 127.0.0.1:8888
+```
+
+To try the agent without root (development only):
+
+```sh
+./josjis agent --allow-non-root --panel-user "$(whoami)" \
+  --socket ./.dev-data/agent.sock --audit ./.dev-data/agent-audit.log
+./josjis panel --data ./.dev-data --agent-socket ./.dev-data/agent.sock
+```
+
+Verify an audit log at any time:
+
+```sh
+./josjis audit-verify --db ./.dev-data/panel.db
+./josjis audit-verify --file ./.dev-data/agent-audit.log
+```
+
+Hardened systemd units are in [`deploy/systemd`](deploy/systemd).
+
+## Development
+
+```sh
+make test     # go vet + go test -race
+make vuln     # govulncheck
+make ui       # regenerate the web UI from design/source (Node 20+)
+make fuzz     # short fuzz run on the input validators
+```
+
+```
+cmd/josjis/       panel, agent, init-admin, audit-verify
+internal/
+  actions/        the agent's action list and parameter validation
+  agent/          agent server, unix socket, peer credentials
+  auth/           argon2id, TOTP, recovery codes
+  audit/          hash-chained log
+  web/            HTTP server and API
+  ...
+deploy/systemd/   sandboxed unit files
+docs/             design notes and decisions
+```
+
+## Documentation
+
+[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Decisions](docs/decisions.md)
+
+## Security
+
+Please report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
+
+## License
+
+Copyright (c) 2026 mroyyan. Licensed under the [GNU Affero General Public License v3.0](LICENSE).
