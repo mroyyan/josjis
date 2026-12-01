@@ -67,7 +67,9 @@ Full details in [api.md](api.md). The main rules:
 - The panel depends only on "a private network interface exists", so the provider can be swapped.
 - **HTTPS for the panel**: over an SSH tunnel to `127.0.0.1`, plain HTTP is acceptable because the tunnel already encrypts it. Over a private network or a domain, the panel uses HTTPS with automatic certificates, and the remaining certificate validity is shown in Settings.
 
-## CrowdSec (optional component)
+## CrowdSec (optional component, not built yet)
+
+> The Components list does not offer CrowdSec yet. Today, brute-force protection for the panel is account lockout and rate limits; the hardening checklist suggests fail2ban or CrowdSec for SSH.
 
 Installed only if the user chooses it. For servers with little RAM, the wizard offers a lightweight mode consisting of nftables rate limiting and a small log watcher in the agent.
 

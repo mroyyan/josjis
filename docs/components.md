@@ -1,6 +1,6 @@
 # Component matrix
 
-> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for the databases and web servers.
+> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL.
 
 The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
 
