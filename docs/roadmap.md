@@ -32,7 +32,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] PostgreSQL driver, with tuning profile
 - [x] Firewall driver (optional) and private network (optional)
 - [x] Wizard shows estimated RAM cost per component
-- [ ] Version selection at install time and component settings pages (starting with Nginx, PostgreSQL, and one runtime)
+- [ ] Component settings pages (starting with Nginx, PostgreSQL, and one runtime). Version selection at install is not planned: each supported distribution packages one version of PHP, Go and Node.js, and other versions would need repositories from outside the distribution ([decisions.md](decisions.md))
 - [x] Testing on 256 MB and 512 MB VMs (512 MB runs WordPress; 256 MB does not, see [performance.md](performance.md))
 - [x] Add website, automatic SSL
 - [x] Deploy from Git: deploy key, build log, releases, rollback
@@ -47,7 +47,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Node.js driver
 - [x] MySQL or MariaDB driver
 - [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
-- [ ] Artifact mode for deploys (build in CI)
+- [ ] Artifact mode for deploys (build in CI). Needs a design first: an API token can never run a deploy (deploys need a fresh second factor), so CI cannot push an artifact without a new, narrower kind of credential
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks
@@ -61,7 +61,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
-- [ ] Per-branch preview
+- [ ] Per-branch preview (needs wildcard DNS and certificates for each preview; to be designed)
 - [ ] Full security checklist and permission review
 - [x] Dark UI version
 
