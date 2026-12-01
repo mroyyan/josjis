@@ -72,8 +72,8 @@ Goal: deploy a Go application from Git, safely.
 
 ## Before the first public release
 
-- [ ] Self-audit of the agent action list and parameter validation
-- [ ] Malicious-input tests for every action
+- [x] Self-audit of the agent action list and parameter validation
+- [x] Malicious-input tests for every action
 - [x] `SECURITY.md` and a disclosure policy
-- [ ] Signed releases and a verification guide
+- [x] Signed releases and a verification guide (provenance needs a public repository)
 - [x] License chosen

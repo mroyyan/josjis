@@ -88,7 +88,7 @@ Verify an audit log at any time:
 ./josjis audit-verify --file ./.dev-data/agent-audit.log
 ```
 
-Tested end to end on Debian 13 in a 512 MB VM ([how](docs/testing.md)). Release binaries are built in CI for linux/amd64 and linux/arm64 with SHA-256 checksums and a signed build provenance attestation (`gh attestation verify <file> --repo mroyyan/josjis`).
+Tested end to end on Debian 13 in a 512 MB VM ([how](docs/testing.md)). Release binaries are built in CI for linux/amd64 and linux/arm64 with SHA-256 checksums and a signed build provenance attestation ([how to verify](docs/verifying-releases.md)).
 
 Hardened systemd units are in [`deploy/systemd`](deploy/systemd).
 
@@ -116,7 +116,7 @@ docs/             design notes and decisions
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
+[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Verifying releases](docs/verifying-releases.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
 
 ## Security
 
