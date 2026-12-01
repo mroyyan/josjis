@@ -292,7 +292,7 @@ const nav2 = (h) => h;
   h = must(h, /<button class="ua7n98">Create new token<\/button>/, `<form id="create" class="tform" novalidate>
           <input class="field" id="tname" name="name" placeholder="Token name" maxlength="40" autocomplete="off" required>
           <div id="scopes" class="scopes"></div>
-          <select class="field" id="days" aria-label="Expires after"><option value="30">Expires in 30 days</option><option value="90" selected>Expires in 90 days</option><option value="365">Expires in 1 year</option></select>
+          <div id="days" class="scopes"></div>
           <input class="field" id="tcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
           <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
           <button class="ua7n98 submit" type="submit" id="go">Create new token</button>
@@ -310,7 +310,7 @@ const nav2 = (h) => h;
     `<section class="u14fbvm1 dbform" id="create-box" hidden>
     <form id="create" class="dbrow" novalidate>
       <input class="field" id="dbname" placeholder="database_name" maxlength="32" autocomplete="off" spellcheck="false" required>
-      <select class="field" id="engine" aria-label="Engine"><option value="postgresql">PostgreSQL</option><option value="mariadb">MariaDB</option></select>
+      <div id="engine" class="scopes dbpick"></div>
       <input class="field" id="dbcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
       <button class="ua7n98 submit" type="submit" id="go">Create</button>
     </form>
@@ -321,5 +321,23 @@ const nav2 = (h) => h;
   h = must(h, />LAST BACKUP</, '>CREATED<');
   h = must(h, /<div class="uhe3d3w">[\s\S]*?<\/section>/, '<div id="dbs"></div>\n  </section>');
   fs.writeFileSync(path.join(DST, 'databases.html'), shell(h, 'JosJis · Databases', 'util.js,databases.js'));
+}
+
+// ---- Environment variables (per site) ------------------------------------
+{
+  let h = nav(screen('Env'));
+  h = must(h, /<a class="([^"]*)" href="PanelSites\.html">Websites<\/a>/, '<a class="$1" href="/sites">Websites</a>');
+  h = must(h, /<a class="([^"]*)" href="PanelDeploy\.html">Deployments<\/a>/, '<span class="$1 soon" aria-disabled="true">Deployments</span>');
+  h = must(h, /<a class="([^"]*)" href="PanelEnv\.html">Environment<\/a>/, '<span class="$1">Environment</span>');
+  h = must(h, /<div class="(m [^"]*)">shop\.example\.com<\/div>/, '<div class="$1" id="site"></div>');
+  h = must(h, /<div class="(d [^"]*)">\d+ variables<\/div>/, '<div class="$1" id="count">–</div>');
+  h = must(h, /The API can set a value but never read it back\./, 'The API can set a value but never read it back.');
+  h = must(h, /<div class="[^"]*">\s*<span class="m [^"]*">DATABASE_URL<\/span>[\s\S]*?(<div class="[^"]*">\s*<input class="m [^"]*" aria-label="Variable name")/,
+    '<div id="vars"></div>\n      $1');
+  h = must(h, /<div class="([^"]*)">(\s*<input class="m [^"]*" aria-label="Variable name" placeholder="NAME">\s*<input class="(m [^"]*)" aria-label="Variable value" placeholder="value \(write-only\)">\s*)<button class="([^"]*)">Add<\/button>\s*<\/div>/,
+    '<form class="$1" id="add" novalidate>$2<input class="$3" id="code" aria-label="Authenticator code" inputmode="numeric" autocomplete="one-time-code" placeholder="2FA code"><button class="$4 submit" type="submit" id="go">Add</button></form>\n      <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>');
+  h = h.replace(/<input class="(m [^"]*)" aria-label="Variable name" placeholder="NAME">/, '<input class="$1" id="vname" aria-label="Variable name" placeholder="NAME" autocomplete="off" spellcheck="false" required>');
+  h = h.replace(/<input class="(m [^"]*)" aria-label="Variable value" placeholder="value \(write-only\)">/, '<input class="$1" id="vvalue" aria-label="Variable value" placeholder="value (write-only)" autocomplete="off" spellcheck="false" required>');
+  fs.writeFileSync(path.join(DST, 'env.html'), shell(h, 'JosJis · Environment', 'util.js,env.js'));
 }
 console.log('livepages: ok');

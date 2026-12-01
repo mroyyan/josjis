@@ -41,9 +41,16 @@ body { margin: 0; }
 .tform { display: flex; flex-direction: column; gap: 10px; }
 .field { height: 44px; box-sizing: border-box; width: 100%; border-radius: 999px; border: 1.5px solid #555; background: #1B1B1B; color: #fff; padding: 0 18px; font: 500 14px 'DM Sans', system-ui, sans-serif; outline: 0; }
 .field:focus { border-color: #CFFF4A; }
-.scopes { display: flex; flex-wrap: wrap; gap: 6px; }
-.scopes label { display: inline-flex; align-items: center; gap: 6px; font: 500 12px 'DM Mono', monospace; padding: 6px 10px; border-radius: 999px; border: 1.5px solid #555; cursor: pointer; color: #E6E6E6; }
-.scopes input { accent-color: #CFFF4A; }
+.scopes { position: relative; }
+.msel { position: relative; }
+.msel-label { display: flex; align-items: center; cursor: pointer; list-style: none; user-select: none; }
+.msel-label::-webkit-details-marker { display: none; }
+.msel-label::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid #BDBDBD; border-bottom: 2px solid #BDBDBD; transform: rotate(45deg) translateY(-2px); }
+.msel[open] .msel-label { border-color: #CFFF4A; }
+.msel-pop { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px; background: #1B1B1B; border: 1.5px solid #555; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.msel-pop label { display: flex; align-items: center; gap: 10px; font: 500 12px 'DM Mono', monospace; padding: 9px 12px; border-radius: 12px; cursor: pointer; color: #E6E6E6; }
+.msel-pop label:hover { background: #2A2A2A; }
+.msel-pop input { accent-color: #CFFF4A; }
 
 /* Databases */
 .dbform { padding: 20px 28px; display: flex; flex-direction: column; gap: 12px; }
@@ -51,3 +58,7 @@ body { margin: 0; }
 .dbrow .field { width: auto; flex: 1 1 180px; }
 .dbrow .submit { flex: 0 0 auto; padding: 0 28px; height: 44px; }
 .secret { font: 500 13px 'DM Mono', monospace; color: #CFFF4A; white-space: pre-wrap; word-break: break-all; }
+
+.envlink { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; padding: 0 12px; }
+
+.dbpick { flex: 1 1 180px; }

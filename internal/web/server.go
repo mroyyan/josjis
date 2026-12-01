@@ -142,6 +142,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/databases", s.authed(store.RoleOperator, http.HandlerFunc(s.handleDatabases)))
 	mux.Handle("POST /api/v1/databases", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDatabaseCreate)))
 	mux.Handle("POST /api/v1/databases/{engine}/{name}/drop", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDatabaseDrop)))
+	mux.Handle("GET /api/v1/sites/{domain}/env", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleEnvList)))
+	mux.Handle("PUT /api/v1/sites/{domain}/env/{name}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleEnvSet)))
+	mux.Handle("DELETE /api/v1/sites/{domain}/env/{name}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleEnvDelete)))
+	mux.Handle("POST /api/v1/sites/{domain}/env/{name}/reveal", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleEnvReveal)))
 	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))
 	mux.Handle("GET /api/v1/settings", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSettings)))
 	mux.Handle("GET /api/v1/audit", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAudit)))
@@ -160,6 +164,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sites/new", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "sites-new.html") })
 	mux.HandleFunc("GET /tokens", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "tokens.html") })
 	mux.HandleFunc("GET /databases", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "databases.html") })
+	mux.HandleFunc("GET /sites/{domain}/env", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "env.html") })
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
 
 	return s.recoverer(s.headers(s.hostCheck(mux)))

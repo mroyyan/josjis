@@ -76,7 +76,7 @@
         <form id="create" class="tform" novalidate>
           <input class="field" id="tname" name="name" placeholder="Token name" maxlength="40" autocomplete="off" required>
           <div id="scopes" class="scopes"></div>
-          <select class="field" id="days" aria-label="Expires after"><option value="30">Expires in 30 days</option><option value="90" selected>Expires in 90 days</option><option value="365">Expires in 1 year</option></select>
+          <div id="days" class="scopes"></div>
           <input class="field" id="tcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
           <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
           <button class="ua7n98 submit" type="submit" id="go">Create new token</button>

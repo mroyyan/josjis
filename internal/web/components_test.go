@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -207,5 +208,93 @@ func TestDatabasesNeedRolesAndNoSecretIsCached(t *testing.T) {
 	}
 	if !strings.Contains(f.agentCalls(), `db.drop {"confirm":"shop","engine":"postgresql","name":"shop"}`) {
 		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}
+
+func TestEnvValuesAreSealedNeverListedAndRevealIsGated(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	put := func(b *browser, site, name, val string) *httptest.ResponseRecorder {
+		return b.do("PUT", "/api/v1/sites/"+site+"/env/"+name, map[string]string{"value": val})
+	}
+	if w := put(op, "example.com", "API_KEY", "x"); w.Code != 403 {
+		t.Fatalf("operator set: %d", w.Code)
+	}
+	w := put(admin, "example.com", "API_KEY", "sk_live_topsecret")
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("set without reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	if w := put(admin, "example.com", "API_KEY", "sk_live_topsecret"); w.Code != 200 {
+		t.Fatalf("set: %d %s", w.Code, body(w))
+	}
+	// The agent received the plain value to write the file; nothing else logs it.
+	if !strings.Contains(f.agentCalls(), `env.apply {"domain":"example.com","vars":{"API_KEY":"sk_live_topsecret"}}`) {
+		t.Fatalf("agent calls: %s", f.agentCalls())
+	}
+	rows, _ := f.db.EnvVars(t.Context(), "example.com")
+	if len(rows) != 1 || strings.Contains(string(rows[0].Sealed), "topsecret") {
+		t.Fatal("the value is stored in the clear")
+	}
+	// The sealed value is bound to its site and name.
+	if _, err := f.box.Open(rows[0].Sealed, envContext("other.example.com", "API_KEY")); err == nil {
+		t.Fatal("a sealed value opened under another site")
+	}
+	if _, err := f.box.Open(rows[0].Sealed, envContext("example.com", "OTHER")); err == nil {
+		t.Fatal("a sealed value opened under another name")
+	}
+	list := admin.do("GET", "/api/v1/sites/example.com/env", nil)
+	if list.Code != 200 || strings.Contains(body(list), "topsecret") || !strings.Contains(body(list), "API_KEY") {
+		t.Fatalf("list: %d %s", list.Code, body(list))
+	}
+	// Reveal needs a fresh second factor and leaves a record.
+	*f.now = f.now.Add(6 * time.Minute)
+	if w := admin.do("POST", "/api/v1/sites/example.com/env/API_KEY/reveal", ""); w.Code != 403 {
+		t.Fatalf("reveal with stale reauth: %d", w.Code)
+	}
+	admin.reauth("owner")
+	w = admin.do("POST", "/api/v1/sites/example.com/env/API_KEY/reveal", "")
+	if w.Code != 200 || !strings.Contains(body(w), "sk_live_topsecret") || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("reveal: %d %v", w.Code, w.Header())
+	}
+	entries, _ := f.db.AuditList(t.Context(), 100)
+	var revealed, leaked bool
+	for _, e := range entries {
+		if e.Action == "env.reveal" && e.Target == "example.com/API_KEY" {
+			revealed = true
+		}
+		if strings.Contains(e.Target+e.Detail, "topsecret") {
+			leaked = true
+		}
+	}
+	if !revealed || leaked {
+		t.Fatalf("revealed=%v leaked=%v", revealed, leaked)
+	}
+	if w := admin.do("DELETE", "/api/v1/sites/example.com/env/API_KEY", nil); w.Code != 200 {
+		t.Fatalf("delete: %d %s", w.Code, body(w))
+	}
+	if w := admin.do("DELETE", "/api/v1/sites/example.com/env/API_KEY", nil); w.Code != 404 {
+		t.Fatalf("delete twice: %d", w.Code)
+	}
+}
+
+func TestEnvInputIsValidated(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	admin.reauth("owner")
+	for _, c := range [][3]string{
+		{"example.com", "lower", "x"}, {"example.com", "A-B", "x"}, {"../etc", "A", "x"}, {"bad%20domain", "A", "x"},
+		{"example.com", "A", "line1\nline2"}, {"example.com", "A", strings.Repeat("x", 9000)},
+	} {
+		w := admin.do("PUT", "/api/v1/sites/"+c[0]+"/env/"+c[1], map[string]string{"value": c[2]})
+		if w.Code < 300 {
+			t.Errorf("%v accepted: %d", c[:2], w.Code)
+		}
+	}
+	if strings.Contains(f.agentCalls(), "env.apply") {
+		t.Fatal("invalid input reached the agent")
 	}
 }

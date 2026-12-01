@@ -21,6 +21,10 @@
     st.appendChild(document.createTextNode('Configured'));
     r.appendChild(st);
     var act = J.el('span', 'u9k859r');
+    var envLink = J.el('a', 'uk4dm40 envlink', 'Env');
+    envLink.href = '/sites/' + encodeURIComponent(s.domain) + '/env';
+    envLink.setAttribute('aria-label', 'Environment variables of ' + s.domain);
+    act.appendChild(envLink);
     var del = J.el('button', 'uk4dm40 iconbtn', '×');
     del.type = 'button';
     del.setAttribute('aria-label', 'Remove ' + s.domain);

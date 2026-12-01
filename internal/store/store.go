@@ -140,6 +140,14 @@ var migrations = []string{
 		revoked    INTEGER NOT NULL DEFAULT 0
 	);
 	CREATE INDEX api_tokens_user ON api_tokens(user_id);`,
+	// 5: environment variables per site. Values are sealed by the panel.
+	`CREATE TABLE env_vars (
+		site       TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		value_enc  BLOB NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (site, name)
+	);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

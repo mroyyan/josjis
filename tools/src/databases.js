@@ -5,6 +5,10 @@
   var msg = document.getElementById('msg');
   var secret = document.getElementById('secret');
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
+  var enginePick = J.select(document.getElementById('engine'), {
+    options: [{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'mariadb', label: 'MariaDB' }],
+    value: 'postgresql', label: 'Engine'
+  });
   var LABEL = { postgresql: 'PostgreSQL', mariadb: 'MariaDB' };
   var PILL = { postgresql: 'uezmqsc', mariadb: 'uepev9t' };
 
@@ -55,12 +59,13 @@
     var go = document.getElementById('go');
     go.disabled = true; say(''); secret.hidden = true;
     withCode(document.getElementById('dbcode').value.trim(), function () {
-      return J.post('/api/v1/databases', { engine: document.getElementById('engine').value, name: document.getElementById('dbname').value.trim() });
+      return J.post('/api/v1/databases', { engine: enginePick.value(), name: document.getElementById('dbname').value.trim() });
     }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not create the database.'); }
       secret.textContent = 'Created ' + r.data.name + '\nUser: ' + r.data.user + '\nPassword: ' + r.data.password + '\nCopy the password now. It is not shown again.';
       secret.hidden = false;
       document.getElementById('create').reset();
+      enginePick.reset();
       go.disabled = false;
       return load();
     }).catch(function (err) { say(err.message, true); go.disabled = false; });

@@ -7,13 +7,13 @@
 
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
 
-  var scopeBox = document.getElementById('scopes');
-  SCOPES.forEach(function (s) {
-    var l = document.createElement('label');
-    var c = document.createElement('input');
-    c.type = 'checkbox'; c.value = s;
-    l.appendChild(c); l.appendChild(document.createTextNode(s));
-    scopeBox.appendChild(l);
+  var scopePick = J.select(document.getElementById('scopes'), {
+    options: SCOPES.map(function (s) { return { value: s, label: s }; }),
+    multiple: true, placeholder: 'Select scopes', label: 'Scopes'
+  });
+  var expiryPick = J.select(document.getElementById('days'), {
+    options: [{ value: '30', label: 'Expires in 30 days' }, { value: '90', label: 'Expires in 90 days' }, { value: '365', label: 'Expires in 1 year' }],
+    value: '90', label: 'Expiry'
   });
 
   function ago(ts) {
@@ -68,15 +68,16 @@
     e.preventDefault();
     var go = document.getElementById('go');
     go.disabled = true; say('');
-    var scopes = Array.prototype.filter.call(scopeBox.querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    var scopes = scopePick.values();
     J.post('/api/v1/auth/reauth', { code: document.getElementById('tcode').value.trim() }).then(function (r) {
       if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return J.post('/api/v1/tokens', { name: document.getElementById('tname').value.trim(), scopes: scopes, expires_days: parseInt(document.getElementById('days').value, 10) });
+      return J.post('/api/v1/tokens', { name: document.getElementById('tname').value.trim(), scopes: scopes, expires_days: parseInt(expiryPick.value(), 10) });
     }).then(function (r) {
       if (r.status !== 201) { throw new Error(r.data.error || 'Could not create the token.'); }
       document.getElementById('token-out').textContent = r.data.token;
       document.getElementById('new-token').hidden = false;
       document.getElementById('create').reset();
+      scopePick.reset(); expiryPick.reset();
       go.disabled = false;
       return load();
     }).catch(function (err) { say(err.message, true); go.disabled = false; });
