@@ -664,3 +664,45 @@ func TestProtectionRoutesRolesAndReports(t *testing.T) {
 		t.Errorf("extra field: %d", w.Code)
 	}
 }
+
+func TestFileManagerRoutesForwardToTheAgentForAdministratorsOnly(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	for _, p := range []string{"/files", "/files/read", "/files/write", "/files/upload", "/files/mkdir", "/files/delete", "/files/rename"} {
+		m := "POST"
+		if p == "/files" {
+			m = "GET"
+		}
+		if w := op.do(m, "/api/v1/sites/blog.example.com"+p, map[string]string{"path": "a"}); w.Code != 403 {
+			t.Errorf("operator %s: %d", p, w.Code)
+		}
+	}
+	if w := admin.do("GET", "/api/v1/sites/blog.example.com/files?path=wp-content", nil); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, body(w))
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/files/write", map[string]any{"path": "a.txt", "content": "hi", "overwrite": true}); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, body(w))
+	}
+	calls := f.agentCalls()
+	if !strings.Contains(calls, `fm.list {"domain":"blog.example.com","path":"wp-content"}`) || !strings.Contains(calls, `fm.write {"content":"hi","domain":"blog.example.com","overwrite":true,"path":"a.txt"}`) {
+		t.Fatalf("calls: %s", calls)
+	}
+	n := len(calls)
+	for _, b := range []map[string]any{{"path": "../../etc/passwd"}, {"path": "/etc/passwd"}, {"path": "a", "to": "../b"}, {"path": "a", "extra": 1}} {
+		if w := admin.do("POST", "/api/v1/sites/blog.example.com/files/delete", b); w.Code != 400 {
+			t.Errorf("%v: %d", b, w.Code)
+		}
+	}
+	if w := admin.do("GET", "/api/v1/sites/blog.example.com/files?path=../x", nil); w.Code != 400 {
+		t.Errorf("list traversal: %d", w.Code)
+	}
+	if len(f.agentCalls()) != n {
+		t.Fatal("the agent saw invalid paths")
+	}
+	big := strings.Repeat("a", 450*1024)
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/files/write", map[string]any{"path": "b.txt", "content": big}); w.Code != 400 {
+		t.Errorf("oversized body: %d", w.Code)
+	}
+}

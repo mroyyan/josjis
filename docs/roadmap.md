@@ -58,7 +58,8 @@ Goal: deploy a Go application from Git, safely.
 - [x] PHP-FPM
 - [ ] MongoDB, Redis
 - [ ] Apache, OpenLiteSpeed
-- [ ] File manager and Docker
+- [x] File manager (PHP sites)
+- [ ] Docker
 - [ ] Per-branch preview
 - [ ] Full security checklist and permission review
 - [x] Dark UI version

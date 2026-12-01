@@ -466,6 +466,42 @@ const nav2 = (h) => h;
   fs.writeFileSync(path.join(DST, 'notifications.html'), shell(h, 'JosJis · Notifications', 'util.js,notifications.js'));
 }
 
+
+// ---- Site files ----------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/sites">Sites</a>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2" id="site">Files</span>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<a class="ugrwx59" id="back" href="/sites">Back to site</a>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Site<br><span class="$1">files.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'FOLDER');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="cwd">/</div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Only PHP sites. Files stay inside the site folder; links that point elsewhere are refused.');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>ACTIONS<');
+  h = must(h, /(>ACTIONS<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <div class="tform">
+          <input class="field" id="fcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (valid 5 minutes)">
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="button" id="up">Up one folder</button>
+          <input class="field" id="newname" placeholder="Name for a new file or folder" maxlength="100" autocomplete="off" spellcheck="false">
+          <button class="ua7n98 submit" type="button" id="newfile">New file</button>
+          <button class="ua7n98 submit" type="button" id="mkdir">New folder</button>
+          <input class="field" id="upl" type="file">
+          <button class="ua7n98 submit" type="button" id="upbtn">Upload (up to 256 KB)</button>
+        </div>`);
+  h = must(h, />Active tokens</, '>Contents<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, `<div id="list"></div>
+      <div id="editor" hidden>
+        <div class="d uj1upkj" id="etitle">Editing</div>
+        <textarea class="etext" id="etext" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        <div class="dbrow"><button class="ua7n98 submit" type="button" id="esave">Save</button><button class="ua7n98 submit" type="button" id="eclose">Close</button></div>
+      </div>
+    </section>`);
+  fs.writeFileSync(path.join(DST, 'files.html'), shell(h, 'JosJis · Site files', 'util.js,files.js'));
+}
+
 // ---- Databases -----------------------------------------------------------
 {
   let h = nav(screen('Databases'));

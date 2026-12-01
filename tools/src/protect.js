@@ -163,6 +163,9 @@
   function actions(s) {
     var rows = [];
     if (s.kind === 'php') {
+      rows.push(actionRow('Site files', 'Browse, edit and upload files in this site', 'Open', function () {
+        window.location.href = '/sites/' + encodeURIComponent(site) + '/files';
+      }));
       rows.push(actionRow('Check WordPress files', 'Compares core files with the official checksums', 'Check', function () {
         run('WordPress files', base + '/wordpress/verify', {}, false, function (r) {
           var out = [r.clean ? 'Everything matches WordPress ' + r.version + '.' : 'Problems found in WordPress ' + r.version + ':'];

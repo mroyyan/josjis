@@ -12,7 +12,7 @@ import (
 )
 
 // MaxFrame is the largest message either side will read.
-const MaxFrame = 64 * 1024
+const MaxFrame = 512 * 1024
 
 var (
 	ErrFrameTooLarge = errors.New("wire: frame too large")

@@ -67,7 +67,7 @@ func runAgent(args []string) error {
 	}
 	srv := &agent.Server{
 		Registry:    actions.Default(),
-		Env:         &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}, Files: actions.DefaultFS()},
+		Env:         &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}, Files: actions.DefaultFS(), Sites: actions.OSSiteFiles{}},
 		Audit:       logFile,
 		AllowedUIDs: []uint32{uint32(uid)},
 		Log:         log,

@@ -105,3 +105,10 @@ body { margin: 0; }
 .infrow { display: flex; flex-direction: column; gap: 4px; padding: 14px 4px; border-bottom: 1px solid #34343A; }
 .infrow .t { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; }
 .infrow .d { font: 400 13px/1.55 'DM Sans', system-ui, sans-serif; color: #B9B9C0; }
+
+/* File manager editor */
+.etext { box-sizing: border-box; width: 100%; min-height: 340px; margin: 10px 0; padding: 14px 16px; border-radius: 22px; border: 1.5px solid #555; background: #1B1B1B; color: #F4F2EC; font: 400 13px/1.5 'DM Mono', monospace; resize: vertical; outline: 0; tab-size: 4; }
+.etext:focus { border-color: #CFFF4A; }
+.frow { display: flex; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid #34343A; }
+.frow .fn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; cursor: pointer; }
+.frow .fm { color: #B9B9C0; font: 400 12px 'DM Mono', monospace; }

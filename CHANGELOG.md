@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.16.0] - 2026-12-01
+
+### Added
+- File manager for PHP sites (Sites > protection page > Site files): browse, edit text files, upload small files, create, rename and delete, for administrators. Everything is confined to the site's public folder with `os.Root`, so a link planted by a hacked site cannot lead the root agent out of it (tested against relative, absolute and parent links). Reading, writing and deleting need a fresh second factor; with read-only code mode on, only uploads, cache and upgrade folders can change. Files are limited to 256 KB; the agent frame limit is now 512 KB to carry them.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added

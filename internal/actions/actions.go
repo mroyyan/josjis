@@ -88,6 +88,8 @@ type Env struct {
 	// LookupUser finds a system user's ids; nil means the real system.
 	LookupUser func(name string) (uid, gid int, err error)
 	Now        func() time.Time
+	// Sites opens a site's folder for the file manager; nil means the real file system.
+	Sites SiteFiles
 }
 
 // ProcReader reads small system files such as /proc/meminfo.
@@ -143,16 +145,20 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel, WebServerStatus, WebServerSet, TLSIssue, SiteOptions, SiteCodeMode, WordPressUpdate, WordPressVerify, WordPressPlugins, SiteScan, SiteIsolate, SiteUnisolate, WordPressRotate, BackupRestore, PermissionsList, HardeningCheck, UpdateCheck, UpdateApply, UpdateRollback, SiteWPCron, DeployAutoSet, DeployAuto, DeployAutoStatus)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel, WebServerStatus, WebServerSet, TLSIssue, SiteOptions, SiteCodeMode, WordPressUpdate, WordPressVerify, WordPressPlugins, SiteScan, SiteIsolate, SiteUnisolate, WordPressRotate, BackupRestore, PermissionsList, HardeningCheck, UpdateCheck, UpdateApply, UpdateRollback, SiteWPCron, DeployAutoSet, DeployAuto, DeployAutoStatus, FMList, FMRead, FMWrite, FMUpload, FMMkdir, FMDelete, FMRename)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized
 // documents are all refused. An absent document is treated as an empty object.
-func Decode(raw json.RawMessage, v any) error {
+func Decode(raw json.RawMessage, v any) error { return DecodeLimit(raw, v, MaxParamsBytes) }
+
+// DecodeLimit is Decode with a larger size bound, for the few actions that
+// carry file contents.
+func DecodeLimit(raw json.RawMessage, v any, limit int) error {
 	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		raw = json.RawMessage(`{}`)
 	}
-	if len(raw) > MaxParamsBytes {
+	if len(raw) > limit {
 		return invalid("params too large")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))

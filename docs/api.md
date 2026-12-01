@@ -169,6 +169,7 @@ Endpoint summary. The full list is in the OpenAPI specification.
 | GET / POST | `/notifications`, `/notifications/test` | Webhook for alerts (the address is write-only) | session only (admin) |
 | GET / POST / DELETE | `/sites/{domain}/webhook` | Status, turn on (returns the secret once) or off | session only (status: operator; others: admin, fresh 2FA) |
 | POST | `/hooks/{domain}` | Receives a GitHub or GitLab push (no session; signed) | signature |
+| GET / POST | `/sites/{domain}/files`, `/files/{read,write,upload,mkdir,delete,rename}` | File manager (PHP sites, files up to 256 KB) | session only (admin, fresh 2FA except listing) |
 | POST | `/sites/{domain}/wpcron` | WordPress cron from a systemd timer | session only (admin) |
 
 ## Jobs

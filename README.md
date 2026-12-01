@@ -44,6 +44,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Accounts: change password, recovery codes, own sessions; administrators add users, change roles and reset sign-in | ✅ |
 | Security pages: every action the root agent can run, and a read-only hardening checklist | ✅ |
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
+| Deploy on push from GitHub or GitLab; a confined file manager for PHP sites | ✅ |
 | WordPress cron from a systemd timer; webhook alerts for failed tasks and backups, isolation, lockouts and a full disk | ✅ |
 | Remaining screens ([designs](docs/screens.md)) | planned |
 | Installer, component drivers, tuning, Git deploy | planned |
