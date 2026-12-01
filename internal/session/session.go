@@ -39,6 +39,7 @@ type Session struct {
 	LastSeen  int64
 	ExpiresAt int64
 	IP        string
+	ReauthAt  int64 // unix time of the last second factor confirmation
 }
 
 type Manager struct {
@@ -136,6 +137,7 @@ func (m *Manager) Lookup(ctx context.Context, token, userAgent string) (*Session
 	return &Session{
 		ID: row.ID, UserID: row.UserID, Kind: Kind(row.Kind), CSRF: row.CSRF,
 		CreatedAt: row.CreatedAt, LastSeen: row.LastSeen, ExpiresAt: row.ExpiresAt, IP: row.IP,
+		ReauthAt: row.ReauthAt,
 	}, nil
 }
 
@@ -144,6 +146,11 @@ func (m *Manager) Revoke(ctx context.Context, token string) error {
 		return nil
 	}
 	return m.DB.DeleteSession(ctx, hashToken(token))
+}
+
+// RevokeID removes a session by its stored id.
+func (m *Manager) RevokeID(ctx context.Context, id string) error {
+	return m.DB.DeleteSession(ctx, id)
 }
 
 // RevokeUser removes every session of a user, for example after a password change.

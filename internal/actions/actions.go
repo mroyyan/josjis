@@ -133,7 +133,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

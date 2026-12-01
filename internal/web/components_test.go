@@ -1,0 +1,151 @@
+package web
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+)
+
+func jobID(t *testing.T, raw string) string {
+	t.Helper()
+	var out struct{ Job string }
+	if err := json.Unmarshal([]byte(raw), &out); err != nil || out.Job == "" {
+		t.Fatalf("no job in %q", raw)
+	}
+	return out.Job
+}
+
+func (f *fixture) agentCalls() string {
+	f.agent.mu.Lock()
+	defer f.agent.mu.Unlock()
+	return strings.Join(f.agent.calls, "\n")
+}
+
+func TestInstallNeedsAdminAndFreshSecondFactor(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+
+	if w := op.do("POST", "/api/v1/components/nginx/install", ""); w.Code != 403 {
+		t.Fatalf("operator install: %d", w.Code)
+	}
+	w := admin.do("POST", "/api/v1/components/nginx/install", "")
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("install without reauth: %d %s", w.Code, body(w))
+	}
+	if strings.Contains(f.agentCalls(), "component.install") {
+		t.Fatal("the agent was called without a second factor")
+	}
+
+	// A wrong code does not unlock anything and is audited.
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": "000000"}); w.Code != 401 {
+		t.Fatalf("wrong reauth code: %d", w.Code)
+	}
+	f.now2()
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)}); w.Code != 200 {
+		t.Fatalf("reauth: %d %s", w.Code, body(w))
+	}
+	// The same code cannot be replayed to reauthenticate again.
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)}); w.Code != 401 {
+		t.Fatalf("replayed reauth code: %d", w.Code)
+	}
+
+	w = admin.do("POST", "/api/v1/components/nginx/install", "")
+	if w.Code != 202 {
+		t.Fatalf("install: %d %s", w.Code, body(w))
+	}
+	id := jobID(t, body(w))
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		jw := admin.do("GET", "/api/v1/jobs/"+id, nil)
+		if strings.Contains(body(jw), `"state":"ok"`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("job did not finish: %s", body(jw))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(f.agentCalls(), `component.install {"id":"nginx"} by owner/admin`) {
+		t.Fatalf("agent calls: %s", f.agentCalls())
+	}
+}
+
+func TestReauthExpires(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	f.now2()
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)}); w.Code != 200 {
+		t.Fatalf("reauth: %d", w.Code)
+	}
+	*f.now = f.now.Add(6 * time.Minute)
+	w := admin.do("POST", "/api/v1/components/caddy/install", "")
+	if w.Code != 403 {
+		t.Fatalf("expired reauth should be refused: %d %s", w.Code, body(w))
+	}
+}
+
+func TestUnknownComponentsAreRefused(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	f.now2()
+	admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)})
+	for _, id := range []string{"bash", "nginx%3Breboot", "..%2f..%2fetc", "%24%28id%29", "openssh-server"} {
+		if w := admin.do("POST", "/api/v1/components/"+id+"/install", ""); w.Code != 404 {
+			t.Errorf("%s: %d", id, w.Code)
+		}
+	}
+	if strings.Contains(f.agentCalls(), "component.") {
+		t.Fatalf("unknown ids reached the agent: %s", f.agentCalls())
+	}
+}
+
+func TestOnlyOnePackageTaskAtATime(t *testing.T) {
+	f := setup(t, false)
+	j := newJobs()
+	first, ok := j.begin("component.install", "nginx", time.Now())
+	if !ok {
+		t.Fatal("first job refused")
+	}
+	if _, ok := j.begin("component.install", "caddy", time.Now()); ok {
+		t.Fatal("second job accepted while one is running")
+	}
+	j.finish(first.ID, time.Now(), "")
+	if _, ok := j.begin("component.remove", "caddy", time.Now()); !ok {
+		t.Fatal("job refused after the first finished")
+	}
+	_ = f
+}
+
+func TestJobsAreBounded(t *testing.T) {
+	j := newJobs()
+	for i := 0; i < 500; i++ {
+		jb, ok := j.begin("component.install", "nginx", time.Unix(int64(i), 0))
+		if !ok {
+			t.Fatal("refused")
+		}
+		j.finish(jb.ID, time.Unix(int64(i), 0), "")
+	}
+	if len(j.byID) > maxJobs+1 {
+		t.Fatalf("%d jobs kept", len(j.byID))
+	}
+}
+
+func TestComponentListIsForAnySignedInUser(t *testing.T) {
+	f := setup(t, false)
+	v := f.browser()
+	v.signIn("reader")
+	if w := v.do("GET", "/api/v1/components", nil); w.Code != 200 {
+		t.Fatalf("viewer list: %d %s", w.Code, body(w))
+	}
+	if w := f.browser().do("GET", "/api/v1/components", nil); w.Code != 401 {
+		t.Fatalf("anonymous list: %d", w.Code)
+	}
+	if w := v.do("GET", "/api/v1/jobs/abc", nil); w.Code != 403 {
+		t.Fatalf("viewer jobs: %d", w.Code)
+	}
+}

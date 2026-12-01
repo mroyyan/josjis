@@ -1,0 +1,203 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Kind groups components in the setup wizard.
+type Kind string
+
+const (
+	KindWebServer Kind = "webserver"
+	KindRuntime   Kind = "runtime"
+	KindDatabase  Kind = "database"
+)
+
+// Component is something the user can choose to install. Packages come from
+// the distribution's own repositories, which apt verifies against the
+// distribution's signing keys. The list is fixed: a client sends only an id.
+type Component struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Kind     Kind     `json:"kind"`
+	RAMMB    int      `json:"ram_mb"`
+	Packages []string `json:"-"`
+	Service  string   `json:"service,omitempty"` // key in serviceUnits
+}
+
+var catalog = []Component{
+	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
+	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
+	{ID: "apache", Name: "Apache", Kind: KindWebServer, RAMMB: 30, Packages: []string{"apache2"}, Service: "apache"},
+	{ID: "golang", Name: "Go", Kind: KindRuntime, RAMMB: 0, Packages: []string{"golang-go"}},
+	{ID: "nodejs", Name: "Node.js", Kind: KindRuntime, RAMMB: 0, Packages: []string{"nodejs"}},
+	{ID: "postgresql", Name: "PostgreSQL", Kind: KindDatabase, RAMMB: 60, Packages: []string{"postgresql"}, Service: "postgresql"},
+	{ID: "mariadb", Name: "MariaDB", Kind: KindDatabase, RAMMB: 120, Packages: []string{"mariadb-server"}, Service: "mariadb"},
+	{ID: "redis", Name: "Redis", Kind: KindDatabase, RAMMB: 10, Packages: []string{"redis-server"}, Service: "redis"},
+}
+
+// Catalog returns the installable components.
+func Catalog() []Component {
+	out := make([]Component, len(catalog))
+	copy(out, catalog)
+	return out
+}
+
+// FindComponent looks a component up by id.
+func FindComponent(id string) (Component, bool) {
+	for _, c := range catalog {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return Component{}, false
+}
+
+const (
+	aptGet     = "/usr/bin/apt-get"
+	dpkgQuery  = "/usr/bin/dpkg-query"
+	pkgTimeout = 15 * time.Minute
+)
+
+// installMu serializes package changes; apt itself allows only one at a time.
+var installMu sync.Mutex
+
+type componentParams struct {
+	ID string `json:"id"`
+}
+
+func componentFor(raw json.RawMessage) (Component, error) {
+	var p componentParams
+	if err := Decode(raw, &p); err != nil {
+		return Component{}, err
+	}
+	c, ok := FindComponent(p.ID)
+	if !ok {
+		return Component{}, invalid("unknown component")
+	}
+	return c, nil
+}
+
+func componentTarget(raw json.RawMessage) string {
+	var p componentParams
+	if json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	if _, ok := FindComponent(p.ID); ok {
+		return p.ID
+	}
+	return "invalid"
+}
+
+type installedInfo struct {
+	ID        string `json:"id"`
+	Installed bool   `json:"installed"`
+	Version   string `json:"version,omitempty"`
+}
+
+// parseDpkg reads "package status version" lines. Anything that does not look
+// like that (dpkg-query complaints about unknown packages) is ignored.
+func parseDpkg(out []byte) map[string]string {
+	res := map[string]string{}
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && f[1] == "ii" {
+			res[f[0]] = f[2]
+		}
+	}
+	return res
+}
+
+func installedPackages(ctx context.Context, env *Env) map[string]string {
+	args := []string{"-W", "-f=${Package} ${db:Status-Abbrev} ${Version}\\n", "--"}
+	for _, c := range catalog {
+		args = append(args, c.Packages...)
+	}
+	// dpkg-query exits 1 when some packages are not known; the lines for the
+	// known ones are still printed.
+	out, _ := env.Run.Run(ctx, dpkgQuery, args...)
+	return parseDpkg(out)
+}
+
+// ComponentList reports which catalog components are installed.
+var ComponentList = &Def{
+	Name:    "component.list",
+	MinRole: RoleViewer,
+	Timeout: 15 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		have := installedPackages(ctx, env)
+		list := make([]installedInfo, 0, len(catalog))
+		for _, c := range catalog {
+			info := installedInfo{ID: c.ID, Installed: true}
+			for _, p := range c.Packages {
+				v, ok := have[p]
+				if !ok {
+					info.Installed = false
+					break
+				}
+				info.Version = v
+			}
+			if !info.Installed {
+				info.Version = ""
+			}
+			list = append(list, info)
+		}
+		return map[string]any{"components": list}, nil
+	},
+}
+
+// ComponentInstall installs a component's packages from the distribution.
+var ComponentInstall = &Def{
+	Name:      "component.install",
+	MinRole:   RoleAdmin,
+	Sensitive: true,
+	Timeout:   pkgTimeout,
+	Target:    componentTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		c, err := componentFor(raw)
+		if err != nil {
+			return nil, err
+		}
+		installMu.Lock()
+		defer installMu.Unlock()
+		if _, err := env.Run.Run(ctx, aptGet, "update", "-qq"); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the package lists could not be updated"}
+		}
+		args := append([]string{"install", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "--"}, c.Packages...)
+		if _, err := env.Run.Run(ctx, aptGet, args...); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the installation failed"}
+		}
+		return map[string]string{"id": c.ID, "result": "installed"}, nil
+	},
+}
+
+// ComponentRemove removes a component's packages. Configuration and data are
+// kept (apt remove, not purge), so nothing the user stored is destroyed here.
+var ComponentRemove = &Def{
+	Name:      "component.remove",
+	MinRole:   RoleAdmin,
+	Sensitive: true,
+	Timeout:   pkgTimeout,
+	Target:    componentTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		c, err := componentFor(raw)
+		if err != nil {
+			return nil, err
+		}
+		installMu.Lock()
+		defer installMu.Unlock()
+		args := append([]string{"remove", "-y", "--"}, c.Packages...)
+		if _, err := env.Run.Run(ctx, aptGet, args...); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+		}
+		return map[string]string{"id": c.ID, "result": "removed"}, nil
+	},
+}

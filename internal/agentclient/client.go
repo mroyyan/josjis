@@ -30,7 +30,7 @@ type Client struct {
 	Timeout time.Duration
 }
 
-func New(path string) *Client { return &Client{Path: path, Timeout: 90 * time.Second} }
+func New(path string) *Client { return &Client{Path: path, Timeout: 20 * time.Minute} }
 
 // Do sends one request on a fresh connection and returns the result bytes.
 func (c *Client) Do(ctx context.Context, action string, params any, actor wire.Actor, reauthAt int64) (json.RawMessage, error) {

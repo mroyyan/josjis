@@ -16,6 +16,7 @@ type SessionRow struct {
 	ExpiresAt int64
 	IP        string
 	UAHash    string
+	ReauthAt  int64
 }
 
 func (d *DB) InsertSession(ctx context.Context, s SessionRow) error {
@@ -28,8 +29,8 @@ func (d *DB) InsertSession(ctx context.Context, s SessionRow) error {
 func (d *DB) SessionByID(ctx context.Context, id string) (*SessionRow, error) {
 	var s SessionRow
 	err := d.sql.QueryRowContext(ctx,
-		`SELECT id,user_id,kind,csrf,created_at,last_seen,expires_at,ip,ua_hash FROM sessions WHERE id = ?`, id).
-		Scan(&s.ID, &s.UserID, &s.Kind, &s.CSRF, &s.CreatedAt, &s.LastSeen, &s.ExpiresAt, &s.IP, &s.UAHash)
+		`SELECT id,user_id,kind,csrf,created_at,last_seen,expires_at,ip,ua_hash,reauth_at FROM sessions WHERE id = ?`, id).
+		Scan(&s.ID, &s.UserID, &s.Kind, &s.CSRF, &s.CreatedAt, &s.LastSeen, &s.ExpiresAt, &s.IP, &s.UAHash, &s.ReauthAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -66,4 +67,10 @@ func (d *DB) CountSessions(ctx context.Context) (int, error) {
 	var n int
 	err := d.sql.QueryRowContext(ctx, `SELECT COUNT(*) FROM sessions`).Scan(&n)
 	return n, err
+}
+
+// SetReauth records that the session's user just confirmed a second factor.
+func (d *DB) SetReauth(ctx context.Context, id string, at int64) error {
+	_, err := d.sql.ExecContext(ctx, `UPDATE sessions SET reauth_at = ? WHERE id = ?`, at, id)
+	return err
 }

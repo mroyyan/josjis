@@ -1,10 +1,12 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
+	"time"
 
 	"josjis/internal/actions"
 	"josjis/internal/agentclient"
@@ -30,7 +32,10 @@ func (s *Server) callAgent(w http.ResponseWriter, r *http.Request, action string
 		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
 		return nil, false
 	}
-	res, err := s.cfg.Agent.Do(r.Context(), action, params, actorOf(r), 0)
+	// Quick calls are bounded here; long package jobs use runJob instead.
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	res, err := s.cfg.Agent.Do(ctx, action, params, actorOf(r), sessionFrom(r).ReauthAt)
 	if err == nil {
 		return res, true
 	}

@@ -51,6 +51,7 @@ type Server struct {
 	ipLimit    *ratelimit.Limiter // login attempts per client address
 	userLimit  *ratelimit.Limiter // login attempts per account name
 	apiLimit   *ratelimit.Limiter // general API requests per client address
+	jobs       *jobs
 	dummyHash  string
 	static     fs.FS
 	cookieName string
@@ -70,6 +71,7 @@ func New(cfg Config) *Server {
 		ipLimit:   ratelimit.New(12, 6, 10000),
 		userLimit: ratelimit.New(6, 6, 10000),
 		apiLimit:  ratelimit.New(600, 120, 10000),
+		jobs:      newJobs(),
 		dummyHash: dummyHash(),
 	}
 	for _, h := range cfg.AllowedHosts {
@@ -121,11 +123,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/auth/recovery", s.public(http.HandlerFunc(s.handleRecovery)))
 
 	// Everything else needs a full session.
+	mux.Handle("POST /api/v1/auth/reauth", s.authed(store.RoleViewer, http.HandlerFunc(s.handleReauth)))
 	mux.Handle("POST /api/v1/auth/logout", s.authed(store.RoleViewer, http.HandlerFunc(s.handleLogout)))
 	mux.Handle("GET /api/v1/me", s.authed(store.RoleViewer, http.HandlerFunc(s.handleMe)))
 	mux.Handle("GET /api/v1/system", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSystem)))
 	mux.Handle("GET /api/v1/services/{service}", s.authed(store.RoleViewer, http.HandlerFunc(s.handleServiceStatus)))
 	mux.Handle("POST /api/v1/services/{service}/restart", s.authed(store.RoleOperator, http.HandlerFunc(s.handleServiceRestart)))
+	mux.Handle("GET /api/v1/components", s.authed(store.RoleViewer, http.HandlerFunc(s.handleComponents)))
+	mux.Handle("POST /api/v1/components/{id}/install", s.authed(store.RoleAdmin, s.componentJob("component.install")))
+	mux.Handle("POST /api/v1/components/{id}/remove", s.authed(store.RoleAdmin, s.componentJob("component.remove")))
+	mux.Handle("GET /api/v1/jobs/{id}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleJob)))
 	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))
 	mux.Handle("GET /api/v1/settings", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSettings)))
 	mux.Handle("GET /api/v1/audit", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAudit)))

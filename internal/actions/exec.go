@@ -34,7 +34,9 @@ type SystemRunner struct{}
 
 // allowedBinaries is the complete list of programs that may be started.
 var allowedBinaries = map[string]bool{
-	"/usr/bin/systemctl": true,
+	"/usr/bin/systemctl":  true,
+	"/usr/bin/apt-get":    true,
+	"/usr/bin/dpkg-query": true,
 }
 
 func (SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
@@ -47,7 +49,7 @@ func (SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte
 		}
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C"}
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.Dir = "/"
 	var out limitedBuffer
 	cmd.Stdout = &out

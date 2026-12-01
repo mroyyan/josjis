@@ -124,6 +124,8 @@ var migrations = []string{
 		BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;
 	CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit
 		BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;`,
+	// 3: time of the last second factor confirmation, for sensitive actions.
+	`ALTER TABLE sessions ADD COLUMN reauth_at INTEGER NOT NULL DEFAULT 0;`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

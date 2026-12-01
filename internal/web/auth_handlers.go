@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"josjis/internal/actions"
 	"net/http"
 	"time"
 
@@ -277,4 +278,50 @@ func itoa(n int) string {
 		b[i] = '-'
 	}
 	return string(b[i:])
+}
+
+// handleReauth confirms the second factor again for the current session.
+// Sensitive agent actions only run within a few minutes of this. A TOTP code
+// that was already used (for example at sign-in) is refused, so the user waits
+// for the next one.
+func (s *Server) handleReauth(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	user, sess := userFrom(r), sessionFrom(r)
+	if !s.ipLimit.Allow(ip) || !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
+		return
+	}
+	var req codeRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	secret, err := s.cfg.Box.Open(user.TOTPSecret, accounts.TOTPContext(user.ID))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	step, valid := auth.VerifyTOTP(secret, req.Code, s.cfg.DB.Now(), user.TOTPLastStep)
+	if valid {
+		won, err := s.cfg.DB.AdvanceTOTPStep(r.Context(), user.ID, step)
+		valid = err == nil && won
+	}
+	if !valid {
+		now := s.cfg.DB.Now().Unix()
+		n, _ := s.cfg.DB.RecordFailure(r.Context(), user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
+		s.audit(r.Context(), user.Username, "reauth", "", ip, "denied", "")
+		if n >= lockAfter {
+			_ = s.cfg.Sessions.RevokeID(r.Context(), sess.ID)
+		}
+		writeError(w, http.StatusUnauthorized, "invalid code")
+		return
+	}
+	_ = s.cfg.DB.ResetFailures(r.Context(), user.ID)
+	at := s.cfg.DB.Now().Unix()
+	if err := s.cfg.DB.SetReauth(r.Context(), sess.ID, at); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	s.audit(r.Context(), user.Username, "reauth", "", ip, "ok", "")
+	writeJSON(w, http.StatusOK, map[string]any{"valid_for": int(actions.ReauthWindow.Seconds())})
 }
