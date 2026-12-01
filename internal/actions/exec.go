@@ -81,7 +81,7 @@ type OSProc struct{}
 
 func (OSProc) ReadFile(path string) ([]byte, error) {
 	switch path {
-	case "/proc/meminfo", "/proc/loadavg", "/proc/uptime":
+	case "/proc/meminfo", "/proc/loadavg", "/proc/uptime", "/var/run/reboot-required":
 		return os.ReadFile(path)
 	}
 	return nil, fmt.Errorf("actions: %q is not readable", path)

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Hardening</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/hardening.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelChecklistDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc" id="ver">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="u1mii5ma" href="/sites">Sites</a>
+      
+        <a class="u1mii5ma" href="/databases">Databases</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <a class="uet4i4" href="/security">Security</a>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <a class="u1mii5ma" href="/backups">Backups</a>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="u1mii5ma" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="ul7e0yt">
+    <div class="uq1hwb9">
+      <div class="uq77zq7">
+        
+          <a class="u2mi4wy" href="/security">Firewall</a>
+        
+          <a class="u7fg5i4" href="/security/hardening">Hardening</a>
+        
+          <a class="u2mi4wy" href="/security/permissions">Agent permissions</a>
+        
+      </div>
+      <h1 class="d u1rvl4u6">Hardening<br><span class="ucad0bd">check.</span></h1>
+      <section class="u1ujuy6f">
+        <div class="u1ji4um5">SERVER SCORE</div>
+        <div class="d u14kl7b" id="score">–</div>
+        <div class="u1bm5ia6" id="score-note"></div>
+      </section>
+      <section class="u1c09ioo">
+        <div class="u1siyic0">LAST CHECKED</div>
+        <div class="d ui86h7f" id="checked">–</div>
+        <button class="u1clzozv" type="button" id="rerun">Run again</button>
+      </section>
+    </div>
+
+    <section class="u7wyx2b">
+      <div class="d u9e2dpl">Checks</div>
+      
+        <div id="checks"></div>
+    </section>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/hardening.js"></script>
+</body>
+</html>

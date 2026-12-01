@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.11.0] - 2026-12-01
+
+### Added
+- Security > Agent permissions: every action the root agent can run, with its minimum role, whether it needs a fresh second factor and what it does. A test fails if an action is added without a description, so the page cannot drift from the code.
+- Security > Hardening: a read-only checklist (SSH root and password login, firewall, automatic updates, pending restart, backups, brute-force protection, WordPress code mode, HTTPS and second factor of the panel) with a plain explanation for each item. It never changes the server.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

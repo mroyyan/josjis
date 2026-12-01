@@ -25,7 +25,7 @@ for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) {
 // transforms below were written against the light class names, so each dark
 // screen is first translated to light names, wired, and translated back. The
 // two vocabularies are aligned by walking both screens' tag sequences.
-const THEME_PAGES = ['Security', 'Setup', 'Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
+const THEME_PAGES = ['Security', 'Checklist', 'Permissions', 'Setup', 'Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
 const tagsOf = (h) => [...h.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map((m) => ({ tag: m[1], cls: ((/class="([^"]*)"/.exec(m[2]) || [])[1] || '').split(/\s+/).filter(Boolean) }));
 
 function align(a, b) { // LCS of tag names
@@ -253,8 +253,8 @@ const nav2 = (h) => h;
 {
   let h = nav(screen('Security'));
   h = must(h, /<a class="([^"]*)" href="PanelSecurity\.html">Firewall<\/a>/, '<span class="$1">Firewall</span>');
-  h = h.replace(/<a class="([^"]*)" href="PanelChecklist\.html">Hardening<\/a>/, '<span class="$1 soon" aria-disabled="true">Hardening</span>');
-  h = h.replace(/<a class="([^"]*)" href="PanelPermissions\.html">Agent permissions<\/a>/, '<span class="$1 soon" aria-disabled="true">Agent permissions</span>');
+  h = h.replace(/href="PanelChecklist\.html"/, 'href="/security/hardening"');
+  h = h.replace(/href="PanelPermissions\.html"/, 'href="/security/permissions"');
   h = must(h, /<div class="d ([^"]*)">Active<\/div>/, '<div class="d $1" id="fw-state">–</div>');
   h = must(h, /<div class="([^"]*)">Default deny · \d+ rules<\/div>/, '<div class="$1" id="fw-sub"></div>');
   h = must(h, /CROWDSEC BANS<\/div>\s*<div class="d ([^"]*)">47<\/div>/, 'PENDING CHANGE</div>\n          <div class="d $1" id="pend">None</div>');
@@ -390,6 +390,25 @@ const nav2 = (h) => h;
   h = must(h, />Active tokens</, '>Sessions<');
   h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="sessions"></div>\n      <div class="d uj1upkj" id="users-head" hidden>Users</div>\n      <div id="users" hidden></div>\n    </section>');
   fs.writeFileSync(path.join(DST, 'account.html'), shell(h, 'JosJis · Account', 'util.js,account.js'));
+}
+
+
+// ---- Security (hardening checklist, agent permissions) -------------------
+{
+  const tabs = (h) => h.replace(/href="PanelSecurity\.html"/, 'href="/security"').replace(/href="PanelChecklist\.html"/, 'href="/security/hardening"').replace(/href="PanelPermissions\.html"/, 'href="/security/permissions"');
+  let h = tabs(nav(screen('Checklist')));
+  h = must(h, /<div class="d u14kl7b">82<\/div>/, '<div class="d u14kl7b" id="score">–</div>');
+  h = must(h, /<div class="u1bm5ia6">[^<]*<\/div>/, '<div class="u1bm5ia6" id="score-note"></div>');
+  h = must(h, /<div class="d ui86h7f">[^<]*<\/div>/, '<div class="d ui86h7f" id="checked">–</div>');
+  h = must(h, /<button class="u1clzozv">Run again<\/button>/, '<button class="u1clzozv" type="button" id="rerun">Run again</button>');
+  h = must(h, /<div class="u14z0054">[\s\S]*?<\/section>/, '<div id="checks"></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'hardening.html'), shell(h, 'JosJis · Hardening', 'util.js,hardening.js'));
+
+  h = tabs(nav(screen('Permissions')));
+  h = must(h, /<div class="d u1qdceo2">\d+<\/div>/, '<div class="d u1qdceo2" id="n-actions">–</div>');
+  h = must(h, /USED, 30 D/, 'EFFECT');
+  h = must(h, /<div class="u6jl1mm">[\s\S]*?<\/section>/, '<div id="perms"></div>\n  </section>');
+  fs.writeFileSync(path.join(DST, 'permissions.html'), shell(h, 'JosJis · Agent permissions', 'util.js,permissions.js'));
 }
 
 // ---- Databases -----------------------------------------------------------

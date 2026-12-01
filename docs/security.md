@@ -42,20 +42,9 @@ Security is a design requirement. This document lists the rules that must not be
 
 The agent may only perform registered actions. Each action has: a name, typed parameters, a minimum role, and whether re-confirmation is required.
 
-| Action | Minimum role | Re-confirmation |
-|---|---|---|
-| `service.restart` | Operator | No |
-| `release.switch` | Operator | No |
-| `vhost.create` | Operator | No |
-| `vhost.delete` | Admin | Yes |
-| `db.create` | Operator | No |
-| `db.delete` | Admin | Yes |
-| `firewall.rule.add` | Admin | Yes |
-| `firewall.rule.remove` | Admin | Yes |
-| `component.install` | Admin | Yes |
-| `user.create` | Admin | Yes |
+The complete list lives in `internal/actions` and is shown in the panel under Security > Agent permissions (administrators only), with each action's role, whether it needs a fresh second factor, and a plain description. A test fails when an action has no description, and another when a destructive action is not admin-only with re-confirmation.
 
-The full list becomes the **Permission review** screen in the panel, so it is clear what the panel can do to the server.
+The Hardening tab next to it is a read-only checklist: it reports and explains, it never changes the server.
 
 ## API security
 

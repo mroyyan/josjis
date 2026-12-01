@@ -1,0 +1,115 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"time"
+)
+
+// Effect says in one word what an action can do to the server.
+const (
+	EffectRead        = "reads"
+	EffectChange      = "changes"
+	EffectDestructive = "destructive"
+)
+
+type permissionInfo struct {
+	Effect string
+	Text   string
+}
+
+// permissionDocs describes every action in plain language. A test fails when an
+// action has no entry (or an entry has no action), so the list the panel shows
+// can never drift from what the agent can really do.
+var permissionDocs = map[string]permissionInfo{
+	"system.info":       {EffectRead, "Reads host name, uptime, load and memory."},
+	"service.status":    {EffectRead, "Asks systemd whether one managed service is running."},
+	"service.restart":   {EffectChange, "Restarts one managed service (web server, database, runtime)."},
+	"component.list":    {EffectRead, "Lists which optional packages are installed."},
+	"component.install": {EffectChange, "Installs one package set from the distribution repositories, in a sandboxed unit."},
+	"component.remove":  {EffectDestructive, "Removes one package set."},
+	"site.list":         {EffectRead, "Lists the sites the panel manages."},
+	"site.add":          {EffectChange, "Creates a site: folder, system user, web server config and, for PHP, a pool."},
+	"site.remove":       {EffectDestructive, "Removes a site's config and files."},
+	"site.options":      {EffectChange, "Changes a site's isolation, command execution and outgoing network policy."},
+	"site.codemode":     {EffectChange, "Makes WordPress code read-only or writable for the site."},
+	"site.scan":         {EffectRead, "Scans a site's files for known malware patterns (and ClamAV if installed)."},
+	"site.isolate":      {EffectChange, "Takes a site offline and cuts its network after an incident."},
+	"site.unisolate":    {EffectChange, "Brings an isolated site back."},
+	"db.list":           {EffectRead, "Lists databases the panel created."},
+	"db.create":         {EffectChange, "Creates one database and its user with a random password."},
+	"db.drop":           {EffectDestructive, "Drops one database the panel created, after typed confirmation."},
+	"env.apply":         {EffectChange, "Writes a site's environment file and restarts its app."},
+	"deploy.key":        {EffectChange, "Creates a read-only deploy key for a site."},
+	"deploy.run":        {EffectChange, "Fetches a Git repository into a new release and switches the site to it."},
+	"deploy.list":       {EffectRead, "Lists releases of a site."},
+	"deploy.rollback":   {EffectChange, "Switches a site back to an earlier release."},
+	"app.status":        {EffectRead, "Reports whether a site's app service is running."},
+	"app.restart":       {EffectChange, "Restarts a site's app service."},
+	"app.logs":          {EffectRead, "Reads the last lines of a site's app log."},
+	"tune.plan":         {EffectRead, "Shows the recommended database memory settings for this server."},
+	"tune.apply":        {EffectChange, "Writes a database tuning file and restarts the database."},
+	"wordpress.install": {EffectChange, "Downloads WordPress from wordpress.org, verifies it and installs it for a site."},
+	"wordpress.update":  {EffectChange, "Updates WordPress core after a backup, verified against wordpress.org."},
+	"wordpress.verify":  {EffectRead, "Compares core files with the official checksums."},
+	"wordpress.plugins": {EffectRead, "Checks installed plugins against wordpress.org for newer versions."},
+	"wordpress.rotate":  {EffectChange, "Replaces a WordPress site's salts and database password."},
+	"backup.create":     {EffectChange, "Writes an encrypted backup of sites or one database."},
+	"backup.list":       {EffectRead, "Lists backup files."},
+	"backup.verify":     {EffectRead, "Decrypts a backup to check it is intact."},
+	"backup.delete":     {EffectDestructive, "Deletes one backup file."},
+	"backup.key":        {EffectRead, "Shows the backup recovery key."},
+	"backup.restore":    {EffectDestructive, "Restores a site from a backup; the previous files are quarantined, not deleted."},
+	"firewall.status":   {EffectRead, "Reads the firewall rules and state."},
+	"firewall.add":      {EffectChange, "Adds a firewall rule (pending until confirmed)."},
+	"firewall.remove":   {EffectChange, "Removes a firewall rule (pending until confirmed)."},
+	"firewall.enable":   {EffectChange, "Turns the firewall on (pending until confirmed)."},
+	"firewall.disable":  {EffectChange, "Turns the firewall off (pending until confirmed)."},
+	"firewall.confirm":  {EffectChange, "Confirms a pending firewall change."},
+	"firewall.cancel":   {EffectChange, "Cancels a pending firewall change."},
+	"webserver.status":  {EffectRead, "Reports which web servers are installed and active."},
+	"webserver.set":     {EffectChange, "Chooses the active web server and rewrites every site's config for it."},
+	"tls.issue":         {EffectChange, "Gets a Let's Encrypt certificate for a site with certbot."},
+	"permissions.list":  {EffectRead, "Lists everything the agent can do (this page)."},
+	"hardening.check":   {EffectRead, "Reads SSH, firewall, update and backup state and gives advice. Changes nothing."},
+}
+
+// PermissionEntry is one row of the permission review.
+type PermissionEntry struct {
+	Action    string `json:"action"`
+	Role      string `json:"role"`
+	Sensitive bool   `json:"sensitive"`
+	Effect    string `json:"effect"`
+	Text      string `json:"text"`
+}
+
+// registryFn is set by init so the list can describe the registry that contains it.
+var registryFn func() *Registry
+
+func init() { registryFn = Default }
+
+// Permissions describes every registered action.
+func Permissions(r *Registry) []PermissionEntry {
+	names := r.Names()
+	sort.Strings(names)
+	out := make([]PermissionEntry, 0, len(names))
+	for _, n := range names {
+		d, _ := r.Get(n)
+		doc := permissionDocs[n]
+		out = append(out, PermissionEntry{Action: n, Role: string(d.MinRole), Sensitive: d.Sensitive, Effect: doc.Effect, Text: doc.Text})
+	}
+	return out
+}
+
+// PermissionsList is what the security page shows.
+var PermissionsList = &Def{
+	Name: "permissions.list", MinRole: RoleAdmin, Timeout: 10 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		return map[string]any{"actions": Permissions(registryFn()), "reauth_seconds": int(ReauthWindow.Seconds())}, nil
+	},
+}
