@@ -18,6 +18,7 @@ import (
 
 	"josjis/internal/agentclient"
 	"josjis/internal/netpolicy"
+	"josjis/internal/remote"
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
@@ -98,9 +99,13 @@ func runPanel(args []string) error {
 	}
 	hosts = append(hosts, extra...)
 
+	rm, err := remote.New(db, *data)
+	if err != nil {
+		return fmt.Errorf("remote identity: %w", err)
+	}
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, Version: version.Current(),
+		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, Version: version.Current(), Remote: rm,
 	})
 	hs := srv.HTTPServer(*listen)
 	if useTLS {

@@ -538,6 +538,34 @@ const nav2 = (h) => h;
   fs.writeFileSync(path.join(DST, 'docker.html'), shell(h, 'JosJis · Docker', 'util.js,docker.js'));
 }
 
+
+// ---- Servers -------------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">Servers</span>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Many<br><span class="$1">servers.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'THIS PANEL\'S FINGERPRINT');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="pfp">–</div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Authorize it on the other server: sudo -u josjis josjis relay-authorize FINGERPRINT main-panel');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>ADD A SERVER<');
+  h = must(h, /(>ADD A SERVER<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <form id="add" class="tform" novalidate>
+          <input class="field" id="sname" placeholder="Name, e.g. web2" maxlength="31" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="saddr" placeholder="Address, e.g. 10.0.0.3:7443" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="sfp" placeholder="Server fingerprint (from josjis relay-info there)" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="scode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="go">Add server</button>
+        </form>`);
+  h = must(h, />Active tokens</, '>Servers you manage<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="list"></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'servers.html'), shell(h, 'JosJis · Servers', 'util.js,servers.js'));
+}
+
 // ---- Databases -----------------------------------------------------------
 {
   let h = nav(screen('Databases'));

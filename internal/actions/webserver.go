@@ -204,6 +204,20 @@ func (nginxServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 func RenderNginxSite(s Site) string {
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	if s.Kind == "balance" {
+		fmt.Fprintf(&b, "upstream %s {\n", upstreamName(s.Domain))
+		if s.LB == "least_conn" {
+			b.WriteString("\tleast_conn;\n")
+		}
+		for i, u := range s.Upstreams {
+			opt := "max_fails=2 fail_timeout=30s"
+			if s.LB == "failover" && i > 0 {
+				opt += " backup"
+			}
+			fmt.Fprintf(&b, "\tserver %s %s;\n", u, opt)
+		}
+		b.WriteString("}\n")
+	}
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	body := func() {
@@ -214,6 +228,8 @@ func RenderNginxSite(s Site) string {
 		b.WriteString("\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot " + acme + ";\n\t}\n")
 		b.WriteString("\tlocation ~ /\\.(?!well-known) {\n\t\tdeny all;\n\t}\n")
 		switch s.Kind {
+		case "balance":
+			fmt.Fprintf(&b, "\tlocation / {\n\t\tproxy_pass http://%s;\n\t\tproxy_next_upstream error timeout http_502 http_503 http_504;\n\t\tproxy_next_upstream_tries 3;\n\t\tproxy_connect_timeout 3s;\n\t\tproxy_set_header Host $host;\n\t\tproxy_set_header X-Real-IP $remote_addr;\n\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\t\tproxy_set_header X-Forwarded-Proto $scheme;\n\t}\n", upstreamName(s.Domain))
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\tlocation / {\n\t\tproxy_pass http://127.0.0.1:%d;\n\t\tproxy_set_header Host $host;\n\t\tproxy_set_header X-Real-IP $remote_addr;\n\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\t\tproxy_set_header X-Forwarded-Proto $scheme;\n\t}\n", s.Port)
 		case "php":
@@ -253,7 +269,7 @@ const (
 	a2enmod   = "/usr/sbin/a2enmod"
 )
 
-var apacheModules = []string{"proxy", "proxy_http", "proxy_fcgi", "rewrite", "headers", "ssl", "socache_shmcb"}
+var apacheModules = []string{"proxy", "proxy_http", "proxy_fcgi", "proxy_balancer", "lbmethod_byrequests", "lbmethod_bybusyness", "slotmem_shm", "rewrite", "headers", "ssl", "socache_shmcb"}
 
 func (apacheServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 	var missing []string
@@ -285,6 +301,18 @@ func (apacheServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 func RenderApacheSite(s Site) string {
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	if s.Kind == "balance" {
+		method := map[string]string{"round_robin": "byrequests", "least_conn": "bybusyness", "failover": "byrequests"}[s.LB]
+		fmt.Fprintf(&b, "<Proxy \"balancer://%s\">\n", upstreamName(s.Domain))
+		for i, u := range s.Upstreams {
+			opt := "retry=30"
+			if s.LB == "failover" && i > 0 {
+				opt += " status=+H"
+			}
+			fmt.Fprintf(&b, "\tBalancerMember \"http://%s\" %s\n", u, opt)
+		}
+		fmt.Fprintf(&b, "\tProxySet lbmethod=%s\n</Proxy>\n", method)
+	}
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	inner := func() {
@@ -295,6 +323,8 @@ func RenderApacheSite(s Site) string {
 		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {
+		case "balance":
+			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / balancer://%s/ failonstatus=502,503,504\n\tProxyPassReverse / balancer://%s/\n", upstreamName(s.Domain), upstreamName(s.Domain))
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / http://127.0.0.1:%d/\n\tProxyPassReverse / http://127.0.0.1:%d/\n", s.Port, s.Port)
 		case "php":

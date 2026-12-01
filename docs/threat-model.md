@@ -41,6 +41,7 @@ What JosJis protects, from whom, and which test fails if a protection is removed
 | A malicious site | Read or change other sites | Own user, own group, private PHP service option, closed folders, no shell functions, outgoing network policy, read-only code mode | containment tests, run on a real server (see testing.md) |
 | A tampered download | Get code running as root | HTTPS only, published checksums required and compared in Go, the new program is test-started in a sandbox before it replaces anything, the old one is kept | update tests |
 | An admin who pastes a hostile webhook address | Make the panel call internal services (SSRF) | https only, no credentials, public addresses only, checked on the address actually dialled, no redirects | `TestValidateURL`, `TestTheDialRefusesInternalAddresses...`, `FuzzValidateURL` |
+| A network attacker, or a stranger who finds the relay port | Manage or impersonate another server | The relay needs a client certificate whose fingerprint was authorized on that server (checked at every handshake), TLS 1.3 only; the panel accepts only the pinned server certificate; the relay listens on private addresses only | `internal/relay` tests |
 | Someone with a database or backup copy | Read secrets | Secrets are sealed with XChaCha20-Poly1305 bound to what they belong to; backups are encrypted per chunk and detect truncation and reordering | secretbox and backupcrypt tests |
 | Someone who edits the logs | Hide their tracks | Hash-chained audit logs, append-only in the database, verified at start and with `josjis audit-verify` | audit tests |
 
@@ -54,6 +55,7 @@ What JosJis protects, from whom, and which test fails if a protection is removed
 ## What is not defended against
 
 * **Root on the server.** Whoever has it owns JosJis too.
+* **A compromised panel that is authorized on other servers.** It controls all of them (see multi-server.md).
 * **Kernel and hypervisor bugs.** Sandboxing narrows what a hacked site can reach; a kernel exploit goes around it.
 * **A malicious or careless administrator.** Administrators are trusted with everything the registry offers.
 * **Malware the scanner does not know.** The built-in scanner and optional ClamAV catch common patterns only. Read-only code, containment and backups are what limit the damage.

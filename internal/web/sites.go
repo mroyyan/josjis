@@ -17,6 +17,10 @@ type siteRequest struct {
 	Port    int    `json:"port"`
 	Runtime string `json:"runtime"`
 	Entry   string `json:"entry"`
+
+	Upstreams  []string `json:"upstreams,omitempty"`
+	LB         string   `json:"lb,omitempty"`
+	HealthPath string   `json:"health_path,omitempty"`
 }
 
 // handleSiteAdd forwards a typed request; the agent validates every field.

@@ -2,11 +2,17 @@ package actions
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +55,11 @@ type Site struct {
 	TLS     bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
 	Runtime string `json:"runtime,omitempty"`
 	Entry   string `json:"entry,omitempty"`
+	// Upstreams, LB and HealthPath describe a "balance" site: the servers that
+	// share its traffic, how, and the path used to check that they are alive.
+	Upstreams  []string `json:"upstreams,omitempty"`
+	LB         string   `json:"lb,omitempty"`
+	HealthPath string   `json:"health_path,omitempty"`
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.
@@ -76,7 +87,15 @@ func (s Site) validate() error {
 	if s.Egress != "" && s.Kind != "php" && s.Kind != "app" {
 		return invalid("network limits are for PHP sites and apps")
 	}
+	if s.Kind != "balance" && (len(s.Upstreams) != 0 || s.LB != "" || s.HealthPath != "") {
+		return invalid("only a balanced site has servers to share traffic")
+	}
 	switch s.Kind {
+	case "balance":
+		if s.Port != 0 {
+			return invalid("a balanced site has servers, not a port")
+		}
+		return s.validateBalance()
 	case "static", "php":
 		if s.Port != 0 {
 			return invalid("a %s site has no port", s.Kind)
@@ -95,9 +114,70 @@ func (s Site) validate() error {
 			return invalid("only an app has a runtime")
 		}
 	default:
-		return invalid("the kind must be static or proxy")
+		return invalid("the kind must be static, php, proxy, app or balance")
 	}
 	return nil
+}
+
+var (
+	upstreamHostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+	healthPathRe   = regexp.MustCompile(`^/[A-Za-z0-9._~/-]{0,100}$`)
+)
+
+// validateBalance checks the servers behind a balanced site. Each is an IPv4
+// address or a host name with a port; nothing else can reach a config file.
+func (s Site) validateBalance() error {
+	if len(s.Upstreams) < 2 || len(s.Upstreams) > 8 {
+		return invalid("a balanced site needs between 2 and 8 servers")
+	}
+	seen := map[string]bool{}
+	for _, u := range s.Upstreams {
+		host, port, err := net.SplitHostPort(u)
+		if err != nil || !upstreamHostRe.MatchString(host) || strings.Contains(host, "..") {
+			return invalid("each server must look like host:port")
+		}
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port {
+			return invalid("a server port is not valid")
+		}
+		if ip, err := netip.ParseAddr(host); err == nil && !ip.Is4() {
+			return invalid("use an IPv4 address or a host name")
+		}
+		if seen[u] {
+			return invalid("a server is listed twice")
+		}
+		seen[u] = true
+	}
+	if s.LB != "round_robin" && s.LB != "least_conn" && s.LB != "failover" {
+		return invalid("share traffic by round_robin, least_conn or failover")
+	}
+	if s.HealthPath != "" && !healthPathRe.MatchString(s.HealthPath) {
+		return invalid("the health check path is not valid")
+	}
+	return nil
+}
+
+func (s Site) healthPath() string {
+	if s.HealthPath == "" {
+		return "/"
+	}
+	return s.HealthPath
+}
+
+// upstreamName is the name of the Nginx upstream or Apache balancer of a site.
+func upstreamName(domain string) string {
+	h := sha256.Sum256([]byte(domain))
+	return "jj_" + hex.EncodeToString(h[:6])
+}
+
+// caddyBalance writes the Caddy reverse_proxy block of a balanced site.
+func caddyBalance(s Site) string {
+	policy := map[string]string{"round_robin": "round_robin", "least_conn": "least_conn", "failover": "first"}[s.LB]
+	var b strings.Builder
+	fmt.Fprintf(&b, "\treverse_proxy %s {\n", strings.Join(s.Upstreams, " "))
+	fmt.Fprintf(&b, "\t\tlb_policy %s\n\t\tlb_try_duration 5s\n\t\tlb_try_interval 250ms\n", policy)
+	fmt.Fprintf(&b, "\t\thealth_uri %s\n\t\thealth_interval 10s\n\t\thealth_timeout 3s\n\t\thealth_passes 2\n\t\thealth_fails 2\n", s.healthPath())
+	b.WriteString("\t\tfail_duration 30s\n\t}\n")
+	return b.String()
 }
 
 // caddyDotfileRule refuses files and folders whose name starts with a dot,
@@ -123,6 +203,8 @@ func RenderCaddyfile(sites []Site) string {
 		switch s.Kind {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
+		case "balance":
+			b.WriteString(caddyBalance(s))
 		case "php":
 			// PHP never runs from uploads, caches or temp folders, and dotfiles are never served.
 			fmt.Fprintf(&b, "\t@noexec path_regexp ^/(%s)/.*\\.(php|phtml|phar)$\n\trespond @noexec 403\n", strings.Join(phpNoExecDirs, "|"))
@@ -179,6 +261,10 @@ type siteParams struct {
 	Isolation string `json:"isolation"`
 	AllowExec bool   `json:"allow_exec"`
 	Egress    string `json:"egress"`
+
+	Upstreams  []string `json:"upstreams"`
+	LB         string   `json:"lb"`
+	HealthPath string   `json:"health_path"`
 }
 
 func siteTarget(raw json.RawMessage) string {
@@ -228,7 +314,7 @@ var SiteAdd = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath}
 		if err := site.validate(); err != nil {
 			return nil, err
 		}

@@ -15,6 +15,7 @@ import (
 
 	"josjis/internal/notify"
 	"josjis/internal/ratelimit"
+	"josjis/internal/remote"
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
@@ -48,6 +49,8 @@ type Config struct {
 	Version string
 	// Notifier sends alerts to the webhook; nil builds one from the stored setting.
 	Notifier *notify.Notifier
+	// Remote reaches other servers; nil means only this server is managed.
+	Remote *remote.Manager
 }
 
 type Server struct {
@@ -253,6 +256,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/docker/containers/{name}/{op}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDockerOp)))
 	mux.Handle("GET /api/v1/docker/containers/{name}/logs", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDockerLogs)))
 	mux.HandleFunc("GET /docker", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "docker.html") })
+	mux.Handle("GET /api/v1/servers", s.authed(store.RoleViewer, http.HandlerFunc(s.handleServerList)))
+	mux.Handle("POST /api/v1/servers", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleServerAdd)))
+	mux.Handle("DELETE /api/v1/servers/{name}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleServerDelete)))
+	mux.Handle("POST /api/v1/servers/select", s.authed(store.RoleViewer, http.HandlerFunc(s.handleServerSelect)))
+	mux.HandleFunc("GET /servers", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "servers.html") })
 	mux.Handle("GET /api/v1/update", s.authed(store.RoleOperator, http.HandlerFunc(s.handleUpdateCheck)))
 	mux.Handle("POST /api/v1/update/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateApply)))
 	mux.Handle("POST /api/v1/update/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateRollback)))

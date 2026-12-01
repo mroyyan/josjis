@@ -28,6 +28,9 @@ var ErrUnavailable = errors.New("agentclient: the agent is not reachable")
 type Client struct {
 	Path    string
 	Timeout time.Duration
+	// Dial opens the connection instead of the unix socket at Path; it is how
+	// the panel reaches the relay of another server.
+	Dial func(ctx context.Context) (net.Conn, error)
 }
 
 func New(path string) *Client { return &Client{Path: path, Timeout: 20 * time.Minute} }
@@ -48,8 +51,14 @@ func (c *Client) Do(ctx context.Context, action string, params any, actor wire.A
 	}
 	req := wire.Request{ID: hex.EncodeToString(idb[:]), Action: action, Params: raw, Actor: actor, ReauthAt: reauthAt}
 
-	d := net.Dialer{Timeout: 3 * time.Second}
-	conn, err := d.DialContext(ctx, "unix", c.Path)
+	var conn net.Conn
+	var err error
+	if c.Dial != nil {
+		conn, err = c.Dial(ctx)
+	} else {
+		d := net.Dialer{Timeout: 3 * time.Second}
+		conn, err = d.DialContext(ctx, "unix", c.Path)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w", ErrUnavailable)
 	}

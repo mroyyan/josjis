@@ -45,6 +45,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Security pages: every action the root agent can run, and a read-only hardening checklist | ✅ |
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
 | Deploy on push from GitHub or GitLab; a confined file manager for PHP sites; Docker containers with fixed limits | ✅ |
+| Manage several servers from one panel (pinned mutual TLS) and balance a site across them ([docs](docs/multi-server.md)) | ✅ |
 | WordPress cron from a systemd timer; webhook alerts for failed tasks and backups, isolation, lockouts and a full disk | ✅ |
 | Remaining screens ([designs](docs/screens.md)) | planned |
 | Installer, component drivers, tuning, Git deploy | planned |
@@ -117,7 +118,7 @@ docs/             design notes and decisions
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Verifying releases](docs/verifying-releases.md) · [Webhooks](docs/webhooks.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
+[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Verifying releases](docs/verifying-releases.md) · [Webhooks](docs/webhooks.md) · [Several servers](docs/multi-server.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
 
 ## Security
 

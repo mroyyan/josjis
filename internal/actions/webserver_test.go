@@ -109,7 +109,7 @@ func TestApacheEnablesItsModulesOnceThenChecksAndReloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(r.calls, "\n")
-	for _, want := range []string{"/usr/sbin/a2enmod -q proxy proxy_http proxy_fcgi rewrite headers ssl socache_shmcb", "systemctl restart -- apache2.service", "apache2ctl configtest", "systemctl reload -- apache2.service"} {
+	for _, want := range []string{"/usr/sbin/a2enmod -q proxy proxy_http proxy_fcgi proxy_balancer lbmethod_byrequests lbmethod_bybusyness slotmem_shm rewrite headers ssl socache_shmcb", "systemctl restart -- apache2.service", "apache2ctl configtest", "systemctl reload -- apache2.service"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q\n%s", want, joined)
 		}

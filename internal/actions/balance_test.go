@@ -1,0 +1,117 @@
+package actions
+
+import (
+	"strings"
+	"testing"
+)
+
+func balSite(lb string, ups ...string) Site {
+	return Site{Domain: "app.example.com", Kind: "balance", Upstreams: ups, LB: lb}
+}
+
+func TestBalancedSiteValidation(t *testing.T) {
+	good := []Site{
+		balSite("round_robin", "10.0.0.2:3000", "10.0.0.3:3000"),
+		balSite("failover", "a.internal.example.com:80", "10.0.0.3:8080"),
+		balSite("least_conn", "10.0.0.2:3000", "10.0.0.3:3000", "10.0.0.4:3000"),
+	}
+	for _, s := range good {
+		if err := s.validate(); err != nil {
+			t.Errorf("%v: %v", s.Upstreams, err)
+		}
+	}
+	bad := []Site{
+		balSite("round_robin", "10.0.0.2:3000"),
+		balSite("round_robin"),
+		balSite("round_robin", "10.0.0.2:3000", "10.0.0.2:3000"),
+		balSite("round_robin", "10.0.0.2:3000", "10.0.0.3"),
+		balSite("round_robin", "10.0.0.2:0", "10.0.0.3:80"),
+		balSite("round_robin", "10.0.0.2:70000", "10.0.0.3:80"),
+		balSite("round_robin", "10.0.0.2:080", "10.0.0.3:80"),
+		balSite("round_robin", "10.0.0.2:3000", "[::1]:80"),
+		balSite("round_robin", "10.0.0.2:3000", "evil.com:80; } server { listen 1;"),
+		balSite("round_robin", "10.0.0.2:3000", "a b:80"),
+		balSite("round_robin", "10.0.0.2:3000", "a..b:80"),
+		balSite("round_robin", "10.0.0.2:3000", "-a.com:80"),
+		balSite("round_robin", "10.0.0.2:3000", "x.com:80\nreverse_proxy evil:80"),
+		balSite("random", "10.0.0.2:3000", "10.0.0.3:3000"),
+		balSite("", "10.0.0.2:3000", "10.0.0.3:3000"),
+		balSite("round_robin", "1.1.1.1:1", "1.1.1.2:1", "1.1.1.3:1", "1.1.1.4:1", "1.1.1.5:1", "1.1.1.6:1", "1.1.1.7:1", "1.1.1.8:1", "1.1.1.9:1"),
+		{Domain: "app.example.com", Kind: "balance", Port: 3000, LB: "round_robin", Upstreams: []string{"10.0.0.2:1", "10.0.0.3:1"}},
+		{Domain: "app.example.com", Kind: "balance", LB: "round_robin", HealthPath: "/x y", Upstreams: []string{"10.0.0.2:1", "10.0.0.3:1"}},
+		{Domain: "app.example.com", Kind: "balance", LB: "round_robin", HealthPath: "/h\n}", Upstreams: []string{"10.0.0.2:1", "10.0.0.3:1"}},
+		{Domain: "app.example.com", Kind: "proxy", Port: 3000, Upstreams: []string{"10.0.0.2:1"}},
+		{Domain: "app.example.com", Kind: "static", LB: "round_robin"},
+	}
+	for _, s := range bad {
+		if err := s.validate(); err == nil {
+			t.Errorf("accepted %+v", s)
+		}
+	}
+}
+
+func TestBalancedSiteIsWrittenForCaddyNginxAndApache(t *testing.T) {
+	s := balSite("round_robin", "10.0.0.2:3000", "10.0.0.3:3000")
+	c := RenderCaddyfile([]Site{s})
+	for _, want := range []string{"reverse_proxy 10.0.0.2:3000 10.0.0.3:3000 {", "lb_policy round_robin", "health_uri /", "health_interval 10s", "fail_duration 30s"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("caddy lacks %q\n%s", want, c)
+		}
+	}
+	f := balSite("failover", "10.0.0.2:3000", "10.0.0.3:3000")
+	if !strings.Contains(RenderCaddyfile([]Site{f}), "lb_policy first") {
+		t.Error("failover is Caddy's first policy")
+	}
+	n := RenderNginxSite(s)
+	name := upstreamName(s.Domain)
+	for _, want := range []string{"upstream " + name + " {", "server 10.0.0.2:3000 max_fails=2 fail_timeout=30s;", "proxy_pass http://" + name + ";", "proxy_next_upstream error timeout http_502"} {
+		if !strings.Contains(n, want) {
+			t.Errorf("nginx lacks %q\n%s", want, n)
+		}
+	}
+	if strings.Contains(n, "backup") {
+		t.Error("round robin must not mark a server as backup")
+	}
+	nf := RenderNginxSite(f)
+	if !strings.Contains(nf, "server 10.0.0.3:3000 max_fails=2 fail_timeout=30s backup;") || strings.Contains(nf, "10.0.0.2:3000 max_fails=2 fail_timeout=30s backup") {
+		t.Errorf("failover: only the later servers are backups\n%s", nf)
+	}
+	if !strings.Contains(RenderNginxSite(balSite("least_conn", "10.0.0.2:1", "10.0.0.3:1")), "least_conn;") {
+		t.Error("least_conn")
+	}
+	a := RenderApacheSite(s)
+	for _, want := range []string{`<Proxy "balancer://` + name + `">`, `BalancerMember "http://10.0.0.2:3000" retry=30`, "ProxySet lbmethod=byrequests", "ProxyPass / balancer://" + name + "/"} {
+		if !strings.Contains(a, want) {
+			t.Errorf("apache lacks %q\n%s", want, a)
+		}
+	}
+	if !strings.Contains(RenderApacheSite(f), `"http://10.0.0.3:3000" retry=30 status=+H`) {
+		t.Error("apache failover uses hot standby")
+	}
+	// Names are stable and different per site.
+	if upstreamName("a.example.com") == upstreamName("b.example.com") || upstreamName("a.example.com") != upstreamName("a.example.com") {
+		t.Error("upstream names")
+	}
+	// An isolated balanced site serves the maintenance answer, not the servers.
+	s.Isolated = true
+	if strings.Contains(RenderCaddyfile([]Site{s}), "reverse_proxy") {
+		t.Error("an isolated site still proxies")
+	}
+}
+
+func TestBalancedSiteCanBeAddedThroughTheAction(t *testing.T) {
+	e, fs, _ := dbEnv()
+	e.WebServer = "caddy"
+	fs.files[sitesPath] = []byte(`[]`)
+	r := &fakeRunner{}
+	e.Run = r
+	if _, err := run(SiteAdd, e, `{"domain":"app.example.com","kind":"balance","upstreams":["10.0.0.2:3000","10.0.0.3:3000"],"lb":"round_robin"}`); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(fs.files[sitesPath]), `"upstreams":["10.0.0.2:3000","10.0.0.3:3000"]`) {
+		t.Fatalf("%s", fs.files[sitesPath])
+	}
+	if _, err := run(SiteAdd, e, `{"domain":"bad.example.com","kind":"balance","upstreams":["10.0.0.2:3000"],"lb":"round_robin"}`); err == nil {
+		t.Fatal("a single server accepted")
+	}
+}

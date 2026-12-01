@@ -9,7 +9,34 @@
     options: [{ value: 'go', label: 'Go (runs the file named app)' }, { value: 'node', label: 'Node.js' }],
     value: 'go', label: 'Runtime'
   });
+  // Load balancing: more than one server behind one address.
+  var kinds = document.getElementById('kinds');
+  var proxyBtn = kinds.querySelector('[data-kind="proxy"]');
+  var balBtn = proxyBtn.cloneNode(true);
+  balBtn.setAttribute('data-kind', 'balance');
+  balBtn.textContent = 'Balance servers';
+  kinds.appendChild(balBtn);
+  var portRow = document.getElementById('port-row');
+  var upRow = portRow.cloneNode(true);
+  upRow.id = 'up-row'; upRow.hidden = true;
+  upRow.querySelector('label').textContent = 'Servers, one address:port per line (2 to 8), for example 10.0.0.2:3000';
+  var upInput = document.createElement('textarea');
+  upInput.className = 'f'; upInput.id = 'upstreams'; upInput.rows = 3; upInput.spellcheck = false; upInput.placeholder = '10.0.0.2:3000\n10.0.0.3:3000';
+  upRow.replaceChild(upInput, upRow.querySelector('input'));
+  portRow.parentNode.insertBefore(upRow, portRow.nextSibling);
+  var lbRow = portRow.cloneNode(true);
+  lbRow.id = 'lb-row'; lbRow.hidden = true;
+  lbRow.querySelector('label').textContent = 'How to share traffic';
+  var lbHost = document.createElement('div');
+  lbHost.className = 'scopes'; lbHost.id = 'lb';
+  lbRow.replaceChild(lbHost, lbRow.querySelector('input'));
+  upRow.parentNode.insertBefore(lbRow, upRow.nextSibling);
+  var lbPick = J.select(lbHost, {
+    options: [{ value: 'round_robin', label: 'Round robin (take turns)' }, { value: 'least_conn', label: 'Least busy' }, { value: 'failover', label: 'Failover (first server, others only if it is down)' }],
+    value: 'round_robin', label: 'Balancing'
+  });
   function refreshRows() {
+    upRow.hidden = kind !== 'balance'; lbRow.hidden = kind !== 'balance';
     document.getElementById('port-row').hidden = !(kind === 'proxy' || kind === 'app');
     document.getElementById('runtime-row').hidden = kind !== 'app';
     document.getElementById('entry-row').hidden = !(kind === 'app' && runtimePick.value() === 'node');
@@ -29,6 +56,10 @@
 
   function send() {
     var body = { domain: document.getElementById('d1').value.trim().toLowerCase(), kind: kind, port: 0 };
+    if (kind === 'balance') {
+      body.upstreams = upInput.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      body.lb = lbPick.value();
+    }
     if (kind === 'proxy' || kind === 'app') { body.port = parseInt(document.getElementById('port').value, 10) || 0; }
     if (kind === 'app') {
       body.runtime = runtimePick.value();

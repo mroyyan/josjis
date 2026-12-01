@@ -171,6 +171,7 @@ Endpoint summary. The full list is in the OpenAPI specification.
 | POST | `/hooks/{domain}` | Receives a GitHub or GitLab push (no session; signed) | signature |
 | GET / POST | `/sites/{domain}/files`, `/files/{read,write,upload,mkdir,delete,rename}` | File manager (PHP sites, files up to 256 KB) | session only (admin, fresh 2FA except listing) |
 | GET / POST | `/docker`, `/docker/containers`, `/docker/containers/{name}/{start,stop,restart,remove}`, `/docker/containers/{name}/logs` | Containers created by the panel | session only (admin, fresh 2FA) |
+| GET / POST / DELETE | `/servers`, `/servers/{name}`, POST `/servers/select` | Other servers this panel manages | session only (list, select: viewer; add, remove: admin, fresh 2FA) |
 | POST | `/sites/{domain}/wpcron` | WordPress cron from a systemd timer | session only (admin) |
 
 ## Jobs

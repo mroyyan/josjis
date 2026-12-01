@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.18.0] - 2026-12-01
+
+### Added
+- Several servers, one panel ([docs/multi-server.md](docs/multi-server.md)). A relay (`josjis relay`, off by default, unprivileged, private addresses only) lets another server's panel reach this server's agent over mutual TLS 1.3 with pinned fingerprints; the agent still does all checks. New commands `relay-info` and `relay-authorize`, a Servers page, and a switch that makes every page act on the selected server.
+- Balanced sites: a site of kind "Balance servers" shares traffic between two to eight servers (round robin, least busy or failover) with health checks and retry on Caddy, Nginx and Apache.
+- Schema 8 (`servers`).
+
 ## [0.17.0] - 2026-12-01
 
 ### Added

@@ -54,6 +54,12 @@ window.JJ = (function () {
     var h = document.getElementById('host');
     if (j && j.hostname && h) { h.textContent = j.hostname; }
   });
+  var hostBtn = document.getElementById('host');
+  if (hostBtn && hostBtn.parentNode && hostBtn.parentNode.tagName === 'BUTTON') {
+    hostBtn.parentNode.removeAttribute('tabindex');
+    hostBtn.parentNode.title = 'Choose which server to manage';
+    hostBtn.parentNode.addEventListener('click', function () { window.location.assign('/servers'); });
+  }
   var out = document.getElementById('logout');
   if (out) {
     out.addEventListener('click', function () {

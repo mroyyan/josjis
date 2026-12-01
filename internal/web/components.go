@@ -147,8 +147,8 @@ func (s *Server) componentJob(action string) http.Handler {
 			writeError(w, http.StatusNotFound, "unknown component")
 			return
 		}
-		if s.cfg.Agent == nil {
-			writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
+		ag, ok := s.agentFor(w, r)
+		if !ok {
 			return
 		}
 		sess, user := sessionFrom(r), userFrom(r)
@@ -173,7 +173,7 @@ func (s *Server) componentJob(action string) http.Handler {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 16*time.Minute)
 			defer cancel()
-			_, err := s.cfg.Agent.Do(ctx, action, map[string]string{"id": id}, actor, reauth)
+			_, err := ag.Do(ctx, action, map[string]string{"id": id}, actor, reauth)
 			msg := ""
 			if err != nil {
 				var re *agentclient.RemoteError

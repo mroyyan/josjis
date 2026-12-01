@@ -167,7 +167,8 @@ func (s *Server) handleEnvReveal(w http.ResponseWriter, r *http.Request) {
 // pushEnv writes the site's variables to its folder through the agent. It
 // reports whether that worked; the variables are saved either way.
 func (s *Server) pushEnv(r *http.Request, site string) bool {
-	if s.cfg.Agent == nil {
+	ag, ok := s.agentFor(nil, r)
+	if !ok {
 		return false
 	}
 	vars, err := s.cfg.DB.EnvVars(r.Context(), site)
@@ -184,6 +185,6 @@ func (s *Server) pushEnv(r *http.Request, site string) bool {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	_, err = s.cfg.Agent.Do(ctx, "env.apply", map[string]any{"domain": site, "vars": plain}, actorOf(r), sessionFrom(r).ReauthAt)
+	_, err = ag.Do(ctx, "env.apply", map[string]any{"domain": site, "vars": plain}, actorOf(r), sessionFrom(r).ReauthAt)
 	return err == nil
 }

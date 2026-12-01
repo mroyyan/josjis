@@ -205,6 +205,13 @@ var migrations = []string{
 		value      BLOB NOT NULL,
 		updated_at INTEGER NOT NULL
 	);`,
+	// 8: other servers this panel manages, pinned by certificate fingerprint.
+	`CREATE TABLE servers (
+		name        TEXT PRIMARY KEY,
+		addr        TEXT NOT NULL,
+		fingerprint TEXT NOT NULL,
+		created_at  INTEGER NOT NULL
+	);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

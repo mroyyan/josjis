@@ -28,6 +28,12 @@ func main() {
 		err = runAgent(os.Args[2:])
 	case "backup-decrypt":
 		err = runBackupDecrypt(os.Args[2:])
+	case "relay":
+		err = runRelay(os.Args[2:])
+	case "relay-info":
+		err = runRelayInfo(os.Args[2:])
+	case "relay-authorize":
+		err = runRelayAuthorize(os.Args[2:])
 	case "rollback":
 		err = runRollback(os.Args[2:])
 	case "setup":
@@ -67,6 +73,9 @@ Usage:
                       [--tls-cert FILE --tls-key FILE]
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
   josjis setup        install the binary and systemd units (root)
+  josjis relay        let another server's panel manage this one (off by default)
+  josjis relay-info   show this server's fingerprint for pinning
+  josjis relay-authorize  allow one panel to connect
   josjis rollback     go back to the previous program after an update (root)
   josjis backup-decrypt --key FILE --in FILE [--out FILE]
   josjis init-admin   [--data DIR] [--user NAME]

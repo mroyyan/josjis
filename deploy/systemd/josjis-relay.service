@@ -1,0 +1,52 @@
+[Unit]
+Description=JosJis relay (lets another server's panel manage this one)
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/multi-server.md
+After=network.target josjis-agent.service
+Wants=josjis-agent.service
+
+[Service]
+Type=simple
+# Not enabled by default. Edit --listen to the private address this server
+# shares with the other servers, then: systemctl enable --now josjis-relay
+ExecStart=/usr/local/bin/josjis relay --listen 10.0.0.2:7443 --data /var/lib/josjis-relay --agent-socket /run/josjis/agent.sock
+Restart=on-failure
+RestartSec=2s
+
+User=josjis
+Group=josjis
+StateDirectory=josjis-relay
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/josjis-relay
+
+Environment=GOMEMLIMIT=24MiB
+MemoryMax=48M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

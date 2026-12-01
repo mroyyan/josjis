@@ -72,6 +72,9 @@ func doSetup(e setupEnv) error {
 	if err := e.Run("install", "-d", "-m", "0700", "-o", svcUser, "-g", svcUser, "/var/lib/josjis"); err != nil {
 		return fmt.Errorf("creating /var/lib/josjis: %w", err)
 	}
+	if err := e.Run("install", "-d", "-m", "0700", "-o", svcUser, "-g", svcUser, "/var/lib/josjis-relay"); err != nil {
+		return fmt.Errorf("creating /var/lib/josjis-relay: %w", err)
+	}
 	if err := e.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", "/var/lib/josjis-agent"); err != nil {
 		return fmt.Errorf("creating /var/lib/josjis-agent: %w", err)
 	}

@@ -96,8 +96,8 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 // task runs at a time; a fresh second factor is required when needReauth is
 // set; the start is audited before anything happens.
 func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration) {
-	if s.cfg.Agent == nil {
-		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
+	ag, ok := s.agentFor(w, r)
+	if !ok {
 		return
 	}
 	if needReauth && !s.needReauth(w, r) {
@@ -118,7 +118,7 @@ func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, t
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
-		out, err := s.cfg.Agent.Do(ctx, action, params, actor, reauth)
+		out, err := ag.Do(ctx, action, params, actor, reauth)
 		msg := ""
 		if err != nil {
 			var re *agentclient.RemoteError

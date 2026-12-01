@@ -28,14 +28,14 @@ func actorOf(r *http.Request) wire.Actor {
 
 // callAgent maps agent failures to safe HTTP answers.
 func (s *Server) callAgent(w http.ResponseWriter, r *http.Request, action string, params any) (json.RawMessage, bool) {
-	if s.cfg.Agent == nil {
-		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
+	ag, ok := s.agentFor(w, r)
+	if !ok {
 		return nil, false
 	}
 	// Quick calls are bounded here; long package jobs use runJob instead.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	res, err := s.cfg.Agent.Do(ctx, action, params, actorOf(r), sessionFrom(r).ReauthAt)
+	res, err := ag.Do(ctx, action, params, actorOf(r), sessionFrom(r).ReauthAt)
 	if err == nil {
 		return res, true
 	}
