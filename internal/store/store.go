@@ -126,6 +126,20 @@ var migrations = []string{
 		BEGIN SELECT RAISE(ABORT, 'audit log is append only'); END;`,
 	// 3: time of the last second factor confirmation, for sensitive actions.
 	`ALTER TABLE sessions ADD COLUMN reauth_at INTEGER NOT NULL DEFAULT 0;`,
+	// 4: API tokens. Only a hash of the secret is stored.
+	`CREATE TABLE api_tokens (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name       TEXT NOT NULL,
+		prefix     TEXT NOT NULL,
+		hash       TEXT NOT NULL UNIQUE,
+		scopes     TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		last_used  INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL,
+		revoked    INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX api_tokens_user ON api_tokens(user_id);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

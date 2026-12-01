@@ -25,7 +25,7 @@ for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) {
 // transforms below were written against the light class names, so each dark
 // screen is first translated to light names, wired, and translated back. The
 // two vocabularies are aligned by walking both screens' tag sequences.
-const THEME_PAGES = ['Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite'];
+const THEME_PAGES = ['Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
 const tagsOf = (h) => [...h.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map((m) => ({ tag: m[1], cls: ((/class="([^"]*)"/.exec(m[2]) || [])[1] || '').split(/\s+/).filter(Boolean) }));
 
 function align(a, b) { // LCS of tag names
@@ -95,7 +95,7 @@ function shell(html, title, script) {
   return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelAddSite.html': '/sites/new' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelAddSite.html': '/sites/new' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -209,7 +209,8 @@ const nav2 = (h) => h;
 // ---- Settings ------------------------------------------------------------
 {
   let h = nav(screen('Settings'));
-  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">([^<]+)<\/a>/g, '<span class="$1 soon" aria-disabled="true">$2</span>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
+  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/g, '<span class="$1 soon" aria-disabled="true">Approvals</span>');
   h = must(h, /<a class="uum52i2" href="[^"]*">General<\/a>/, '<span class="uum52i2">General</span>');
   h = must(h, /<div class="d u19j1utx">8888<\/div>/, '<div class="d u19j1utx" id="port">–</div>');
   h = must(h, /<div class="d uympujk">Valid<br>62 days<\/div>/, '<div class="d uympujk" id="https">–</div>');
@@ -275,5 +276,29 @@ const nav2 = (h) => h;
   h = must(h, /<section class="u1h8apof">/, '<form class="u1h8apof" id="add" novalidate>');
   h = must(h, /<\/section>\s*<\/div>\s*<\/body>/, '</form>\n</div>\n</body>');
   fs.writeFileSync(path.join(DST, 'sites-new.html'), shell(h, 'JosJis · Add website', 'util.js,add-site.js'));
+}
+
+// ---- API tokens ----------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">API tokens</span>');
+  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/, '<span class="$1 soon" aria-disabled="true">Approvals</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u" id="token-out"></div>');
+  h = must(h, /<button class="umt1izg">Copy token<\/button>/, '<button class="umt1izg" type="button" id="copy">Copy token</button>');
+  h = must(h, /Sensitive actions become approval requests that need your 2FA\./, 'Tokens cannot run administrator or second-factor actions.');
+  h = must(h, /Every call is written to the audit log with the token name and IP\./, 'Every change made with a token is written to the audit log.');
+  h = must(h, /<button class="ua7n98">Create new token<\/button>/, `<form id="create" class="tform" novalidate>
+          <input class="field" id="tname" name="name" placeholder="Token name" maxlength="40" autocomplete="off" required>
+          <div id="scopes" class="scopes"></div>
+          <select class="field" id="days" aria-label="Expires after"><option value="30">Expires in 30 days</option><option value="90" selected>Expires in 90 days</option><option value="365">Expires in 1 year</option></select>
+          <input class="field" id="tcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="go">Create new token</button>
+        </form>`);
+  h = must(h, />IP LIMIT</, '>OWNER<');
+  h = must(h, /<div class="unv2gwg">[\s\S]*?<\/section>/, '<div id="tokens"></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'tokens.html'), shell(h, 'JosJis · API tokens', 'util.js,tokens.js'));
 }
 console.log('livepages: ok');

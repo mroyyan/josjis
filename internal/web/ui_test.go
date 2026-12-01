@@ -19,7 +19,7 @@ func TestPagesContainNoInlineCodeOrStyle(t *testing.T) {
 		regexp.MustCompile(`(?i)\son[a-z]+\s*=`),          // event handler attribute
 		regexp.MustCompile(`(?i)href\s*=\s*"javascript:`), // javascript: URL
 	}
-	for _, name := range []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html"} {
+	for _, name := range []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html", "tokens.html"} {
 		b, err := fs.ReadFile(staticFS, "static/"+name)
 		if err != nil {
 			t.Fatal(err)
@@ -40,7 +40,7 @@ func TestEveryClassUsedByThePagesIsDefined(t *testing.T) {
 	app, _ := fs.ReadFile(staticFS, "static/app.css")
 	all := string(css) + string(app)
 	attr := regexp.MustCompile(`class="([^"]*)"`)
-	for _, name := range []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html"} {
+	for _, name := range []string{"login.html", "index.html", "logs.html", "settings.html", "components.html", "sites.html", "sites-new.html", "tokens.html"} {
 		b, _ := fs.ReadFile(staticFS, "static/"+name)
 		for _, m := range attr.FindAllStringSubmatch(string(b), -1) {
 			for _, c := range strings.Fields(m[1]) {
@@ -55,7 +55,7 @@ func TestEveryClassUsedByThePagesIsDefined(t *testing.T) {
 func TestFontsAndStylesAreServedLocally(t *testing.T) {
 	f := setup(t, false)
 	b := f.browser()
-	for _, p := range []string{"/static/ui/ui.css", "/static/ui/fonts.css", "/static/app.css", "/static/login.js", "/static/app.js", "/static/util.js", "/static/logs.js", "/static/settings.js", "/logs", "/settings", "/components", "/static/components.js", "/sites", "/sites/new", "/static/sites.js", "/static/add-site.js"} {
+	for _, p := range []string{"/static/ui/ui.css", "/static/ui/fonts.css", "/static/app.css", "/static/login.js", "/static/app.js", "/static/util.js", "/static/logs.js", "/static/settings.js", "/logs", "/settings", "/components", "/static/components.js", "/sites", "/sites/new", "/static/sites.js", "/static/add-site.js", "/tokens", "/static/tokens.js"} {
 		if w := b.do("GET", p, nil); w.Code != http.StatusOK {
 			t.Errorf("%s: %d", p, w.Code)
 		}

@@ -256,3 +256,45 @@ func TestClockInjection(t *testing.T) {
 		t.Fatal("clock not used")
 	}
 }
+
+func TestTokensStoreOnlyAHashAndHonourRevocation(t *testing.T) {
+	d := open(t)
+	ctx := context.Background()
+	uid, err := d.CreateUser(ctx, "owner", "hash", RoleAdmin, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := d.CreateToken(ctx, uid, "ci", "jj_abcd", "deadbeef", []string{"system:read", "sites:read"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.TokenByHash(ctx, "deadbeef")
+	if err != nil || got.Name != "ci" || got.Owner != "owner" || len(got.Scopes) != 2 {
+		t.Fatalf("lookup: %+v %v", got, err)
+	}
+	if _, err := d.TokenByHash(ctx, "other"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown hash: %v", err)
+	}
+	if _, err := d.CreateToken(ctx, uid, "dup", "jj_zzzz", "deadbeef", []string{"system:read"}, 0); err == nil {
+		t.Fatal("duplicate hash accepted")
+	}
+	if n, _ := d.CountActiveTokens(ctx, uid); n != 1 {
+		t.Fatalf("active %d", n)
+	}
+	if ok, _ := d.RevokeToken(ctx, id); !ok {
+		t.Fatal("revoke failed")
+	}
+	if ok, _ := d.RevokeToken(ctx, id); ok {
+		t.Fatal("revoked twice")
+	}
+	if n, _ := d.CountActiveTokens(ctx, uid); n != 0 {
+		t.Fatalf("active after revoke %d", n)
+	}
+	// Deleting the owner removes the owner's tokens.
+	if _, err := d.sql.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.TokenByHash(ctx, "deadbeef"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("token outlived its owner: %v", err)
+	}
+}
