@@ -66,5 +66,66 @@
     }).catch(function (err) { say(err.message, true); }).then(function () { go.disabled = false; });
   });
 
+  // Entry-server failover: a floating address two servers share.
+  function floating() {
+    var list = document.getElementById('list');
+    var box = J.el('div', 'infrow');
+    box.appendChild(J.el('div', 't', 'Floating address (keep the entry server reachable)'));
+    box.appendChild(J.el('div', 'd', 'Two servers share one address. The primary holds it; if its web server stops, the secondary takes it over within seconds. Do this on both servers with the same address, router id and secret, one as primary and one as secondary. Needs Keepalived from Components, and both servers on one network.'));
+    var st = J.el('div', 'd', '');
+    box.appendChild(st);
+    var form = J.el('div', 'tform');
+    var ifaceHost = J.el('div', 'scopes');
+    var addr = J.el('input', 'field'); addr.placeholder = 'Floating address, e.g. 10.0.0.100/24'; addr.autocomplete = 'off';
+    var rid = J.el('input', 'field'); rid.placeholder = 'Router id 1-255 (same on both)'; rid.inputMode = 'numeric';
+    var roleHost = J.el('div', 'scopes');
+    var secret = J.el('input', 'field'); secret.placeholder = 'Shared secret, 8 letters or digits (same on both)'; secret.autocomplete = 'off'; secret.maxLength = 8;
+    var code = J.el('input', 'field'); code.placeholder = 'Authenticator code'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
+    var msg2 = J.el('div', 'uz70www', '');
+    var gen = J.el('button', 'ua7n98 submit', 'Generate a secret'); gen.type = 'button';
+    gen.addEventListener('click', function () {
+      var a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', b = new Uint8Array(8);
+      crypto.getRandomValues(b);
+      for (var i = 0; i < 8; i++) { out += a[b[i] % a.length]; }
+      secret.value = out;
+    });
+    var apply = J.el('button', 'ua7n98 submit', 'Turn on'); apply.type = 'button';
+    var off = J.el('button', 'ua7n98 submit', 'Turn off'); off.type = 'button';
+    var ifacePick = null, rolePick = J.select(roleHost, { options: [{ value: 'primary', label: 'Primary (holds the address)' }, { value: 'secondary', label: 'Secondary (takes over)' }], value: 'primary', label: 'Role' });
+    [ifaceHost, addr, rid, roleHost, secret, gen, code, msg2, apply, off].forEach(function (e) { form.appendChild(e); });
+    box.appendChild(form);
+    list.parentNode.appendChild(box);
+
+    function say2(t, bad) { msg2.textContent = t || ''; msg2.classList.toggle('err', !!(t && bad)); }
+    function refresh() {
+      return J.get('/api/v1/vip').then(function (j) {
+        if (!j || j.error) { st.textContent = j && j.error === 403 ? 'Only administrators can change this.' : ''; return; }
+        var names = Object.keys(j.interfaces || {});
+        ifaceHost.textContent = '';
+        ifacePick = J.select(ifaceHost, { options: names.map(function (n) { return { value: n, label: n + ' (' + j.interfaces[n].join(', ') + ')' }; }), value: j.interface || names[0] || '', label: 'Network interface' });
+        st.textContent = !j.installed ? 'Keepalived is not installed: install it from Components first.'
+          : j.configured ? 'On: ' + j.address + ' on ' + j.interface + ' as ' + j.role + '. Service ' + j.service + (j.holds_address ? '; this server holds the address now.' : '; the other server holds the address now.')
+          : 'Off.';
+      });
+    }
+    function send(body) {
+      var c = code.value.trim();
+      J.post('/api/v1/auth/reauth', { code: c }).then(function (r) {
+        if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+        return J.post('/api/v1/vip', body);
+      }).then(function (r) {
+        if (r.status !== 200) { throw new Error(r.data.error || 'It did not work.'); }
+        code.value = ''; say2(body.enabled ? 'Turned on.' : 'Turned off.'); return refresh();
+      }).catch(function (e) { say2(e.message, true); });
+    }
+    apply.addEventListener('click', function () {
+      say2('');
+      send({ enabled: true, interface: ifacePick ? ifacePick.value() : '', address: addr.value.trim(), router_id: parseInt(rid.value, 10) || 0, role: rolePick.value(), secret: secret.value.trim() });
+    });
+    off.addEventListener('click', function () { say2(''); send({ enabled: false }); });
+    refresh();
+  }
+
   load();
+  floating();
 })();

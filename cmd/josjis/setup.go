@@ -25,6 +25,9 @@ type setupEnv struct {
 	UnitsOnly bool
 }
 
+// writableDirs are the folders the agent's unit lists as writable.
+var writableDirs = []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/nginx", "/etc/apache2", "/var/www", "/etc/keepalived"}
+
 const (
 	binPath  = "/usr/local/bin/josjis"
 	unitsDir = "/etc/systemd/system"
@@ -86,7 +89,7 @@ func doSetup(e setupEnv) error {
 	}
 	// Folders the agent is allowed to write. They must exist before it starts,
 	// because its sandbox lists them explicitly.
-	for _, d := range []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/nginx", "/etc/apache2", "/var/www"} {
+	for _, d := range writableDirs {
 		if err := e.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", d); err != nil {
 			return fmt.Errorf("creating %s: %w", d, err)
 		}
@@ -135,6 +138,12 @@ func refreshUnits(e setupEnv) error {
 	entries, err := fs.ReadDir(deploy.Units, "systemd")
 	if err != nil {
 		return err
+	}
+	// A unit may list a folder it needs; it must exist or the service will not start.
+	for _, d := range writableDirs {
+		if err := e.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", d); err != nil {
+			return fmt.Errorf("creating %s: %w", d, err)
+		}
 	}
 	for _, ent := range entries {
 		data, err := fs.ReadFile(deploy.Units, "systemd/"+ent.Name())

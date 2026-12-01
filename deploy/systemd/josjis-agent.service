@@ -43,7 +43,7 @@ SystemCallFilter=~@privileged @resources
 # The agent changes ownership (socket group, release folders).
 SystemCallFilter=chown fchown fchownat lchown
 RestrictAddressFamilies=AF_UNIX
-ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /etc/mysql /etc/postgresql /etc/php /etc/nginx /etc/apache2 /etc/systemd/system /var/backups/josjis /var/www /usr/local/bin
+ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /etc/mysql /etc/postgresql /etc/php /etc/nginx /etc/apache2 /etc/systemd/system /var/backups/josjis /var/www /usr/local/bin /etc/keepalived
 
 # The agent only talks to systemd through systemctl, so it needs very little.
 CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETGID CAP_SETUID

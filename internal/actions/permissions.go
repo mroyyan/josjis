@@ -86,6 +86,8 @@ var permissionDocs = map[string]permissionInfo{
 	"docker.op":         {EffectDestructive, "Starts, stops, restarts or removes one container the panel created."},
 	"docker.logs":       {EffectRead, "Reads the end of a container's log."},
 	"crowdsec.status":   {EffectRead, "Shows whether CrowdSec and its firewall bouncer run and how many addresses are banned."},
+	"vip.status":        {EffectRead, "Shows the floating-address setup and whether this server holds the address."},
+	"vip.set":           {EffectChange, "Turns on or off a floating address shared with other servers, which follows the web server's health (Keepalived)."},
 	"site.wpcron":       {EffectChange, "Runs WordPress's scheduled tasks from a systemd timer instead of on page loads."},
 	"update.check":      {EffectRead, "Asks the release page which version is newest. Downloads nothing."},
 	"update.apply":      {EffectChange, "Installs a newer release after verifying its checksum and test-starting it; keeps the old program for rollback."},

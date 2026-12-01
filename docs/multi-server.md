@@ -61,6 +61,18 @@ Things you must provide:
 * The backends must be reachable from the server that runs the web server, usually over a private network. An app that listens on `127.0.0.1` is not reachable from another machine; make it listen on its private address, and open that port to the entry server in the firewall.
 * The same app and data on every server. JosJis does not replicate files or databases. Stateless apps and sites that use one shared database are the good fit.
 
+## Keeping the entry server reachable (floating address)
+
+A balanced site is only as available as the server that runs the web server. To remove that single point, two servers share one **floating address** with Keepalived (VRRP): the primary holds the address, and when its web server stops the secondary takes it over within about ten seconds; when the primary recovers it takes the address back.
+
+1. Install Keepalived from Components on both servers, and run the same web server on both with the same site.
+2. On the Servers page, in each server's view (use **Manage** to switch), turn on the floating address with the same address (for example `10.0.0.100/24`), router id and shared secret; one server as primary, the other as secondary. The Generate button makes a secret.
+3. Point DNS at the floating address.
+
+Tried on two Debian 13 servers on one network: the primary held the address, stopped nginx moved it to the secondary (requests answered by the other server), restarting nginx moved it back, and turning it off released it. The panel configured the second server through its relay.
+
+Limits: both servers must be on one network segment that carries VRRP (many cloud providers do not allow it; use their floating IP feature instead), the address is IPv4, the VRRP password is Keepalived's own 8-character one (so keep the segment private), and the health check only asks whether the web server process runs, not whether sites answer.
+
 ### What this does not do
 
-The entry server is still one machine: if it dies, the site is down. To survive that, point DNS at two entry servers (each with the same balanced site), or put a floating IP in front. Automatic failover of the entry server itself is not built.
+It does not copy files or databases between servers, and it does not fail over a database: a stateless app or a site that uses one shared database is the good fit.

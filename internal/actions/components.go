@@ -40,6 +40,7 @@ var catalog = []Component{
 	{ID: "nftables", Name: "nftables", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
 	{ID: "docker", Name: "Docker (containers)", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},
 	{ID: "crowdsec", Name: "CrowdSec (bans addresses that attack you)", Kind: KindTool, RAMMB: 100, Packages: []string{"crowdsec", "crowdsec-firewall-bouncer"}, Service: "crowdsec"},
+	{ID: "keepalived", Name: "Keepalived (a floating address shared by two servers)", Kind: KindTool, RAMMB: 5, Packages: []string{"keepalived"}, Service: "keepalived"},
 	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},

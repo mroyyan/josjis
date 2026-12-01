@@ -68,7 +68,7 @@ Goal: deploy a Go application from Git, safely.
 
 - [x] Connect two or more servers under one panel (a relay per server; mutual TLS with pinned fingerprints)
 - [x] Load balancing for an app: round robin, least busy or failover across servers, with health checks (weighted is not built)
-- [x] Failover between backends: traffic moves to a healthy server when one stops answering (the entry server itself is still a single point; see multi-server.md)
+- [x] Failover between backends: traffic moves to a healthy server when one stops answering ; the entry server itself can share a floating address with a second server (Keepalived)
 - [ ] Shared pieces made explicit: deploys to every server, replicated environment variables, a database that is not a single point of failure (to be designed first)
 
 ## Before the first public release

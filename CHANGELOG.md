@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.21.0] - 2026-12-01
+
+### Added
+- A floating address for the entry server (Keepalived, from the distribution): two servers share one IPv4 address, the primary holds it, and when its web server stops the secondary takes it over; it moves back when the web server returns. Configured from the Servers page (each server's own view, including a remote one through its relay), with the configuration tested before anything starts and rolled back if Keepalived rejects it or fails to start. Tried on two Debian 13 servers. See [docs/multi-server.md](docs/multi-server.md).
+- Updates and `josjis setup --refresh-units` create the folders the agent unit lists (now including `/etc/keepalived`), so a changed unit never stops the agent from starting.
+
 ## [0.20.0] - 2026-12-01
 
 ### Added

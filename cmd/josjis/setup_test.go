@@ -111,8 +111,23 @@ func TestRefreshUnitsWritesOnlyUnitFilesAndReloads(t *testing.T) {
 	if err := doSetup(e); err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 1 || ran[0] != "systemctl daemon-reload" {
-		t.Fatalf("a refresh ran %v", ran)
+	if len(ran) == 0 || ran[len(ran)-1] != "systemctl daemon-reload" {
+		t.Fatalf("a refresh must end with a reload: %v", ran)
+	}
+	// The only other thing a refresh may do is make sure the folders the units list exist.
+	for _, c := range ran[:len(ran)-1] {
+		ok := false
+		for _, d := range writableDirs {
+			if c == "install -d -m 0755 -o root -g root "+d {
+				ok = true
+			}
+		}
+		if !ok {
+			t.Errorf("a refresh ran %q", c)
+		}
+	}
+	if !strings.Contains(strings.Join(ran, "\n"), "/etc/keepalived") {
+		t.Error("the folder the agent unit now lists must exist before the restart")
 	}
 	for _, u := range []string{"josjis-agent.service", "josjis-panel.service", "josjis-relay.service"} {
 		if _, err := os.Stat(filepath.Join(root, unitsDir, u)); err != nil {

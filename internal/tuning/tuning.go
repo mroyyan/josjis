@@ -160,6 +160,8 @@ func Estimate(component string, s Server) int {
 		return 10
 	case "crowdsec":
 		return 100
+	case "keepalived":
+		return 5
 	case "php":
 		return map[Profile]int{Tiny: 40, Small: 80, Medium: 160, Large: 300}[p]
 	case "nodejs", "golang", "git":

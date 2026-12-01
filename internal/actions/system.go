@@ -26,6 +26,7 @@ var serviceUnits = map[string]string{
 	"docker":           "docker.service",
 	"crowdsec":         "crowdsec.service",
 	"crowdsec-bouncer": "crowdsec-firewall-bouncer.service",
+	"keepalived":       "keepalived.service",
 	"php8.5-fpm":       "php8.5-fpm.service",
 	"php8.4-fpm":       "php8.4-fpm.service",
 	"php8.3-fpm":       "php8.3-fpm.service",
