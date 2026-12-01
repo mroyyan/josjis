@@ -25,7 +25,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /hooks/{domain}` | none | called by GitHub or GitLab; signed, see [webhooks.md](webhooks.md) |
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
 | `GET /sites/{domain}/app`, `POST .../app/restart`, `GET .../app/logs` | operator, operator, admin | apps run as systemd services |
-| `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename}` | admin | PHP sites, files up to 256 KB; fresh 2FA except listing |
+| `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename}` | admin | PHP and static sites, files up to 256 KB; fresh 2FA except listing |
 | `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin | create and drop need fresh 2FA |
 | `GET /backups`, `POST /backups`, `POST /backups/{file}/verify`, `DELETE /backups/{file}`, `POST /backups/key`, `POST /backups/{file}/restore` | operator ... admin | the key, delete and restore need fresh 2FA |
 | `GET /tuning`, `POST /tuning/{component}/apply` | viewer, admin | database tuning profiles |
@@ -35,7 +35,9 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /servers`, `POST /servers`, `DELETE /servers/{name}`, `POST /servers/select` | viewer, admin | other servers; see [multi-server.md](multi-server.md) |
 | `GET /update`, `POST /update/apply`, `POST /update/rollback` | operator, admin | fresh 2FA to apply or roll back |
 | `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |
-| `GET /security/permissions`, `GET /security/hardening` | admin, operator | read-only |
+| `GET /security/permissions`, `/security/hardening`, `/security/crowdsec` | admin, operator, operator | read-only |
+| `GET /vip`, `POST /vip` | operator, admin | floating address for the entry server; fresh 2FA to change |
+| `POST /transfers` | admin | copy a site to another server, runs as a job; fresh 2FA |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |
 | `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |

@@ -44,7 +44,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Accounts: change password, recovery codes, own sessions; administrators add users, change roles and reset sign-in | ✅ |
 | Security pages: every action the root agent can run, a read-only hardening checklist, and optional CrowdSec | ✅ |
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
-| Deploy on push from GitHub or GitLab; a confined file manager for PHP sites; Docker containers with fixed limits | ✅ |
+| Deploy on push from GitHub or GitLab; a confined file manager for PHP and static sites; Docker containers with fixed limits | ✅ |
 | Manage several servers from one panel (pinned mutual TLS), balance a site across them, share a floating address for the entry server and copy a site to another server ([docs](docs/multi-server.md)) | ✅ |
 | WordPress cron from a systemd timer; webhook alerts for failed tasks and backups, isolation, lockouts and a full disk | ✅ |
 
