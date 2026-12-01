@@ -90,3 +90,21 @@ Installed only if the user chooses it. For servers with little RAM, the wizard o
 ## Vulnerability disclosure
 
 Provide a `SECURITY.md` in the repo with a reporting contact and a disclosure policy before the first public release.
+
+## When one site is hacked
+
+The aim is to limit what a hacked site can reach, so that one compromised WordPress does not take its neighbours with it. Nothing below is installed for you; options that need a package say so, and you click install.
+
+| What a hacked site tries | What stops it |
+|---|---|
+| Reading another site's files or its database password | Each site runs as its own system user; its folder is closed to every other site (`0750`) and `wp-config.php` is readable only by its own account. With the private PHP service, other sites' folders do not exist for it at all. |
+| Running shell commands from PHP | `exec`, `system`, `shell_exec`, `proc_open`, `popen` and similar are blocked unless you allow them for that site. |
+| Using the shared temp folder or another site's sessions | Each site has its own temp and session folder, and PHP may only touch its own folder. |
+| Running a webshell from uploads | PHP never executes from uploads, caches or temp folders, on Caddy, Nginx and Apache alike. |
+| Changing WordPress's own code to stay | Read-only mode: the code belongs to root and the site can only write uploads and caches. |
+| Sending spam or attacking other hosts | Outgoing mail is blocked by default for the user the site runs as; a stricter mode allows only web and DNS. Needs nftables. |
+| Staying hidden | Core files are compared with the official checksums, a built-in scanner looks for common webshells, and plugins are compared with wordpress.org. |
+
+After a hack, the order is: back up the site, take it offline (its code stops, its network is cut, nothing is deleted), restore a clean backup or update, change the database password and keys, change the WordPress administrator passwords, and bring it back.
+
+Limits. A flaw in the kernel can break out of every one of these walls; for very valuable sites use a separate server. The built-in scanner knows common signs only. Whether a plugin is known to be vulnerable is not checked, because that needs a paid vulnerability feed; only whether it is outdated or missing from wordpress.org.

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"testing"
@@ -103,6 +104,34 @@ func (m *memFS) ChownTreeMode(p string, u, g int, d, f os.FileMode) error {
 	return nil
 }
 func (m *memFS) Chmod(p string, mode os.FileMode) error { m.modes[p] = mode; return nil }
+func (m *memFS) Rename(from, to string) error {
+	for k, v := range m.files {
+		if k == from || strings.HasPrefix(k, from+"/") {
+			m.files[to+strings.TrimPrefix(k, from)] = v
+			delete(m.files, k)
+		}
+	}
+	for k := range m.dirs {
+		if k == from || strings.HasPrefix(k, from+"/") {
+			m.dirs[to+strings.TrimPrefix(k, from)] = true
+			delete(m.dirs, k)
+		}
+	}
+	return nil
+}
+func (m *memFS) ListFiles(dir string, limit int) ([]string, bool, error) {
+	var out []string
+	for k := range m.files {
+		if strings.HasPrefix(k, dir+"/") {
+			out = append(out, strings.TrimPrefix(k, dir+"/"))
+		}
+	}
+	sort.Strings(out)
+	if len(out) > limit {
+		return out[:limit], true, nil
+	}
+	return out, false, nil
+}
 func (m *memFS) ReadFile(p string) ([]byte, error) {
 	b, ok := m.files[p]
 	if !ok {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"josjis/internal/backupcrypt"
+	"josjis/internal/validate"
 )
 
 const (
@@ -28,7 +29,7 @@ const (
 )
 
 // A backup file name says what it holds, so nothing else has to be recorded.
-var backupNameRe = regexp.MustCompile(`^(sites|db-(mariadb|postgresql)-[a-z][a-z0-9_]{1,31})-([0-9]{8}-[0-9]{6})\.(tar|sql)\.gz\.jjbk$`)
+var backupNameRe = regexp.MustCompile(`^(sites|site-[a-z0-9][a-z0-9.-]{2,252}|db-(mariadb|postgresql)-[a-z][a-z0-9_]{1,31})-([0-9]{8}-[0-9]{6})\.(tar|sql)\.gz\.jjbk$`)
 
 var backupMu sync.Mutex
 
@@ -76,6 +77,8 @@ func backupTarget(raw json.RawMessage) string {
 		return p.File
 	case p.Scope == "sites":
 		return "sites"
+	case p.Scope == "site":
+		return "site/" + p.Name
 	case p.Scope == "database":
 		return "db/" + p.Engine + "/" + p.Name
 	}
@@ -159,6 +162,18 @@ var BackupCreate = &Def{
 			produce = func(w io.Writer) error {
 				return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--warning=no-file-changed", "-C", webRoot, ".")
 			}
+		case "site":
+			if p.Engine != "" || validate.Domain(p.Name) != nil {
+				return nil, invalid("give the site's domain as the name")
+			}
+			if !env.Files.Exists(webRoot + "/" + p.Name) {
+				return nil, invalid("no such site")
+			}
+			scope, ext = "site-"+p.Name, "tar"
+			dir := webRoot + "/" + p.Name
+			produce = func(w io.Writer) error {
+				return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", dir, ".")
+			}
 		case "database":
 			dp := dbParams{Engine: p.Engine, Name: p.Name}
 			if err := dp.validate(); err != nil {
@@ -190,7 +205,7 @@ var BackupCreate = &Def{
 						"--property=User=postgres", "--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
 						"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=RestrictAddressFamilies=AF_UNIX",
 						"--property=CapabilityBoundingSet=", "--property=TimeoutStartSec=1700",
-						pgDump, "--no-owner", p.Name)
+						pgDump, "--no-owner", "--clean", "--if-exists", p.Name)
 				}
 			}
 		default:

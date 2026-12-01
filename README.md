@@ -38,6 +38,8 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Websites on Caddy: static, PHP (per-site pools, one-click WordPress) and Go or Node.js apps as sandboxed services | ✅ |
 | Static and app deploys from Git with rollback, databases, encrypted environment variables, scoped API tokens | ✅ |
 | Tuning profiles by RAM and CPU, first-run setup page with a memory budget | ✅ |
+| Sites on Caddy, Nginx or Apache; HTTPS for Nginx and Apache through certbot, which you install yourself | ✅ |
+| Containment for hacked sites: closed folders, no shell functions, private PHP service, read-only code, network limits, file checks, scans, one-click isolation | ✅ |
 | Encrypted backups (with an offline decrypt tool) and an nftables firewall that undoes itself unless confirmed | ✅ |
 | Remaining screens ([designs](docs/screens.md)) | planned |
 | Installer, component drivers, tuning, Git deploy | planned |

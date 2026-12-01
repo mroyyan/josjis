@@ -110,7 +110,7 @@ func TestDatabaseBackupsUseTheRightDumpers(t *testing.T) {
 	if !strings.Contains(r.calls[0], "/usr/bin/mariadb-dump --single-transaction --quick --routines --databases shopdb") {
 		t.Fatalf("mariadb argv %s", r.calls[0])
 	}
-	if !strings.Contains(r.calls[1], "--property=User=postgres") || !strings.HasSuffix(r.calls[1], " /usr/bin/pg_dump --no-owner pgshop") {
+	if !strings.Contains(r.calls[1], "--property=User=postgres") || !strings.HasSuffix(r.calls[1], " /usr/bin/pg_dump --no-owner --clean --if-exists pgshop") {
 		t.Fatalf("postgres argv %s", r.calls[1])
 	}
 	// Only databases the panel created can be backed up.

@@ -207,6 +207,10 @@ func RenderNginxSite(s Site) string {
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	body := func() {
+		if s.Isolated {
+			b.WriteString("\tdefault_type text/plain;\n\treturn 503 \"This site is offline for maintenance.\\n\";\n")
+			return
+		}
 		b.WriteString("\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot " + acme + ";\n\t}\n")
 		b.WriteString("\tlocation ~ /\\.(?!well-known) {\n\t\tdeny all;\n\t}\n")
 		switch s.Kind {
@@ -284,6 +288,10 @@ func RenderApacheSite(s Site) string {
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	inner := func() {
+		if s.Isolated {
+			b.WriteString("\tErrorDocument 503 \"This site is offline for maintenance.\"\n\tRewriteEngine On\n\tRewriteRule ^ - [R=503,L]\n")
+			return
+		}
 		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {

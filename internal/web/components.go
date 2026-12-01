@@ -32,6 +32,8 @@ type job struct {
 	Error    string `json:"error,omitempty"`
 	Started  int64  `json:"started"`
 	Finished int64  `json:"finished,omitempty"`
+	// Result is what the action returned, for tasks whose answer is a report.
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 const maxJobs = 50
@@ -65,7 +67,7 @@ func (j *jobs) begin(action, target string, now time.Time) (*job, bool) {
 	return jb, true
 }
 
-func (j *jobs) finish(id string, now time.Time, err string) {
+func (j *jobs) finish(id string, now time.Time, err string, result ...json.RawMessage) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	jb := j.byID[id]
@@ -73,6 +75,9 @@ func (j *jobs) finish(id string, now time.Time, err string) {
 		return
 	}
 	jb.Finished = now.Unix()
+	if len(result) > 0 && len(result[0]) <= 256*1024 {
+		jb.Result = result[0]
+	}
 	if err == "" {
 		jb.State = "ok"
 	} else {

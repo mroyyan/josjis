@@ -133,3 +133,31 @@ func (SystemRunner) RunStream(ctx context.Context, bin string, stdout io.Writer,
 	}
 	return err
 }
+
+// PipeRunner is a Runner that can feed a command's input from a reader, for
+// restoring a backup straight from its decrypted stream.
+type PipeRunner interface {
+	RunPipe(ctx context.Context, bin string, stdin io.Reader, args ...string) error
+}
+
+func (SystemRunner) RunPipe(ctx context.Context, bin string, stdin io.Reader, args ...string) error {
+	if !allowedBinaries[bin] || filepath.Clean(bin) != bin {
+		return fmt.Errorf("actions: %q is not an allowed program", bin)
+	}
+	for _, a := range args {
+		if strings.ContainsRune(a, 0) {
+			return errors.New("actions: NUL byte in argument")
+		}
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C"}
+	cmd.Dir = "/"
+	cmd.Stdin = stdin
+	var out limitedBuffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	if err != nil {
+		logFailure(bin, err, out.b.Bytes())
+	}
+	return err
+}

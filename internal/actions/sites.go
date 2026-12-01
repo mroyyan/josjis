@@ -39,10 +39,14 @@ type Site struct {
 	AllowExec bool `json:"allow_exec,omitempty"`
 	// Egress limits what the site's code may reach on the network: "" or
 	// "smtp" blocks outgoing mail, "strict" allows only web and DNS, "off" nothing.
-	Egress  string `json:"egress,omitempty"`
-	TLS     bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
-	Runtime string `json:"runtime,omitempty"`
-	Entry   string `json:"entry,omitempty"`
+	Egress string `json:"egress,omitempty"`
+	// ReadOnlyCode makes a WordPress site's code read-only for the site itself.
+	ReadOnlyCode bool `json:"readonly_code,omitempty"`
+	// Isolated takes the site offline and cuts its network, after an incident.
+	Isolated bool   `json:"isolated,omitempty"`
+	TLS      bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
+	Runtime  string `json:"runtime,omitempty"`
+	Entry    string `json:"entry,omitempty"`
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.
@@ -104,6 +108,10 @@ func RenderCaddyfile(sites []Site) string {
 	b.WriteString(managedHeader)
 	for _, s := range list {
 		fmt.Fprintf(&b, "\n%s {\n", s.Domain)
+		if s.Isolated {
+			b.WriteString("\trespond \"This site is offline for maintenance.\" 503\n}\n")
+			continue
+		}
 		b.WriteString("\tencode zstd gzip\n")
 		switch s.Kind {
 		case "proxy", "app":

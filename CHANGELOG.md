@@ -2,6 +2,22 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.9.0] - 2026-12-01
+
+### Added
+- Read-only code for WordPress sites: the code belongs to root, and the site can only write uploads and caches, so a hacked plugin cannot rewrite code or plant a webshell beside it. WordPress's own update screens are switched off while it is on; JosJis updates the core instead.
+- WordPress core update: downloaded from wordpress.org, checked against the published checksum, unpacked with no network, content and configuration kept.
+- Check WordPress files: compares the core with the checksums wordpress.org publishes for that exact version and lists changed, missing and unknown files and PHP planted in uploads.
+- Check plugins against wordpress.org: outdated, current, or not listed there at all.
+- Malware scan: a built-in scanner for common webshell patterns (nothing to install; it says a clean result is not proof). ClamAV is available only if you install it yourself from Components, and refuses to run on a server without about 1.2 GB of free memory.
+- Take a site offline after a hack: its code stops, its network is cut, every file is kept; bring it back when it is clean.
+- Change a WordPress site's database password and all keys and salts in one step, which also signs everyone out.
+- Backups of a single website, and restore of a website or a database. A backup is read through completely before anything is touched, a website's current files are moved aside rather than deleted, and links in restored files are removed.
+- Job results: reports from background tasks are returned to the page.
+
+### Changed
+- Operators may read the result of a background task (the reports above).
+
 ## [0.8.0] - 2026-12-01
 
 ### Added

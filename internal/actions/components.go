@@ -32,6 +32,7 @@ type Component struct {
 
 var catalog = []Component{
 	{ID: "certbot", Name: "Certbot (Let's Encrypt for Nginx and Apache)", Kind: KindTool, RAMMB: 0, Packages: []string{"certbot"}},
+	{ID: "clamav", Name: "ClamAV (needs about 1.2 GB free RAM)", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
 	{ID: "nftables", Name: "nftables", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
 	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},

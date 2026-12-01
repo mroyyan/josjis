@@ -34,7 +34,9 @@ func sandboxArgv(writable string, network bool, cmd ...string) []string {
 		"--property=PrivateTmp=yes", "--property=PrivateDevices=yes", "--property=LockPersonality=yes",
 		"--property=RestrictAddressFamilies=" + fam,
 		"--property=MemoryMax=256M", "--property=TasksMax=64", "--property=TimeoutStartSec=300",
-		"--property=ReadWritePaths=" + writable,
+	}
+	if writable != "" {
+		a = append(a, "--property=ReadWritePaths="+writable)
 	}
 	if !network {
 		a = append(a, "--property=PrivateNetwork=yes")
@@ -64,7 +66,7 @@ func wpConfig(db, user, pass string, salts map[string]string) string {
 	for _, k := range []string{"AUTH_KEY", "SECURE_AUTH_KEY", "LOGGED_IN_KEY", "NONCE_KEY", "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"} {
 		fmt.Fprintf(&b, "define('%s', '%s');\n", k, salts[k])
 	}
-	b.WriteString("$table_prefix = 'wp_';\ndefine('WP_DEBUG', false);\ndefine('DISALLOW_FILE_EDIT', true);\ndefine('FORCE_SSL_ADMIN', true);\ndefine('FS_CHMOD_DIR', 0750);\ndefine('FS_CHMOD_FILE', 0640);\n")
+	b.WriteString("$table_prefix = 'wp_';\ndefine('WP_DEBUG', false);\ndefine('DISALLOW_FILE_EDIT', true);\ndefine('FORCE_SSL_ADMIN', true);\ndefine('DISALLOW_FILE_MODS', is_file(__DIR__ . '/.josjis-readonly'));\ndefine('FS_CHMOD_DIR', 0750);\ndefine('FS_CHMOD_FILE', 0640);\n")
 	b.WriteString("if (!defined('ABSPATH')) {\n\tdefine('ABSPATH', __DIR__ . '/');\n}\nrequire_once ABSPATH . 'wp-settings.php';\n")
 	return b.String()
 }
@@ -129,54 +131,8 @@ var WordPressInstall = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
 		}
 
-		work := base + "/.josjis-tmp"
-		cleanup := func() { _ = env.Files.RemoveAll(work) }
-		if err := env.Files.MkdirAll(work, 0o755); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the work folder could not be created"}
-		}
-		defer cleanup()
-		if err := env.Files.Chown(work, unprivileged, unprivileged); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
-		}
-		curl := func(url, out string) ([]byte, error) {
-			args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "100000000"}
-			if out != "" {
-				args = append(args, "-o", out)
-			}
-			return env.Run.Run(ctx, systemdRun, sandboxArgv(work, true, append(args, url)...)...)
-		}
-		tarball := work + "/wp.tar.gz"
-		if _, err := curl(wpTarball, tarball); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "WordPress could not be downloaded"}
-		}
-		sum, err := curl(wpChecksum, "")
-		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the WordPress checksum could not be downloaded"}
-		}
-		data, err := env.Files.ReadFile(tarball)
-		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
-		}
-		h := sha1.Sum(data) //nolint:gosec
-		want := strings.ToLower(strings.TrimSpace(string(sum)))
-		if f := strings.Fields(want); len(f) > 0 {
-			want = f[0]
-		}
-		if want != hex.EncodeToString(h[:]) {
-			return nil, &Error{Code: CodeFailed, Message: "the WordPress download did not match its published checksum, so it was discarded"}
-		}
-
-		// Unpack into the site folder as the unprivileged user, then take
-		// ownership and strip any links.
-		_ = env.Files.Remove(pub + "/index.php")
-		if err := env.Files.Chown(pub, unprivileged, unprivileged); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
-		}
-		if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(pub, false, tarBin, "-xzf", tarball, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", pub)...); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "WordPress could not be unpacked"}
-		}
-		if _, err := env.Files.StripSymlinks(pub); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+		if err := wpFetchAndUnpack(ctx, env, base, false); err != nil {
+			return nil, err
 		}
 
 		db := wpDBName(p.Domain)
@@ -203,4 +159,80 @@ var WordPressInstall = &Def{
 		return map[string]string{"domain": p.Domain, "url": "https://" + p.Domain + "/", "database": db,
 			"note": "Open the address and finish the setup right away: until then, anyone who reaches the site can claim it."}, nil
 	},
+}
+
+// wpFetchAndUnpack downloads the current WordPress release from wordpress.org,
+// checks it against the published checksum, and unpacks it into the site's
+// public folder as the unprivileged user, with no network. keepContent leaves
+// an existing wp-content alone (for an update). Links in the result are
+// removed, except under wp-content, which belongs to the site.
+func wpFetchAndUnpack(ctx context.Context, env *Env, base string, keepContent bool) error {
+	pub := base + "/public"
+	work := base + "/.josjis-tmp"
+	if err := env.Files.MkdirAll(work, 0o755); err != nil {
+		return &Error{Code: CodeFailed, Message: "the work folder could not be created"}
+	}
+	defer env.Files.RemoveAll(work)
+	if err := env.Files.Chown(work, unprivileged, unprivileged); err != nil {
+		return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
+	}
+	curl := func(url, out string) ([]byte, error) {
+		args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "100000000"}
+		if out != "" {
+			args = append(args, "-o", out)
+		}
+		return env.Run.Run(ctx, systemdRun, sandboxArgv(work, true, append(args, url)...)...)
+	}
+	tarball := work + "/wp.tar.gz"
+	if _, err := curl(wpTarball, tarball); err != nil {
+		return &Error{Code: CodeFailed, Message: "WordPress could not be downloaded"}
+	}
+	sum, err := curl(wpChecksum, "")
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the WordPress checksum could not be downloaded"}
+	}
+	data, err := env.Files.ReadFile(tarball)
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
+	}
+	h := sha1.Sum(data) //nolint:gosec
+	want := strings.ToLower(strings.TrimSpace(string(sum)))
+	if f := strings.Fields(want); len(f) > 0 {
+		want = f[0]
+	}
+	if want != hex.EncodeToString(h[:]) {
+		return &Error{Code: CodeFailed, Message: "the WordPress download did not match its published checksum, so it was discarded"}
+	}
+	if !keepContent {
+		_ = env.Files.Remove(pub + "/index.php")
+	}
+	if err := env.Files.Chown(pub, unprivileged, unprivileged); err != nil {
+		return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
+	}
+	args := []string{tarBin, "-xzf", tarball, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", pub}
+	if keepContent {
+		args = append(args, "--exclude=wordpress/wp-content")
+		// The core folders are about to be replaced, so the unprivileged
+		// user must be able to overwrite what is in them.
+		if err := env.Files.ChownTree(pub+"/wp-admin", unprivileged, unprivileged); err != nil {
+			return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
+		}
+		if err := env.Files.ChownTree(pub+"/wp-includes", unprivileged, unprivileged); err != nil {
+			return &Error{Code: CodeFailed, Message: "the site folder could not be prepared"}
+		}
+	}
+	if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(pub, false, args...)...); err != nil {
+		return &Error{Code: CodeFailed, Message: "WordPress could not be unpacked"}
+	}
+	for _, d := range []string{pub + "/wp-admin", pub + "/wp-includes"} {
+		if _, err := env.Files.StripSymlinks(d); err != nil {
+			return &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+		}
+	}
+	if !keepContent {
+		if _, err := env.Files.StripSymlinks(pub); err != nil {
+			return &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+		}
+	}
+	return nil
 }

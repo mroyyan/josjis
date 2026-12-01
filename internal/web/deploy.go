@@ -118,7 +118,7 @@ func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, t
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
-		_, err := s.cfg.Agent.Do(ctx, action, params, actor, reauth)
+		out, err := s.cfg.Agent.Do(ctx, action, params, actor, reauth)
 		msg := ""
 		if err != nil {
 			var re *agentclient.RemoteError
@@ -133,7 +133,7 @@ func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, t
 			res = "failed"
 		}
 		s.audit(context.Background(), user.Username, action, target, ip, res, detail)
-		s.jobs.finish(jb.ID, s.cfg.DB.Now(), msg)
+		s.jobs.finish(jb.ID, s.cfg.DB.Now(), msg, out)
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]string{"job": jb.ID})
 }

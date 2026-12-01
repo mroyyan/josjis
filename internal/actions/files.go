@@ -31,6 +31,11 @@ type FS interface {
 	ChownTreeMode(dir string, uid, gid int, dirMode, fileMode os.FileMode) error
 	// Chmod sets the mode of one folder or file.
 	Chmod(path string, mode os.FileMode) error
+	// Rename moves a file or folder; both ends must be inside allowed folders.
+	Rename(from, to string) error
+	// ListFiles returns the regular files under dir as relative paths, never
+	// following links, up to limit; truncated reports if there were more.
+	ListFiles(dir string, limit int) (paths []string, truncated bool, err error)
 	// Create opens a file for streaming writes; it appears at path only when closed.
 	Create(path string, mode os.FileMode) (io.WriteCloser, error)
 	Open(path string) (io.ReadCloser, error)
@@ -332,4 +337,40 @@ func (f OSFS) Chmod(p string, mode os.FileMode) error {
 		return err
 	}
 	return os.Chmod(p, mode)
+}
+
+func (f OSFS) Rename(from, to string) error {
+	if err := f.check(from); err != nil {
+		return err
+	}
+	if err := f.check(to); err != nil {
+		return err
+	}
+	return os.Rename(from, to)
+}
+
+func (f OSFS) ListFiles(dir string, limit int) ([]string, bool, error) {
+	if err := f.checkRead(dir); err != nil {
+		return nil, false, err
+	}
+	var out []string
+	truncated := false
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil // unreadable entries are skipped, not fatal
+		}
+		if d.Type()&os.ModeSymlink != 0 || d.IsDir() {
+			return nil
+		}
+		if len(out) >= limit {
+			truncated = true
+			return filepath.SkipAll
+		}
+		rel, rerr := filepath.Rel(dir, p)
+		if rerr == nil {
+			out = append(out, rel)
+		}
+		return nil
+	})
+	return out, truncated, err
 }

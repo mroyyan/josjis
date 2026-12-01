@@ -18,6 +18,10 @@ The rest of this document is the design. These endpoints exist now, under `/api/
 | `GET /sites/{domain}/deployments` | operator | releases, which one is live |
 | `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | second factor; deploy runs as a job |
 | `GET /sites/{domain}/env`, `PUT`/`DELETE /sites/{domain}/env/{name}`, `POST .../reveal` | admin | second factor; values are never listed |
+| `POST /sites/{domain}/options`, `/codemode`, `/isolate`, `/unisolate`, `/rotate` | admin | second factor; isolation, shell functions, network limits, read-only code |
+| `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | reports, run as tasks; no second factor |
+| `POST /sites/{domain}/wordpress/update`, `POST /backups/{file}/restore`, `POST /sites/{domain}/tls` | admin | second factor; tasks |
+| `GET/POST /webserver` | viewer, admin | which web server sites are written for |
 | `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin | create and drop need a second factor |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only, create needs a second factor |
 | `GET /users`, `GET /audit`, `GET /settings`, `GET /me` | admin, admin, viewer, viewer | session only |

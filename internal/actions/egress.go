@@ -13,6 +13,9 @@ const (
 
 // egressMode is what a site's code may do on the network.
 func egressMode(s Site) string {
+	if s.Isolated {
+		return "isolated"
+	}
 	switch s.Egress {
 	case "off", "strict":
 		return s.Egress
@@ -39,6 +42,10 @@ func renderEgress(sites []Site, uidOf func(string) (int, bool)) string {
 		switch egressMode(s) {
 		case "smtp":
 			rules = append(rules, fmt.Sprintf("\t\tmeta skuid %d tcp dport { 25, 465, 587, 2525 } reject with tcp reset comment \"%s\"", uid, siteUser(s.Domain)))
+		case "isolated":
+			rules = append(rules,
+				fmt.Sprintf("\t\tmeta skuid %d oifname \"lo\" accept comment \"%s isolated\"", uid, siteUser(s.Domain)),
+				fmt.Sprintf("\t\tmeta skuid %d reject with icmpx type admin-prohibited", uid))
 		case "strict":
 			u := siteUser(s.Domain)
 			rules = append(rules,

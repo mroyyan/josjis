@@ -587,3 +587,71 @@ func TestSiteOptionsRouteIsAdminOnlyAndForwardsTypedValues(t *testing.T) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
+
+func TestProtectionRoutesRolesAndReports(t *testing.T) {
+	f := setup(t, false)
+	viewer, op, admin := f.browser(), f.browser(), f.browser()
+	viewer.signIn("reader")
+	op.signIn("ops")
+	admin.signIn("owner")
+	// Reports are for operators and change nothing, so they need no second factor.
+	for _, p := range []string{"/api/v1/sites/blog.example.com/wordpress/verify", "/api/v1/sites/blog.example.com/wordpress/plugins"} {
+		if w := viewer.do("POST", p, ""); w.Code != 403 {
+			t.Errorf("viewer %s: %d", p, w.Code)
+		}
+		w := op.do("POST", p, "")
+		if w.Code != 202 {
+			t.Errorf("operator %s: %d", p, w.Code)
+			continue
+		}
+		// One task runs at a time, so wait for it.
+		until := time.Now().Add(3 * time.Second)
+		for !strings.Contains(body(op.do("GET", "/api/v1/jobs/"+jobID(t, body(w)), nil)), `"state":"ok"`) && time.Now().Before(until) {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	// ...but each runs one at a time.
+	deadline := time.Now().Add(3 * time.Second)
+	var id string
+	for time.Now().Before(deadline) {
+		w := op.do("POST", "/api/v1/sites/blog.example.com/scan", map[string]string{"engine": "builtin"})
+		if w.Code == 202 {
+			id = jobID(t, body(w))
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if id == "" {
+		t.Fatal("scan never started")
+	}
+	for !strings.Contains(body(op.do("GET", "/api/v1/jobs/"+id, nil)), `"state":"ok"`) {
+		if time.Now().After(deadline) {
+			t.Fatal("scan did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(body(op.do("GET", "/api/v1/jobs/"+id, nil)), `"result":{"ok":true}`) {
+		t.Fatalf("the job did not carry the agent's answer: %s", body(op.do("GET", "/api/v1/jobs/"+id, nil)))
+	}
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/scan", map[string]string{"engine": "x", "extra": "y"}); w.Code != 400 {
+		t.Errorf("extra field: %d", w.Code)
+	}
+	// Everything that changes the site is for administrators with a fresh second factor.
+	for _, p := range []string{"/api/v1/sites/blog.example.com/codemode", "/api/v1/sites/blog.example.com/isolate", "/api/v1/sites/blog.example.com/unisolate", "/api/v1/sites/blog.example.com/rotate"} {
+		if w := op.do("POST", p, map[string]string{"mode": "readonly"}); w.Code != 403 {
+			t.Errorf("operator %s: %d", p, w.Code)
+		}
+	}
+	for _, p := range []string{"/api/v1/sites/blog.example.com/wordpress/update", "/api/v1/backups/site-blog.example.com-20261201-030000.tar.gz.jjbk/restore"} {
+		if w := op.do("POST", p, ""); w.Code != 403 {
+			t.Errorf("operator %s: %d", p, w.Code)
+		}
+		w := admin.do("POST", p, "")
+		if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+			t.Errorf("admin %s without reauth: %d %s", p, w.Code, body(w))
+		}
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/codemode", map[string]string{"mode": "readonly"}); w.Code != 200 {
+		t.Errorf("codemode: %d %s", w.Code, body(w))
+	}
+}
