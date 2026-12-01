@@ -40,6 +40,25 @@ func (s *Server) handleCodeMode(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(res)
 }
 
+func (s *Server) handleWPCron(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.deploySite(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	res, ok := s.callAgent(w, r, "site.wpcron", map[string]any{"domain": d, "enabled": req.Enabled})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
 // jobAction starts a site task in the background. Reports (verify, scan,
 // plugins) need no second factor, because they change nothing.
 func (s *Server) jobAction(action string, reauth bool, limit time.Duration) http.HandlerFunc {

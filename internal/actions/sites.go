@@ -43,10 +43,12 @@ type Site struct {
 	// ReadOnlyCode makes a WordPress site's code read-only for the site itself.
 	ReadOnlyCode bool `json:"readonly_code,omitempty"`
 	// Isolated takes the site offline and cuts its network, after an incident.
-	Isolated bool   `json:"isolated,omitempty"`
-	TLS      bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
-	Runtime  string `json:"runtime,omitempty"`
-	Entry    string `json:"entry,omitempty"`
+	Isolated bool `json:"isolated,omitempty"`
+	// WPCron runs WordPress's scheduled tasks from a systemd timer instead of on page loads.
+	WPCron  bool   `json:"wpcron,omitempty"`
+	TLS     bool   `json:"tls,omitempty"` // Nginx and Apache: HTTPS from Let's Encrypt is set up
+	Runtime string `json:"runtime,omitempty"`
+	Entry   string `json:"entry,omitempty"`
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.

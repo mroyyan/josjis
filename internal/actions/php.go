@@ -277,6 +277,7 @@ func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
 
 // removePHP drops a site's pool or service. Its files and user are kept.
 func removePHP(ctx context.Context, env *Env, s Site) {
+	removeWPCronUnits(ctx, env, s.Domain)
 	ver, err := phpVersion(env)
 	if err != nil {
 		return

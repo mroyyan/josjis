@@ -637,7 +637,7 @@ func TestProtectionRoutesRolesAndReports(t *testing.T) {
 		t.Errorf("extra field: %d", w.Code)
 	}
 	// Everything that changes the site is for administrators with a fresh second factor.
-	for _, p := range []string{"/api/v1/sites/blog.example.com/codemode", "/api/v1/sites/blog.example.com/isolate", "/api/v1/sites/blog.example.com/unisolate", "/api/v1/sites/blog.example.com/rotate"} {
+	for _, p := range []string{"/api/v1/sites/blog.example.com/codemode", "/api/v1/sites/blog.example.com/wpcron", "/api/v1/sites/blog.example.com/isolate", "/api/v1/sites/blog.example.com/unisolate", "/api/v1/sites/blog.example.com/rotate"} {
 		if w := op.do("POST", p, map[string]string{"mode": "readonly"}); w.Code != 403 {
 			t.Errorf("operator %s: %d", p, w.Code)
 		}
@@ -653,5 +653,14 @@ func TestProtectionRoutesRolesAndReports(t *testing.T) {
 	}
 	if w := admin.do("POST", "/api/v1/sites/blog.example.com/codemode", map[string]string{"mode": "readonly"}); w.Code != 200 {
 		t.Errorf("codemode: %d %s", w.Code, body(w))
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/wpcron", map[string]any{"enabled": true}); w.Code != 200 {
+		t.Errorf("wpcron: %d %s", w.Code, body(w))
+	}
+	if !strings.Contains(f.agentCalls(), `site.wpcron {"domain":"blog.example.com","enabled":true}`) {
+		t.Errorf("wpcron call: %s", f.agentCalls())
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/wpcron", map[string]any{"enabled": true, "x": 1}); w.Code != 400 {
+		t.Errorf("extra field: %d", w.Code)
 	}
 }

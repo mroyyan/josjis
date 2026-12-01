@@ -24,6 +24,11 @@
       help: 'Writable: WordPress can install and update plugins itself. Read-only: the code belongs to root and the site can only write uploads and caches, so a hacked plugin cannot rewrite code or plant a webshell next to it. Updates then go through JosJis.',
       options: [{ value: 'writable', label: 'Writable (WordPress manages itself)' }, { value: 'readonly', label: 'Read-only (safer)' }]
     },
+    cron: {
+      title: 'WordPress scheduled tasks',
+      help: 'On page loads: WordPress checks for due tasks whenever someone visits, so they run late on quiet sites and slow a visitor down on busy ones. System timer: a systemd timer runs them every 5 minutes as the site user, inside the same limits as its PHP. Needs the PHP command line from Components.',
+      options: [{ value: 'pageload', label: 'On page loads (default)' }, { value: 'timer', label: 'System timer every 5 minutes' }]
+    },
     egress: {
       title: 'Outgoing network',
       help: 'Block mail: the site cannot send email directly, which stops it being used for spam. Web and DNS only: it can reach nothing else. Needs nftables from Components.',
@@ -86,6 +91,12 @@
         return { status: 200, data: {} };
       }).then(function (r) {
         if (r.status !== 200) { throw new Error(r.data.error || 'The code mode could not be changed.'); }
+        if (picks.cron && (picks.cron.value() === 'timer') !== !!(current && current.wpcron)) {
+          return J.post(base + '/wpcron', { enabled: picks.cron.value() === 'timer' });
+        }
+        return { status: 200, data: {} };
+      }).then(function (r) {
+        if (r.status !== 200) { throw new Error(r.data.error || 'The scheduled tasks could not be changed.'); }
         panel('Applied', ['The site now uses these settings.', applied && applied.egress_enforced === false ? 'The network limit is saved but not enforced yet: install nftables from Components.' : ''], null);
         return load();
       }).catch(function (e) { panel('Not applied', [e.message], foot()); });
@@ -226,6 +237,7 @@
         list.appendChild(row('isolation', s.isolation || 'pool'));
         list.appendChild(row('exec', s.allow_exec ? 'allowed' : 'blocked'));
         list.appendChild(row('code', s.readonly_code ? 'readonly' : 'writable'));
+        list.appendChild(row('cron', s.wpcron ? 'timer' : 'pageload'));
       }
       if (s.kind === 'php' || s.kind === 'app') { list.appendChild(row('egress', s.egress || 'smtp')); }
       actions(s).forEach(function (r) { list.appendChild(r); });

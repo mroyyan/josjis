@@ -156,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/sites/{domain}/app/restart", s.authed(store.RoleOperator, s.appCall("app.restart")))
 	mux.Handle("GET /api/v1/sites/{domain}/app/logs", s.authed(store.RoleAdmin, s.appCall("app.logs")))
 	mux.Handle("POST /api/v1/sites/{domain}/options", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSiteOptions)))
+	mux.Handle("POST /api/v1/sites/{domain}/wpcron", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleWPCron)))
 	mux.Handle("POST /api/v1/sites/{domain}/codemode", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleCodeMode)))
 	mux.Handle("POST /api/v1/sites/{domain}/isolate", s.authed(store.RoleAdmin, s.siteAction("site.isolate")))
 	mux.Handle("POST /api/v1/sites/{domain}/unisolate", s.authed(store.RoleAdmin, s.siteAction("site.unisolate")))

@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.13.0] - 2026-12-01
+
+### Added
+- WordPress scheduled tasks can run from a systemd timer every 5 minutes instead of on page loads (site protection page). The timer runs `wp-cron.php` as the site's own user inside the same limits as its PHP service, and WordPress's own trigger is switched off with a single marked line in `wp-config.php`. Turning it off, or removing the site, removes the timer and that line.
+
 ## [0.12.0] - 2026-12-01
 
 ### Added
