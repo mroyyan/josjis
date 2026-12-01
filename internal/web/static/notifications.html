@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Notifications</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/notifications.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelTokensDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc" id="ver">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="u1mii5ma" href="/sites">Sites</a>
+      
+        <a class="u1mii5ma" href="/databases">Databases</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <a class="u1mii5ma" href="/security">Security</a>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <a class="u1mii5ma" href="/backups">Backups</a>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="uet4i4" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="ul7e0yt">
+    <div class="u1566bz6">
+      <div class="uq77zq7">
+        
+          <a class="u2mi4wy" href="/settings">General</a>
+        
+          <a class="u2mi4wy" href="/tokens">API tokens</a>
+        
+          <a class="u2mi4wy" href="/account">Account</a>
+        <a class="u2mi4wy" href="/updates">Updates</a>
+        <span class="u7fg5i4">Notifications</span>
+        
+      </div>
+      <h1 class="d u1rvl4u6">Hear about<br><span class="ucad0bd">problems.</span></h1>
+      <section class="u175dqjs" id="ver-box">
+        <div class="u1ji4um5">WEBHOOK</div>
+        <div class="m uev965u secret" id="hookhost">Not set</div>
+        <div class="u186lz61">The address is stored encrypted and is never shown again.</div>
+      </section>
+      <section class="u15qgju2">
+        <div class="ufe566o">WEBHOOK ADDRESS</div>
+        <form id="hook" class="tform" novalidate>
+          <input class="field" id="url" type="password" autocomplete="off" spellcheck="false" placeholder="https://hooks.example.com/..." required>
+          <input class="field" id="ncode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="save">Save webhook</button>
+          <button class="ua7n98 submit" type="button" id="test">Send a test message</button>
+          <button class="ua7n98 submit" type="button" id="clear">Remove webhook</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="u7wyx2b">
+      <div class="d uj1upkj">What you will be told</div>
+      <div id="events"></div>
+    </section>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/notifications.js"></script>
+</body>
+</html>

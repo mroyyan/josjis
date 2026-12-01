@@ -25,9 +25,9 @@
    ['Reversible', 'The old program is kept. Roll back here, or on the server with: sudo josjis rollback.'],
    ['Database copy', 'A copy of the panel database is taken first, so a rollback also works after a schema change. Changes made after the update are not kept when you roll back.'],
    ['Brief restart', 'The panel and agent restart a few seconds after installing. Sites keep running.']].forEach(function (s) {
-    var r = J.el('div', 'dbrow');
-    r.appendChild(J.el('span', 'ur0wsim', s[0]));
-    r.appendChild(J.el('span', 'u1j0d5d8', s[1]));
+    var r = J.el('div', 'infrow');
+    r.appendChild(J.el('div', 't', s[0]));
+    r.appendChild(J.el('div', 'd', s[1]));
     steps.appendChild(r);
   });
 

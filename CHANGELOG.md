@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.14.0] - 2026-12-01
+
+### Added
+- Webhook alerts (Settings > Notifications): a background task or scheduled backup fails, a site is isolated, an account is locked, or the disk passes 90 percent. One https address, stored encrypted, never shown again (only its host). The panel refuses addresses that point inside the machine or network (checked on the address actually dialled, redirects are never followed), and the same alert goes out at most once an hour.
+- A `settings` table for small panel settings (schema 7).
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

@@ -19,6 +19,7 @@ import (
 // request. State lives in memory only: it describes work in flight, and the
 // audit log is the durable record.
 type jobs struct {
+	onFail  func(action, target, msg string)
 	mu      sync.Mutex
 	byID    map[string]*job
 	running bool
@@ -73,6 +74,9 @@ func (j *jobs) finish(id string, now time.Time, err string, result ...json.RawMe
 	jb := j.byID[id]
 	if jb == nil {
 		return
+	}
+	if err != "" && j.onFail != nil {
+		defer j.onFail(jb.Action, jb.Target, err)
 	}
 	jb.Finished = now.Unix()
 	if len(result) > 0 && len(result[0]) <= 256*1024 {

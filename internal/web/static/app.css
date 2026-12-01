@@ -96,3 +96,12 @@ body { margin: 0; }
 .protpick { flex: 0 1 280px; min-width: 200px; margin-left: auto; }
 
 .restorebtn { margin: 6px 28px 0 0; }
+
+/* Settings tabs: five of them have to fit the left column on one line. */
+.uq77zq7 { flex-wrap: nowrap; max-width: 100%; }
+.uq77zq7 > * { white-space: nowrap; padding: 0 11px; font-size: 12.5px; }
+
+/* Plain explanation rows (updates, notifications). */
+.infrow { display: flex; flex-direction: column; gap: 4px; padding: 14px 4px; border-bottom: 1px solid #34343A; }
+.infrow .t { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; }
+.infrow .d { font: 400 13px/1.55 'DM Sans', system-ui, sans-serif; color: #B9B9C0; }

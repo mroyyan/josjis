@@ -97,6 +97,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			s.audit(ctx, req.Username, "login", "password", ip, "denied", "")
 			if n+0 == lockAfter {
 				s.audit(ctx, req.Username, "account.lock", "", ip, "denied", "too many failures")
+				s.notifier.Notify("account.locked", req.Username, "Account "+req.Username+" was locked after repeated wrong passwords (from "+ip+").")
 			}
 		} else if err != nil {
 			s.audit(ctx, "unknown", "login", "password", ip, "denied", "no such user")

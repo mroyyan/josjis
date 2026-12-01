@@ -123,12 +123,14 @@ func runPanel(args []string) error {
 		}
 	}()
 
+	go srv.Monitor(ctx)
+
 	if *backupAt != "" {
 		hh, mm, err := parseClock(*backupAt)
 		if err != nil {
 			return usageError("--backup-daily: " + err.Error())
 		}
-		go dailyBackups(ctx, agentclient.New(*sock), log, hh, mm)
+		go dailyBackups(ctx, agentclient.New(*sock), log, srv.Notify, hh, mm)
 	}
 
 	errc := make(chan error, 1)

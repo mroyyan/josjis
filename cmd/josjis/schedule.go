@@ -33,7 +33,7 @@ func nextRun(now time.Time, hh, mm int) time.Time {
 // dailyBackups backs up all sites and every database the panel created, once a
 // day. It acts as the "scheduler" user with the operator role: enough to make
 // backups, nothing more.
-func dailyBackups(ctx context.Context, c *agentclient.Client, log *slog.Logger, hh, mm int) {
+func dailyBackups(ctx context.Context, c *agentclient.Client, log *slog.Logger, notify func(event, subject, text string), hh, mm int) {
 	actor := wire.Actor{User: "scheduler", Role: "operator", IP: ""}
 	for {
 		wait := time.Until(nextRun(time.Now(), hh, mm))
@@ -47,6 +47,7 @@ func dailyBackups(ctx context.Context, c *agentclient.Client, log *slog.Logger, 
 			defer cancel()
 			if _, err := c.Do(cctx, "backup.create", params, actor, 0); err != nil {
 				log.Warn("scheduled backup failed", "scope", params["scope"], "name", params["name"], "err", err)
+				notify("backup.failed", params["scope"]+":"+params["name"], "The scheduled backup of "+params["scope"]+" "+params["name"]+" failed.")
 			}
 		}
 		run(map[string]string{"scope": "sites"})
@@ -55,6 +56,7 @@ func dailyBackups(ctx context.Context, c *agentclient.Client, log *slog.Logger, 
 		cancel()
 		if err != nil {
 			log.Warn("scheduled backup: cannot list databases", "err", err)
+			notify("backup.failed", "db-list", "The scheduled backup could not list the databases.")
 			continue
 		}
 		var out struct {

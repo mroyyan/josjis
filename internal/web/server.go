@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"josjis/internal/notify"
 	"josjis/internal/ratelimit"
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
@@ -45,6 +46,8 @@ type Config struct {
 	Issuer       string
 	// Version is shown to signed-in users.
 	Version string
+	// Notifier sends alerts to the webhook; nil builds one from the stored setting.
+	Notifier *notify.Notifier
 }
 
 type Server struct {
@@ -58,6 +61,7 @@ type Server struct {
 	static     fs.FS
 	cookieName string
 	pendName   string
+	notifier   *notify.Notifier
 }
 
 func New(cfg Config) *Server {
@@ -78,6 +82,13 @@ func New(cfg Config) *Server {
 	}
 	for _, h := range cfg.AllowedHosts {
 		s.hosts[strings.ToLower(h)] = true
+	}
+	s.notifier = cfg.Notifier
+	if s.notifier == nil {
+		s.notifier = notify.New(s.loadWebhook, cfg.Log)
+	}
+	s.jobs.onFail = func(action, target, msg string) {
+		s.notifier.Notify("job.failed", action+":"+target, "Task "+action+" ("+target+") failed: "+msg)
 	}
 	s.cookieName, s.pendName = "jj_session", "jj_pending"
 	if cfg.CookieSecure {
@@ -217,6 +228,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /backups", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "backups.html") })
 	mux.Handle("GET /api/v1/security/permissions", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePermissions)))
 	mux.Handle("GET /api/v1/security/hardening", s.authed(store.RoleOperator, http.HandlerFunc(s.handleHardening)))
+	mux.Handle("GET /api/v1/notifications", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifyGet)))
+	mux.Handle("POST /api/v1/notifications", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifySet)))
+	mux.Handle("POST /api/v1/notifications/test", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifyTest)))
+	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "notifications.html") })
 	mux.Handle("GET /api/v1/update", s.authed(store.RoleOperator, http.HandlerFunc(s.handleUpdateCheck)))
 	mux.Handle("POST /api/v1/update/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateApply)))
 	mux.Handle("POST /api/v1/update/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateRollback)))

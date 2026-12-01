@@ -199,6 +199,12 @@ var migrations = []string{
 	);`,
 	// 6: accounts created by an administrator must pick their own password.
 	`ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0;`,
+	// 7: small panel settings; secret values are sealed by the caller.
+	`CREATE TABLE settings (
+		key        TEXT PRIMARY KEY,
+		value      BLOB NOT NULL,
+		updated_at INTEGER NOT NULL
+	);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

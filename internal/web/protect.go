@@ -15,6 +15,9 @@ func (s *Server) siteAction(action string) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if action == "site.isolate" {
+			s.notifier.Notify("site.isolated", d, "Site "+d+" was isolated and taken offline by "+userFrom(r).Username+".")
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write(res)
