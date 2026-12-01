@@ -42,6 +42,18 @@ See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
+### Install on a server
+
+```sh
+curl -fsSLO https://github.com/mroyyan/josjis/releases/latest/download/install.sh
+less install.sh     # read it first
+sudo sh install.sh
+```
+
+It verifies the checksum, installs the binary and systemd units, and starts nothing. Then create the administrator and enable the services as it prints. (Available once the first release is published.)
+
+### Build from source
+
 Requires Linux and Go. The right Go toolchain is downloaded automatically.
 
 ```sh

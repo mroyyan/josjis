@@ -1,0 +1,100 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func fakeEnv(t *testing.T) (setupEnv, *[]string, string) {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "run/systemd/system"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	self := filepath.Join(t.TempDir(), "josjis")
+	if err := os.WriteFile(self, []byte("#!binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var calls []string
+	return setupEnv{
+		Root: root, Self: self, IsUID: 0, Out: &bytes.Buffer{},
+		Run: func(name string, args ...string) error {
+			calls = append(calls, name+" "+strings.Join(args, " "))
+			if name == "id" {
+				return errors.New("no such user")
+			}
+			return nil
+		},
+	}, &calls, root
+}
+
+func TestSetupRefusesNonRoot(t *testing.T) {
+	e, calls, _ := fakeEnv(t)
+	e.IsUID = 1000
+	if err := doSetup(e); err == nil {
+		t.Fatal("setup ran as a normal user")
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("commands ran: %v", *calls)
+	}
+}
+
+func TestSetupRefusesWithoutSystemd(t *testing.T) {
+	e, _, root := fakeEnv(t)
+	_ = os.RemoveAll(filepath.Join(root, "run"))
+	if err := doSetup(e); err == nil || !strings.Contains(err.Error(), "systemd") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestSetupInstallsBinaryUnitsAndUser(t *testing.T) {
+	e, calls, root := fakeEnv(t)
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(filepath.Join(root, "usr/local/bin/josjis"))
+	if err != nil || st.Mode().Perm() != 0o755 {
+		t.Fatalf("binary: %v %v", st, err)
+	}
+	for _, u := range []string{"josjis-agent.service", "josjis-panel.service"} {
+		p := filepath.Join(root, "etc/systemd/system", u)
+		st, err := os.Stat(p)
+		if err != nil || st.Mode().Perm() != 0o644 {
+			t.Fatalf("%s: %v %v", u, st, err)
+		}
+		b, _ := os.ReadFile(p)
+		if !strings.Contains(string(b), "ExecStart=/usr/local/bin/josjis") {
+			t.Errorf("%s has an unexpected ExecStart", u)
+		}
+	}
+	joined := strings.Join(*calls, "\n")
+	for _, want := range []string{"useradd --system", "--shell /usr/sbin/nologin josjis", "systemctl daemon-reload"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in:\n%s", want, joined)
+		}
+	}
+	// Nothing is enabled or started: there is no administrator yet.
+	if strings.Contains(joined, "enable") || strings.Contains(joined, "start") {
+		t.Errorf("setup must not start services:\n%s", joined)
+	}
+}
+
+func TestSetupIsRepeatableAndKeepsExistingUser(t *testing.T) {
+	e, calls, _ := fakeEnv(t)
+	e.Run = func(name string, args ...string) error {
+		*calls = append(*calls, name+" "+strings.Join(args, " "))
+		return nil // the user exists
+	}
+	for i := 0; i < 2; i++ {
+		if err := doSetup(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if strings.Contains(strings.Join(*calls, "\n"), "useradd") {
+		t.Fatal("tried to create a user that exists")
+	}
+}

@@ -1,6 +1,6 @@
 [Unit]
 Description=JosJis agent (privileged helper)
-Documentation=https://example.invalid/josjis/docs/architecture
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/architecture.md
 After=network.target
 Before=josjis-panel.service
 

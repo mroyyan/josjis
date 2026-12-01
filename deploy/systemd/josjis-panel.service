@@ -1,6 +1,6 @@
 [Unit]
 Description=JosJis panel (web interface)
-Documentation=https://example.invalid/josjis/docs/architecture
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/architecture.md
 After=network.target josjis-agent.service
 Wants=josjis-agent.service
 

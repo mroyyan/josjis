@@ -2,6 +2,7 @@
 //
 //	josjis panel         web interface, runs as an unprivileged user
 //	josjis agent         privileged helper, listens on a unix socket
+//	josjis setup         install the binary and systemd units
 //	josjis init-admin    create the first administrator on the server
 //	josjis audit-verify  check an audit log for tampering
 package main
@@ -25,6 +26,8 @@ func main() {
 		err = runPanel(os.Args[2:])
 	case "agent":
 		err = runAgent(os.Args[2:])
+	case "setup":
+		err = runSetup(os.Args[2:])
 	case "init-admin":
 		err = runInitAdmin(os.Args[2:])
 	case "audit-verify":
@@ -59,6 +62,7 @@ Usage:
   josjis panel        [--listen 127.0.0.1:8888] [--data DIR] [--agent-socket PATH] [--allow-host HOST:PORT]...
                       [--tls-cert FILE --tls-key FILE]
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
+  josjis setup        install the binary and systemd units (root)
   josjis init-admin   [--data DIR] [--user NAME]
   josjis audit-verify (--db FILE | --file FILE)
   josjis version

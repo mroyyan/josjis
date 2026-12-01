@@ -1,0 +1,156 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"josjis/deploy"
+)
+
+// setupEnv holds everything setup touches, so tests can point it at a
+// temporary directory and a fake command runner.
+type setupEnv struct {
+	Root  string // prefix for all paths; "" on a real system
+	Self  string // path of the running binary
+	IsUID int    // effective uid
+	Run   func(name string, args ...string) error
+	Out   io.Writer
+}
+
+const (
+	binPath  = "/usr/local/bin/josjis"
+	unitsDir = "/etc/systemd/system"
+	svcUser  = "josjis"
+)
+
+func runSetup(args []string) error {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return usageError(err.Error())
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return doSetup(setupEnv{
+		Self: self, IsUID: os.Geteuid(), Out: os.Stdout,
+		Run: func(name string, a ...string) error {
+			c := exec.Command(name, a...)
+			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
+			c.Stdout, c.Stderr = os.Stderr, os.Stderr
+			return c.Run()
+		},
+	})
+}
+
+// doSetup installs the binary and the systemd units and creates the service
+// user. It does not start anything: there is no administrator yet.
+func doSetup(e setupEnv) error {
+	if e.IsUID != 0 {
+		return errors.New("setup must run as root")
+	}
+	if _, err := os.Stat(e.path("/run/systemd/system")); err != nil {
+		return errors.New("systemd is required")
+	}
+	if err := e.Run("id", "-u", svcUser); err != nil {
+		if err := e.Run("useradd", "--system", "--home-dir", "/var/lib/josjis",
+			"--no-create-home", "--shell", "/usr/sbin/nologin", svcUser); err != nil {
+			return fmt.Errorf("creating the %s user: %w", svcUser, err)
+		}
+	}
+	if err := installBinary(e.Self, e.path(binPath)); err != nil {
+		return err
+	}
+	entries, err := fs.ReadDir(deploy.Units, "systemd")
+	if err != nil {
+		return err
+	}
+	for _, ent := range entries {
+		data, err := fs.ReadFile(deploy.Units, "systemd/"+ent.Name())
+		if err != nil {
+			return err
+		}
+		if err := writeAtomic(e.path(filepath.Join(unitsDir, ent.Name())), data, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := e.Run("systemctl", "daemon-reload"); err != nil {
+		return fmt.Errorf("systemctl daemon-reload: %w", err)
+	}
+	fmt.Fprint(e.Out, `Installed.
+
+Next:
+  sudo -u josjis josjis init-admin --data /var/lib/josjis
+  sudo systemctl enable --now josjis-agent josjis-panel
+
+The panel listens on 127.0.0.1:8888 only. From your computer:
+  ssh -L 8888:127.0.0.1:8888 you@server
+`)
+	return nil
+}
+
+func (e setupEnv) path(p string) string { return filepath.Join(e.Root, p) }
+
+func installBinary(src, dst string) error {
+	f, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	return writeFrom(dst, f, 0o755)
+}
+
+func writeAtomic(dst string, data []byte, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".josjis-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	return finishWrite(tmp, dst, mode)
+}
+
+func writeFrom(dst string, r io.Reader, mode os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".josjis-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := io.Copy(tmp, r); err != nil {
+		tmp.Close()
+		return err
+	}
+	return finishWrite(tmp, dst, mode)
+}
+
+// finishWrite fsyncs, sets the mode and renames over the destination, so a
+// running binary or unit is replaced atomically and never half written.
+func finishWrite(tmp *os.File, dst string, mode os.FileMode) error {
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), dst)
+}

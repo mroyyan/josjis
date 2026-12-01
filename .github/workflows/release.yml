@@ -32,6 +32,7 @@ jobs:
               -o "dist/josjis-linux-$arch" ./cmd/josjis
           done
           (cd dist && sha256sum josjis-linux-* > SHA256SUMS)
+          cp install.sh dist/install.sh
       - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: dist/*
