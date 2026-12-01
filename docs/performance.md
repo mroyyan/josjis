@@ -19,6 +19,23 @@ The panel is installed empty, so only the panel and the agent count.
 | Dependencies installed with the panel | none |
 | Minimum server RAM to install the panel | 256 MB |
 
+### Measured
+
+Debian 13 VM, 2 vCPU, 2 GB RAM, release build 0.14.1, empty panel after 60 seconds idle:
+
+| Metric | Target | Measured |
+|---|---|---|
+| Binary | ≤ 15 MB | 14 MB |
+| Panel idle RSS | ≤ 25 MB | **37 MB** (above target) |
+| Agent idle RSS | ≤ 15 MB | 14 MB |
+| Whole VM memory in use, before and after installing the panel | | 223 MB → 307 MB |
+| CPU at idle | ~0% | 0% |
+| Disk, panel and data | < 50 MB | 14 MB binary, about 25 MB for the rest |
+
+With Caddy, PHP-FPM 8.4, MariaDB and one WordPress site installed and idle, the whole VM used 522 MB (MariaDB 155, Caddy 43, PHP-FPM 41, panel and agent 64). Under 15 seconds of 20 concurrent requests to the uncached front page, memory peaked at 565 MB and fell back to 526 MB.
+
+The panel is the one number over target; it is a known item to bring down.
+
 ## 2. Design rules to stay light
 
 **Process**
