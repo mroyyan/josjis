@@ -10,6 +10,7 @@ josjis services nginx             # state of a service
 josjis services restart nginx     # restart it
 josjis components                 # what can be installed, and what is
 josjis components install nginx   # asks for a code, follows the task to the end
+josjis components install --force clamav   # even if the memory check says it will not fit
 josjis backups | databases | firewall | hardening | audit -n 10 | users
 josjis update check | update apply
 josjis api GET /api/v1/system     # any API call, printed as JSON

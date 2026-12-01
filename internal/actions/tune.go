@@ -149,29 +149,38 @@ var TuneApply = &Def{
 		if !t.Changed {
 			return map[string]string{"component": p.Component, "result": "already tuned"}, nil
 		}
-		if p.Component == "redis" {
-			if err := env.Files.MkdirAll("/etc/systemd/system/redis-server.service.d", 0o755); err != nil {
-				return nil, &Error{Code: CodeFailed, Message: "the tuning folder could not be created"}
-			}
-		}
-		if err := env.Files.WriteAtomic(t.Path, []byte(t.Desired), 0o644); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the tuning file could not be written"}
-		}
-		if p.Component == "redis" {
-			_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
-		}
-		if _, err := env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[p.Component]); err != nil {
-			if t.Current == "" {
-				_ = env.Files.Remove(t.Path)
-			} else {
-				_ = env.Files.WriteAtomic(t.Path, []byte(t.Current), 0o644)
-			}
-			if p.Component == "redis" {
-				_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
-			}
-			_, _ = env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[p.Component])
-			return nil, &Error{Code: CodeFailed, Message: "it did not restart with the new settings; the previous ones were restored"}
+		if err := writeTuning(ctx, env, p.Component, t); err != nil {
+			return nil, err
 		}
 		return map[string]string{"component": p.Component, "result": "tuned"}, nil
 	},
+}
+
+// writeTuning writes one component's tuning file and restarts it, putting the
+// previous file back if the restart fails.
+func writeTuning(ctx context.Context, env *Env, component string, t tuneTarget) error {
+	if component == "redis" {
+		if err := env.Files.MkdirAll("/etc/systemd/system/redis-server.service.d", 0o755); err != nil {
+			return &Error{Code: CodeFailed, Message: "the tuning folder could not be created"}
+		}
+	}
+	if err := env.Files.WriteAtomic(t.Path, []byte(t.Desired), 0o644); err != nil {
+		return &Error{Code: CodeFailed, Message: "the tuning file could not be written"}
+	}
+	if component == "redis" {
+		_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
+	}
+	if _, err := env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[component]); err != nil {
+		if t.Current == "" {
+			_ = env.Files.Remove(t.Path)
+		} else {
+			_ = env.Files.WriteAtomic(t.Path, []byte(t.Current), 0o644)
+		}
+		if component == "redis" {
+			_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
+		}
+		_, _ = env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[component])
+		return &Error{Code: CodeFailed, Message: "it did not restart with the new settings; the previous ones were restored"}
+	}
+	return nil
 }

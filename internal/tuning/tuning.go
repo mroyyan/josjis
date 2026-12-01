@@ -162,6 +162,10 @@ func Estimate(component string, s Server) int {
 		return 100
 	case "keepalived":
 		return 5
+	case "docker":
+		return 80
+	case "clamav":
+		return 1100 // clamd holds the signature database in memory
 	case "php":
 		return map[Profile]int{Tiny: 40, Small: 80, Medium: 160, Large: 300}[p]
 	case "nodejs", "golang", "git":

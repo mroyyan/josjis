@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"math"
 )
 
 // AuditEntry is one row of the audit log.
@@ -112,11 +113,20 @@ func (d *DB) AuditVerify(ctx context.Context) (int64, error) {
 
 // AuditList returns the most recent entries, newest first.
 func (d *DB) AuditList(ctx context.Context, limit int) ([]AuditEntry, error) {
+	return d.AuditBefore(ctx, 0, limit)
+}
+
+// AuditBefore returns up to limit entries older than sequence number before
+// (newest first); before 0 means from the newest.
+func (d *DB) AuditBefore(ctx context.Context, before int64, limit int) ([]AuditEntry, error) {
 	if limit < 1 || limit > 500 {
 		limit = 100
 	}
+	if before <= 0 {
+		before = math.MaxInt64
+	}
 	rows, err := d.sql.QueryContext(ctx,
-		`SELECT seq, ts, actor, action, target, ip, result, detail, prev_hash, hash FROM audit ORDER BY seq DESC LIMIT ?`, limit)
+		`SELECT seq, ts, actor, action, target, ip, result, detail, prev_hash, hash FROM audit WHERE seq < ? ORDER BY seq DESC LIMIT ?`, before, limit)
 	if err != nil {
 		return nil, err
 	}

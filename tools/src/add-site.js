@@ -21,7 +21,7 @@
   upRow.id = 'up-row'; upRow.hidden = true;
   upRow.querySelector('label').textContent = 'Servers, one address:port per line (2 to 8), for example 10.0.0.2:3000';
   var upInput = document.createElement('textarea');
-  upInput.className = 'f'; upInput.id = 'upstreams'; upInput.rows = 3; upInput.spellcheck = false; upInput.placeholder = '10.0.0.2:3000\n10.0.0.3:3000';
+  upInput.className = 'f'; upInput.id = 'upstreams'; upInput.rows = 3; upInput.spellcheck = false; upInput.placeholder = '10.0.0.2:3000\n10.0.0.3:3000 2   (a number after the address is its share)';
   upRow.replaceChild(upInput, upRow.querySelector('input'));
   portRow.parentNode.insertBefore(upRow, portRow.nextSibling);
   var lbRow = portRow.cloneNode(true);
@@ -57,7 +57,16 @@
   function send() {
     var body = { domain: document.getElementById('d1').value.trim().toLowerCase(), kind: kind, port: 0 };
     if (kind === 'balance') {
-      body.upstreams = upInput.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      // One server per line, optionally followed by its share: "10.0.0.2:3000 3".
+      var lines = upInput.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      var weights = [], any = false;
+      body.upstreams = lines.map(function (x) {
+        var f = x.split(/\s+/), w = f.length > 1 ? parseInt(f[1], 10) : 1;
+        if (f.length > 1) { any = true; }
+        weights.push(w);
+        return f[0];
+      });
+      if (any) { body.weights = weights; }
       body.lb = lbPick.value();
     }
     if (kind === 'proxy' || kind === 'app') { body.port = parseInt(document.getElementById('port').value, 10) || 0; }

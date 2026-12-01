@@ -21,6 +21,7 @@ type siteRequest struct {
 	Upstreams  []string `json:"upstreams,omitempty"`
 	LB         string   `json:"lb,omitempty"`
 	HealthPath string   `json:"health_path,omitempty"`
+	Weights    []int    `json:"weights,omitempty"`
 }
 
 // handleSiteAdd forwards a typed request; the agent validates every field.

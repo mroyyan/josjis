@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"josjis/internal/actions"
@@ -91,7 +92,26 @@ func (s *Server) handleServiceRestart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
-	list, err := s.cfg.DB.AuditList(r.Context(), 100)
+	// ?limit=N (1 to 500, default 100) and ?before=SEQ page back through the
+	// log; "next" is the value to pass as before for the following page.
+	limit, before := 100, int64(0)
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 500 {
+			writeError(w, http.StatusBadRequest, "limit must be a number from 1 to 500")
+			return
+		}
+		limit = n
+	}
+	if v := r.URL.Query().Get("before"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 {
+			writeError(w, http.StatusBadRequest, "before must be a sequence number")
+			return
+		}
+		before = n
+	}
+	list, err := s.cfg.DB.AuditBefore(r.Context(), before, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -109,7 +129,11 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 	for _, e := range list {
 		out = append(out, row{e.Seq, e.TS, e.Actor, e.Action, e.Target, e.IP, e.Result})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
+	res := map[string]any{"entries": out}
+	if len(out) == limit {
+		res["next"] = out[len(out)-1].Seq
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {

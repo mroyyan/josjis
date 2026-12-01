@@ -17,7 +17,7 @@ Goal: an empty, secure panel that can be installed and reached.
 - [x] Privileged agent with a fixed action list and audit log
 - [x] Non-root web UI and API, login with 2FA, roles
 - [x] Initial access through an SSH tunnel (panel on `127.0.0.1`)
-- [ ] Footprint budget: measure idle RSS in CI and fail the build if it exceeds the target ([performance.md](performance.md))
+- [x] Footprint budget: the idle memory of the panel and agent is measured in CI (`TestIdleMemoryBudget`) ([performance.md](performance.md))
 - [x] RAM, CPU, and disk detection to choose a tuning profile
 - [x] Install script and signed releases
 - [x] First-run wizard
@@ -33,7 +33,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Firewall driver (optional) and private network (optional)
 - [x] Wizard shows estimated RAM cost per component
 - [ ] Version selection at install time and component settings pages (starting with Nginx, PostgreSQL, and one runtime)
-- [ ] Testing on 256 MB and 512 MB VMs
+- [x] Testing on 256 MB and 512 MB VMs (512 MB runs WordPress; 256 MB does not, see [performance.md](performance.md))
 - [x] Add website, automatic SSL
 - [x] Deploy from Git: deploy key, build log, releases, rollback
 - [x] Encrypted environment variables
@@ -46,7 +46,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Nginx driver
 - [x] Node.js driver
 - [x] MySQL or MariaDB driver
-- [ ] Lightweight protection mode for low-RAM servers
+- [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
 - [ ] Artifact mode for deploys (build in CI)
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
@@ -56,8 +56,9 @@ Goal: deploy a Go application from Git, safely.
 ## Phase 4: Extras
 
 - [x] PHP-FPM
-- [ ] MongoDB, Redis
-- [ ] Apache, OpenLiteSpeed
+- [x] Redis
+- [x] Apache
+- [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [ ] Per-branch preview
@@ -67,10 +68,10 @@ Goal: deploy a Go application from Git, safely.
 ## Phase 5: Multiple servers
 
 - [x] Connect two or more servers under one panel (a relay per server; mutual TLS with pinned fingerprints)
-- [x] Load balancing for an app: round robin, least busy or failover across servers, with health checks (weighted is not built)
+- [x] Load balancing for an app: round robin, least busy or failover across servers, with health checks, and weights on Nginx and Apache
 - [x] Failover between backends: traffic moves to a healthy server when one stops answering ; the entry server itself can share a floating address with a second server (Keepalived)
 - [x] Environment variables and webhooks kept per server; copy a site (and its WordPress database) to another server
-- [ ] Keeping data in sync between servers, and a database that is not a single point of failure (to be designed first)
+- [ ] Keeping data in sync between servers, and a database that is not a single point of failure (designed in [ha-design.md](ha-design.md); not built)
 
 ## Before the first public release
 

@@ -16,6 +16,8 @@
 | Pure-Go SQLite for panel data | No database server, binary stays static |
 | First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |
+| Components come only from the distribution's own repositories | Signed and patched by the distribution. So no MongoDB or OpenLiteSpeed (neither is packaged there) |
+| An install that would not fit in memory is refused unless forced | A kernel out-of-memory kill takes the database down; a refusal costs nothing. Measured on 256 and 512 MB servers |
 | Installed services are tuned to the server's RAM | The panel must never feel heavy |
 | JSON REST API in the same binary and listener | No new process or port, no added footprint |
 | UI and API share the same service layer and agent action list | The API has no more privileges than the UI |

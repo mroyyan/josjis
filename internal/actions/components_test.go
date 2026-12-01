@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -13,10 +14,11 @@ func TestInstallRunsAptWithFixedPackagesOnly(t *testing.T) {
 	if _, err := ComponentInstall.Run(context.Background(), env(r), json.RawMessage(`{"id":"nginx"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.calls) != 2 {
+	// The first call is the memory check reading what is installed.
+	if len(r.calls) != 3 || !strings.HasSuffix(r.calls[0][0], "dpkg-query") {
 		t.Fatalf("calls: %v", r.calls)
 	}
-	update, install := strings.Join(r.calls[0], " "), strings.Join(r.calls[1], " ")
+	update, install := strings.Join(r.calls[1], " "), strings.Join(r.calls[2], " ")
 	if !strings.HasPrefix(update, "/usr/bin/systemd-run ") || !strings.HasSuffix(update, " /usr/bin/apt-get update -qq") {
 		t.Fatalf("update argv %s", update)
 	}
@@ -128,5 +130,63 @@ func TestSystemRunnerAllowsOnlyListedPrograms(t *testing.T) {
 		if _, err := (SystemRunner{}).Run(context.Background(), bin, "x"); err == nil {
 			t.Errorf("%s should be refused", bin)
 		}
+	}
+}
+
+func smallEnv(r *fakeRunner, kb string) *Env {
+	e := env(r)
+	e.Files = newMemFS()
+	e.Proc = fakeProc{files: map[string]string{"/proc/meminfo": "MemTotal: " + kb + " kB\nMemAvailable: 1 kB\n"}}
+	return e
+}
+
+func TestInstallRefusesWhatCannotFitInMemoryUnlessForced(t *testing.T) {
+	r := &fakeRunner{}
+	_, err := ComponentInstall.Run(context.Background(), smallEnv(r, "218000"), json.RawMessage(`{"id":"mariadb"}`))
+	var ae *Error
+	if !errors.As(err, &ae) || ae.Code != CodeInvalidParams || !strings.Contains(ae.Message, "not enough memory") {
+		t.Fatalf("want a memory refusal, got %v", err)
+	}
+	for _, c := range r.calls {
+		if strings.Contains(strings.Join(c, " "), "apt-get") {
+			t.Fatalf("apt ran despite the refusal: %v", r.calls)
+		}
+	}
+	// Forcing is the person's call.
+	r = &fakeRunner{}
+	if _, err := ComponentInstall.Run(context.Background(), smallEnv(r, "218000"), json.RawMessage(`{"id":"mariadb","force":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	// Small things still fit on a small server, and a big server takes the database.
+	if _, err := ComponentInstall.Run(context.Background(), smallEnv(&fakeRunner{}, "218000"), json.RawMessage(`{"id":"nginx"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ComponentInstall.Run(context.Background(), smallEnv(&fakeRunner{}, "524288"), json.RawMessage(`{"id":"mariadb"}`)); err != nil {
+		t.Fatalf("512 MB must take MariaDB: %v", err)
+	}
+}
+
+func TestMemoryCheckCountsWhatIsAlreadyInstalled(t *testing.T) {
+	// MariaDB is installed (90 MB); on 512 MB, adding CrowdSec (100 MB) still fits, ClamAV does not.
+	r := &fakeRunner{out: "mariadb-server ii 1\n"}
+	if _, err := ComponentInstall.Run(context.Background(), smallEnv(r, "524288"), json.RawMessage(`{"id":"crowdsec"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ComponentInstall.Run(context.Background(), smallEnv(&fakeRunner{out: "mariadb-server ii 1\n"}, "524288"), json.RawMessage(`{"id":"clamav"}`)); err == nil {
+		t.Fatal("ClamAV on 512 MB must be refused")
+	}
+}
+
+func TestInstallingADatabaseTunesItForThisServer(t *testing.T) {
+	e, fs, r := tuneEnv("218000", "mariadb-server ii  1:11.8\n")
+	if _, err := ComponentInstall.Run(context.Background(), e, json.RawMessage(`{"id":"mariadb","force":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := fs.ReadFile("/etc/mysql/mariadb.conf.d/99-josjis.cnf")
+	if err != nil || !strings.Contains(string(got), "innodb_buffer_pool_size = 32M") {
+		t.Fatalf("no tuning written: %q %v", got, err)
+	}
+	if !strings.Contains(strings.Join(r.calls, "\n"), "restart -- mariadb") {
+		t.Fatalf("not restarted: %v", r.calls)
 	}
 }

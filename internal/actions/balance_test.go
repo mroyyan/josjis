@@ -136,3 +136,43 @@ func TestApacheBalanceAvoidsDirectivesThatCrashApache(t *testing.T) {
 		t.Fatal("failonstatus crashes Apache's config test")
 	}
 }
+
+func TestWeightsReachNginxAndApacheAndAreValidated(t *testing.T) {
+	site := Site{Domain: "app.example.com", Kind: "balance", Upstreams: []string{"10.0.0.2:3000", "10.0.0.3:3000"}, LB: "round_robin", Weights: []int{3, 1}}
+	if err := site.validate(); err != nil {
+		t.Fatal(err)
+	}
+	if n := RenderNginxSite(site); !strings.Contains(n, "server 10.0.0.2:3000 max_fails=2 fail_timeout=30s weight=3;") || strings.Contains(n, "10.0.0.3:3000 max_fails=2 fail_timeout=30s weight") {
+		t.Fatalf("nginx:\n%s", n)
+	}
+	if a := RenderApacheSite(site); !strings.Contains(a, `BalancerMember "http://10.0.0.2:3000" retry=30 loadfactor=3`) {
+		t.Fatalf("apache:\n%s", a)
+	}
+	bad := []Site{
+		{Domain: "a.example.com", Kind: "balance", Upstreams: site.Upstreams, LB: "round_robin", Weights: []int{1}},
+		{Domain: "a.example.com", Kind: "balance", Upstreams: site.Upstreams, LB: "round_robin", Weights: []int{0, 1}},
+		{Domain: "a.example.com", Kind: "balance", Upstreams: site.Upstreams, LB: "round_robin", Weights: []int{101, 1}},
+		{Domain: "a.example.com", Kind: "balance", Upstreams: site.Upstreams, LB: "failover", Weights: []int{2, 1}},
+		{Domain: "a.example.com", Kind: "proxy", Port: 3000, Weights: []int{1}},
+	}
+	for i, b := range bad {
+		if b.validate() == nil {
+			t.Errorf("bad weights %d accepted", i)
+		}
+	}
+}
+
+func TestCaddyRefusesWeightsInsteadOfIgnoringThem(t *testing.T) {
+	body := `{"domain":"app.example.com","kind":"balance","upstreams":["10.0.0.2:3000","10.0.0.3:3000"],"lb":"round_robin","weights":[3,1]}`
+	e, _, _ := wsEnv("caddy", "")
+	if err := addSite(t, e, body); err == nil || !strings.Contains(err.Error(), "Nginx or Apache") {
+		t.Fatalf("Caddy took weights: %v", err)
+	}
+	e, fs, _ := wsEnv("nginx", "")
+	if err := addSite(t, e, body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(fs.files["/etc/nginx/conf.d/josjis-app.example.com.conf"]), "weight=3") {
+		t.Fatal("weight missing from the nginx file")
+	}
+}

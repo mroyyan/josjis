@@ -12,10 +12,11 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /system` | viewer | **token** `system:read` |
 | `GET /services/{service}`, `POST /services/{service}/restart` | viewer, operator | **token** `services:read`, `services:write` |
 | `GET /components` | viewer | **token** `components:read` |
-| `POST /components/{id}/install`, `/remove` | admin | fresh 2FA; runs as a job |
-| `GET /jobs/{id}` | operator | state and result of a background task |
+| `POST /components/{id}/install`, `/remove` | admin | fresh 2FA; runs as a job. Install refuses what would not fit in memory; `{"force":true}` installs anyway |
+| `GET /jobs/{id}`, `GET /jobs/{id}/events` | operator | state and result of a background task; the second is a server-sent event stream that ends with the task |
+| `GET /openapi.json` | viewer | **token** `system:read`; every route with its method, minimum role and token scope |
 | `GET /sites` | viewer | **token** `sites:read` |
-| `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance |
+| `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance (optional `weights`, 1 to 100 per server, Nginx and Apache only) |
 | `POST /sites/{domain}/options`, `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
 | `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs |
 | `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | read-only reports, run as jobs |
@@ -41,7 +42,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |
 | `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
-| `GET /audit` | admin | latest entries |
+| `GET /audit?limit=N&before=SEQ` | admin | newest first; `next` in the answer is the `before` for the following page |
 
 Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`. The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.
 
@@ -49,7 +50,7 @@ Errors are `{"error": "message"}` (some add `"code"`, for example `reauth_requir
 
 ## Design notes (not all built)
 
-The rest of this document is the original design. Parts that do **not** exist yet: the OpenAPI specification, pagination, `application/problem+json` errors, `Idempotency-Key`, per-token IP lists, rate-limit headers, approval requests for tokens (tokens simply cannot run sensitive actions), cron jobs (`/tasks`), log endpoints, job events over SSE.
+The rest of this document is the original design. Parts that do **not** exist yet: request and response schemas in the OpenAPI document (it lists routes, roles and scopes), pagination of lists other than the audit log, `application/problem+json` errors, `Idempotency-Key`, per-token IP lists, rate-limit headers, approval requests for tokens (tokens simply cannot run sensitive actions), cron jobs (`/tasks`), log endpoints, job events over SSE.
 
 ## Principles
 

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"sort"
 	"sync"
@@ -147,6 +148,23 @@ func (s *Server) componentJob(action string) http.Handler {
 			writeError(w, http.StatusNotFound, "unknown component")
 			return
 		}
+		// The body is optional; the only field is "force", which installs
+		// even when the memory check says the server is too small.
+		var body struct {
+			Force bool `json:"force"`
+		}
+		if r.ContentLength != 0 {
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+				writeError(w, http.StatusBadRequest, "the request body is not valid")
+				return
+			}
+		}
+		params := map[string]any{"id": id}
+		if body.Force && action == "component.install" {
+			params["force"] = true
+		}
 		ag, ok := s.agentFor(w, r)
 		if !ok {
 			return
@@ -173,7 +191,7 @@ func (s *Server) componentJob(action string) http.Handler {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 16*time.Minute)
 			defer cancel()
-			_, err := ag.Do(ctx, action, map[string]string{"id": id}, actor, reauth)
+			_, err := ag.Do(ctx, action, params, actor, reauth)
 			msg := ""
 			if err != nil {
 				var re *agentclient.RemoteError
@@ -201,4 +219,60 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, jb)
+}
+
+// handleJobEvents streams a task's state as server-sent events: the current
+// state at once, then again when it changes, and the stream ends when the
+// task does. Clients that cannot read a stream can keep polling /jobs/{id}.
+func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, ok := s.jobs.get(id); !ok {
+		writeError(w, http.StatusNotFound, "no such task")
+		return
+	}
+	rc := http.NewResponseController(w)
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	var last string
+	beat := time.NewTicker(15 * time.Second)
+	defer beat.Stop()
+	tick := time.NewTicker(500 * time.Millisecond)
+	defer tick.Stop()
+	send := func(s string) bool {
+		// The server's write timeout is for ordinary requests; a stream
+		// gets a fresh deadline with every message.
+		_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
+		if _, err := w.Write([]byte(s)); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
+	}
+	for {
+		jb, ok := s.jobs.get(id)
+		if !ok {
+			return
+		}
+		b, _ := json.Marshal(jb)
+		if cur := string(b); cur != last {
+			last = cur
+			if !send("event: state\ndata: " + cur + "\n\n") {
+				return
+			}
+		}
+		if jb.State != "running" {
+			return
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-beat.C:
+			if !send(": keep-alive\n\n") {
+				return
+			}
+		case <-tick.C:
+		}
+	}
 }

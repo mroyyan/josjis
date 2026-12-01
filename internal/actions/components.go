@@ -3,9 +3,12 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
+
+	"josjis/internal/tuning"
 )
 
 // Kind groups components in the setup wizard.
@@ -95,6 +98,8 @@ var installMu sync.Mutex
 
 type componentParams struct {
 	ID string `json:"id"`
+	// Force installs even when the memory check says the server is too small.
+	Force bool `json:"force,omitempty"`
 }
 
 func componentFor(raw json.RawMessage) (Component, error) {
@@ -193,8 +198,13 @@ var ComponentInstall = &Def{
 		if err != nil {
 			return nil, err
 		}
+		var fp componentParams
+		_ = json.Unmarshal(raw, &fp)
 		installMu.Lock()
 		defer installMu.Unlock()
+		if msg := memoryShortfall(ctx, env, c); msg != "" && !fp.Force {
+			return nil, &Error{Code: CodeInvalidParams, Message: msg}
+		}
 		if err := aptRun(ctx, env, "update", "-qq"); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the package lists could not be updated"}
 		}
@@ -205,7 +215,20 @@ var ComponentInstall = &Def{
 		for _, o := range c.Optional {
 			_ = aptRun(ctx, env, "install", "-y", "--no-install-recommends", "--", o)
 		}
-		return map[string]string{"id": c.ID, "result": "installed"}, nil
+		res := map[string]string{"id": c.ID, "result": "installed"}
+		// A database installed with its own defaults can use more memory than a
+		// small server has, so it gets the profile for this server right away.
+		if c.ID == "mariadb" || c.ID == "postgresql" || c.ID == "redis" {
+			targets, _ := tuneTargets(ctx, env)
+			for _, t := range targets {
+				if t.Component == c.ID && t.Installed && t.Path != "" && t.Changed && (t.Current == "" || strings.HasPrefix(t.Current, tuneHeader)) {
+					if writeTuning(ctx, env, c.ID, t) == nil {
+						res["tuned"] = "yes"
+					}
+				}
+			}
+		}
+		return res, nil
 	},
 }
 
@@ -233,4 +256,39 @@ var ComponentRemove = &Def{
 		}
 		return map[string]string{"id": c.ID, "result": "removed"}, nil
 	},
+}
+
+// systemReserveMB is what the system, the panel and the agent need before any
+// component runs. It was measured on a small Debian server.
+const systemReserveMB = 130
+
+// memoryShortfall says why installing c would not fit in this server's memory,
+// or "" when it fits. It counts the estimated memory of what is installed and
+// of c against the total, less the reserve. The numbers are estimates, so a
+// person who knows better can force the install.
+func memoryShortfall(ctx context.Context, env *Env, c Component) string {
+	srv := serverFacts(env)
+	have := installedPackages(ctx, env)
+	used := 0
+	for _, x := range catalog {
+		if x.ID == c.ID {
+			continue
+		}
+		in := true
+		for _, pkg := range x.Packages {
+			if _, ok := have[pkg]; !ok {
+				in = false
+				break
+			}
+		}
+		if in {
+			used += tuning.Estimate(x.ID, srv)
+		}
+	}
+	need := tuning.Estimate(c.ID, srv)
+	budget := srv.RAMMB - systemReserveMB
+	if used+need <= budget {
+		return ""
+	}
+	return fmt.Sprintf("not enough memory: %s needs about %d MB and the components already installed use about %d MB, but this server has about %d MB to give (%d MB in total). Add memory or swap, or install it anyway with force", c.Name, need, used, budget, srv.RAMMB)
 }

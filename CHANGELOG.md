@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.24.0] - 2026-12-02
+
+### Added
+- Memory check before installing a component: the estimated memory of what is installed plus the new component must fit in the server's memory less 130 MB, or the install is refused with the numbers. `--force` on the command line, `{"force":true}` in the API and "Install anyway" in the panel override it. Measured: WordPress with MariaDB runs on 512 MB but not on 256 MB ([performance.md](docs/performance.md)).
+- MariaDB, PostgreSQL and Redis are tuned for the server's size as part of their installation, not only by the setup wizard.
+- Weights for balanced sites (`weights`, 1 to 100 per server, "address:port 3" in the form) on Nginx and Apache. Caddy refuses a weighted site instead of ignoring the weights.
+- `GET /api/v1/openapi.json`: every route with its method, minimum role and token scope, generated from the route table and checked by a test.
+- `GET /api/v1/jobs/{id}/events`: a server-sent event stream that ends when the task does.
+- `GET /api/v1/audit?limit=N&before=SEQ` pages back through the audit log.
+- [docs/ha-design.md](docs/ha-design.md): the design for keeping files in sync and a database that is not a single point of failure (not built).
+
+### Changed
+- Estimated memory now includes Docker (80 MB) and ClamAV (1100 MB).
+
 ## [0.23.0] - 2026-12-02
 
 ### Added

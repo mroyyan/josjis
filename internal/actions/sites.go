@@ -60,6 +60,9 @@ type Site struct {
 	Upstreams  []string `json:"upstreams,omitempty"`
 	LB         string   `json:"lb,omitempty"`
 	HealthPath string   `json:"health_path,omitempty"`
+	// Weights is how much of the traffic each server takes, in the order of
+	// Upstreams (1 to 100). Empty means an even share. Nginx and Apache only.
+	Weights []int `json:"weights,omitempty"`
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.
@@ -87,7 +90,7 @@ func (s Site) validate() error {
 	if s.Egress != "" && s.Kind != "php" && s.Kind != "app" {
 		return invalid("network limits are for PHP sites and apps")
 	}
-	if s.Kind != "balance" && (len(s.Upstreams) != 0 || s.LB != "" || s.HealthPath != "") {
+	if s.Kind != "balance" && (len(s.Upstreams) != 0 || s.LB != "" || s.HealthPath != "" || len(s.Weights) != 0) {
 		return invalid("only a balanced site has servers to share traffic")
 	}
 	switch s.Kind {
@@ -153,7 +156,38 @@ func (s Site) validateBalance() error {
 	if s.HealthPath != "" && !healthPathRe.MatchString(s.HealthPath) {
 		return invalid("the health check path is not valid")
 	}
+	if len(s.Weights) != 0 {
+		if s.LB == "failover" {
+			return invalid("weights share traffic; failover sends it all to the first server")
+		}
+		if len(s.Weights) != len(s.Upstreams) {
+			return invalid("give one weight for each server")
+		}
+		for _, w := range s.Weights {
+			if w < 1 || w > 100 {
+				return invalid("a weight must be between 1 and 100")
+			}
+		}
+	}
 	return nil
+}
+
+// weight is the share of server i (1 when none were given).
+func (s Site) weight(i int) int {
+	if i < len(s.Weights) {
+		return s.Weights[i]
+	}
+	return 1
+}
+
+// weighted tells whether any server has a share other than an even one.
+func (s Site) weighted() bool {
+	for _, w := range s.Weights {
+		if w != 1 {
+			return true
+		}
+	}
+	return false
 }
 
 func (s Site) healthPath() string {
@@ -265,6 +299,7 @@ type siteParams struct {
 	Upstreams  []string `json:"upstreams"`
 	LB         string   `json:"lb"`
 	HealthPath string   `json:"health_path"`
+	Weights    []int    `json:"weights"`
 }
 
 func siteTarget(raw json.RawMessage) string {
@@ -314,9 +349,14 @@ var SiteAdd = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath, Weights: p.Weights}
 		if err := site.validate(); err != nil {
 			return nil, err
+		}
+		if site.weighted() {
+			if ws, err := activeServer(ctx, env); err == nil && ws.ID() == "caddy" {
+				return nil, invalid("weights need Nginx or Apache; Caddy shares traffic evenly")
+			}
 		}
 		sitesMu.Lock()
 		defer sitesMu.Unlock()

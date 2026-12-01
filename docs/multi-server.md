@@ -40,9 +40,9 @@ The relay passes the panel's claims about the signed-in user and role to the age
 
 ### Limits today
 
-* Panel-side data is stored by site name, not by server: environment variables, webhooks and API tokens do not distinguish two servers that have a site with the same name. Use different site names per server for now.
 * Updates, backups and every other action run on the server you have selected.
-* The relay is a transport only. It does not copy sites, files or databases between servers.
+* The relay is a transport only. Copying a site to another server is a separate action (see above); nothing is kept in sync afterwards.
+* API tokens belong to the panel, not to a server.
 
 ## Sharing traffic between servers
 
@@ -53,6 +53,8 @@ Add a site of kind **Balance servers**: give it two to eight `address:port` upst
 | Round robin | Requests take turns. |
 | Least busy | The server with the fewest active requests gets the next one. |
 | Failover | The first server gets everything; the others only take over when it is down. |
+
+Give a server a bigger share by writing a number after its address (`10.0.0.2:3000 3`; 1 to 100, default 1). Weights work with Nginx and Apache and with round robin or least busy; Caddy shares evenly, so a site with weights is refused while Caddy is the web server.
 
 Caddy checks each server every 10 seconds (`/` by default) and stops using one that fails twice; Nginx and Apache stop using a server after failed attempts and retry it later. A request that hits a dead server is retried on another, and a server that comes back is used again within about a minute.
 

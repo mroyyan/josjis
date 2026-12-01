@@ -49,7 +49,7 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
   josjis status                     server facts and the panel version
   josjis sites                      list websites
   josjis services NAME              state of a service; "services restart NAME" restarts it
-  josjis components                 list components; "components install ID" or "remove ID"
+  josjis components                 list components; "components install [--force] ID" or "remove ID"
   josjis databases                  list databases the panel made
   josjis backups                    list backups; "backups create [sites]" makes one
   josjis firewall                   firewall state and rules
@@ -69,12 +69,14 @@ Add --json to print the raw answer.
 type opts struct {
 	url, tokenFile string
 	json, insecure bool
+	force          bool
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.url, "url", "", "panel address (default $JOSJIS_URL or "+DefaultURL+")")
 	fs.StringVar(&o.tokenFile, "token-file", "", "file holding an API token (or set JOSJIS_TOKEN)")
 	fs.BoolVar(&o.json, "json", false, "print the raw JSON answer")
+	fs.BoolVar(&o.force, "force", false, "install even when the memory check says the server is too small")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -410,10 +412,14 @@ func (e *Env) job(ctx context.Context, c *panelclient.Client, o *opts, method, p
 
 func (e *Env) components(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
 	if len(pos) == 2 && (pos[0] == "install" || pos[0] == "remove") {
-		return e.job(ctx, c, o, "POST", "/api/v1/components/"+segment(pos[1])+"/"+pos[0], map[string]any{})
+		body := map[string]any{}
+		if o.force && pos[0] == "install" {
+			body["force"] = true
+		}
+		return e.job(ctx, c, o, "POST", "/api/v1/components/"+segment(pos[1])+"/"+pos[0], body)
 	}
 	if len(pos) != 0 {
-		return errors.New("usage: josjis components | josjis components install ID | josjis components remove ID")
+		return errors.New("usage: josjis components | josjis components install [--force] ID | josjis components remove ID")
 	}
 	return e.list(ctx, c, o, "/api/v1/components", "components", []string{"id", "kind", "installed", "version", "ram_mb"})
 }

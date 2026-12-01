@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -734,5 +735,98 @@ func TestDockerRoutesAreAdminOnlyAndForwardStrictly(t *testing.T) {
 	}
 	if w := admin.do("POST", "/api/v1/docker/containers/web/exec", nil); w.Code != 400 || f.agentCalls() != before {
 		t.Errorf("unknown operation: %d", w.Code)
+	}
+}
+
+func TestInstallForwardsForceOnlyForInstallAndRefusesOtherFields(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	f.now2()
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)}); w.Code != 200 {
+		t.Fatalf("reauth: %d %s", w.Code, body(w))
+	}
+	if w := admin.do("POST", "/api/v1/components/nginx/install", map[string]any{"force": true, "root": true}); w.Code != 400 {
+		t.Fatalf("unknown field: %d %s", w.Code, body(w))
+	}
+	wait := func(w *httptest.ResponseRecorder) {
+		id := jobID(t, body(w))
+		for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if strings.Contains(body(admin.do("GET", "/api/v1/jobs/"+id, nil)), `"state":"ok"`) {
+				return
+			}
+		}
+		t.Fatal("job did not finish")
+	}
+	w := admin.do("POST", "/api/v1/components/nginx/install", map[string]any{"force": true})
+	if w.Code != 202 {
+		t.Fatalf("install: %d %s", w.Code, body(w))
+	}
+	wait(w)
+	w = admin.do("POST", "/api/v1/components/nginx/remove", map[string]any{"force": true})
+	if w.Code != 202 {
+		t.Fatalf("remove: %d %s", w.Code, body(w))
+	}
+	wait(w)
+	calls := f.agentCalls()
+	if !strings.Contains(calls, `component.install {"force":true,"id":"nginx"}`) {
+		t.Fatalf("force not forwarded: %s", calls)
+	}
+	if !strings.Contains(calls, `component.remove {"id":"nginx"}`) {
+		t.Fatalf("remove must not carry force: %s", calls)
+	}
+}
+
+func TestJobEventsStreamUntilTheTaskEnds(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	f.now2()
+	if w := admin.do("POST", "/api/v1/auth/reauth", map[string]string{"code": f.code("owner", 0)}); w.Code != 200 {
+		t.Fatalf("reauth: %d", w.Code)
+	}
+	if w := admin.do("GET", "/api/v1/jobs/nope/events", nil); w.Code != 404 {
+		t.Fatalf("unknown job: %d", w.Code)
+	}
+	w := admin.do("POST", "/api/v1/components/nginx/install", nil)
+	if w.Code != 202 {
+		t.Fatalf("install: %d %s", w.Code, body(w))
+	}
+	ev := admin.do("GET", "/api/v1/jobs/"+jobID(t, body(w))+"/events", nil)
+	if ev.Code != 200 || !strings.HasPrefix(ev.Header().Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("events: %d %s", ev.Code, ev.Header().Get("Content-Type"))
+	}
+	text := body(ev)
+	if !strings.Contains(text, "event: state") || !strings.Contains(text, `"state":"ok"`) {
+		t.Fatalf("the stream did not reach the end state:\n%s", text)
+	}
+}
+
+func TestAuditPagesBackThroughTheLog(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	for _, bad := range []string{"limit=0", "limit=501", "limit=x", "before=0", "before=-3", "before=x"} {
+		if w := admin.do("GET", "/api/v1/audit?"+bad, nil); w.Code != 400 {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
+	}
+	w := admin.do("GET", "/api/v1/audit?limit=1", nil)
+	var first struct {
+		Entries []struct{ Seq int64 }
+		Next    int64
+	}
+	if err := json.Unmarshal([]byte(body(w)), &first); err != nil || len(first.Entries) != 1 || first.Next != first.Entries[0].Seq {
+		t.Fatalf("first page: %s", body(w))
+	}
+	w = admin.do("GET", "/api/v1/audit?limit=100&before="+strconv.FormatInt(first.Next, 10), nil)
+	var rest struct{ Entries []struct{ Seq int64 } }
+	if err := json.Unmarshal([]byte(body(w)), &rest); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range rest.Entries {
+		if e.Seq >= first.Next {
+			t.Fatalf("page overlaps: %d >= %d", e.Seq, first.Next)
+		}
 	}
 }

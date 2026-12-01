@@ -36,6 +36,17 @@ The agent's target moved from 15 to 20 MB. It grew with the features it serves, 
 
 With Caddy, PHP-FPM 8.4, MariaDB and one WordPress site installed and idle, the whole VM used 522 MB (MariaDB 155, Caddy 43, PHP-FPM 41, panel and agent 64 at the time). Under 15 seconds of 20 concurrent requests to the uncached front page, memory peaked at 565 MB and fell back to 526 MB.
 
+### Small servers (measured with 0.23)
+
+Debian 13, 1 vCPU, no swap, nginx, PHP-FPM 8.4, MariaDB, one WordPress site, 20 concurrent requests to an uncached page for 15 seconds.
+
+| Server memory | Result |
+|---|---|
+| 512 MB (464 MB usable) | Works. 236 MB used when idle, peak 326 MB under the load, no errors, no out-of-memory kills. About 4 requests a second, because PHP is limited to 3 workers (`ondemand`). |
+| 256 MB (213 MB usable) | Does **not** work for WordPress with MariaDB. Idle use is already 190 MB, and under load MariaDB is killed by the kernel and the site answers 500. Tuning MariaDB (32 MB buffer pool) brought it from 94 MB to 71 MB, which is not enough. |
+
+So: **512 MB is the practical minimum for WordPress with MariaDB.** A 256 MB server is for static sites, proxies and Go or Node apps with a small database (PostgreSQL or SQLite). Because the numbers are estimates and servers differ, the panel now checks before installing: it adds up the estimated memory of what is installed and of the new component, and refuses when it would not fit in the server's memory less 130 MB for the system, the panel and the agent. A person who knows better can still install with `--force` (command line, API) or "Install anyway" (web). MariaDB, PostgreSQL and Redis are tuned for the server's size as part of their installation.
+
 ## 2. Design rules to stay light
 
 **Process**
@@ -113,7 +124,7 @@ The first-run wizard and the "Install component" screen show each component's es
 
 ## 6. How to verify
 
-- **Budget test in CI**: measure idle RSS of the panel and agent, fail the build if it exceeds the target.
+- **Budget test in CI**: built (`TestIdleMemoryBudget`, run by the `ci` workflow).
 - **256 MB and 512 MB test VMs**: install the panel, then install components one by one and record actual RAM usage.
 - **Benchmark each tuning profile** with a simple load test before making it the default.
 - **Binary size** is tracked at every release.

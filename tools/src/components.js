@@ -88,8 +88,8 @@
 
   function start(c, verb) { if (!busy) { run(c, verb); } }
 
-  function run(c, verb) {
-    J.post('/api/v1/components/' + encodeURIComponent(c.id) + '/' + verb).then(function (r) {
+  function run(c, verb, force) {
+    J.post('/api/v1/components/' + encodeURIComponent(c.id) + '/' + verb, force ? { force: true } : undefined).then(function (r) {
       if (r.status === 403 && r.data.code === 'reauth_required') { ask(c, verb); return; }
       if (r.status !== 202) { panel(c.name, [r.data.error || 'Could not start the task.'], null); return; }
       busy = true;
@@ -105,7 +105,16 @@
       busy = false;
       var title = c.name + (verb === 'install' ? ' installed' : ' removed');
       if (!j || j.state !== 'ok') { title = c.name + ' failed'; }
-      panel(title, [j && j.state === 'ok' ? 'Done.' : ((j && j.error) || 'The task did not finish.')], null);
+      var msg = j && j.state === 'ok' ? 'Done.' : ((j && j.error) || 'The task did not finish.');
+      var foot = null;
+      if (verb === 'install' && j && j.state === 'failed' && /^not enough memory/.test(msg)) {
+        foot = J.el('div', 'ufhhxny');
+        var any = J.el('button', 'ufhhxny', 'Install anyway');
+        any.type = 'button';
+        any.addEventListener('click', function () { run(c, verb, true); });
+        foot.appendChild(any);
+      }
+      panel(title, [msg], foot);
       load();
     });
   }

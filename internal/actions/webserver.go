@@ -211,6 +211,9 @@ func RenderNginxSite(s Site) string {
 		}
 		for i, u := range s.Upstreams {
 			opt := "max_fails=2 fail_timeout=30s"
+			if w := s.weight(i); w != 1 {
+				opt += fmt.Sprintf(" weight=%d", w)
+			}
 			if s.LB == "failover" && i > 0 {
 				opt += " backup"
 			}
@@ -306,6 +309,9 @@ func RenderApacheSite(s Site) string {
 		fmt.Fprintf(&b, "<Proxy \"balancer://%s\">\n", upstreamName(s.Domain))
 		for i, u := range s.Upstreams {
 			opt := "retry=30"
+			if w := s.weight(i); w != 1 {
+				opt += fmt.Sprintf(" loadfactor=%d", w)
+			}
 			if s.LB == "failover" && i > 0 {
 				opt += " status=+H"
 			}
