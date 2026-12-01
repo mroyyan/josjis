@@ -59,7 +59,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] MongoDB, Redis
 - [ ] Apache, OpenLiteSpeed
 - [x] File manager (PHP sites)
-- [ ] Docker
+- [x] Docker (containers the panel creates, with fixed limits)
 - [ ] Per-branch preview
 - [ ] Full security checklist and permission review
 - [x] Dark UI version

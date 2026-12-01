@@ -706,3 +706,33 @@ func TestFileManagerRoutesForwardToTheAgentForAdministratorsOnly(t *testing.T) {
 		t.Errorf("oversized body: %d", w.Code)
 	}
 }
+
+func TestDockerRoutesAreAdminOnlyAndForwardStrictly(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	for _, c := range []struct{ m, p string }{{"GET", "/api/v1/docker"}, {"POST", "/api/v1/docker/containers"}, {"POST", "/api/v1/docker/containers/web/stop"}, {"GET", "/api/v1/docker/containers/web/logs"}} {
+		if w := op.do(c.m, c.p, map[string]string{"name": "web", "image": "nginx"}); w.Code != 403 {
+			t.Errorf("operator %s %s: %d", c.m, c.p, w.Code)
+		}
+	}
+	if w := admin.do("GET", "/api/v1/docker", nil); w.Code != 200 {
+		t.Fatalf("%d", w.Code)
+	}
+	for _, b := range []map[string]any{{"name": "Bad Name", "image": "nginx"}, {"name": "web"}, {"name": "web", "image": "nginx", "privileged": true}} {
+		if w := admin.do("POST", "/api/v1/docker/containers", b); w.Code != 400 && w.Code != 403 {
+			t.Errorf("%v: %d", b, w.Code)
+		}
+	}
+	if w := admin.do("POST", "/api/v1/docker/containers/..%2Fx/stop", nil); w.Code == 200 {
+		t.Errorf("odd name accepted")
+	}
+	before := f.agentCalls()
+	if w := admin.do("POST", "/api/v1/docker/containers/WEB/stop", nil); w.Code != 404 || f.agentCalls() != before {
+		t.Errorf("invalid container name reached the agent: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/docker/containers/web/exec", nil); w.Code != 400 || f.agentCalls() != before {
+		t.Errorf("unknown operation: %d", w.Code)
+	}
+}

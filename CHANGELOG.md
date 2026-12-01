@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.17.0] - 2026-12-01
+
+### Added
+- Docker (Components > Docker, then the Docker tab): start containers from a public image, and start, stop, restart, remove and read logs. Docker is the distribution's `docker.io` and is only installed when you click install. A container always gets fixed limits: published on 127.0.0.1 only, no volumes, no extra capabilities, no new privileges, memory and process caps, environment passed through standard input. Only containers the panel created (by label) can be touched. Everything needs an administrator and a fresh second factor.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added

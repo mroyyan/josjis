@@ -95,7 +95,7 @@ function shell(html, title, script) {
   return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelTasks.html': '/backups', 'PanelSecurity.html': '/security', 'PanelAddSite.html': '/sites/new' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelTasks.html': '/backups', 'PanelSecurity.html': '/security', 'PanelAddSite.html': '/sites/new', 'PanelDocker.html': '/docker' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -500,6 +500,42 @@ const nav2 = (h) => h;
       </div>
     </section>`);
   fs.writeFileSync(path.join(DST, 'files.html'), shell(h, 'JosJis · Site files', 'util.js,files.js'));
+}
+
+
+// ---- Docker --------------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">Containers</span>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59"></span>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Run<br><span class="$1">containers.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'DOCKER');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="dstate">–</div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Containers publish on 127.0.0.1 only, with no volumes and no privileges. Put a site in front to expose one.');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>NEW CONTAINER<');
+  h = must(h, /(>NEW CONTAINER<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <form id="run" class="tform" novalidate>
+          <input class="field" id="cname" placeholder="Name, e.g. cache" maxlength="40" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="cimage" placeholder="Image, e.g. redis:7" maxlength="200" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="hport" inputmode="numeric" placeholder="Host port on 127.0.0.1 (optional)" autocomplete="off">
+          <input class="field" id="cport" inputmode="numeric" placeholder="Container port (with a host port)" autocomplete="off">
+          <input class="field" id="cmem" inputmode="numeric" placeholder="Memory limit in MB (default 256)" autocomplete="off">
+          <textarea class="etext esmall" id="cenv" placeholder="Environment, one KEY=value per line" spellcheck="false"></textarea>
+          <input class="field" id="ccode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="go">Start container</button>
+        </form>`);
+  h = must(h, />Active tokens</, '>Containers<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, `<div id="list"></div>
+      <div id="logbox" hidden>
+        <div class="d uj1upkj" id="logtitle">Log</div>
+        <pre class="etext elog" id="logtext"></pre>
+      </div>
+    </section>`);
+  fs.writeFileSync(path.join(DST, 'docker.html'), shell(h, 'JosJis · Docker', 'util.js,docker.js'));
 }
 
 // ---- Databases -----------------------------------------------------------

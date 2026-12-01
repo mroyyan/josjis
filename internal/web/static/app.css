@@ -112,3 +112,5 @@ body { margin: 0; }
 .frow { display: flex; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid #34343A; }
 .frow .fn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; cursor: pointer; }
 .frow .fm { color: #B9B9C0; font: 400 12px 'DM Mono', monospace; }
+.esmall { min-height: 90px; }
+.elog { min-height: 200px; overflow: auto; white-space: pre-wrap; }
