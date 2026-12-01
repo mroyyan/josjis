@@ -1,5 +1,7 @@
 # Deploy from Git
 
+> **What is built.** The panel downloads a branch or tag into a new release and switches the site to it. It does **not** detect the project or run a build step: nothing from a repository is ever executed on the server. Commit the files to serve (static sites) or the finished program (apps: a Go binary named `app`, or the Node entry file). Releases live in `/var/www/<domain>/releases/`. Deploys can also run on push, see [webhooks.md](webhooks.md). The sections below are the original design; where they mention detection, builds, health checks or `/srv/sites`, that is not what the code does.
+
 ## Flow
 
 1. **Connect the repo.** The panel generates a dedicated SSH key pair for that repo. The user adds the public key as a read-only *deploy key* on GitHub or GitLab.

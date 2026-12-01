@@ -19,7 +19,7 @@
 | Installed services are tuned to the server's RAM | The panel must never feel heavy |
 | JSON REST API in the same binary and listener | No new process or port, no added footprint |
 | UI and API share the same service layer and agent action list | The API has no more privileges than the UI |
-| Sensitive actions through the API require Admin approval in the UI with 2FA | Tokens cannot do 2FA |
+| Tokens cannot run sensitive actions at all (an approval workflow was designed, not built) | Tokens cannot do 2FA |
 | No shell command endpoint and no GraphQL | Reduces the attack surface |
 
 ## Undecided

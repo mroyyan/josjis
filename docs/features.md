@@ -1,5 +1,7 @@
 # Feature list
 
+> This is the original feature plan; the phase markers are from that plan. For what is built, see "What works today" in the [README](../README.md) and the [changelog](../CHANGELOG.md). Several "Later" items now exist: Nginx and Apache, Node.js, PHP-FPM, MariaDB, a file manager (PHP sites), basic Docker, outgoing webhook alerts, user invitations, API tokens and deploy on push. Not built: multiple PHP versions, a request chart, MongoDB, redirect and header rules, the log filter and top IPs, the raw config editor, and the `panelctl` CLI.
+
 Markers: **MVP** = in the first version. **Later** = after the foundation is stable.
 
 ## 1. Installation and initial setup

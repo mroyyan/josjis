@@ -1,5 +1,7 @@
 # Component matrix
 
+> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for the databases and web servers.
+
 The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
 
 Each component is installed through a **driver**. Components in the same category share the same interface, so adding a new option does not change the panel core. See [architecture.md](architecture.md).
@@ -11,9 +13,9 @@ Interface: create vhost, reverse proxy, SSL, reload, configuration check.
 | Component | Phase | Notes |
 |---|---|---|
 | Caddy | MVP | Automatic HTTPS, simplest configuration |
-| Nginx | Later (phase 2) | Most widely used |
-| Apache | Later | |
-| OpenLiteSpeed | Later | |
+| Nginx | Built | Most widely used |
+| Apache | Built | |
+| OpenLiteSpeed | Not planned | Not in the distribution repositories; it would need a vendor repository |
 
 ## Application runtime
 
@@ -22,8 +24,8 @@ Interface: detect project, build, run, restart, health check, stop.
 | Component | Phase | Notes |
 |---|---|---|
 | Go | MVP | Build a binary, then run it behind a reverse proxy |
-| Node.js | Later (phase 2) | Much like Go: a process behind the proxy |
-| PHP-FPM | Later | Different pattern (FPM pools), the most special cases |
+| Node.js | Built | Much like Go: a process behind the proxy |
+| PHP-FPM | Built | Different pattern (FPM pools), the most special cases |
 
 ## Database
 
@@ -32,9 +34,9 @@ Interface: create database and user, delete, backup, restore, size.
 | Component | Phase | Backup tool |
 |---|---|---|
 | PostgreSQL | MVP | `pg_dump` |
-| MySQL or MariaDB | Later (phase 2) | `mysqldump` |
+| MySQL or MariaDB | Built | `mysqldump` |
 | MongoDB | Later | `mongodump` |
-| Redis | Later | RDB snapshot |
+| Redis | Install only | RDB snapshot |
 
 ## Security
 

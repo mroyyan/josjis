@@ -1,31 +1,53 @@
 # API
 
-The panel exposes a JSON REST API for everything that can be done through the UI. The goal is automation (CI, scripts, your own tooling) without opening a shortcut around the security rules.
+The panel exposes a JSON REST API under `/api/v1`. It is the same API the web pages use, so it has no more power than the UI.
 
 ## What is implemented today
 
-The rest of this document is the design. These endpoints exist now, under `/api/v1`. Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **token**; everything else needs a browser session. A token is never more than an operator, can never run an action that needs a second factor, and every change made with one is audited first.
+Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **token**; every other route needs a browser session. A token is never more than an operator, can never run an action that needs a second factor, and every change made with one is audited first. Roles are viewer < operator < admin. "Fresh 2FA" means the session confirmed its authenticator code within the last 5 minutes (`POST /auth/reauth`); the agent enforces it too.
 
 | Endpoint | Role | Notes |
 |---|---|---|
+| `POST /auth/login`, `/totp`, `/recovery`, `/reauth`, `/logout`; `GET /me`, `/settings` | | sign-in, second factor, session info |
 | `GET /system` | viewer | **token** `system:read` |
 | `GET /services/{service}`, `POST /services/{service}/restart` | viewer, operator | **token** `services:read`, `services:write` |
 | `GET /components` | viewer | **token** `components:read` |
-| `POST /components/{id}/install`, `/remove` | admin | second factor, runs as a job |
-| `GET /jobs/{id}` | admin | state of a background task |
+| `POST /components/{id}/install`, `/remove` | admin | fresh 2FA; runs as a job |
+| `GET /jobs/{id}` | operator | state and result of a background task |
 | `GET /sites` | viewer | **token** `sites:read` |
-| `POST /sites`, `DELETE /sites/{domain}` | admin | second factor |
+| `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance |
+| `POST /sites/{domain}/options`, `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
+| `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs |
+| `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | read-only reports, run as jobs |
 | `GET /sites/{domain}/deployments` | operator | releases, which one is live |
-| `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | second factor; deploy runs as a job |
-| `GET /sites/{domain}/env`, `PUT`/`DELETE /sites/{domain}/env/{name}`, `POST .../reveal` | admin | second factor; values are never listed |
-| `POST /sites/{domain}/options`, `/codemode`, `/isolate`, `/unisolate`, `/rotate` | admin | second factor; isolation, shell functions, network limits, read-only code |
-| `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | reports, run as tasks; no second factor |
-| `POST /sites/{domain}/wordpress/update`, `POST /backups/{file}/restore`, `POST /sites/{domain}/tls` | admin | second factor; tasks |
-| `GET/POST /webserver` | viewer, admin | which web server sites are written for |
-| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin | create and drop need a second factor |
-| `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only, create needs a second factor |
-| `GET /users`, `GET /audit`, `GET /settings`, `GET /me` | admin, admin, viewer, viewer | session only |
-| `POST /auth/login`, `/totp`, `/recovery`, `/reauth`, `/logout` | | sign-in and second-factor confirmation |
+| `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | fresh 2FA; deploy is a job |
+| `GET`/`POST`/`DELETE /sites/{domain}/webhook` | operator (status), admin | turn on deploy-on-push; the secret is returned once |
+| `POST /hooks/{domain}` | none | called by GitHub or GitLab; signed, see [webhooks.md](webhooks.md) |
+| `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
+| `GET /sites/{domain}/app`, `POST .../app/restart`, `GET .../app/logs` | operator, operator, admin | apps run as systemd services |
+| `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename}` | admin | PHP sites, files up to 256 KB; fresh 2FA except listing |
+| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin | create and drop need fresh 2FA |
+| `GET /backups`, `POST /backups`, `POST /backups/{file}/verify`, `DELETE /backups/{file}`, `POST /backups/key`, `POST /backups/{file}/restore` | operator ... admin | the key, delete and restore need fresh 2FA |
+| `GET /tuning`, `POST /tuning/{component}/apply` | viewer, admin | database tuning profiles |
+| `GET /firewall`, `POST /firewall/rules`, `DELETE /firewall/rules/{id}`, `POST /firewall/{enable,disable,confirm,cancel}` | viewer, admin | changes revert after 90 s unless confirmed |
+| `GET`/`POST /webserver` | viewer, admin | which web server sites are written for |
+| `GET /docker`, `POST /docker/containers`, `POST /docker/containers/{name}/{start,stop,restart,remove}`, `GET .../logs` | admin | containers created by the panel; fresh 2FA to change |
+| `GET /servers`, `POST /servers`, `DELETE /servers/{name}`, `POST /servers/select` | viewer, admin | other servers; see [multi-server.md](multi-server.md) |
+| `GET /update`, `POST /update/apply`, `POST /update/rollback` | operator, admin | fresh 2FA to apply or roll back |
+| `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |
+| `GET /security/permissions`, `GET /security/hardening` | admin, operator | read-only |
+| `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
+| `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |
+| `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
+| `GET /audit` | admin | latest entries |
+
+Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`.
+
+Errors are `{"error": "message"}` (some add `"code"`, for example `reauth_required`). Unknown fields in a request body are refused.
+
+## Design notes (not all built)
+
+The rest of this document is the original design. Parts that do **not** exist yet: the OpenAPI specification, pagination, `application/problem+json` errors, `Idempotency-Key`, per-token IP lists, rate-limit headers, approval requests for tokens (tokens simply cannot run sensitive actions), cron jobs (`/tasks`), log endpoints, job events over SSE, and the `panelctl` CLI.
 
 ## Principles
 
@@ -88,12 +110,9 @@ For example, a CI token only needs `deploy:write` and `sites:read`.
 
 ## Sensitive actions and approval
 
-Actions that require 2FA re-confirmation in the UI cannot simply be run by a token:
+Actions that need a fresh second factor cannot be run by a token at all: tokens have no routes for them. (The design below, with `admin:*` and pending approvals, is not built.)
 
-- `vhost.delete`, `db.delete`, firewall changes, `component.install`, `user.create`, and similar actions in [security.md](security.md).
-- A token without `admin:*` receives `403` for these actions.
-- A token with `admin:*` creates a **pending request** (`202`, status `pending_approval`). The action runs only after an Admin approves it in the UI with 2FA. Requests expire after a short time.
-- Approvals and rejections are recorded in the audit log.
+Original design: a token without `admin:*` receives `403`; a token with it would create a pending request that an administrator approves in the UI with 2FA.
 
 ## Limits
 
@@ -102,118 +121,28 @@ Actions that require 2FA re-confirmation in the UI cannot simply be run by a tok
 - Repeated invalid token attempts temporarily block the IP.
 - Responses never contain secrets (env var values, database passwords, other tokens).
 
-## Resources
-
-Endpoint summary. The full list is in the OpenAPI specification.
-
-### System and components
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| GET | `/system` | Server info, tuning profile | `system:read` |
-| GET | `/system/metrics` | CPU, RAM, disk, network | `system:read` |
-| GET | `/components` | Available and installed components | `system:read` |
-| POST | `/components/{id}/install` | Install a component (sensitive) | `admin:*` |
-| GET | `/services` | Service status | `system:read` |
-| POST | `/services/{id}/restart` | Restart a service | `sites:write` |
-
-### Websites and deploys
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| GET | `/sites` | List websites | `sites:read` |
-| POST | `/sites` | Create a website | `sites:write` |
-| GET | `/sites/{id}` | Website details | `sites:read` |
-| PATCH | `/sites/{id}` | Update settings | `sites:write` |
-| DELETE | `/sites/{id}` | Delete a website (sensitive) | `admin:*` |
-| POST | `/sites/{id}/deployments` | Start a deploy | `deploy:write` |
-| GET | `/sites/{id}/deployments` | Deploy history | `sites:read` |
-| POST | `/sites/{id}/rollback` | Roll back to the previous release | `deploy:write` |
-| GET | `/sites/{id}/env` | List env var names (no values) | `deploy:write` |
-| PUT | `/sites/{id}/env/{name}` | Set an env var (value is write-only) | `deploy:write` |
-
-### Databases and backups
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| GET | `/databases` | List databases | `db:read` |
-| POST | `/databases` | Create a database and user | `db:write` |
-| DELETE | `/databases/{id}` | Delete a database (sensitive) | `admin:*` |
-| POST | `/databases/{id}/backups` | Back up now | `backup:write` |
-| GET | `/backups` | List backups | `backup:read` |
-| POST | `/backups/{id}/restore` | Restore (sensitive) | `admin:*` |
-
-### Tasks, logs, audit
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| GET / POST | `/tasks` | List or create cron jobs | `tasks:write` |
-| POST | `/tasks/{id}/run` | Run now | `tasks:write` |
-| GET | `/logs/{source}` | Read a log (from the tail, paginated) | `logs:read` |
-| GET | `/audit` | Audit log | `audit:read` |
-
-### Administration
-
-| Method | Path | Purpose | Scope |
-|---|---|---|---|
-| GET / POST | `/tokens` | List or create tokens | `admin:*` |
-| DELETE | `/tokens/{id}` | Revoke a token | `admin:*` |
-| GET / POST | `/users` | List or create users | `admin:*` |
-| POST | `/users/{name}`, `/users/{name}/reset` | Change role or disabled state; reset sign-in | `admin:*` |
-| GET | `/account`, `/account/sessions` | Own details and sessions | session only |
-| POST / DELETE | `/account/password`, `/account/recovery`, `/account/sessions/...` | Change password, new recovery codes, end sessions | session only |
-| GET | `/approvals` | Requests awaiting approval | `admin:*` |
-| GET | `/security/permissions` | Every action the agent can run, with role and description | session only (admin) |
-| GET | `/security/hardening` | Read-only hardening checklist | session only (operator) |
-| GET / POST | `/update`, `/update/apply`, `/update/rollback` | Check for, install or undo an update | session only (check: operator; others: admin, fresh 2FA) |
-| GET / POST | `/notifications`, `/notifications/test` | Webhook for alerts (the address is write-only) | session only (admin) |
-| GET / POST / DELETE | `/sites/{domain}/webhook` | Status, turn on (returns the secret once) or off | session only (status: operator; others: admin, fresh 2FA) |
-| POST | `/hooks/{domain}` | Receives a GitHub or GitLab push (no session; signed) | signature |
-| GET / POST | `/sites/{domain}/files`, `/files/{read,write,upload,mkdir,delete,rename}` | File manager (PHP sites, files up to 256 KB) | session only (admin, fresh 2FA except listing) |
-| GET / POST | `/docker`, `/docker/containers`, `/docker/containers/{name}/{start,stop,restart,remove}`, `/docker/containers/{name}/logs` | Containers created by the panel | session only (admin, fresh 2FA) |
-| GET / POST / DELETE | `/servers`, `/servers/{name}`, POST `/servers/select` | Other servers this panel manages | session only (list, select: viewer; add, remove: admin, fresh 2FA) |
-| POST | `/sites/{domain}/wpcron` | WordPress cron from a systemd timer | session only (admin) |
-
 ## Jobs
 
-Long-running operations (deploy, backup, component installation) return `202` with a job id.
+Long-running operations (installs, deploys, backups, scans) return `202` with `{"job": "<id>"}`. Only one runs at a time.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/jobs/{id}` | Status: `queued`, `running`, `succeeded`, `failed`, `pending_approval` |
-| GET | `/jobs/{id}/events` | Log and progress stream via Server-Sent Events |
-| POST | `/jobs/{id}/cancel` | Cancel if possible |
+| GET | `/jobs/{id}` | `{"id","action","target","state","error","started","finished","result"}` where `state` is `running`, `ok` or `failed` |
+
+Planned: progress events over SSE and cancellation.
 
 ## Webhooks
 
-- **Incoming**: a dedicated endpoint for Git webhooks (`/hooks/git/{site}`), verified with an HMAC signature. Does not use API tokens.
-- **Outgoing** (later): the panel sends events (deploy succeeded or failed, backup failed, security alerts) to a user-configured URL, with an HMAC signature.
+- **Incoming**: built (`/hooks/{domain}`, see [webhooks.md](webhooks.md)).
+- **Outgoing**: built as alerts to one webhook address (Settings > Notifications); not signed.
 
 ## Example
 
-Deploy from CI:
+Read the server's facts with a token (create one in Settings > API tokens):
 
 ```bash
-curl -sS -X POST "http://127.0.0.1:8888/api/v1/sites/shop/deployments" \
-  -H "Authorization: Bearer $PANEL_TOKEN" \
-  -H "Idempotency-Key: $(uuidgen)" \
-  -H "Content-Type: application/json" \
-  -d '{"ref": "main"}'
+curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TOKEN"
 ```
-
-Response:
-
-```json
-{
-  "job": { "id": "job_01J...", "status": "queued" },
-  "links": { "events": "/api/v1/jobs/job_01J.../events" }
-}
-```
-
-## Clients and SDKs
-
-- The OpenAPI specification allows generating clients for any language.
-- A small CLI (`panelctl`, another mode of the same binary) talks to the same API. It adds no dependencies.
 
 ## Deliberately omitted
 

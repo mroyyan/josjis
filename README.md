@@ -4,7 +4,7 @@
 
 Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a single service running until *you* choose it. Pick your web server, runtime and database, and manage them all from one beautiful place, even on a 256 MB VPS.
 
-> **Status: early development.** The security core and the sign-in and dashboard screens are in place and tested. The installer, component drivers and the remaining screens are not. Do not run it in production yet.
+> **Status: beta.** Everything listed under "What works today" is built and tested, and was tried on real Debian 13 servers. It has had no outside security review, and Debian 13 is the only system it has been run on (Ubuntu 24.04 is the intended second target but untested). Back up before you rely on it, and read the [threat model](docs/threat-model.md).
 
 <p align="center">
   <img src="docs/img/dashboard.png" alt="JosJis dashboard" width="49%">
@@ -13,7 +13,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 <p align="center">
   <img src="docs/img/setup.png" alt="First-run setup: pick your web server, runtime and database" width="60%">
 </p>
-<p align="center"><sub>Design previews with sample data. Sign-in, dashboard, logs and settings are built; the rest is in progress.</sub></p>
+<p align="center"><sub>Design previews with sample data; the running panel follows these designs.</sub></p>
 
 ## Principles
 
@@ -47,10 +47,10 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Deploy on push from GitHub or GitLab; a confined file manager for PHP sites; Docker containers with fixed limits | ✅ |
 | Manage several servers from one panel (pinned mutual TLS) and balance a site across them ([docs](docs/multi-server.md)) | ✅ |
 | WordPress cron from a systemd timer; webhook alerts for failed tasks and backups, isolation, lockouts and a full disk | ✅ |
-| Remaining screens ([designs](docs/screens.md)) | planned |
-| Installer, component drivers, tuning, Git deploy | planned |
 
-See the [roadmap](docs/roadmap.md).
+Footprint, measured on a 2 GB Debian 13 VM: panel about 23 MB and agent about 17 MB at idle, nothing else running ([numbers](docs/performance.md)).
+
+Not built: OpenLiteSpeed (it is not in the distribution repositories), automatic failover of the entry server of a balanced site, copying sites or databases between servers, and a command-line client. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 
@@ -62,7 +62,7 @@ less install.sh     # read it first
 sudo sh install.sh
 ```
 
-It verifies the checksum, installs the binary and systemd units, and starts nothing. Then create the administrator and enable the services as it prints. (Available once the first release is published.)
+It verifies the checksum, installs the binary and systemd units, and starts nothing. Then create the administrator and enable the services as it prints. Releases are on the [releases page](https://github.com/mroyyan/josjis/releases); see [verifying releases](docs/verifying-releases.md). After the panel is running, updates come from Settings > Updates.
 
 ### Build from source
 
@@ -104,13 +104,16 @@ make fuzz     # short fuzz run on the input validators
 ```
 
 ```
-cmd/josjis/       panel, agent, init-admin, audit-verify
+cmd/josjis/       the one binary: panel, agent, relay, setup, init-admin, audit-verify, rollback
 internal/
   actions/        the agent's action list and parameter validation
   agent/          agent server, unix socket, peer credentials
   auth/           argon2id, TOTP, recovery codes
   audit/          hash-chained log
   web/            HTTP server and API
+  relay/          mutual-TLS link between servers
+  remote/         the panel's side of managing other servers
+  notify/         webhook alerts
   ...
 deploy/systemd/   sandboxed unit files
 docs/             design notes and decisions

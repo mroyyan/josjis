@@ -93,3 +93,7 @@ Only the panel and the agent are installed on the server. Every other component 
 | Fonts and assets | Self-hosted, woff2 subsets, inline SVG | No CDN, works without internet |
 
 First supported operating systems: Ubuntu LTS and Debian (amd64 and arm64).
+
+## Several servers
+
+The agent never listens on the network. To let one panel manage another server, a small unprivileged **relay** on that server accepts mutual-TLS connections from authorized panels and passes each request to the local agent over its normal unix socket, so every check still runs where the work happens. Trust is by pinned certificate fingerprints. See [multi-server.md](multi-server.md).
