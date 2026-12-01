@@ -14,12 +14,12 @@ Principle: ship a thin slice safely and cleanly first, then add options through 
 
 Goal: an empty, secure panel that can be installed and reached.
 
-- [ ] Privileged agent with a fixed action list and audit log
-- [ ] Non-root web UI and API, login with 2FA, roles
-- [ ] Initial access through an SSH tunnel (panel on `127.0.0.1`)
+- [x] Privileged agent with a fixed action list and audit log
+- [x] Non-root web UI and API, login with 2FA, roles
+- [x] Initial access through an SSH tunnel (panel on `127.0.0.1`)
 - [ ] Footprint budget: measure idle RSS in CI and fail the build if it exceeds the target ([performance.md](performance.md))
 - [ ] RAM, CPU, and disk detection to choose a tuning profile
-- [ ] Install script and signed releases
+- [x] Install script and signed releases
 - [ ] First-run wizard
 - [ ] Shared service layer for UI and API, with audit log
 
@@ -50,7 +50,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] Artifact mode for deploys (build in CI)
 - [ ] Outgoing webhooks and the `panelctl` CLI
 - [ ] GitHub and GitLab webhooks
-- [ ] Log viewer and dashboard charts
+- [x] Log viewer and dashboard charts
 
 ## Phase 4: Extras
 
@@ -60,12 +60,12 @@ Goal: deploy a Go application from Git, safely.
 - [ ] File manager and Docker
 - [ ] Per-branch preview
 - [ ] Full security checklist and permission review
-- [ ] Dark UI version
+- [x] Dark UI version
 
 ## Before the first public release
 
 - [ ] Self-audit of the agent action list and parameter validation
 - [ ] Malicious-input tests for every action
-- [ ] `SECURITY.md` and a disclosure policy
+- [x] `SECURITY.md` and a disclosure policy
 - [ ] Signed releases and a verification guide
-- [ ] License chosen
+- [x] License chosen
