@@ -38,4 +38,4 @@ The panel's own updater applies the same rule: it downloads over https, compares
 
 ## Reproducing the build
 
-Release binaries are built with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w"` using the Go version in `go.mod`. A build of the same tag on the same Go version should give the same bytes; if it does not, please open an issue.
+Release binaries are built with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w"` using the Go version in `go.mod`. Two builds on one machine give identical bytes. A build on a different machine has not been compared with the release yet, so a difference there is not by itself a sign of tampering.
