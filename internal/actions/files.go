@@ -2,6 +2,7 @@ package actions
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,10 @@ type FS interface {
 	Chown(path string, uid, gid int) error
 	// ChownTree gives every file and folder under dir (not following links) to uid:gid.
 	ChownTree(dir string, uid, gid int) error
+	// Create opens a file for streaming writes; it appears at path only when closed.
+	Create(path string, mode os.FileMode) (io.WriteCloser, error)
+	Open(path string) (io.ReadCloser, error)
+	Size(path string) (int64, error)
 }
 
 // OSFS is the real file system, limited to Roots.
@@ -33,7 +38,7 @@ type OSFS struct{ Roots []string }
 
 // DefaultFS allows exactly the places the agent writes to.
 func DefaultFS() OSFS {
-	return OSFS{Roots: []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/systemd/system", "/var/www", "/var/lib/josjis-agent"}}
+	return OSFS{Roots: []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/systemd/system", "/etc/ssh", "/var/backups/josjis", "/var/www", "/var/lib/josjis-agent"}}
 }
 
 func (f OSFS) check(p string) error {
@@ -219,4 +224,59 @@ func (f OSFS) ChownTree(dir string, uid, gid int) error {
 		}
 		return os.Lchown(p, uid, gid)
 	})
+}
+
+type atomicFile struct {
+	*os.File
+	dst string
+}
+
+func (a *atomicFile) Close() error {
+	if err := a.File.Sync(); err != nil {
+		a.File.Close()
+		os.Remove(a.File.Name())
+		return err
+	}
+	if err := a.File.Close(); err != nil {
+		os.Remove(a.File.Name())
+		return err
+	}
+	return os.Rename(a.File.Name(), a.dst)
+}
+
+// Create returns a writer for a new file. The data goes to a temporary file
+// beside it and is renamed into place on Close, so a backup that is cut short
+// never looks complete.
+func (f OSFS) Create(p string, mode os.FileMode) (io.WriteCloser, error) {
+	if err := f.check(p); err != nil {
+		return nil, err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(p), ".josjis-*")
+	if err != nil {
+		return nil, err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return nil, err
+	}
+	return &atomicFile{File: tmp, dst: p}, nil
+}
+
+func (f OSFS) Open(p string) (io.ReadCloser, error) {
+	if err := f.check(p); err != nil {
+		return nil, err
+	}
+	return os.Open(p)
+}
+
+func (f OSFS) Size(p string) (int64, error) {
+	if err := f.check(p); err != nil {
+		return 0, err
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		return 0, err
+	}
+	return st.Size(), nil
 }

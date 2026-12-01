@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -35,11 +36,13 @@ type SystemRunner struct{}
 
 // allowedBinaries is the complete list of programs that may be started.
 var allowedBinaries = map[string]bool{
-	"/usr/bin/systemctl":   true,
-	"/usr/bin/systemd-run": true, // package installs and downloads, in throwaway sandboxed units
-	"/usr/bin/dpkg-query":  true,
-	"/usr/bin/journalctl":  true, // app logs
-	"/usr/bin/mariadb":     true,
+	"/usr/bin/systemctl":    true,
+	"/usr/bin/systemd-run":  true, // package installs and downloads, in throwaway sandboxed units
+	"/usr/bin/dpkg-query":   true,
+	"/usr/bin/journalctl":   true, // app logs
+	"/usr/bin/tar":          true, // site backups
+	"/usr/bin/mariadb-dump": true, // database backups
+	"/usr/bin/mariadb":      true,
 }
 
 func (r SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
@@ -98,4 +101,32 @@ func logFailure(bin string, err error, out []byte) {
 		out = out[len(out)-400:]
 	}
 	slog.Warn("command failed", "bin", bin, "err", err, "output", strings.TrimSpace(string(out)))
+}
+
+// StreamRunner is a Runner that can send a command's output to a writer
+// instead of keeping it in memory, for backups that are larger than memory.
+type StreamRunner interface {
+	RunStream(ctx context.Context, bin string, stdout io.Writer, args ...string) error
+}
+
+func (SystemRunner) RunStream(ctx context.Context, bin string, stdout io.Writer, args ...string) error {
+	if !allowedBinaries[bin] || filepath.Clean(bin) != bin {
+		return fmt.Errorf("actions: %q is not an allowed program", bin)
+	}
+	for _, a := range args {
+		if strings.ContainsRune(a, 0) {
+			return errors.New("actions: NUL byte in argument")
+		}
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C"}
+	cmd.Dir = "/"
+	var errs limitedBuffer
+	cmd.Stdout = stdout
+	cmd.Stderr = &errs
+	err := cmd.Run()
+	if err != nil {
+		logFailure(bin, err, errs.b.Bytes())
+	}
+	return err
 }

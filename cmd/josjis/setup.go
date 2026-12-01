@@ -82,6 +82,9 @@ func doSetup(e setupEnv) error {
 			return fmt.Errorf("creating %s: %w", d, err)
 		}
 	}
+	if err := e.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", "/var/backups/josjis"); err != nil {
+		return fmt.Errorf("creating /var/backups/josjis: %w", err)
+	}
 	if err := installBinary(e.Self, e.path(binPath)); err != nil {
 		return err
 	}

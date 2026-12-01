@@ -88,19 +88,19 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "check the repository address, the branch and the folder")
 		return
 	}
-	s.startAgentJob(w, r, "deploy.run", d, map[string]string{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}, req.Ref, 6*time.Minute)
+	s.startAgentJob(w, r, "deploy.run", d, map[string]string{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}, req.Ref, true, 6*time.Minute)
 }
 
 // startAgentJob runs one agent action in the background and answers with the
 // job id. It is used for work that takes longer than a request. Only one such
-// task runs at a time; a fresh second factor is required; the start is audited
-// before anything happens.
-func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, limit time.Duration) {
+// task runs at a time; a fresh second factor is required when needReauth is
+// set; the start is audited before anything happens.
+func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration) {
 	if s.cfg.Agent == nil {
 		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
 		return
 	}
-	if !s.needReauth(w, r) {
+	if needReauth && !s.needReauth(w, r) {
 		return
 	}
 	user, sess := userFrom(r), sessionFrom(r)
@@ -143,5 +143,5 @@ func (s *Server) handleWordPress(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.startAgentJob(w, r, "wordpress.install", d, map[string]string{"domain": d}, "", 12*time.Minute)
+	s.startAgentJob(w, r, "wordpress.install", d, map[string]string{"domain": d}, "", true, 12*time.Minute)
 }

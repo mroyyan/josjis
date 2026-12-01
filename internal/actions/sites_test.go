@@ -1,10 +1,12 @@
 package actions
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,7 +67,33 @@ func (m *memFS) RemoveAll(p string) error {
 	}
 	return nil
 }
-func (m *memFS) StripSymlinks(string) (int, error)  { return m.symlinksInTree, nil }
+func (m *memFS) StripSymlinks(string) (int, error) { return m.symlinksInTree, nil }
+
+type memWriter struct {
+	m    *memFS
+	path string
+	buf  bytes.Buffer
+}
+
+func (w *memWriter) Write(p []byte) (int, error) { return w.buf.Write(p) }
+func (w *memWriter) Close() error                { w.m.files[w.path] = w.buf.Bytes(); return nil }
+func (m *memFS) Create(p string, _ os.FileMode) (io.WriteCloser, error) {
+	return &memWriter{m: m, path: p}, nil
+}
+func (m *memFS) Open(p string) (io.ReadCloser, error) {
+	b, ok := m.files[p]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	return io.NopCloser(bytes.NewReader(b)), nil
+}
+func (m *memFS) Size(p string) (int64, error) {
+	b, ok := m.files[p]
+	if !ok {
+		return 0, os.ErrNotExist
+	}
+	return int64(len(b)), nil
+}
 func (m *memFS) Chown(p string, u, g int) error     { m.owner[p] = [2]int{u, g}; return nil }
 func (m *memFS) ChownTree(p string, u, g int) error { m.owner[p+"/**"] = [2]int{u, g}; return nil }
 func (m *memFS) ReadFile(p string) ([]byte, error) {

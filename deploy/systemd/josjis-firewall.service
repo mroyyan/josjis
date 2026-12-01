@@ -1,0 +1,16 @@
+[Unit]
+Description=JosJis firewall rules
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/security.md
+Wants=network-pre.target
+Before=network-pre.target
+ConditionPathExists=/var/lib/josjis-agent/firewall.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Replaces only the "josjis" table; other firewall tables are left alone.
+ExecStart=/usr/sbin/nft -f /var/lib/josjis-agent/firewall.nft
+ExecReload=/usr/sbin/nft -f /var/lib/josjis-agent/firewall.nft
+
+[Install]
+WantedBy=multi-user.target

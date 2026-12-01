@@ -77,3 +77,16 @@ body { margin: 0; }
 .cols { display: contents; }
 .backlink { text-decoration: none; }
 .setuplink { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Backups */
+.backfoot { flex-wrap: wrap; }
+.backpick { flex: 1 1 220px; min-width: 200px; }
+
+/* Firewall */
+.fwform { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 0 12px; align-items: center; }
+.fwform .field { flex: 1 1 160px; width: auto; }
+.fwform .fwproto { flex: 0 0 110px; }
+.fwform .go { flex: 0 0 auto; background: #CFFF4A; color: #111; font-weight: 700; border: 0; padding: 0 26px; }
+.fwbanner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 18px; margin: 4px 0 12px; border-radius: 22px; background: #2A2A2A; }
+.fwbanner .fwtext { flex: 1 1 320px; font-size: 13px; color: #E6E6E6; }
+.fwtoggle { width: auto; margin: 0 0 12px; padding: 0 22px; }

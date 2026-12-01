@@ -25,7 +25,7 @@ for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) {
 // transforms below were written against the light class names, so each dark
 // screen is first translated to light names, wired, and translated back. The
 // two vocabularies are aligned by walking both screens' tag sequences.
-const THEME_PAGES = ['Setup', 'Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
+const THEME_PAGES = ['Security', 'Setup', 'Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
 const tagsOf = (h) => [...h.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map((m) => ({ tag: m[1], cls: ((/class="([^"]*)"/.exec(m[2]) || [])[1] || '').split(/\s+/).filter(Boolean) }));
 
 function align(a, b) { // LCS of tag names
@@ -95,7 +95,7 @@ function shell(html, title, script) {
   return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelAddSite.html': '/sites/new' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelTasks.html': '/backups', 'PanelSecurity.html': '/security', 'PanelAddSite.html': '/sites/new' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -103,6 +103,7 @@ function nav(h) {
     ROUTES[file]
       ? `<a class="${cls}" href="${ROUTES[file]}">${text}</a>`
       : `<span class="${cls} soon" aria-disabled="true" title="Not available yet">${text}</span>`);
+  h = h.replace('href="/backups">Tasks</a>', 'href="/backups">Backups</a>');
   h = must(h, /<a class="u1v3jtza" href="PanelLogin\.html" aria-label="Sign out">([\s\S]*?)<\/a>/,
     '<button class="u1v3jtza iconbtn" type="button" id="logout" aria-label="Sign out">$1</button>');
   h = h.replace(/<span class="([^"]*)">Server Panel<\/span>/, '<span class="$1" id="ver">Server Panel</span>');
@@ -231,6 +232,48 @@ const nav2 = (h) => h;
   h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
     '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
   fs.writeFileSync(path.join(DST, 'components.html'), shell(h, 'JosJis · Components', 'util.js,components.js'));
+}
+
+// ---- Backups -------------------------------------------------------------
+{
+  let h = nav(screen('Components'));
+  // The Components screen is the model; the Backups tab is the active one here.
+  h = h.replace('class="uet4i4" href="/components"', 'class="u1f364pg" href="/components"').replace('class="u1f364pg" href="/backups"', 'class="uet4i4" href="/backups"');
+  h = must(h, /<h1 class="d u305g2u">Components\.<\/h1>/, '<h1 class="d u305g2u">Backups.</h1>');
+  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
+    '<span class="umi4u2l">Encrypted · XChaCha20-Poly1305</span>\n      <span class="u1b29gzr" id="count">–</span>');
+  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">Backups</div>');
+  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
+  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
+    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
+  fs.writeFileSync(path.join(DST, 'backups.html'), shell(h, 'JosJis · Backups', 'util.js,backups.js'));
+}
+
+// ---- Security (firewall) -------------------------------------------------
+{
+  let h = nav(screen('Security'));
+  h = must(h, /<a class="([^"]*)" href="PanelSecurity\.html">Firewall<\/a>/, '<span class="$1">Firewall</span>');
+  h = h.replace(/<a class="([^"]*)" href="PanelChecklist\.html">Hardening<\/a>/, '<span class="$1 soon" aria-disabled="true">Hardening</span>');
+  h = h.replace(/<a class="([^"]*)" href="PanelPermissions\.html">Agent permissions<\/a>/, '<span class="$1 soon" aria-disabled="true">Agent permissions</span>');
+  h = must(h, /<div class="d ([^"]*)">Active<\/div>/, '<div class="d $1" id="fw-state">–</div>');
+  h = must(h, /<div class="([^"]*)">Default deny · \d+ rules<\/div>/, '<div class="$1" id="fw-sub"></div>');
+  h = must(h, /CROWDSEC BANS<\/div>\s*<div class="d ([^"]*)">47<\/div>/, 'PENDING CHANGE</div>\n          <div class="d $1" id="pend">None</div>');
+  h = must(h, /<div class="d ([^"]*)">2222<\/div>/, '<div class="d $1" id="ssh">–</div>');
+  h = must(h, /<button class="([^"]*)">Add rule<\/button>/, '<button class="$1" type="button" id="add-open">Add rule</button>');
+  h = must(h, /<div class="[^"]*">\s*<span class="m [^"]*">2222<\/span>[\s\S]*?<\/section>\s*<section class="[^"]*">\s*<div class="[^"]*">\s*<div class="d [^"]*">Recent SSH attempts<\/div>[\s\S]*?<\/section>/,
+    `<form class="fwform" id="add" novalidate hidden>
+          <div id="proto" class="fwproto"></div>
+          <input class="field" id="port" inputmode="numeric" placeholder="Port" autocomplete="off" required>
+          <input class="field" id="source" placeholder="From (empty = anywhere), e.g. 203.0.113.0/24" autocomplete="off" spellcheck="false">
+          <input class="field" id="label" placeholder="Label, e.g. HTTPS" maxlength="40" autocomplete="off" required>
+          <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <button class="field submit go" type="submit" id="go">Allow</button>
+        </form>
+        <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+        <div id="banner" class="fwbanner" hidden></div>
+        <div id="rules"></div>
+      </section>`);
+  fs.writeFileSync(path.join(DST, 'security.html'), shell(h, 'JosJis · Security', 'util.js,firewall.js'));
 }
 
 // ---- Sites ---------------------------------------------------------------

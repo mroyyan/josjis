@@ -453,3 +453,79 @@ func TestAppRoutesAndRoles(t *testing.T) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
+
+func TestBackupRoutesRolesAndSecrets(t *testing.T) {
+	f := setup(t, false)
+	viewer, op, admin := f.browser(), f.browser(), f.browser()
+	viewer.signIn("reader")
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/backups", nil); w.Code != 403 {
+		t.Fatalf("viewer list: %d", w.Code)
+	}
+	if w := op.do("GET", "/api/v1/backups", nil); w.Code != 200 {
+		t.Fatalf("operator list: %d", w.Code)
+	}
+	// An operator may start a backup without a second factor.
+	w := op.do("POST", "/api/v1/backups", map[string]string{"scope": "sites"})
+	if w.Code != 202 {
+		t.Fatalf("operator backup: %d %s", w.Code, body(w))
+	}
+	id := jobID(t, body(w))
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(body(admin.do("GET", "/api/v1/jobs/"+id, nil)), `"state":"ok"`) {
+		if time.Now().After(deadline) {
+			t.Fatal("job did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if w := op.do("DELETE", "/api/v1/backups/sites-20261201-030000.tar.gz.jjbk", nil); w.Code != 403 {
+		t.Fatalf("operator delete: %d", w.Code)
+	}
+	if w := op.do("POST", "/api/v1/backups/key", ""); w.Code != 403 {
+		t.Fatalf("operator key: %d", w.Code)
+	}
+	kw := admin.do("POST", "/api/v1/backups/key", "")
+	if kw.Code != 200 || kw.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("admin key: %d %v", kw.Code, kw.Header())
+	}
+	entries, _ := f.db.AuditList(t.Context(), 100)
+	revealed := false
+	for _, e := range entries {
+		if e.Action == "backup.key.reveal" {
+			revealed = true
+		}
+	}
+	if !revealed {
+		t.Fatal("showing the key was not audited")
+	}
+}
+
+func TestFirewallRoutesAreAdminOnlyForChanges(t *testing.T) {
+	f := setup(t, false)
+	viewer, admin := f.browser(), f.browser()
+	viewer.signIn("reader")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/firewall", nil); w.Code != 200 {
+		t.Fatalf("viewer status: %d", w.Code)
+	}
+	for _, p := range [][2]string{{"POST", "/api/v1/firewall/rules"}, {"POST", "/api/v1/firewall/enable"}, {"POST", "/api/v1/firewall/disable"},
+		{"POST", "/api/v1/firewall/confirm"}, {"POST", "/api/v1/firewall/cancel"}, {"DELETE", "/api/v1/firewall/rules/abcd1234"}} {
+		if w := viewer.do(p[0], p[1], map[string]any{"proto": "tcp", "port": 80, "label": "x"}); w.Code != 403 {
+			t.Errorf("viewer %s %s: %d", p[0], p[1], w.Code)
+		}
+	}
+	if w := admin.do("POST", "/api/v1/firewall/rules", `{"proto":"tcp","port":80,"label":"HTTP","extra":1}`); w.Code != 400 {
+		t.Fatalf("extra field: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/firewall/rules", map[string]any{"proto": "tcp", "port": 443, "source": "", "label": "HTTPS"}); w.Code != 200 {
+		t.Fatalf("add: %d %s", w.Code, body(w))
+	}
+	if w := admin.do("DELETE", "/api/v1/firewall/rules/abcd1234", nil); w.Code != 200 {
+		t.Fatalf("remove: %d", w.Code)
+	}
+	if !strings.Contains(f.agentCalls(), `firewall.add {"proto":"tcp","port":443,"source":"","label":"HTTPS"} by owner/admin`) ||
+		!strings.Contains(f.agentCalls(), `firewall.remove {"id":"abcd1234"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

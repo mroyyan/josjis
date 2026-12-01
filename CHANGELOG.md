@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.6.0] - 2026-12-01
+
+### Added
+- Encrypted backups of all websites and of each database the panel created: compressed, then sealed in 64 KiB chunks with XChaCha20-Poly1305. A backup that is cut short, reordered, extended or read with the wrong key fails. Verify, delete, keep-last-seven pruning, and a recovery key shown only to administrators with a fresh second factor.
+- `josjis backup-decrypt` restores a backup's contents on any machine that has the key, without the panel or the agent.
+- `--backup-daily HH:MM` for the panel makes backups every day (off by default).
+- Firewall on nftables in its own `josjis` table, so other tables are untouched. SSH ports from `sshd_config` are always allowed. Every change is live at once, checked first, and undone automatically after 90 seconds unless you keep it, so a bad rule cannot lock you out. Confirmed rules load again at boot.
+- Backups and Security pages; the Tasks tab became Backups.
+- `GET/POST /api/v1/backups`, `/api/v1/firewall` and related routes.
+
+### Fixed
+- Backup list timestamps and a double slash in the app release check, both found by tests.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added

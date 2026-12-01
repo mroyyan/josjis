@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Security</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/security.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelSecurityDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc" id="ver">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="u1mii5ma" href="/sites">Sites</a>
+      
+        <a class="u1mii5ma" href="/databases">Databases</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <a class="uet4i4" href="/security">Security</a>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <a class="u1mii5ma" href="/backups">Backups</a>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="u1mii5ma" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="ul7e0yt">
+    <div class="uq1hwb9">
+      <div class="uq77zq7">
+        
+          <span class="u7fg5i4">Firewall</span>
+        
+          <span class="u2mi4wy soon" aria-disabled="true">Hardening</span>
+        
+          <span class="u2mi4wy soon" aria-disabled="true">Agent permissions</span>
+        
+      </div>
+      <h1 class="d u1rvl4u6">Lock the<br><span class="ucad0bd">doors.</span></h1>
+      <section class="u1lew8k8">
+        <div class="u1ji4um5">FIREWALL</div>
+        <div class="d u3j8ugg" id="fw-state">–</div>
+        <div class="ueu5vwk" id="fw-sub"></div>
+        <svg class="u1840kd6" width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+          <circle cx="75" cy="75" r="75" fill="#111"/>
+          <path d="M44 78L65 99L106 52" fill="none" stroke="#CFFF4A" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </section>
+      <div class="u1m2uw6r">
+        <section class="ux2riou">
+          <div class="u1siyic0">PENDING CHANGE</div>
+          <div class="d u1t0gnf0" id="pend">None</div>
+        </section>
+        <section class="usn9ibq">
+          <div class="u1siyic0">SSH PORT</div>
+          <div class="d u19j1utx" id="ssh">–</div>
+        </section>
+      </div>
+    </div>
+
+    <div class="u18p3o6">
+      <section class="u1fkcurb">
+        <div class="u1oa84rd">
+          <div class="d u1sp4o11">Firewall rules</div>
+          <button class="uhdqsaw" type="button" id="add-open">Add rule</button>
+        </div>
+        
+          <form class="fwform" id="add" novalidate hidden>
+          <div id="proto" class="fwproto"></div>
+          <input class="field" id="port" inputmode="numeric" placeholder="Port" autocomplete="off" required>
+          <input class="field" id="source" placeholder="From (empty = anywhere), e.g. 203.0.113.0/24" autocomplete="off" spellcheck="false">
+          <input class="field" id="label" placeholder="Label, e.g. HTTPS" maxlength="40" autocomplete="off" required>
+          <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <button class="field submit go" type="submit" id="go">Allow</button>
+        </form>
+        <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
+        <div id="banner" class="fwbanner" hidden></div>
+        <div id="rules"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/firewall.js"></script>
+</body>
+</html>

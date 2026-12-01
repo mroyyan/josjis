@@ -26,6 +26,8 @@ func main() {
 		err = runPanel(os.Args[2:])
 	case "agent":
 		err = runAgent(os.Args[2:])
+	case "backup-decrypt":
+		err = runBackupDecrypt(os.Args[2:])
 	case "setup":
 		err = runSetup(os.Args[2:])
 	case "init-admin":
@@ -63,6 +65,7 @@ Usage:
                       [--tls-cert FILE --tls-key FILE]
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
   josjis setup        install the binary and systemd units (root)
+  josjis backup-decrypt --key FILE --in FILE [--out FILE]
   josjis init-admin   [--data DIR] [--user NAME]
   josjis audit-verify (--db FILE | --file FILE)
   josjis version

@@ -38,6 +38,7 @@ func runPanel(args []string) error {
 	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS)")
 	keyFile := fs.String("tls-key", "", "TLS key")
 	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address")
+	backupAt := fs.String("backup-daily", "", "make encrypted backups every day at this local time (HH:MM); off by default")
 	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
 	var extra listFlag
 	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
@@ -113,6 +114,14 @@ func runPanel(args []string) error {
 			}
 		}
 	}()
+
+	if *backupAt != "" {
+		hh, mm, err := parseClock(*backupAt)
+		if err != nil {
+			return usageError("--backup-daily: " + err.Error())
+		}
+		go dailyBackups(ctx, agentclient.New(*sock), log, hh, mm)
+	}
 
 	errc := make(chan error, 1)
 	go func() {

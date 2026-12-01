@@ -31,6 +31,7 @@ type Component struct {
 }
 
 var catalog = []Component{
+	{ID: "nftables", Name: "nftables", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
 	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
