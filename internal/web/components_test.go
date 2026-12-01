@@ -149,3 +149,33 @@ func TestComponentListIsForAnySignedInUser(t *testing.T) {
 		t.Fatalf("viewer jobs: %d", w.Code)
 	}
 }
+
+func TestSitesNeedAdminAndForwardOnlyTypedFields(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+
+	if w := op.do("GET", "/api/v1/sites", nil); w.Code != 200 {
+		t.Fatalf("operator list: %d", w.Code)
+	}
+	if w := op.do("POST", "/api/v1/sites", map[string]any{"domain": "example.com", "kind": "static"}); w.Code != 403 {
+		t.Fatalf("operator add: %d", w.Code)
+	}
+	if w := op.do("DELETE", "/api/v1/sites/example.com", nil); w.Code != 403 {
+		t.Fatalf("operator remove: %d", w.Code)
+	}
+	// Unknown fields never reach the agent.
+	if w := admin.do("POST", "/api/v1/sites", `{"domain":"example.com","kind":"static","root":"/etc"}`); w.Code != 400 {
+		t.Fatalf("extra field: %d", w.Code)
+	}
+	if strings.Contains(f.agentCalls(), "site.add") {
+		t.Fatal("a malformed request reached the agent")
+	}
+	if w := admin.do("POST", "/api/v1/sites", map[string]any{"domain": "example.com", "kind": "static"}); w.Code != 200 {
+		t.Fatalf("admin add: %d %s", w.Code, body(w))
+	}
+	if !strings.Contains(f.agentCalls(), `site.add {"domain":"example.com","kind":"static","port":0} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

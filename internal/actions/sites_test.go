@@ -1,0 +1,254 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type memFS struct {
+	files map[string][]byte
+	dirs  map[string]bool
+}
+
+func newMemFS() *memFS { return &memFS{files: map[string][]byte{}, dirs: map[string]bool{}} }
+func (m *memFS) ReadFile(p string) ([]byte, error) {
+	b, ok := m.files[p]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	return b, nil
+}
+func (m *memFS) WriteAtomic(p string, d []byte, _ os.FileMode) error {
+	m.files[p] = append([]byte(nil), d...)
+	return nil
+}
+func (m *memFS) MkdirAll(p string, _ os.FileMode) error { m.dirs[p] = true; return nil }
+func (m *memFS) Remove(p string) error                  { delete(m.files, p); return nil }
+func (m *memFS) Exists(p string) bool {
+	_, ok := m.files[p]
+	return ok || m.dirs[p]
+}
+
+// scriptRunner fails the commands whose joined argv contains failOn.
+type scriptRunner struct {
+	calls  []string
+	failOn string
+}
+
+func (s *scriptRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	c := bin + " " + strings.Join(args, " ")
+	s.calls = append(s.calls, c)
+	if s.failOn != "" && strings.Contains(c, s.failOn) {
+		return nil, errors.New("boom")
+	}
+	return nil, nil
+}
+
+func siteEnv() (*Env, *memFS, *scriptRunner) {
+	fs, r := newMemFS(), &scriptRunner{}
+	e := env(&fakeRunner{})
+	e.Run, e.Files = r, fs
+	return e, fs, r
+}
+
+func add(t *testing.T, e *Env, body string) error {
+	t.Helper()
+	_, err := SiteAdd.Run(context.Background(), e, json.RawMessage(body))
+	return err
+}
+
+func TestCaddyfileIsRenderedFromValidatedFieldsOnly(t *testing.T) {
+	got := RenderCaddyfile([]Site{
+		{Domain: "b.example.com", Kind: "proxy", Port: 3000},
+		{Domain: "a.example.com", Kind: "static"},
+	})
+	want := managedHeader + `
+a.example.com {
+	encode zstd gzip
+	root * /var/www/a.example.com
+	file_server
+}
+
+b.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+`
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestAddSiteValidatesThenSwapsThenReloads(t *testing.T) {
+	e, fs, r := siteEnv()
+	if err := add(t, e, `{"domain":"example.com","kind":"static"}`); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"/usr/bin/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.josjis-new",
+		"/usr/bin/systemctl reload -- caddy.service",
+	}
+	if fmt.Sprint(r.calls) != fmt.Sprint(want) {
+		t.Fatalf("calls %v", r.calls)
+	}
+	if !strings.Contains(string(fs.files[caddyfilePath]), "example.com {") {
+		t.Fatal("Caddyfile was not written")
+	}
+	if _, ok := fs.files[caddyCandidate]; ok {
+		t.Fatal("candidate file was left behind")
+	}
+	if !fs.dirs["/var/www/example.com"] || len(fs.files["/var/www/example.com/index.html"]) == 0 {
+		t.Fatal("site folder not prepared")
+	}
+	if !strings.Contains(string(fs.files[sitesPath]), "example.com") {
+		t.Fatal("site list not saved")
+	}
+}
+
+func TestHostileSiteParamsNeverTouchFilesOrCommands(t *testing.T) {
+	bad := []string{
+		`{"domain":"example.com}\nevil{","kind":"static"}`, `{"domain":"a b.com","kind":"static"}`,
+		`{"domain":"../../etc","kind":"static"}`, `{"domain":"*.example.com","kind":"static"}`,
+		`{"domain":"example.com","kind":"static","port":80}`, `{"domain":"example.com","kind":"proxy","port":80}`,
+		`{"domain":"example.com","kind":"proxy","port":0}`, `{"domain":"example.com","kind":"proxy","port":70000}`,
+		`{"domain":"example.com","kind":"proxy","port":2019}`, `{"domain":"example.com","kind":"exec"}`,
+		`{"domain":"example.com","kind":"static","root":"/etc"}`, `{"domain":"127.0.0.1","kind":"static"}`,
+		`{"domain":"example.com","kind":""}`, `{"domain":"","kind":"static"}`, `[]`, `{"domain":1}`,
+		`{"domain":"example.com","kind":"static"} {}`, `{"domain":"EXAMPLE.com","kind":"static"}`,
+	}
+	for _, b := range bad {
+		e, fs, r := siteEnv()
+		if err := add(t, e, b); err == nil {
+			t.Errorf("accepted %s", b)
+		}
+		if len(r.calls) != 0 || len(fs.files) != 0 || len(fs.dirs) != 0 {
+			t.Errorf("%s had side effects: %v %v %v", b, r.calls, fs.files, fs.dirs)
+		}
+	}
+}
+
+func TestDuplicateAndLimit(t *testing.T) {
+	e, _, _ := siteEnv()
+	_ = add(t, e, `{"domain":"example.com","kind":"static"}`)
+	if err := add(t, e, `{"domain":"example.com","kind":"proxy","port":3000}`); err == nil {
+		t.Fatal("duplicate accepted")
+	}
+	for i := 0; i < maxSites; i++ {
+		_ = add(t, e, fmt.Sprintf(`{"domain":"s%d.example.com","kind":"static"}`, i))
+	}
+	if err := add(t, e, `{"domain":"last.example.com","kind":"static"}`); err == nil {
+		t.Fatal("limit not enforced")
+	}
+}
+
+func TestCaddyRejectingTheConfigChangesNothing(t *testing.T) {
+	e, fs, r := siteEnv()
+	fs.files[caddyfilePath] = []byte("original")
+	r.failOn = "validate"
+	if err := add(t, e, `{"domain":"example.com","kind":"static"}`); err == nil {
+		t.Fatal("expected failure")
+	}
+	if string(fs.files[caddyfilePath]) != "original" {
+		t.Fatal("the live Caddyfile was changed")
+	}
+	if _, ok := fs.files[sitesPath]; ok {
+		t.Fatal("site list saved despite failure")
+	}
+	for _, c := range r.calls {
+		if strings.Contains(c, "reload") {
+			t.Fatal("reloaded after a failed validation")
+		}
+	}
+}
+
+func TestFailedReloadRestoresThePreviousFile(t *testing.T) {
+	e, fs, r := siteEnv()
+	prev := managedHeader + "\nold.example.com {\n}\n"
+	fs.files[caddyfilePath] = []byte(prev)
+	r.failOn = "reload"
+	if err := add(t, e, `{"domain":"example.com","kind":"static"}`); err == nil {
+		t.Fatal("expected failure")
+	}
+	if string(fs.files[caddyfilePath]) != prev {
+		t.Fatalf("not restored: %q", fs.files[caddyfilePath])
+	}
+	if _, ok := fs.files[sitesPath]; ok {
+		t.Fatal("site list saved despite failed reload")
+	}
+}
+
+func TestTheOriginalCaddyfileIsBackedUpOnce(t *testing.T) {
+	e, fs, _ := siteEnv()
+	fs.files[caddyfilePath] = []byte("user wrote this")
+	_ = add(t, e, `{"domain":"a.example.com","kind":"static"}`)
+	_ = add(t, e, `{"domain":"b.example.com","kind":"static"}`)
+	if string(fs.files[caddyBackup]) != "user wrote this" {
+		t.Fatalf("backup: %q", fs.files[caddyBackup])
+	}
+}
+
+func TestRemoveKeepsFilesAndUpdatesConfig(t *testing.T) {
+	e, fs, _ := siteEnv()
+	_ = add(t, e, `{"domain":"a.example.com","kind":"static"}`)
+	_ = add(t, e, `{"domain":"b.example.com","kind":"proxy","port":3000}`)
+	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"a.example.com"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(fs.files[caddyfilePath]), "a.example.com") || !strings.Contains(string(fs.files[caddyfilePath]), "b.example.com") {
+		t.Fatalf("Caddyfile: %s", fs.files[caddyfilePath])
+	}
+	if len(fs.files["/var/www/a.example.com/index.html"]) == 0 {
+		t.Fatal("the site's files were deleted")
+	}
+	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"nope.example.com"}`)); err == nil {
+		t.Fatal("removed a site that does not exist")
+	}
+	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"../x"}`)); err == nil {
+		t.Fatal("accepted a hostile domain")
+	}
+}
+
+func TestSiteChangesAreAdminOnlyAndSensitive(t *testing.T) {
+	for _, d := range []*Def{SiteAdd, SiteRemove} {
+		if d.MinRole != RoleAdmin || !d.Sensitive {
+			t.Errorf("%s", d.Name)
+		}
+	}
+	if SiteList.MinRole != RoleViewer {
+		t.Error("list should be viewer")
+	}
+}
+
+func TestOSFSStaysInsideItsRoots(t *testing.T) {
+	root := t.TempDir()
+	f := OSFS{Roots: []string{root}}
+	for _, p := range []string{"/etc/passwd", root + "/../etc/passwd", root, "relative", root + "/a/../../x", root + "//x", ""} {
+		if _, err := f.ReadFile(p); err == nil {
+			t.Errorf("read %q allowed", p)
+		}
+		if err := f.WriteAtomic(p, []byte("x"), 0o644); err == nil {
+			t.Errorf("write %q allowed", p)
+		}
+		if f.Exists(p) {
+			t.Errorf("exists %q", p)
+		}
+	}
+	good := filepath.Join(root, "ok")
+	if err := f.WriteAtomic(good, []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A symlink at the destination is never followed or replaced.
+	link := filepath.Join(root, "link")
+	if err := os.Symlink("/etc/passwd", link); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.WriteAtomic(link, []byte("x"), 0o644); err == nil {
+		t.Fatal("replaced a symlink")
+	}
+}

@@ -75,9 +75,10 @@ type Runner interface {
 
 // Env holds what actions need from the system.
 type Env struct {
-	Run  Runner
-	Proc ProcReader
-	Now  func() time.Time
+	Run   Runner
+	Proc  ProcReader
+	Files FS
+	Now   func() time.Time
 }
 
 // ProcReader reads small system files such as /proc/meminfo.
@@ -133,7 +134,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

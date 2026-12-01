@@ -37,6 +37,7 @@ var allowedBinaries = map[string]bool{
 	"/usr/bin/systemctl":  true,
 	"/usr/bin/apt-get":    true,
 	"/usr/bin/dpkg-query": true,
+	"/usr/bin/caddy":      true,
 }
 
 func (SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {

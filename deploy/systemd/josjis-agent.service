@@ -39,7 +39,7 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 RestrictAddressFamilies=AF_UNIX
-ReadWritePaths=/run/josjis /var/lib/josjis-agent
+ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /var/www
 
 # The agent only talks to systemd through systemctl, so it needs very little.
 CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETGID CAP_SETUID

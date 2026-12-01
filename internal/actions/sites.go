@@ -1,0 +1,270 @@
+package actions
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"josjis/internal/validate"
+)
+
+const (
+	caddyBin       = "/usr/bin/caddy"
+	caddyfilePath  = "/etc/caddy/Caddyfile"
+	caddyBackup    = "/etc/caddy/Caddyfile.josjis-backup"
+	caddyCandidate = "/etc/caddy/Caddyfile.josjis-new"
+	sitesPath      = "/var/lib/josjis-agent/sites.json"
+	webRoot        = "/var/www"
+	maxSites       = 100
+	managedHeader  = "# Managed by JosJis. Changes made here are overwritten.\n"
+)
+
+// Site is one website served by Caddy.
+type Site struct {
+	Domain string `json:"domain"`
+	Kind   string `json:"kind"`           // "static" or "proxy"
+	Port   int    `json:"port,omitempty"` // proxy target on 127.0.0.1
+}
+
+// sitesMu serializes changes to the site list and the Caddyfile.
+var sitesMu sync.Mutex
+
+func (s Site) validate() error {
+	if err := validate.Domain(s.Domain); err != nil {
+		return invalid("the domain is not valid")
+	}
+	switch s.Kind {
+	case "static":
+		if s.Port != 0 {
+			return invalid("a static site has no port")
+		}
+	case "proxy":
+		if err := validate.UnprivilegedPort(s.Port); err != nil {
+			return invalid("the port must be between 1024 and 65535")
+		}
+		if s.Port == 2019 {
+			return invalid("that port is reserved")
+		}
+	default:
+		return invalid("the kind must be static or proxy")
+	}
+	return nil
+}
+
+// RenderCaddyfile produces the whole Caddyfile from validated sites. Every
+// value interpolated here has already passed strict validation; nothing from a
+// client is written as free text.
+func RenderCaddyfile(sites []Site) string {
+	list := append([]Site(nil), sites...)
+	sort.Slice(list, func(i, j int) bool { return list[i].Domain < list[j].Domain })
+	var b strings.Builder
+	b.WriteString(managedHeader)
+	for _, s := range list {
+		fmt.Fprintf(&b, "\n%s {\n", s.Domain)
+		b.WriteString("\tencode zstd gzip\n")
+		switch s.Kind {
+		case "proxy":
+			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
+		default:
+			fmt.Fprintf(&b, "\troot * %s/%s\n\tfile_server\n", webRoot, s.Domain)
+		}
+		b.WriteString("}\n")
+	}
+	return b.String()
+}
+
+func loadSites(env *Env) ([]Site, error) {
+	b, err := env.Files.ReadFile(sitesPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var s []Site
+	if err := json.Unmarshal(b, &s); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func saveSites(env *Env, s []Site) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return env.Files.WriteAtomic(sitesPath, b, 0o600)
+}
+
+// applySites writes a candidate Caddyfile, has Caddy check it, swaps it in and
+// reloads. If the reload fails the previous file is put back.
+func applySites(ctx context.Context, env *Env, sites []Site) error {
+	text := RenderCaddyfile(sites)
+	if err := env.Files.WriteAtomic(caddyCandidate, []byte(text), 0o644); err != nil {
+		return err
+	}
+	defer env.Files.Remove(caddyCandidate)
+	if _, err := env.Run.Run(ctx, caddyBin, "validate", "--adapter", "caddyfile", "--config", caddyCandidate); err != nil {
+		return &Error{Code: CodeFailed, Message: "Caddy rejected the generated configuration"}
+	}
+	old, oldErr := env.Files.ReadFile(caddyfilePath)
+	if oldErr == nil && !bytes.HasPrefix(old, []byte(managedHeader)) && !env.Files.Exists(caddyBackup) {
+		// First time we take over: keep the original once.
+		if err := env.Files.WriteAtomic(caddyBackup, old, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := env.Files.WriteAtomic(caddyfilePath, []byte(text), 0o644); err != nil {
+		return err
+	}
+	if _, err := env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"]); err != nil {
+		if oldErr == nil {
+			_ = env.Files.WriteAtomic(caddyfilePath, old, 0o644)
+			_, _ = env.Run.Run(ctx, systemctl, "reload", "--", serviceUnits["caddy"])
+		}
+		return &Error{Code: CodeFailed, Message: "Caddy could not reload; the previous configuration was restored"}
+	}
+	return nil
+}
+
+type siteParams struct {
+	Domain string `json:"domain"`
+	Kind   string `json:"kind"`
+	Port   int    `json:"port"`
+}
+
+func siteTarget(raw json.RawMessage) string {
+	var p siteParams
+	if json.Unmarshal(raw, &p) != nil || validate.Domain(p.Domain) != nil {
+		return "invalid"
+	}
+	return p.Domain
+}
+
+// SiteList returns the configured sites.
+var SiteList = &Def{
+	Name:    "site.list",
+	MinRole: RoleViewer,
+	Timeout: 10 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		s, err := loadSites(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		}
+		if s == nil {
+			s = []Site{}
+		}
+		return map[string]any{"sites": s}, nil
+	},
+}
+
+// SiteAdd adds a website and reloads Caddy.
+var SiteAdd = &Def{
+	Name:      "site.add",
+	MinRole:   RoleAdmin,
+	Sensitive: true,
+	Timeout:   60 * time.Second,
+	Target:    siteTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p siteParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port}
+		if err := site.validate(); err != nil {
+			return nil, err
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		cur, err := loadSites(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		}
+		for _, s := range cur {
+			if s.Domain == site.Domain {
+				return nil, invalid("that domain already exists")
+			}
+		}
+		if len(cur) >= maxSites {
+			return nil, invalid("too many sites")
+		}
+		if site.Kind == "static" {
+			dir := webRoot + "/" + site.Domain
+			if err := env.Files.MkdirAll(dir, 0o755); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the site folder could not be created"}
+			}
+			if idx := dir + "/index.html"; !env.Files.Exists(idx) {
+				page := "<!doctype html><meta charset=utf-8><title>" + site.Domain + "</title><p>This site is ready.</p>\n"
+				if err := env.Files.WriteAtomic(idx, []byte(page), 0o644); err != nil {
+					return nil, &Error{Code: CodeFailed, Message: "the site folder could not be written"}
+				}
+			}
+		}
+		next := append(cur, site)
+		if err := applySites(ctx, env, next); err != nil {
+			return nil, err
+		}
+		if err := saveSites(env, next); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
+		}
+		return map[string]string{"domain": site.Domain, "result": "added"}, nil
+	},
+}
+
+// SiteRemove removes a website from the configuration. Its files are kept.
+var SiteRemove = &Def{
+	Name:      "site.remove",
+	MinRole:   RoleAdmin,
+	Sensitive: true,
+	Timeout:   60 * time.Second,
+	Target:    siteTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p struct {
+			Domain string `json:"domain"`
+		}
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if err := validate.Domain(p.Domain); err != nil {
+			return nil, invalid("the domain is not valid")
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		cur, err := loadSites(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		}
+		next := make([]Site, 0, len(cur))
+		found := false
+		for _, s := range cur {
+			if s.Domain == p.Domain {
+				found = true
+				continue
+			}
+			next = append(next, s)
+		}
+		if !found {
+			return nil, invalid("no such site")
+		}
+		if err := applySites(ctx, env, next); err != nil {
+			return nil, err
+		}
+		if err := saveSites(env, next); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
+		}
+		return map[string]string{"domain": p.Domain, "result": "removed"}, nil
+	},
+}
