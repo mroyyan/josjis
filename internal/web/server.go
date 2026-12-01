@@ -146,6 +146,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "logs.html") })
+	mux.HandleFunc("GET /components", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "components.html") })
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
 
 	return s.recoverer(s.headers(s.hostCheck(mux)))

@@ -34,7 +34,7 @@ function shell(html, title, script) {
   return html.replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -153,5 +153,17 @@ function nav(h) {
   h = must(h, /<div class="uxo8dfj">[\s\S]*?<\/section>/, '<div id="users"></div>\n      </section>');
   h = must(h, /<div class="uadn6j6">[\s\S]*?<\/section>/, '<div id="recent"></div>\n      </section>');
   fs.writeFileSync(path.join(DST, 'settings.html'), shell(h, 'JosJis · Settings', 'util.js,settings.js'));
+}
+
+// ---- Components ----------------------------------------------------------
+{
+  let h = nav(fs.readFileSync(path.join(SRC, 'PanelComponents.html'), 'utf8'));
+  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
+    '<span class="umi4u2l">Distribution packages</span>\n      <span class="u1b29gzr" id="ram">–</span>');
+  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">Available</div>');
+  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
+  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
+    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
+  fs.writeFileSync(path.join(DST, 'components.html'), shell(h, 'JosJis · Components', 'util.js,components.js'));
 }
 console.log('livepages: ok');

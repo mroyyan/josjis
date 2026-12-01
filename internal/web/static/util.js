@@ -24,9 +24,22 @@ window.JJ = (function () {
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
 
-  get('/api/v1/me').then(function (j) {
+  var ready = get('/api/v1/me').then(function (j) {
     if (j && j.csrf) { csrf = j.csrf; }
   });
+
+  function post(path, body) {
+    return ready.then(function () {
+      return fetch(path, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'X-Requested-With': 'josjis' },
+        body: JSON.stringify(body || {})
+      });
+    }).then(function (r) {
+      if (r.status === 401) { window.location.replace('/login'); }
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j }; });
+    });
+  }
   get('/api/v1/system').then(function (j) {
     if (j && j.hostname) { document.getElementById('host').textContent = j.hostname; }
   });
@@ -37,5 +50,5 @@ window.JJ = (function () {
     }).then(function () { window.location.replace('/login'); });
   });
 
-  return { get: get, el: el, when: when };
+  return { get: get, post: post, el: el, when: when };
 })();

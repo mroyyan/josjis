@@ -34,6 +34,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Hash-chained audit log (panel and agent) | ✅ |
 | Secrets encrypted at rest (XChaCha20-Poly1305) | ✅ |
 | Sign-in, dashboard, logs and settings UI, self-hosted fonts, strict CSP | ✅ |
+| Install web servers, runtimes and databases from distribution repositories (2FA-confirmed, audited) | ✅ |
 | Remaining screens ([designs](docs/screens.md)) | planned |
 | Installer, component drivers, tuning, Git deploy | planned |
 
