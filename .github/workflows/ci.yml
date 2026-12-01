@@ -1,14 +1,13 @@
 name: ci
 
+# Switched off for now to save runner minutes: it only runs when started by
+# hand (Actions tab, "Run workflow"). To turn it back on, add these under `on:`:
+#   push: { branches: [main], paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"] }
+#   pull_request: { paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"] }
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"]
-  pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore"]
   workflow_dispatch:
 
-# A newer push cancels the run it replaces, so minutes are not wasted.
+# A newer run cancels the one it replaces.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
