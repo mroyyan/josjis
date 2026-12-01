@@ -5,6 +5,7 @@ package accounts
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strconv"
 
@@ -61,4 +62,47 @@ func Create(ctx context.Context, db *store.DB, box *secretbox.Box, issuer, usern
 	}
 	_, _ = db.AuditAppend(ctx, "system", "user.create", username, "", "ok", "role "+string(role))
 	return &Created{ID: id, OTPAuthURI: auth.OTPAuthURI(issuer, username, secret), SecretBase32: auth.EncodeSecret(secret), RecoveryCodes: plain}, nil
+}
+
+// TempPassword returns a random one-time password that satisfies the policy.
+func TempPassword() (string, error) {
+	const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	b := make([]byte, 20)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	for i := range b {
+		b[i] = alphabet[int(b[i])%len(alphabet)]
+	}
+	return string(b), nil
+}
+
+// Reset gives a user a new one-time password, a new authenticator secret and
+// new recovery codes. The user must change the password at the next sign-in
+// and every session is ended. The values are returned once.
+func Reset(ctx context.Context, db *store.DB, box *secretbox.Box, issuer string, u *store.User) (password string, c *Created, err error) {
+	password, err = TempPassword()
+	if err != nil {
+		return "", nil, err
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return "", nil, err
+	}
+	secret, err := auth.NewTOTPSecret()
+	if err != nil {
+		return "", nil, err
+	}
+	plain, hashes, err := auth.NewRecoveryCodes()
+	if err != nil {
+		return "", nil, err
+	}
+	sealed, err := box.Seal(secret, TOTPContext(u.ID))
+	if err != nil {
+		return "", nil, err
+	}
+	if err := db.ResetCredentials(ctx, u.ID, hash, sealed, hashes); err != nil {
+		return "", nil, err
+	}
+	return password, &Created{ID: u.ID, OTPAuthURI: auth.OTPAuthURI(issuer, u.Username, secret), SecretBase32: auth.EncodeSecret(secret), RecoveryCodes: plain}, nil
 }

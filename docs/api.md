@@ -158,7 +158,10 @@ Endpoint summary. The full list is in the OpenAPI specification.
 |---|---|---|---|
 | GET / POST | `/tokens` | List or create tokens | `admin:*` |
 | DELETE | `/tokens/{id}` | Revoke a token | `admin:*` |
-| GET / POST | `/users` | List or invite users | `admin:*` |
+| GET / POST | `/users` | List or create users | `admin:*` |
+| POST | `/users/{name}`, `/users/{name}/reset` | Change role or disabled state; reset sign-in | `admin:*` |
+| GET | `/account`, `/account/sessions` | Own details and sessions | session only |
+| POST / DELETE | `/account/password`, `/account/recovery`, `/account/sessions/...` | Change password, new recovery codes, end sessions | session only |
 | GET | `/approvals` | Requests awaiting approval | `admin:*` |
 
 ## Jobs

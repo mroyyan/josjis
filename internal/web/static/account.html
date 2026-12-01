@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Account</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/account.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelTokensDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc" id="ver">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="u1mii5ma" href="/sites">Sites</a>
+      
+        <a class="u1mii5ma" href="/databases">Databases</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <a class="u1mii5ma" href="/security">Security</a>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <a class="u1mii5ma" href="/backups">Backups</a>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="uet4i4" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="ul7e0yt">
+    <div class="u1566bz6">
+      <div class="uq77zq7">
+        
+          <a class="u2mi4wy" href="/settings">General</a>
+        
+          <a class="u7fg5i4" href="/tokens">API tokens</a>
+        
+          <span class="u2mi4wy cur">Account</span>
+        
+      </div>
+      <h1 class="d u1rvl4u6">Your<br><span class="ucad0bd">account.</span></h1>
+      <section class="u175dqjs" id="new-token" hidden>
+        <div class="u1ji4um5">SHOWN ONCE · SAVE IT NOW</div>
+        <div class="m uev965u secret" id="token-out"></div>
+        <div class="u186lz61">Only hashes are stored, so this cannot be shown again.</div>
+      </section>
+      <section class="u15qgju2">
+        <div class="ufe566o">CHANGE PASSWORD</div>
+        <form id="pw" class="tform" novalidate>
+          <input class="field" id="cur" type="password" autocomplete="current-password" placeholder="Current password" required>
+          <input class="field" id="new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)" required>
+          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="go">Change password</button>
+          <input class="field" id="rcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (for new recovery codes)">
+          <button class="ua7n98 submit" type="button" id="regen">New recovery codes</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="u7wyx2b">
+      <div class="d uj1upkj">Sessions</div>
+      <div id="sessions"></div>
+      <div class="d uj1upkj" id="users-head" hidden>Users</div>
+      <div id="users" hidden></div>
+    </section>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/account.js"></script>
+</body>
+</html>

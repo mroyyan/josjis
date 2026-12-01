@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.10.0] - 2026-12-01
+
+### Added
+- Account page: change your password (other sessions are signed out), replace recovery codes, see and end your own sessions.
+- Administrators can create users (a one-time password, authenticator key and recovery codes are shown once), change roles, disable accounts and reset another user's sign-in. Changing a role or disabling signs the user out, a reset also revokes their API tokens, and the last active administrator is protected.
+- Accounts created or reset by an administrator must choose their own password before anything else works.
+- Sensitive account actions need a fresh authenticator code.
+
 ## [0.9.1] - 2026-12-01
 
 Found by testing all of the above on a real Debian 13 server with Nginx, Apache and Caddy.

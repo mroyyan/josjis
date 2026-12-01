@@ -212,7 +212,7 @@ const nav2 = (h) => h;
 {
   let h = nav(screen('Settings'));
   h = must(h, /<a class="ugrwx59" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
-  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/g, '<span class="$1 soon" aria-disabled="true">Approvals</span>');
+  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/g, '<a class="$1" href="/account">Account</a>');
   h = must(h, /<a class="uum52i2" href="[^"]*">General<\/a>/, '<span class="uum52i2">General</span>');
   h = must(h, /<div class="d u19j1utx">8888<\/div>/, '<div class="d u19j1utx" id="port">–</div>');
   h = must(h, /<div class="d uympujk">Valid<br>62 days<\/div>/, '<div class="d uympujk" id="https">–</div>');
@@ -345,7 +345,7 @@ const nav2 = (h) => h;
   let h = nav(screen('Tokens'));
   h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
   h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">API tokens</span>');
-  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/, '<span class="$1 soon" aria-disabled="true">Approvals</span>');
+  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/, '<a class="$1" href="/account">Account</a>');
   h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
   h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u" id="token-out"></div>');
   h = must(h, /<button class="umt1izg">Copy token<\/button>/, '<button class="umt1izg" type="button" id="copy">Copy token</button>');
@@ -362,6 +362,34 @@ const nav2 = (h) => h;
   h = must(h, />IP LIMIT</, '>OWNER<');
   h = must(h, /<div class="unv2gwg">[\s\S]*?<\/section>/, '<div id="tokens"></div>\n    </section>');
   fs.writeFileSync(path.join(DST, 'tokens.html'), shell(h, 'JosJis · API tokens', 'util.js,tokens.js'));
+}
+
+
+// ---- Account -------------------------------------------------------------
+{
+  let h = nav(screen('Tokens'));
+  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
+  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="uum52i2" href="/tokens">API tokens</a>');
+  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59 cur">Account</span>');
+  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Your<br><span class="$1">account.</span>');
+  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
+  h = must(h, /NEW TOKEN · COPY IT NOW/, 'SHOWN ONCE · SAVE IT NOW');
+  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="token-out"></div>');
+  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Only hashes are stored, so this cannot be shown again.');
+  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
+  h = must(h, />TOKEN RULES</, '>CHANGE PASSWORD<');
+  h = must(h, /(>CHANGE PASSWORD<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
+        <form id="pw" class="tform" novalidate>
+          <input class="field" id="cur" type="password" autocomplete="current-password" placeholder="Current password" required>
+          <input class="field" id="new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)" required>
+          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+          <button class="ua7n98 submit" type="submit" id="go">Change password</button>
+          <input class="field" id="rcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (for new recovery codes)">
+          <button class="ua7n98 submit" type="button" id="regen">New recovery codes</button>
+        </form>`);
+  h = must(h, />Active tokens</, '>Sessions<');
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="sessions"></div>\n      <div class="d uj1upkj" id="users-head" hidden>Users</div>\n      <div id="users" hidden></div>\n    </section>');
+  fs.writeFileSync(path.join(DST, 'account.html'), shell(h, 'JosJis · Account', 'util.js,account.js'));
 }
 
 // ---- Databases -----------------------------------------------------------

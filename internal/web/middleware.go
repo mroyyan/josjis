@@ -188,6 +188,10 @@ func (s *Server) authed(min store.Role, next http.Handler) http.Handler {
 				return
 			}
 		}
+		if user.MustChange && !mustChangeAllowed[r.Method+" "+r.URL.Path] {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "choose a new password first", "code": "must_change_password"})
+			return
+		}
 		if !user.Role.AtLeast(min) {
 			_, _ = s.cfg.DB.AuditAppend(r.Context(), user.Username, "forbidden", r.Method+" "+r.URL.Path, ip, "denied", "")
 			writeError(w, http.StatusForbidden, "not allowed for your role")

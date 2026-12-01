@@ -6,6 +6,12 @@ window.JJ = (function () {
   function get(path) {
     return fetch(path, { credentials: 'same-origin' }).then(function (r) {
       if (r.status === 401) { window.location.replace('/login'); return null; }
+      if (r.status === 403) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (j.code === 'must_change_password' && window.location.pathname !== '/account') { window.location.replace('/account'); }
+          return { error: 403 };
+        });
+      }
       return r.ok ? r.json() : { error: r.status };
     });
   }
