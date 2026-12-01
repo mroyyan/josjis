@@ -12,6 +12,8 @@ RestartSec=2s
 
 # The agent needs root to manage services, but nothing else.
 User=root
+# The runtime folder gets this group, so the panel (a member) can reach the socket.
+Group=josjis
 RuntimeDirectory=josjis
 RuntimeDirectoryMode=0750
 StateDirectory=josjis-agent
@@ -38,8 +40,8 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
-# Database actions use runuser, which needs these. Verify on a real server.
-SystemCallFilter=setuid setgid setgroups setresuid setresgid
+# The agent changes ownership (socket group, release folders), and database actions use runuser.
+SystemCallFilter=chown fchown fchownat lchown setuid setgid setgroups setresuid setresgid
 RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /var/www
 

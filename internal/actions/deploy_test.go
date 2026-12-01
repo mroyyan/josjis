@@ -15,6 +15,9 @@ type argvRunner struct {
 }
 
 func (a *argvRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	if bin == dpkgQuery {
+		return []byte("git ii  1:2.47.3-0\n"), nil
+	}
 	c := bin + " " + strings.Join(args, " ")
 	a.calls = append(a.calls, c)
 	if a.failOn != "" && strings.Contains(c, a.failOn) {
@@ -245,5 +248,16 @@ func TestListShowsTheLiveRelease(t *testing.T) {
 	s := string(b)
 	if !strings.Contains(s, `"id":"20261130-220400"`) || !strings.Contains(s, `"repo":"https://github.com/a/b"`) || !strings.Contains(s, `"id":"initial","created":0,"live":true`) {
 		t.Fatalf("%s", s)
+	}
+}
+
+func TestDeployNeedsGitInstalled(t *testing.T) {
+	e, fs, _ := deployEnv(t)
+	e.Run = &fakeRunner{} // dpkg-query reports nothing installed
+	if _, err := run(DeployRun, e, `{"domain":"example.com","repo":"https://github.com/a/b","ref":"main"}`); err == nil || !strings.Contains(err.Error(), "Git") {
+		t.Fatalf("err %v", err)
+	}
+	if fs.links["/var/www/example.com/current"] != "releases/initial" {
+		t.Fatal("the site changed")
 	}
 }

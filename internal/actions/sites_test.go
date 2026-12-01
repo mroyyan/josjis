@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -139,11 +140,9 @@ func TestAddSiteValidatesThenSwapsThenReloads(t *testing.T) {
 	if err := add(t, e, `{"domain":"example.com","kind":"static"}`); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{
-		"/usr/bin/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.josjis-new",
-		"/usr/bin/systemctl reload -- caddy.service",
-	}
-	if fmt.Sprint(r.calls) != fmt.Sprint(want) {
+	if len(r.calls) != 2 || !strings.HasPrefix(r.calls[0], "/usr/bin/systemd-run ") ||
+		!strings.HasSuffix(r.calls[0], " /usr/bin/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.josjis-new") ||
+		!strings.Contains(r.calls[0], "--property=ProtectSystem=strict") || r.calls[1] != "/usr/bin/systemctl reload -- caddy.service" {
 		t.Fatalf("calls %v", r.calls)
 	}
 	if !strings.Contains(string(fs.files[caddyfilePath]), "example.com {") {
@@ -299,5 +298,22 @@ func TestOSFSStaysInsideItsRoots(t *testing.T) {
 	}
 	if err := f.WriteAtomic(link, []byte("x"), 0o644); err == nil {
 		t.Fatal("replaced a symlink")
+	}
+}
+
+func TestMkdirAllIgnoresTheProcessUmask(t *testing.T) {
+	old := syscall.Umask(0o077) // what the agent runs with
+	defer syscall.Umask(old)
+	root := t.TempDir()
+	f := OSFS{Roots: []string{root}}
+	dir := filepath.Join(root, "a", "b", "c")
+	if err := f.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{filepath.Join(root, "a"), filepath.Join(root, "a", "b"), dir} {
+		st, err := os.Stat(d)
+		if err != nil || st.Mode().Perm() != 0o755 {
+			t.Fatalf("%s: %v %v", d, st, err)
+		}
 	}
 }

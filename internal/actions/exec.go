@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,10 +35,12 @@ type SystemRunner struct{}
 
 // allowedBinaries is the complete list of programs that may be started.
 var allowedBinaries = map[string]bool{
-	"/usr/bin/systemctl":  true,
-	"/usr/bin/apt-get":    true,
-	"/usr/bin/dpkg-query": true,
-	"/usr/bin/caddy":      true,
+	"/usr/bin/systemctl":   true,
+	"/usr/bin/systemd-run": true, // package installs and downloads, in throwaway sandboxed units
+	"/usr/bin/dpkg-query":  true,
+	"/usr/bin/caddy":       true, // config validation
+	"/usr/sbin/runuser":    true, // psql as the postgres user
+	"/usr/bin/mariadb":     true,
 }
 
 func (r SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
@@ -65,6 +68,9 @@ func (SystemRunner) RunInput(ctx context.Context, bin string, input []byte, args
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	err := cmd.Run()
+	if err != nil {
+		logFailure(bin, err, out.b.Bytes())
+	}
 	return out.b.Bytes(), err
 }
 
@@ -80,3 +86,17 @@ func (OSProc) ReadFile(path string) ([]byte, error) {
 }
 
 func (OSProc) Hostname() (string, error) { return os.Hostname() }
+
+// logFailure records why a command failed, for the operator's journal. The
+// database clients are left out: their error messages can quote the statement,
+// and a statement can contain a password.
+func logFailure(bin string, err error, out []byte) {
+	if bin == "/usr/sbin/runuser" || bin == "/usr/bin/mariadb" {
+		slog.Warn("command failed", "bin", bin, "err", err)
+		return
+	}
+	if len(out) > 400 {
+		out = out[len(out)-400:]
+	}
+	slog.Warn("command failed", "bin", bin, "err", err, "output", strings.TrimSpace(string(out)))
+}

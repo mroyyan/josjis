@@ -3,7 +3,7 @@
   var J = window.JJ;
   var list = document.getElementById('list');
   var task = document.getElementById('task');
-  var KIND = { webserver: 'Web server', runtime: 'Runtime', database: 'Database' };
+  var KIND = { webserver: 'Web server', runtime: 'Runtime', database: 'Database', tool: 'Tool' };
   var busy = false;
   var pending = null; // { id, name, verb } while waiting for a second factor code
 

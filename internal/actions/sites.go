@@ -111,7 +111,7 @@ func applySites(ctx context.Context, env *Env, sites []Site) error {
 		return err
 	}
 	defer env.Files.Remove(caddyCandidate)
-	if _, err := env.Run.Run(ctx, caddyBin, "validate", "--adapter", "caddyfile", "--config", caddyCandidate); err != nil {
+	if err := caddyValidate(ctx, env, caddyCandidate); err != nil {
 		return &Error{Code: CodeFailed, Message: "Caddy rejected the generated configuration"}
 	}
 	old, oldErr := env.Files.ReadFile(caddyfilePath)
@@ -273,4 +273,19 @@ var SiteRemove = &Def{
 		}
 		return map[string]string{"domain": p.Domain, "result": "removed"}, nil
 	},
+}
+
+// caddyValidate has Caddy check a configuration in a throwaway sandboxed
+// unit. Validation loads Caddy's modules, which may write to a data folder
+// (the local CA for .localhost names, for instance); that folder is private to
+// the unit and thrown away, so nothing of Caddy's real state is touched.
+func caddyValidate(ctx context.Context, env *Env, path string) error {
+	_, err := env.Run.Run(ctx, systemdRun,
+		"--quiet", "--pipe", "--wait", "--collect",
+		"--setenv=XDG_DATA_HOME=/tmp/caddy-data", "--setenv=XDG_CONFIG_HOME=/tmp/caddy-config",
+		"--property=PrivateTmp=yes", "--property=ProtectSystem=strict", "--property=ProtectHome=yes",
+		"--property=NoNewPrivileges=yes", "--property=PrivateDevices=yes", "--property=TimeoutStartSec=30",
+		"--property=RestrictAddressFamilies=AF_UNIX",
+		caddyBin, "validate", "--adapter", "caddyfile", "--config", path)
+	return err
 }

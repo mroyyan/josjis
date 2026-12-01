@@ -15,6 +15,7 @@ const (
 	KindWebServer Kind = "webserver"
 	KindRuntime   Kind = "runtime"
 	KindDatabase  Kind = "database"
+	KindTool      Kind = "tool"
 )
 
 // Component is something the user can choose to install. Packages come from
@@ -30,6 +31,7 @@ type Component struct {
 }
 
 var catalog = []Component{
+	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
 	{ID: "apache", Name: "Apache", Kind: KindWebServer, RAMMB: 30, Packages: []string{"apache2"}, Service: "apache"},
@@ -62,6 +64,20 @@ const (
 	dpkgQuery  = "/usr/bin/dpkg-query"
 	pkgTimeout = 15 * time.Minute
 )
+
+// aptRun runs apt-get in a throwaway systemd service. Installing packages
+// needs the network and write access to /usr and /var, which the agent's own
+// sandbox deliberately lacks, so it never happens inside the agent.
+func aptRun(ctx context.Context, env *Env, args ...string) error {
+	argv := []string{
+		"--quiet", "--pipe", "--wait", "--collect",
+		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LANG=C",
+		"--property=PrivateTmp=yes", "--property=NoNewPrivileges=no", "--property=TimeoutStartSec=840",
+		aptGet,
+	}
+	_, err := env.Run.Run(ctx, systemdRun, append(argv, args...)...)
+	return err
+}
 
 // installMu serializes package changes; apt itself allows only one at a time.
 var installMu sync.Mutex
@@ -168,11 +184,11 @@ var ComponentInstall = &Def{
 		}
 		installMu.Lock()
 		defer installMu.Unlock()
-		if _, err := env.Run.Run(ctx, aptGet, "update", "-qq"); err != nil {
+		if err := aptRun(ctx, env, "update", "-qq"); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the package lists could not be updated"}
 		}
 		args := append([]string{"install", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "--"}, c.Packages...)
-		if _, err := env.Run.Run(ctx, aptGet, args...); err != nil {
+		if err := aptRun(ctx, env, args...); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the installation failed"}
 		}
 		return map[string]string{"id": c.ID, "result": "installed"}, nil
@@ -195,7 +211,7 @@ var ComponentRemove = &Def{
 		installMu.Lock()
 		defer installMu.Unlock()
 		args := append([]string{"remove", "-y", "--"}, c.Packages...)
-		if _, err := env.Run.Run(ctx, aptGet, args...); err != nil {
+		if err := aptRun(ctx, env, args...); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
 		}
 		return map[string]string{"id": c.ID, "result": "removed"}, nil

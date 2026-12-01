@@ -16,12 +16,13 @@ func TestInstallRunsAptWithFixedPackagesOnly(t *testing.T) {
 	if len(r.calls) != 2 {
 		t.Fatalf("calls: %v", r.calls)
 	}
-	if got := fmt.Sprint(r.calls[0]); got != "[/usr/bin/apt-get update -qq]" {
-		t.Fatalf("update argv %s", got)
+	update, install := strings.Join(r.calls[0], " "), strings.Join(r.calls[1], " ")
+	if !strings.HasPrefix(update, "/usr/bin/systemd-run ") || !strings.HasSuffix(update, " /usr/bin/apt-get update -qq") {
+		t.Fatalf("update argv %s", update)
 	}
-	want := "[/usr/bin/apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold -- nginx]"
-	if got := fmt.Sprint(r.calls[1]); got != want {
-		t.Fatalf("install argv %s, want %s", got, want)
+	if !strings.Contains(install, "--setenv=DEBIAN_FRONTEND=noninteractive") ||
+		!strings.HasSuffix(install, " /usr/bin/apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold -- nginx") {
+		t.Fatalf("install argv %s", install)
 	}
 }
 
@@ -34,7 +35,7 @@ func TestRemoveKeepsDataAndConfig(t *testing.T) {
 	if strings.Contains(joined, "purge") || strings.Contains(joined, "autoremove") {
 		t.Fatalf("must not purge: %s", joined)
 	}
-	if joined != "[[/usr/bin/apt-get remove -y -- postgresql]]" {
+	if !strings.HasSuffix(joined, " /usr/bin/apt-get remove -y -- postgresql]]") || !strings.Contains(joined, "/usr/bin/systemd-run") {
 		t.Fatalf("argv %s", joined)
 	}
 }

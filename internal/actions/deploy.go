@@ -185,6 +185,9 @@ var DeployRun = &Def{
 		if err := requireStaticSite(env, p.Domain); err != nil {
 			return nil, err
 		}
+		if _, ok := installedPackages(ctx, env)["git"]; !ok {
+			return nil, invalid("install Git from Components first")
+		}
 		keyPath := keysDir + "/" + p.Domain
 		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
 			return nil, invalid("create the deploy key first")

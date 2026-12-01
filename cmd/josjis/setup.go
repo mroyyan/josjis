@@ -44,6 +44,9 @@ func runSetup(args []string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 			c.Stdout, c.Stderr = os.Stderr, os.Stderr
+			if name == "id" {
+				c.Stdout, c.Stderr = nil, nil // only the exit status matters
+			}
 			return c.Run()
 		},
 	})
@@ -62,6 +65,21 @@ func doSetup(e setupEnv) error {
 		if err := e.Run("useradd", "--system", "--home-dir", "/var/lib/josjis",
 			"--no-create-home", "--shell", "/usr/sbin/nologin", svcUser); err != nil {
 			return fmt.Errorf("creating the %s user: %w", svcUser, err)
+		}
+	}
+	// Data directories exist before the first command, so init-admin can run
+	// as the service user without systemd having started anything yet.
+	if err := e.Run("install", "-d", "-m", "0700", "-o", svcUser, "-g", svcUser, "/var/lib/josjis"); err != nil {
+		return fmt.Errorf("creating /var/lib/josjis: %w", err)
+	}
+	if err := e.Run("install", "-d", "-m", "0700", "-o", "root", "-g", "root", "/var/lib/josjis-agent"); err != nil {
+		return fmt.Errorf("creating /var/lib/josjis-agent: %w", err)
+	}
+	// Folders the agent is allowed to write. They must exist before it starts,
+	// because its sandbox lists them explicitly.
+	for _, d := range []string{"/etc/caddy", "/var/www"} {
+		if err := e.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", d); err != nil {
+			return fmt.Errorf("creating %s: %w", d, err)
 		}
 	}
 	if err := installBinary(e.Self, e.path(binPath)); err != nil {

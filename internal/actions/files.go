@@ -61,11 +61,37 @@ func (f OSFS) Exists(p string) bool {
 	return err == nil
 }
 
+// MkdirAll creates a folder and any missing parents with exactly mode. The
+// process umask (0077 for the agent) would otherwise make web folders private
+// to root, and the web server could not read them.
 func (f OSFS) MkdirAll(p string, mode os.FileMode) error {
 	if err := f.check(p); err != nil {
 		return err
 	}
-	return os.MkdirAll(p, mode)
+	var missing []string
+	for d := p; ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(d); err == nil {
+			break
+		}
+		missing = append(missing, d)
+		if d == filepath.Dir(d) {
+			break
+		}
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		if err := os.Mkdir(missing[i], mode); err != nil && !os.IsExist(err) {
+			return err
+		}
+		if err := os.Chmod(missing[i], mode); err != nil {
+			return err
+		}
+	}
+	// The folder asked for always ends up with the mode asked for, even if an
+	// earlier run left it stricter.
+	if st, err := os.Lstat(p); err == nil && st.IsDir() && st.Mode().Perm() != mode {
+		return os.Chmod(p, mode)
+	}
+	return nil
 }
 
 func (f OSFS) Remove(p string) error {
