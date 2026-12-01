@@ -8,6 +8,8 @@ Each component is installed through a **driver**. Components in the same categor
 
 ## Web server
 
+**Choosing one.** None is installed until you pick it, and none is preferred. Measured with one site on a 2 GB VM: Nginx about 10 MB, Caddy about 43 MB (Apache is estimated at 30 MB, not measured). Caddy gets and renews HTTPS certificates by itself; Nginx and Apache need certbot, which you install from Components and run per site. On a server under 1 GB the setup page suggests Nginx; otherwise it describes the trade-off and leaves the choice to you. If more than one is installed, the panel asks which one to use and stops the others.
+
 Interface: create vhost, reverse proxy, SSL, reload, configuration check.
 
 | Component | Phase | Notes |

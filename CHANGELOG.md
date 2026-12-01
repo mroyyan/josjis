@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.18.4] - 2026-12-01
+
+### Changed
+- The setup page now shows which web server fits the server: on under 1 GB of RAM it suggests Nginx (about 33 MB lighter than Caddy) and notes that its HTTPS needs certbot; on larger servers it explains the trade-off and suggests nothing. No web server is preselected or preferred.
+- The memory estimates for Nginx (10 MB) and Caddy (43 MB) now match what was measured.
+- Docs no longer present Caddy as the default.
+
 ## [0.18.3] - 2026-12-01
 
 ### Fixed

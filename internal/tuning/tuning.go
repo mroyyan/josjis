@@ -135,9 +135,9 @@ func Estimate(component string, s Server) int {
 	p := Detect(s)
 	switch component {
 	case "nginx":
-		return 8
+		return 10 // measured with one site (see docs/performance.md)
 	case "caddy":
-		return 35
+		return 43 // measured with one site
 	case "apache":
 		return 30
 	case "postgresql":

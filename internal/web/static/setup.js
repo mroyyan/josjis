@@ -24,6 +24,17 @@
     });
   }
 
+  // Which web server to suggest. Nginx is the lightest; Caddy is the simplest
+  // because it gets HTTPS certificates by itself. On a small server the
+  // memory difference matters more, so the suggestion follows the RAM.
+  function webHint(ramMB, e) {
+    var less = Math.max(0, (e.caddy || 0) - (e.nginx || 0));
+    if (ramMB < 1024) {
+      return { suggest: 'nginx', text: 'Suggested here: Nginx, about ' + less + ' MB lighter than Caddy. HTTPS for Nginx needs certbot, which you install from Components.' };
+    }
+    return { suggest: '', text: 'Caddy is the simplest: it gets HTTPS certificates by itself. Nginx is the lightest, about ' + less + ' MB less.' };
+  }
+
   function mbText(id) { var n = est[id] || 0; return n ? '~' + n + ' MB' : 'per app'; }
 
   function render() {
@@ -32,6 +43,8 @@
     COLUMNS.forEach(function (col) {
       var box = J.el('div', 'u1ata8zq');
       box.appendChild(J.el('div', 'd ucgsrq4', col.title));
+      var hint = col.single && col.ids.indexOf('nginx') >= 0 ? webHint(ram, est) : null;
+      if (hint) { box.appendChild(J.el('div', 'm uqeglbo', hint.text)); }
       col.ids.filter(function (id) { return comps[id]; }).forEach(function (id) {
         var c = comps[id];
         var on = c.installed || chosen[id];
@@ -41,7 +54,7 @@
         t.appendChild(J.el('span', 'u1d4htkl', c.name));
         t.appendChild(J.el('span', 'm uqeglbo', mbText(id)));
         b.appendChild(t);
-        b.appendChild(J.el('span', on ? 'u1dejtdp' : 'u1epu5d0', c.installed ? 'Installed' : chosen[id] ? 'Selected' : 'Install'));
+        b.appendChild(J.el('span', on ? 'u1dejtdp' : 'u1epu5d0', c.installed ? 'Installed' : chosen[id] ? 'Selected' : (hint && hint.suggest === id ? 'Suggested' : 'Install')));
         b.disabled = c.installed;
         b.addEventListener('click', function () {
           if (chosen[id]) { delete chosen[id]; } else {

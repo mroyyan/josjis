@@ -26,7 +26,7 @@ Any Debian 13 or Ubuntu 24.04 machine works; a throwaway VM is best. A 512 MB VM
 3. Create the administrator: `sudo -u josjis josjis init-admin --data /var/lib/josjis`
 4. Start the services: `sudo systemctl enable --now josjis-agent josjis-panel`
 5. Open an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`) and sign in.
-6. Exercise each area: install Caddy, add a site, install Git and a database engine, create and drop a database, deploy a public repository, roll back, set an environment variable, create a token.
+6. Exercise each area: install a web server, add a site, install Git and a database engine, create and drop a database, deploy a public repository, roll back, set an environment variable, create a token.
 7. Check the sandbox: `systemd-analyze security josjis-agent.service josjis-panel.service`, and look for blocked system calls with `sudo dmesg | grep type=1326`. The syscall number is in the line; `ausyscall <number>` names it.
 
 Verify the audit logs afterwards: `josjis audit-verify --db /var/lib/josjis/panel.db` and `--file /var/lib/josjis-agent/audit.log`.
