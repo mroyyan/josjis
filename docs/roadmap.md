@@ -50,7 +50,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] Artifact mode for deploys (build in CI)
 - [x] Outgoing webhook alerts
 - [ ] The `panelctl` CLI
-- [ ] GitHub and GitLab webhooks
+- [x] GitHub and GitLab webhooks
 - [x] Log viewer and dashboard charts
 
 ## Phase 4: Extras

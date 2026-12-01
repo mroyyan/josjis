@@ -167,6 +167,8 @@ Endpoint summary. The full list is in the OpenAPI specification.
 | GET | `/security/hardening` | Read-only hardening checklist | session only (operator) |
 | GET / POST | `/update`, `/update/apply`, `/update/rollback` | Check for, install or undo an update | session only (check: operator; others: admin, fresh 2FA) |
 | GET / POST | `/notifications`, `/notifications/test` | Webhook for alerts (the address is write-only) | session only (admin) |
+| GET / POST / DELETE | `/sites/{domain}/webhook` | Status, turn on (returns the secret once) or off | session only (status: operator; others: admin, fresh 2FA) |
+| POST | `/hooks/{domain}` | Receives a GitHub or GitLab push (no session; signed) | signature |
 | POST | `/sites/{domain}/wpcron` | WordPress cron from a systemd timer | session only (admin) |
 
 ## Jobs

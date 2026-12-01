@@ -30,6 +30,8 @@ type fakeAgent struct {
 	mu    sync.Mutex
 	calls []string
 	err   error
+	// replies overrides the answer for an action name.
+	replies map[string]string
 }
 
 func (f *fakeAgent) Do(ctx context.Context, action string, params any, actor wire.Actor, reauth int64) (json.RawMessage, error) {
@@ -39,6 +41,9 @@ func (f *fakeAgent) Do(ctx context.Context, action string, params any, actor wir
 	f.calls = append(f.calls, action+" "+string(b)+" by "+actor.User+"/"+actor.Role)
 	if f.err != nil {
 		return nil, f.err
+	}
+	if r, ok := f.replies[action]; ok {
+		return json.RawMessage(r), nil
 	}
 	return json.RawMessage(`{"ok":true}`), nil
 }

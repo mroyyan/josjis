@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.15.0] - 2026-12-01
+
+### Added
+- Deploy on push from GitHub or GitLab ([docs/webhooks.md](docs/webhooks.md)). An administrator turns it on per site with a fresh second factor; the webhook can then only redeploy the repository, branch and folder that were fixed at that moment. Signatures are verified (HMAC-SHA256 for GitHub, constant-time token for GitLab), replays are ignored, failures all look like "not found", and deployments wait for the single task slot instead of being lost.
+
 ## [0.14.2] - 2026-12-01
 
 Found by trying updates, hardening checks and the WordPress timer on a real Debian 13 server.

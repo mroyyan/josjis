@@ -82,6 +82,41 @@
     }).catch(function (e) { window.alert(e.message); });
   });
 
+  // Automatic deployment from a GitHub or GitLab push.
+  var keyBtn = document.getElementById('key-btn');
+  var hookBtn = J.el('button', keyBtn.className, 'Auto-deploy');
+  hookBtn.type = 'button';
+  keyBtn.parentNode.insertBefore(hookBtn, keyBtn.nextSibling);
+  hookBtn.addEventListener('click', function () {
+    J.get(base + '/webhook').then(function (st) {
+      var on = st && st.enabled;
+      var msg = on
+        ? 'Auto-deploy is ON (' + st.provider + ', ' + st.ref + '). Type "off" to turn it off, or "github" / "gitlab" to set it up again with the repository, branch and folder from the Deploy form.'
+        : 'Set up auto-deploy with the repository, branch and folder from the Deploy form. Type "github" or "gitlab":';
+      var v = (window.prompt(msg) || '').trim().toLowerCase();
+      if (!v) { return; }
+      var body = v === 'off' ? null : {
+        provider: v, repo: document.getElementById('repo').value.trim(),
+        ref: document.getElementById('ref').value.trim(), dir: document.getElementById('dir').value.trim()
+      };
+      var c = window.prompt('Enter the current code from your authenticator app:');
+      if (!c) { return; }
+      return withCode(c.trim(), function () {
+        return body ? J.post(base + '/webhook', body) : fetch(base + '/webhook', {
+          method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
+        }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
+      }).then(function (r) {
+        if (r.status !== 200) { throw new Error(r.data.error || 'Could not change auto-deploy.'); }
+        var out = document.getElementById('key-out');
+        if (body) {
+          out.textContent = 'Payload URL: https://<your-public-address>' + r.data.path + '\nSecret: ' + r.data.secret +
+            '\nContent type: application/json (GitHub). Event: push only. The secret is shown once.';
+        } else { out.textContent = 'Auto-deploy is off.'; }
+        out.hidden = false;
+      });
+    }).catch(function (e) { window.alert(e.message); });
+  });
+
   function poll(id) {
     J.get('/api/v1/jobs/' + id).then(function (j) {
       if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2000); return; }

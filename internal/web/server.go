@@ -62,6 +62,8 @@ type Server struct {
 	cookieName string
 	pendName   string
 	notifier   *notify.Notifier
+	hookLimit  *ratelimit.Limiter // webhook deliveries per client address
+	hooks      hookGuard
 }
 
 func New(cfg Config) *Server {
@@ -77,6 +79,7 @@ func New(cfg Config) *Server {
 		ipLimit:   ratelimit.New(12, 6, 10000),
 		userLimit: ratelimit.New(6, 6, 10000),
 		apiLimit:  ratelimit.New(600, 120, 10000),
+		hookLimit: ratelimit.New(60, 20, 10000),
 		jobs:      newJobs(),
 		dummyHash: dummyHash(),
 	}
@@ -232,6 +235,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/notifications", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifySet)))
 	mux.Handle("POST /api/v1/notifications/test", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifyTest)))
 	mux.HandleFunc("GET /notifications", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "notifications.html") })
+	mux.Handle("GET /api/v1/sites/{domain}/webhook", s.authed(store.RoleOperator, http.HandlerFunc(s.handleHookStatus)))
+	mux.Handle("POST /api/v1/sites/{domain}/webhook", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHookSet)))
+	mux.Handle("DELETE /api/v1/sites/{domain}/webhook", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHookClear)))
+	// Called by GitHub or GitLab, not by a browser: no session, the secret is the credential.
+	mux.HandleFunc("POST /hooks/{domain}", s.handleHook)
 	mux.Handle("GET /api/v1/update", s.authed(store.RoleOperator, http.HandlerFunc(s.handleUpdateCheck)))
 	mux.Handle("POST /api/v1/update/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateApply)))
 	mux.Handle("POST /api/v1/update/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUpdateRollback)))

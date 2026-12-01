@@ -172,6 +172,13 @@ var DeployRun = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
+		return runDeploy(ctx, env, p)
+	},
+}
+
+// runDeploy is the work behind deploy.run and deploy.auto.
+func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
+	{
 		base, err := p.site()
 		if err != nil {
 			return nil, err
@@ -264,7 +271,7 @@ var DeployRun = &Def{
 			}
 		}
 		return map[string]string{"release": id, "result": "live"}, nil
-	},
+	}
 }
 
 // pruneReleases keeps the newest few releases and whichever one is live.

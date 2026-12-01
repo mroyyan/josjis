@@ -1,0 +1,38 @@
+# Deploying on push (GitHub and GitLab)
+
+An administrator can let a site redeploy itself when its branch is pushed.
+
+1. Open the site's Deployments page, fill in the Deploy form (repository, branch, folder) and press **Auto-deploy**. Choose `github` or `gitlab` and confirm with a code.
+2. The panel shows a **secret** once. Put it in the repository's webhook settings:
+   * GitHub: payload URL `https://your-address/hooks/<site>`, content type `application/json`, the secret, the **push** event only.
+   * GitLab: URL the same, **Secret token** = the secret, trigger **Push events**.
+3. Pushes to exactly that branch (or tag) redeploy the site. Other branches, other events and deleted branches are ignored.
+
+## What a webhook can and cannot do
+
+* It can only redeploy the repository, branch and folder the administrator fixed. There is no parameter to choose another, and the agent refuses anything that was not set up.
+* It never runs anything from the repository, same as a manual deploy.
+* GitHub requests are checked with HMAC-SHA256; GitLab requests with the secret token, in constant time. A wrong signature, an unknown site and a site without auto-deploy all answer `404`.
+* A delivery id is remembered for an hour, so a replayed request does nothing. Requests are rate limited per address and bodies over 10 MB are refused.
+* Deployments run one at a time. A push that arrives while another task runs waits up to 10 minutes; a failure raises the usual alert.
+* Everything is written to the audit log under the actor `webhook`.
+
+## Making the panel reachable
+
+The panel listens on a private address on purpose, so GitHub cannot reach it. Put a reverse proxy in front that exposes **only** `/hooks/`, and tell the panel which host name to accept:
+
+```
+# Caddy, on the same server
+deploy.example.com {
+	handle /hooks/* {
+		reverse_proxy 127.0.0.1:8888
+	}
+	respond 404
+}
+```
+
+```
+josjis panel ... --allow-host deploy.example.com
+```
+
+Nothing but the webhook path is reachable that way: sign-in, the API and the pages stay private.
