@@ -32,7 +32,7 @@
     row.appendChild(J.el('span', 'm u1ok3b3a', r.source || 'Anywhere'));
     row.appendChild(J.el('span', 'u1iqeskc', 'Allow'));
     if (removable) {
-      var b = J.el('button', 'uk4dm40 iconbtn envlink', 'Remove');
+      var b = J.el('button', 'u1rx2uyq', 'Remove');
       b.type = 'button';
       b.addEventListener('click', function () {
         var c = ask('Remove this rule? Enter the current code from your authenticator app:');

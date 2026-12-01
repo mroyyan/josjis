@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.6.2] - 2026-12-01
+
+### Fixed
+- The setup page showed nothing because the shared script assumed every page has a sign-out button; it now copes with pages that do not.
+- The firewall page's Remove buttons were too small to see.
+
 ## [0.6.1] - 2026-12-01
 
 ### Fixed

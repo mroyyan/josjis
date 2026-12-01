@@ -24,4 +24,6 @@ Any Debian 13 or Ubuntu 24.04 machine works; a throwaway VM is best. A 512 MB VM
 
 Verify the audit logs afterwards: `josjis audit-verify --db /var/lib/josjis/panel.db` and `--file /var/lib/josjis-agent/audit.log`.
 
-Problems found this way so far: missing data folders, an agent sandbox that listed folders that did not exist yet, blocked `chown`, a socket directory the panel could not enter, package installs and `caddy validate` that need rights the agent sandbox deliberately lacks, folders created private by the agent's umask, a runner allowlist that had drifted from the code, and `runuser` needing syscalls the sandbox should not allow.
+Also checked this way: the installer from a real release (a tampered download is refused), package installs, tuning, PHP sites and WordPress, an app as a systemd service, encrypted backups decrypted offline with the wrong key refused, and the firewall (changes undone after 90 seconds, rules loaded again after a reboot).
+
+Problems found this way so far: missing data folders, an agent sandbox that listed folders that did not exist yet, blocked `chown`, a socket directory the panel could not enter, package installs and `caddy validate` that need rights the agent sandbox deliberately lacks, folders created private by the agent's umask, a runner allowlist that had drifted from the code, `runuser` needing syscalls the sandbox should not allow, and the agent's file layer refusing to list or create the very folders it is allowed to use.

@@ -112,4 +112,6 @@ Release build (static, stripped) on Debian 13 in a 512 MB VM, with no panel comp
 | Panel, just started | about 33 MB |
 | Panel, after a session of API calls, installs and deploys | about 50 MB |
 
+With Caddy, MariaDB, PHP-FPM running a WordPress site, a Go app and the firewall on, the same VM showed the agent at about 12 MB and the panel at about 35 MB. MariaDB was about 95 MB after tuning for a 512 MB server (the profile sets the buffer pool to 46 MB and turns the performance schema off).
+
 Both units score "OK" in `systemd-analyze security` (agent 2.3, panel 1.3). The panel grows with use because Go keeps freed memory around; `GOMEMLIMIT` is not set yet. Figures for components such as Caddy or MariaDB are not included: those are chosen by the user and cost what they cost anywhere.

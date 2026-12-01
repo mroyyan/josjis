@@ -45,14 +45,18 @@ window.JJ = (function () {
     if (j && j.version && v) { v.textContent = 'Server Panel \u00b7 v' + j.version; }
   });
   get('/api/v1/system').then(function (j) {
-    if (j && j.hostname) { document.getElementById('host').textContent = j.hostname; }
+    var h = document.getElementById('host');
+    if (j && j.hostname && h) { h.textContent = j.hostname; }
   });
-  document.getElementById('logout').addEventListener('click', function () {
-    fetch('/api/v1/auth/logout', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'josjis' }
-    }).then(function () { window.location.replace('/login'); });
-  });
+  var out = document.getElementById('logout');
+  if (out) {
+    out.addEventListener('click', function () {
+      fetch('/api/v1/auth/logout', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'josjis' }
+      }).then(function () { window.location.replace('/login'); });
+    });
+  }
 
   // A select field that opens a popover instead of growing the page. Works for
   // one choice or several. opts: { options: [{value,label}], multiple, value,
