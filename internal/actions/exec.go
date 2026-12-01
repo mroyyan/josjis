@@ -38,6 +38,7 @@ var allowedBinaries = map[string]bool{
 	"/usr/bin/systemctl":   true,
 	"/usr/bin/systemd-run": true, // package installs and downloads, in throwaway sandboxed units
 	"/usr/bin/dpkg-query":  true,
+	"/usr/bin/journalctl":  true, // app logs
 	"/usr/bin/mariadb":     true,
 }
 

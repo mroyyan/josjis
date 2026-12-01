@@ -30,7 +30,11 @@ const (
 type Site struct {
 	Domain string `json:"domain"`
 	Kind   string `json:"kind"`           // "static" or "proxy"
-	Port   int    `json:"port,omitempty"` // proxy target on 127.0.0.1
+	Port   int    `json:"port,omitempty"` // proxy or app port on 127.0.0.1
+	// Runtime and Entry describe an app: "go" runs the file app in the release,
+	// "node" runs Entry with Node.
+	Runtime string `json:"runtime,omitempty"`
+	Entry   string `json:"entry,omitempty"`
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.
@@ -40,17 +44,26 @@ func (s Site) validate() error {
 	if err := validate.Domain(s.Domain); err != nil {
 		return invalid("the domain is not valid")
 	}
+	if s.Kind != "app" && (s.Runtime != "" || s.Entry != "") {
+		return invalid("only an app has a runtime")
+	}
 	switch s.Kind {
 	case "static", "php":
 		if s.Port != 0 {
 			return invalid("a %s site has no port", s.Kind)
 		}
-	case "proxy":
+	case "proxy", "app":
 		if err := validate.UnprivilegedPort(s.Port); err != nil {
 			return invalid("the port must be between 1024 and 65535")
 		}
 		if s.Port == 2019 {
 			return invalid("that port is reserved")
+		}
+		if s.Kind == "app" {
+			return s.validateApp()
+		}
+		if s.Runtime != "" || s.Entry != "" {
+			return invalid("only an app has a runtime")
 		}
 	default:
 		return invalid("the kind must be static or proxy")
@@ -70,7 +83,7 @@ func RenderCaddyfile(sites []Site) string {
 		fmt.Fprintf(&b, "\n%s {\n", s.Domain)
 		b.WriteString("\tencode zstd gzip\n")
 		switch s.Kind {
-		case "proxy":
+		case "proxy", "app":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
 		case "php":
 			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, siteSocket(s.Domain))
@@ -137,9 +150,11 @@ func applySites(ctx context.Context, env *Env, sites []Site) error {
 }
 
 type siteParams struct {
-	Domain string `json:"domain"`
-	Kind   string `json:"kind"`
-	Port   int    `json:"port"`
+	Domain  string `json:"domain"`
+	Kind    string `json:"kind"`
+	Port    int    `json:"port"`
+	Runtime string `json:"runtime"`
+	Entry   string `json:"entry"`
 }
 
 func siteTarget(raw json.RawMessage) string {
@@ -185,7 +200,7 @@ var SiteAdd = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry}
 		if err := site.validate(); err != nil {
 			return nil, err
 		}
@@ -226,10 +241,23 @@ var SiteAdd = &Def{
 				return nil, err
 			}
 		}
+		if site.Kind == "app" {
+			for _, o := range cur {
+				if o.Port == site.Port && (o.Kind == "proxy" || o.Kind == "app") {
+					return nil, invalid("that port is already used by %s", o.Domain)
+				}
+			}
+			if err := prepareAppSite(ctx, env, site); err != nil {
+				return nil, err
+			}
+		}
 		next := append(cur, site)
 		if err := applySites(ctx, env, next); err != nil {
 			if site.Kind == "php" {
 				removePHPPool(ctx, env, site.Domain)
+			}
+			if site.Kind == "app" {
+				removeAppUnit(ctx, env, site.Domain)
 			}
 			return nil, err
 		}
@@ -281,6 +309,9 @@ var SiteRemove = &Def{
 		for _, s := range cur {
 			if s.Domain == p.Domain && s.Kind == "php" {
 				removePHPPool(ctx, env, p.Domain)
+			}
+			if s.Domain == p.Domain && s.Kind == "app" {
+				removeAppUnit(ctx, env, p.Domain)
 			}
 		}
 		if err := saveSites(env, next); err != nil {

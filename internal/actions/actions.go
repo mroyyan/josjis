@@ -141,7 +141,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

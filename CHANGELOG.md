@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.5.0] - 2026-12-01
+
+### Added
+- Apps: Go and Node.js applications run as systemd services, one system user per site, with a sandbox (read-only system, private temp, no capabilities, system call filter, memory cap from the tuning profile) and the site's environment variables loaded from `shared/.env`. A Go app runs the file `app` in the release; a Node.js app runs an entry file you name. There is no way to give a free-form command.
+- Deploying to an app checks the release has its binary or entry file, switches the release, and restarts the service. Rollback restarts it too.
+- `GET /api/v1/sites/{domain}/app` (status), `POST .../app/restart`, `GET .../app/logs` (administrators), and an App option when adding a website.
+
+### Fixed
+- Entry file names can no longer contain characters that would split a service command line.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

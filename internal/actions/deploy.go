@@ -62,20 +62,26 @@ func deployTarget(raw json.RawMessage) string {
 	return p.Domain
 }
 
-// requireStaticSite makes sure the domain is a site the panel manages.
-func requireStaticSite(env *Env, domain string) error {
+// deployableSite finds a static site or an app the panel manages.
+func deployableSite(env *Env, domain string) (Site, error) {
 	sitesMu.Lock()
 	defer sitesMu.Unlock()
 	list, err := loadSites(env)
 	if err != nil {
-		return &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		return Site{}, &Error{Code: CodeFailed, Message: "the site list could not be read"}
 	}
 	for _, s := range list {
-		if s.Domain == domain && s.Kind == "static" {
-			return nil
+		if s.Domain == domain && (s.Kind == "static" || s.Kind == "app") {
+			return s, nil
 		}
 	}
-	return invalid("deployments are for static sites the panel manages")
+	return Site{}, invalid("deployments are for static sites and apps the panel manages")
+}
+
+// requireStaticSite is kept for callers that only need the check.
+func requireStaticSite(env *Env, domain string) error {
+	_, err := deployableSite(env, domain)
+	return err
 }
 
 // DeployKey returns the site's deploy key, creating it the first time. The
@@ -182,7 +188,8 @@ var DeployRun = &Def{
 		if p.Dir != "" && validate.RelPath(p.Dir) != nil {
 			return nil, invalid("the folder is not valid")
 		}
-		if err := requireStaticSite(env, p.Domain); err != nil {
+		site, err := deployableSite(env, p.Domain)
+		if err != nil {
 			return nil, err
 		}
 		if _, ok := installedPackages(ctx, env)["git"]; !ok {
@@ -227,6 +234,20 @@ var DeployRun = &Def{
 			}
 			link += "/" + p.Dir
 		}
+		if site.Kind == "app" {
+			want := "app"
+			if site.Runtime == "node" {
+				want = site.Entry
+			}
+			root := dest
+			if p.Dir != "" {
+				root += "/" + p.Dir
+			}
+			if !env.Files.Exists(root + "/" + want) {
+				cleanup()
+				return nil, invalid("the release has no %s", want)
+			}
+		}
 		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix()})
 		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, 0o600); err != nil {
 			cleanup()
@@ -237,6 +258,11 @@ var DeployRun = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched to the new release"}
 		}
 		pruneReleases(env, base, link)
+		if site.Kind == "app" {
+			if err := startApp(ctx, env, p.Domain); err != nil {
+				return nil, err
+			}
+		}
 		return map[string]string{"release": id, "result": "live"}, nil
 	},
 }
@@ -323,7 +349,8 @@ var DeployRollback = &Def{
 		if !releaseIDRe.MatchString(p.Release) {
 			return nil, invalid("the release is not valid")
 		}
-		if err := requireStaticSite(env, p.Domain); err != nil {
+		site, err := deployableSite(env, p.Domain)
+		if err != nil {
 			return nil, err
 		}
 		dir := base + "/releases/" + p.Release
@@ -339,6 +366,11 @@ var DeployRollback = &Def{
 		}
 		if err := env.Files.Symlink(link, base+"/current"); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched"}
+		}
+		if site.Kind == "app" {
+			if err := startApp(ctx, env, p.Domain); err != nil {
+				return nil, err
+			}
 		}
 		return map[string]string{"release": p.Release, "result": "live"}, nil
 	},

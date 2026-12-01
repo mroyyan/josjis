@@ -62,6 +62,15 @@
     if (!f.hidden) { document.getElementById('repo').focus(); }
   });
 
+  document.getElementById('logs-btn').addEventListener('click', function () {
+    J.get(base + '/app/logs').then(function (j) {
+      if (!j) { return; }
+      log.textContent = '';
+      if (j.error) { line('There are no logs: this site is not an app, or you are not an administrator.'); return; }
+      log.appendChild(J.el('div', '', j.logs || 'No log lines yet.'));
+    });
+  });
+
   document.getElementById('key-btn').addEventListener('click', function () {
     var c = window.prompt('The deploy key is created on first use. Enter the current code from your authenticator app:');
     if (!c) { return; }

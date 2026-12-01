@@ -268,9 +268,12 @@ const nav2 = (h) => h;
           <button class="u13axn9l" type="button" data-kind="static">Static files</button>
           <button class="u1qg1q6p" type="button" data-kind="proxy">Proxy to a port</button>
           <button class="u1qg1q6p" type="button" data-kind="php">PHP site</button>
+          <button class="u1qg1q6p" type="button" data-kind="app">App (Go or Node.js)</button>
       </div>
     </div>
     <div class="u1nbmbbb" id="port-row" hidden><label class="l" for="port">Port of your app on this server</label><input class="f" id="port" name="port" inputmode="numeric" placeholder="3000" autocomplete="off"></div>
+    <div class="u1nbmbbb" id="runtime-row" hidden><label class="l">Runtime</label><div id="runtime" class="scopes"></div></div>
+    <div class="u1nbmbbb" id="entry-row" hidden><label class="l" for="entry">Entry file (Node.js), for example server.js</label><input class="f" id="entry" name="entry" placeholder="server.js" autocomplete="off" spellcheck="false"></div>
     <div class="u1nbmbbb" id="reauth" hidden><label class="l" for="code">Authenticator code</label><input class="f" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></div>
     <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>`);
   h = must(h, /<a class="u1b7zqq2" href="[^"]*">Cancel<\/a>/, '<a class="u1b7zqq2" href="/sites">Cancel</a>');
@@ -365,7 +368,7 @@ const nav2 = (h) => h;
         </div>
       </form>
       <div class="m dlog" id="log" role="log" aria-live="polite"></div>
-      <div class="dkey"><button class="field submit" type="button" id="key-btn">Show deploy key</button><div class="m dkeyout" id="key-out" hidden></div></div>
+      <div class="dkey"><button class="field submit" type="button" id="logs-btn">Show app logs</button><button class="field submit" type="button" id="key-btn">Show deploy key</button><div class="m dkeyout" id="key-out" hidden></div></div>
     </section>`);
   h = must(h, /<div class="u1ji4um5">BUILDING<\/div>\s*<div class="(d [^"]*)">[^<]*<\/div>\s*<div class="([^"]*)">[^<]*<\/div>\s*<div class="[^"]*"><div class="[^"]*"><\/div><\/div>/,
     '<div class="u1ji4um5">LIVE NOW</div>\n        <div class="$1" id="live">–</div>\n        <div class="$2" id="live-sub"></div>');

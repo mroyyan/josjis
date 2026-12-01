@@ -5,6 +5,16 @@
   var msg = document.getElementById('msg');
   var go = document.getElementById('go');
   var kind = 'static';
+  var runtimePick = J.select(document.getElementById('runtime'), {
+    options: [{ value: 'go', label: 'Go (runs the file named app)' }, { value: 'node', label: 'Node.js' }],
+    value: 'go', label: 'Runtime'
+  });
+  function refreshRows() {
+    document.getElementById('port-row').hidden = !(kind === 'proxy' || kind === 'app');
+    document.getElementById('runtime-row').hidden = kind !== 'app';
+    document.getElementById('entry-row').hidden = !(kind === 'app' && runtimePick.value() === 'node');
+  }
+  document.getElementById('runtime').addEventListener('change', refreshRows);
   var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-kind]'));
 
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
@@ -13,13 +23,17 @@
     b.addEventListener('click', function () {
       kind = b.getAttribute('data-kind');
       buttons.forEach(function (x) { x.className = x === b ? 'u3of2f0' : 'uxh767t'; });
-      document.getElementById('port-row').hidden = kind !== 'proxy';
+      refreshRows();
     });
   });
 
   function send() {
     var body = { domain: document.getElementById('d1').value.trim().toLowerCase(), kind: kind, port: 0 };
-    if (kind === 'proxy') { body.port = parseInt(document.getElementById('port').value, 10) || 0; }
+    if (kind === 'proxy' || kind === 'app') { body.port = parseInt(document.getElementById('port').value, 10) || 0; }
+    if (kind === 'app') {
+      body.runtime = runtimePick.value();
+      body.entry = runtimePick.value() === 'node' ? document.getElementById('entry').value.trim() : '';
+    }
     return J.post('/api/v1/sites', body);
   }
 

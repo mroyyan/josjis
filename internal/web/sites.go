@@ -12,9 +12,11 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 }
 
 type siteRequest struct {
-	Domain string `json:"domain"`
-	Kind   string `json:"kind"`
-	Port   int    `json:"port"`
+	Domain  string `json:"domain"`
+	Kind    string `json:"kind"`
+	Port    int    `json:"port"`
+	Runtime string `json:"runtime"`
+	Entry   string `json:"entry"`
 }
 
 // handleSiteAdd forwards a typed request; the agent validates every field.

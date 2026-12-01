@@ -176,7 +176,7 @@ func TestSitesNeedAdminAndForwardOnlyTypedFields(t *testing.T) {
 	if w := admin.do("POST", "/api/v1/sites", map[string]any{"domain": "example.com", "kind": "static"}); w.Code != 200 {
 		t.Fatalf("admin add: %d %s", w.Code, body(w))
 	}
-	if !strings.Contains(f.agentCalls(), `site.add {"domain":"example.com","kind":"static","port":0} by owner/admin`) {
+	if !strings.Contains(f.agentCalls(), `site.add {"domain":"example.com","kind":"static","port":0,"runtime":"","entry":""} by owner/admin`) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
@@ -417,6 +417,39 @@ func TestWordPressRouteIsAdminOnlyAndGated(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if !strings.Contains(f.agentCalls(), `wordpress.install {"domain":"blog.example.com"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}
+
+func TestAppRoutesAndRoles(t *testing.T) {
+	f := setup(t, false)
+	viewer, op, admin := f.browser(), f.browser(), f.browser()
+	viewer.signIn("reader")
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/sites/api.example.com/app", nil); w.Code != 403 {
+		t.Fatalf("viewer status: %d", w.Code)
+	}
+	if w := op.do("GET", "/api/v1/sites/api.example.com/app", nil); w.Code != 200 {
+		t.Fatalf("operator status: %d", w.Code)
+	}
+	if w := op.do("POST", "/api/v1/sites/api.example.com/app/restart", ""); w.Code != 200 {
+		t.Fatalf("operator restart: %d", w.Code)
+	}
+	if w := op.do("GET", "/api/v1/sites/api.example.com/app/logs", nil); w.Code != 403 {
+		t.Fatalf("operator logs: %d", w.Code)
+	}
+	w := admin.do("GET", "/api/v1/sites/api.example.com/app/logs", nil)
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("admin logs: %d %v", w.Code, w.Header())
+	}
+	if w := admin.do("GET", "/api/v1/sites/bad%20domain/app", nil); w.Code != 404 {
+		t.Fatalf("bad domain: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/sites", map[string]any{"domain": "api.example.com", "kind": "app", "port": 3000, "runtime": "go", "entry": ""}); w.Code != 200 {
+		t.Fatalf("add app: %d %s", w.Code, body(w))
+	}
+	if !strings.Contains(f.agentCalls(), `"kind":"app"`) || !strings.Contains(f.agentCalls(), `"runtime":"go"`) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }

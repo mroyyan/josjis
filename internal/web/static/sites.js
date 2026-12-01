@@ -11,7 +11,7 @@
     who.appendChild(J.el('span', 'd ' + tints[i % tints.length], s.domain.slice(0, 2).toUpperCase()));
     who.appendChild(J.el('span', 'u86xm2j', s.domain));
     r.appendChild(who);
-    r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : s.kind === 'php' ? 'PHP · Caddy' : 'Static · Caddy'));
+    r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : s.kind === 'php' ? 'PHP · Caddy' : s.kind === 'app' ? 'App · ' + (s.runtime === 'node' ? 'Node.js' : 'Go') + ' :' + s.port : 'Static · Caddy'));
     var ssl = J.el('span', 'ue1ce9j');
     ssl.appendChild(J.el('span', 'u1dgc9ln', 'Automatic'));
     r.appendChild(ssl);
@@ -27,7 +27,20 @@
     var depLink = J.el('a', 'uk4dm40 envlink', 'Deploy');
     depLink.href = '/sites/' + encodeURIComponent(s.domain) + '/deployments';
     depLink.setAttribute('aria-label', 'Deployments of ' + s.domain);
-    if (s.kind === 'static') { act.appendChild(depLink); }
+    if (s.kind === 'static' || s.kind === 'app') { act.appendChild(depLink); }
+    if (s.kind === 'app') {
+      var rs = J.el('button', 'uk4dm40 envlink iconbtn', 'Restart');
+      rs.type = 'button';
+      rs.setAttribute('aria-label', 'Restart ' + s.domain);
+      rs.addEventListener('click', function () {
+        var c = window.prompt('Restart ' + s.domain + '. Enter the current code from your authenticator app:');
+        if (!c) { return; }
+        J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/app/restart').then(function (r) {
+          window.alert(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'));
+        });
+      });
+      act.appendChild(rs);
+    }
     if (s.kind === 'php') {
       var wpBtn = J.el('button', 'uk4dm40 envlink iconbtn', 'WordPress');
       wpBtn.type = 'button';
