@@ -66,6 +66,8 @@ Verify an audit log at any time:
 ./josjis audit-verify --file ./.dev-data/agent-audit.log
 ```
 
+Release binaries are built in CI for linux/amd64 and linux/arm64 with SHA-256 checksums and a signed build provenance attestation (`gh attestation verify <file> --repo mroyyan/josjis`).
+
 Hardened systemd units are in [`deploy/systemd`](deploy/systemd).
 
 ## Development
