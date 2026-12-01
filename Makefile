@@ -20,6 +20,9 @@ fuzz:
 	go test ./internal/validate -run '^$$' -fuzz '^FuzzDomain$$' -fuzztime 20s
 	go test ./internal/validate -run '^$$' -fuzz '^FuzzRelPath$$' -fuzztime 20s
 	go test ./internal/validate -run '^$$' -fuzz '^FuzzRepoURL$$' -fuzztime 20s
+	go test ./internal/actions -run '^$$' -fuzz '^FuzzActionParams$$' -fuzztime 20s
+	go test ./internal/actions -run '^$$' -fuzz '^FuzzDecode$$' -fuzztime 20s
+	go test ./internal/notify -run '^$$' -fuzz '^FuzzValidateURL$$' -fuzztime 20s
 
 fmt:
 	gofmt -w cmd internal

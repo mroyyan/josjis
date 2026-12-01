@@ -202,7 +202,7 @@ func (s *Server) process(req *wire.Request) wire.Response {
 	}
 	target := ""
 	if def.Target != nil {
-		target = def.Target(req.Params)
+		target = safeTarget(def, req.Params)
 	}
 	if role.Rank() < def.MinRole.Rank() {
 		_ = s.audit(req, target, "denied", "role too low")
@@ -226,7 +226,7 @@ func (s *Server) process(req *wire.Request) wire.Response {
 	defer func() { <-s.sem }()
 	ctx, cancel := context.WithTimeout(context.Background(), def.Timeout)
 	defer cancel()
-	result, err := def.Run(ctx, s.Env, req.Params)
+	result, err := s.safeRun(ctx, def, req.Params)
 	if err != nil {
 		var ae *actions.Error
 		switch {
@@ -249,6 +249,28 @@ func (s *Server) process(req *wire.Request) wire.Response {
 	}
 	_ = s.audit(req, target, "ok", "")
 	return wire.Response{ID: id, OK: true, Result: raw}
+}
+
+// safeTarget describes the target for the audit log. A bug in an action must
+// never take the root agent down, so a panic becomes a harmless label.
+func safeTarget(def *actions.Def, params json.RawMessage) (t string) {
+	defer func() {
+		if recover() != nil {
+			t = "invalid"
+		}
+	}()
+	return def.Target(params)
+}
+
+// safeRun runs an action and turns a panic into an ordinary failure.
+func (s *Server) safeRun(ctx context.Context, def *actions.Def, params json.RawMessage) (res any, err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.Log.Error("action panicked", "action", def.Name, "panic", fmt.Sprint(v))
+			res, err = nil, errors.New("action panicked")
+		}
+	}()
+	return def.Run(ctx, s.Env, params)
 }
 
 // Listen creates the unix socket. Any stale socket file is removed, but only

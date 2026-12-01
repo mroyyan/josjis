@@ -8,6 +8,13 @@ make vuln     # govulncheck
 make fuzz     # short fuzz run on the input validators
 ```
 
+Two kinds of test look at the whole program rather than one feature:
+
+* **Registry audit** (`internal/actions/registry_audit_test.go`): every registered action is given hostile input (wrong shapes, unknown fields, trailing data, oversized documents, traversal and injection) and must refuse it without panicking, running a command or changing a file. Their audit targets are checked for leaked secrets.
+* **Route audit** (`internal/web/routes_audit_test.go`): the real route table is read from `server.go`, so every API route, including ones added later, is checked to refuse anonymous callers and lower roles, and to demand the CSRF token.
+
+Fuzz targets run with `go test -fuzz`: `FuzzActionParams`, `FuzzDecode` (actions), `FuzzValidateURL` (notify) and the validators.
+
 The unit and web tests run against fake runners and file systems. That is fast and thorough about validation, but it cannot see problems that only exist on a real server (sandbox rules, file permissions, programs that are missing). So changes to the agent, the unit files or the installer are also tried in a VM.
 
 ## On a real server (VM)

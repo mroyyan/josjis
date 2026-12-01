@@ -112,7 +112,7 @@ docs/             design notes and decisions
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
+[Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [API](docs/api.md) · [Components](docs/components.md) · [Performance](docs/performance.md) · [Roadmap](docs/roadmap.md) · [Versioning](docs/versioning.md) · [Changelog](CHANGELOG.md) · [Decisions](docs/decisions.md)
 
 ## Security
 

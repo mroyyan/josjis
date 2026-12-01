@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -107,8 +108,10 @@ func loc2(base string, f func() string) string {
 func TestMessagesAreSentAsJSONAndDeduplicated(t *testing.T) {
 	r := &recv{}
 	n := testNotifier(t, r, nil)
-	now := time.Unix(1_800_000_000, 0)
-	n.SetClockForTests(func() time.Time { return now })
+	var ticks atomic.Int64
+	ticks.Store(1_800_000_000)
+	now := func() time.Time { return time.Unix(ticks.Load(), 0) }
+	n.SetClockForTests(now)
 	n.Notify("job.failed", "wordpress.update:blog", "Task failed")
 	n.Notify("job.failed", "wordpress.update:blog", "Task failed")
 	n.Notify("job.failed", "backup.create:sites", "Other subject")
@@ -116,14 +119,19 @@ func TestMessagesAreSentAsJSONAndDeduplicated(t *testing.T) {
 	if len(r.got) != 2 {
 		t.Fatalf("%d sent, want 2 (one duplicate held back)", len(r.got))
 	}
-	p := r.got[0]
-	if !strings.Contains(p.Text, "Task failed") || p.Content != p.Text || p.Event != "job.failed" || p.Time != now.Unix() {
+	var p payload
+	for _, g := range r.got {
+		if strings.Contains(g.Text, "Task failed") {
+			p = g
+		}
+	}
+	if !strings.Contains(p.Text, "Task failed") || p.Content != p.Text || p.Event != "job.failed" || p.Time != 1_800_000_000 {
 		t.Fatalf("%+v", p)
 	}
 	if r.hdr.Get("Content-Type") != "application/json" {
 		t.Fatal("content type")
 	}
-	now = now.Add(61 * time.Minute)
+	ticks.Add(61 * 60)
 	n.Notify("job.failed", "wordpress.update:blog", "Task failed")
 	n.Wait()
 	if len(r.got) != 3 {
@@ -131,7 +139,7 @@ func TestMessagesAreSentAsJSONAndDeduplicated(t *testing.T) {
 	}
 	// Disk warnings wait a full day.
 	n.Notify("disk.high", "/", "Disk 95%")
-	now = now.Add(2 * time.Hour)
+	ticks.Add(2 * 3600)
 	n.Notify("disk.high", "/", "Disk 95%")
 	n.Wait()
 	if len(r.got) != 4 {
@@ -196,4 +204,22 @@ func TestLongTextIsClipped(t *testing.T) {
 	if len(r.got) != 1 || len(r.got[0].Text) > maxText {
 		t.Fatalf("len %d", len(r.got[0].Text))
 	}
+}
+
+func FuzzValidateURL(f *testing.F) {
+	for _, s := range []string{"https://hooks.example.com/x", "https://127.0.0.1/x", "https://[::1]/", "https://a@b.com", "http://x.com", "https://0x7f000001/", "https://2130706433/", "https://127.1/", "https://[::ffff:7f00:1]/", "https://localhost./"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		u, err := ValidateURL(raw)
+		if err != nil {
+			return
+		}
+		if u.Scheme != "https" || u.User != nil || u.Host == "" {
+			t.Fatalf("accepted %q", raw)
+		}
+		if a, perr := netip.ParseAddr(strings.Trim(u.Hostname(), "[]")); perr == nil && !PublicIP(a) {
+			t.Fatalf("accepted a non-public address: %q", raw)
+		}
+	})
 }

@@ -453,3 +453,24 @@ func TestServeRequiresAllowedUIDs(t *testing.T) {
 		t.Fatal("an agent without an allowed uid must not start")
 	}
 }
+
+func TestAPanickingActionDoesNotTakeTheAgentDown(t *testing.T) {
+	boom := &actions.Def{
+		Name: "test.boom", MinRole: actions.RoleViewer,
+		Target: func(json.RawMessage) string { panic("target") },
+		Run:    func(context.Context, *actions.Env, json.RawMessage) (any, error) { panic("run") },
+	}
+	boom2 := &actions.Def{
+		Name: "test.boom2", MinRole: actions.RoleViewer,
+		Run: func(context.Context, *actions.Env, json.RawMessage) (any, error) { panic("run") },
+	}
+	h := start(t, nil, boom, boom2)
+	for _, a := range []string{"test.boom", "test.boom2"} {
+		if _, err := h.do(a, nil, op, 0); code(err) != actions.CodeFailed {
+			t.Fatalf("%s: %v", a, err)
+		}
+	}
+	if _, err := h.do("service.status", map[string]string{"service": "nginx"}, op, 0); err != nil {
+		t.Fatalf("the agent stopped answering: %v", err)
+	}
+}

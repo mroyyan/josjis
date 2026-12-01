@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.14.1] - 2026-12-01
+
+Found by a self-audit before going public.
+
+### Fixed
+- A panic inside an action (or inside the code that describes its target for the audit log) would have ended the root agent. It is now caught and answered as an ordinary failure.
+
+### Added
+- Tests that cover the whole program instead of one feature: every action is given hostile input and must refuse it with no side effects, the real route table is checked for guards, roles and CSRF, and new fuzz targets for the action parameters and webhook addresses. `govulncheck` reports nothing.
+- `docs/threat-model.md`.
+
 ## [0.14.0] - 2026-12-01
 
 ### Added
