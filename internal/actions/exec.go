@@ -38,8 +38,6 @@ var allowedBinaries = map[string]bool{
 	"/usr/bin/systemctl":   true,
 	"/usr/bin/systemd-run": true, // package installs and downloads, in throwaway sandboxed units
 	"/usr/bin/dpkg-query":  true,
-	"/usr/bin/caddy":       true, // config validation
-	"/usr/sbin/runuser":    true, // psql as the postgres user
 	"/usr/bin/mariadb":     true,
 }
 
@@ -91,7 +89,7 @@ func (OSProc) Hostname() (string, error) { return os.Hostname() }
 // database clients are left out: their error messages can quote the statement,
 // and a statement can contain a password.
 func logFailure(bin string, err error, out []byte) {
-	if bin == "/usr/sbin/runuser" || bin == "/usr/bin/mariadb" {
+	if bin == "/usr/bin/mariadb" {
 		slog.Warn("command failed", "bin", bin, "err", err)
 		return
 	}

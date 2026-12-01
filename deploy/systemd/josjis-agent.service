@@ -40,8 +40,8 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
-# The agent changes ownership (socket group, release folders), and database actions use runuser.
-SystemCallFilter=chown fchown fchownat lchown setuid setgid setgroups setresuid setresgid
+# The agent changes ownership (socket group, release folders).
+SystemCallFilter=chown fchown fchownat lchown
 RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /var/www
 

@@ -1,0 +1,27 @@
+# Testing
+
+## Automated
+
+```sh
+make test     # vet and tests with the race detector
+make vuln     # govulncheck
+make fuzz     # short fuzz run on the input validators
+```
+
+The unit and web tests run against fake runners and file systems. That is fast and thorough about validation, but it cannot see problems that only exist on a real server (sandbox rules, file permissions, programs that are missing). So changes to the agent, the unit files or the installer are also tried in a VM.
+
+## On a real server (VM)
+
+Any Debian 13 or Ubuntu 24.04 machine works; a throwaway VM is best. A 512 MB VM is a good size because it matches the smallest target.
+
+1. Build the release binary: `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o josjis ./cmd/josjis`
+2. Copy it to the server and run `sudo ./josjis setup`.
+3. Create the administrator: `sudo -u josjis josjis init-admin --data /var/lib/josjis`
+4. Start the services: `sudo systemctl enable --now josjis-agent josjis-panel`
+5. Open an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`) and sign in.
+6. Exercise each area: install Caddy, add a site, install Git and a database engine, create and drop a database, deploy a public repository, roll back, set an environment variable, create a token.
+7. Check the sandbox: `systemd-analyze security josjis-agent.service josjis-panel.service`, and look for blocked system calls with `sudo dmesg | grep type=1326`. The syscall number is in the line; `ausyscall <number>` names it.
+
+Verify the audit logs afterwards: `josjis audit-verify --db /var/lib/josjis/panel.db` and `--file /var/lib/josjis-agent/audit.log`.
+
+Problems found this way so far: missing data folders, an agent sandbox that listed folders that did not exist yet, blocked `chown`, a socket directory the panel could not enter, package installs and `caddy validate` that need rights the agent sandbox deliberately lacks, folders created private by the agent's umask, a runner allowlist that had drifted from the code, and `runuser` needing syscalls the sandbox should not allow.

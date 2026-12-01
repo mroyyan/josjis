@@ -67,9 +67,9 @@ func TestPostgresRunsAsThePostgresUser(t *testing.T) {
 	if _, err := dbCall(DBCreate, e, `{"engine":"postgresql","name":"api_main"}`); err != nil {
 		t.Fatal(err)
 	}
-	want := "/usr/sbin/runuser -u postgres -- /usr/bin/psql -X -q -v ON_ERROR_STOP=1"
 	for _, a := range r.argv {
-		if a != want {
+		if !strings.HasPrefix(a, "/usr/bin/systemd-run ") || !strings.Contains(a, "--property=User=postgres") ||
+			!strings.Contains(a, "--property=NoNewPrivileges=yes") || !strings.HasSuffix(a, " /usr/bin/psql -X -q -v ON_ERROR_STOP=1") {
 			t.Fatalf("argv %q", a)
 		}
 	}

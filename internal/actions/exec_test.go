@@ -12,7 +12,7 @@ import (
 // fails on a real server while passing with a fake runner. This test keeps the
 // two in step: it reads the binaries the code names and checks the list.
 func TestEveryProgramTheActionsUseIsAllowed(t *testing.T) {
-	used := []string{systemctl, systemdRun, dpkgQuery, caddyBin, runuserBin, mariadbBin}
+	used := []string{systemctl, systemdRun, dpkgQuery, mariadbBin}
 	for _, b := range used {
 		if !allowedBinaries[b] {
 			t.Errorf("%s is used by an action but not allowed by the runner", b)

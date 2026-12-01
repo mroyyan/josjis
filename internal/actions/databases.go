@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	runuserBin    = "/usr/sbin/runuser"
 	psqlBin       = "/usr/bin/psql"
 	mariadbBin    = "/usr/bin/mariadb"
 	databasesJSON = "/var/lib/josjis-agent/databases.json"
@@ -113,7 +112,15 @@ func runSQL(ctx context.Context, env *Env, engine, sql string) error {
 	var err error
 	switch engine {
 	case "postgresql":
-		_, err = ir.RunInput(ctx, runuserBin, []byte(sql), "-u", "postgres", "--", psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1")
+		// A throwaway sandboxed unit running as the postgres user: no PAM, no
+		// su, and no setuid calls inside the agent.
+		_, err = ir.RunInput(ctx, systemdRun, []byte(sql),
+			"--quiet", "--pipe", "--wait", "--collect",
+			"--property=User=postgres", "--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
+			"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=PrivateDevices=yes",
+			"--property=RestrictAddressFamilies=AF_UNIX", "--property=CapabilityBoundingSet=",
+			"--property=TimeoutStartSec=40",
+			psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1")
 	default:
 		_, err = ir.RunInput(ctx, mariadbBin, []byte(sql))
 	}

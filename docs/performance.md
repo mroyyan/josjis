@@ -101,3 +101,15 @@ The first-run wizard and the "Install component" screen show each component's es
 - **Benchmark each tuning profile** with a simple load test before making it the default.
 - **Binary size** is tracked at every release.
 - Measurement results are recorded in the repo so anyone can check the "lightweight" claim.
+
+## Measured
+
+Release build (static, stripped) on Debian 13 in a 512 MB VM, with no panel components installed:
+
+| | Resident memory |
+|---|---|
+| Agent, idle | about 10 MB |
+| Panel, just started | about 33 MB |
+| Panel, after a session of API calls, installs and deploys | about 50 MB |
+
+Both units score "OK" in `systemd-analyze security` (agent 2.3, panel 1.3). The panel grows with use because Go keeps freed memory around; `GOMEMLIMIT` is not set yet. Figures for components such as Caddy or MariaDB are not included: those are chosen by the user and cost what they cost anywhere.
