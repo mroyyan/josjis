@@ -19,6 +19,67 @@ for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) {
   fs.copyFileSync(path.join(SRC, 'fonts', f), path.join(DST, 'ui', 'fonts', f));
 }
 
+
+// ---- Dark theme ----------------------------------------------------------
+// The designs exist as light and dark screens whose class names differ. The
+// transforms below were written against the light class names, so each dark
+// screen is first translated to light names, wired, and translated back. The
+// two vocabularies are aligned by walking both screens' tag sequences.
+const THEME_PAGES = ['Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite'];
+const tagsOf = (h) => [...h.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map((m) => ({ tag: m[1], cls: ((/class="([^"]*)"/.exec(m[2]) || [])[1] || '').split(/\s+/).filter(Boolean) }));
+
+function align(a, b) { // LCS of tag names
+  const n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    dp[i][j] = a[i].tag === b[j].tag ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const pairs = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i].tag === b[j].tag && dp[i][j] === dp[i + 1][j + 1] + 1) { pairs.push([i, j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
+  }
+  return pairs;
+}
+
+const l2d = new Map();
+const lightOf = new Map(); // page -> html of the dark screen written with light class names
+
+for (const p of THEME_PAGES) {
+  const lf = path.join(SRC, `Panel${p}.html`), df = path.join(SRC, `Panel${p}Dark.html`);
+  if (!fs.existsSync(lf) || !fs.existsSync(df)) continue;
+  const darkHtml = fs.readFileSync(df, 'utf8');
+  const L = tagsOf(fs.readFileSync(lf, 'utf8')), D = tagsOf(darkHtml);
+  const lightFor = new Map(); // dark element index -> light class list
+  for (const [i, j] of align(L, D)) {
+    if (L[i].cls.length !== D[j].cls.length) continue;
+    lightFor.set(j, L[i].cls);
+    L[i].cls.forEach((x, k) => {
+      const y = D[j].cls[k];
+      if (x === y) return;
+      if (l2d.has(x) && l2d.get(x) !== y) throw new Error(`theme class ${x} maps to both ${l2d.get(x)} and ${y}`);
+      l2d.set(x, y);
+    });
+  }
+  // Rewrite each dark element's class list to its light counterpart, by position.
+  let idx = 0;
+  lightOf.set(p, darkHtml.replace(/<([a-zA-Z][\w-]*)([^>]*)>/g, (m, tag, rest) => {
+    const cls = lightFor.get(idx++);
+    if (!cls || !/class="[^"]*"/.test(rest)) return m;
+    return `<${tag}${rest.replace(/class="[^"]*"/, `class="${cls.join(' ')}"`)}>`;
+  }));
+}
+const toDark = (text) => text.replace(/[A-Za-z][\w-]{2,}/g, (t) => l2d.get(t) ?? t);
+
+// A dark screen, written with light class names and light link targets.
+const screen = (name) => lightOf.get(name).replace(/(Panel\w+?)Dark\.html/g, '$1.html');
+
+// Hand written scripts and styles use light names too.
+fs.mkdirSync(DST, { recursive: true });
+for (const f of fs.readdirSync('tools/src')) {
+  fs.writeFileSync(path.join(DST, f), toDark(fs.readFileSync(path.join('tools/src', f), 'utf8')));
+}
+
 function must(s, re, repl) {
   if (!re.test(s)) throw new Error(`pattern not found: ${re}`);
   return s.replace(re, repl);
@@ -31,10 +92,10 @@ function shell(html, title, script) {
   html = must(html, /<link rel="stylesheet" href="\/static\/ui\/ui\.css">/,
     '$&\n<link rel="stylesheet" href="/static/app.css">');
   html = must(html, /<\/body>/, script.split(',').map((x) => `<script src="/static/${x}"></script>`).join('\n') + '\n</body>');
-  return html.replace(/\n{3,}/g, '\n\n');
+  return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelAddSite.html': '/sites/new' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -48,9 +109,12 @@ function nav(h) {
     '<button class="u8fich7" type="button" tabindex="-1"><span class="ucubldv"></span><span id="host">server</span></button>');
 }
 
+// The Add website screen has no navigation bar.
+const nav2 = (h) => h;
+
 // ---- Sign in -------------------------------------------------------------
 {
-  let h = fs.readFileSync(path.join(SRC, 'PanelLogin.html'), 'utf8');
+  let h = screen('Login');
   h = must(h, /<input class="f" id="u" value="owner">/,
     '<input class="f" id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>');
   h = must(h, /<input class="f u5hr8xi" id="p" type="password" value="correcthorse">/,
@@ -82,14 +146,14 @@ function nav(h) {
 
 // ---- Dashboard -----------------------------------------------------------
 {
-  let h = fs.readFileSync(path.join(SRC, 'PanelDash.html'), 'utf8');
+  let h = screen('Dash');
   h = nav(h);
   // Headline facts
   h = must(h, /<span class="umi4u2l">Ubuntu 24\.04<\/span>/, '<span class="umi4u2l" id="who">…</span>');
   h = must(h, /<span class="umi4u2l">Uptime 42 days<\/span>/, '<span class="umi4u2l" id="uptime">Uptime …</span>');
   h = must(h, /<span class="u1b29gzr">Self-hosted<\/span>/, '<span class="u1b29gzr" id="load">Load …</span>');
-  h = must(h, /<h1 class="d u305g2u">All systems<br>running smooth\.<\/h1>/,
-    '<h1 class="d u305g2u" id="headline">Checking<br>your server.</h1>');
+  h = must(h, /<h1 class="d u305g2u">All systems<br><span class="ucad0bd">running smooth\.<\/span><\/h1>/,
+    '<h1 class="d u305g2u" id="headline">Checking<br><span class="ucad0bd">your server.</span></h1>');
   // Memory tile is real; the others show what is not collected yet.
   h = must(h, /<div class="d u1gsnnke">3\.1<span class="uy1rst2"> GB<\/span><\/div>/,
     '<div class="d u1gsnnke"><span id="mem-used">–</span><span class="uy1rst2" id="mem-unit"> GB</span></div>');
@@ -127,7 +191,7 @@ function nav(h) {
 
 // ---- Logs ----------------------------------------------------------------
 {
-  let h = nav(fs.readFileSync(path.join(SRC, 'PanelLogs.html'), 'utf8'));
+  let h = nav(screen('Logs'));
   h = must(h, /<div class="u1n4jbrn">[\s\S]*?<\/div>\s*<\/div>\s*<div class="ul7e0yt">/,
     '<div class="u1n4jbrn"><span class="u1kd5vx6">Panel audit</span></div>\n  </div>\n  <div class="ul7e0yt">');
   h = must(h, /<button class="uqjpc7y">All<\/button>\s*<button class="u10caeml">Warnings<\/button>\s*<button class="u10caeml">Errors<\/button>/,
@@ -144,7 +208,7 @@ function nav(h) {
 
 // ---- Settings ------------------------------------------------------------
 {
-  let h = nav(fs.readFileSync(path.join(SRC, 'PanelSettings.html'), 'utf8'));
+  let h = nav(screen('Settings'));
   h = h.replace(/<a class="(ugrwx59)" href="[^"]*">([^<]+)<\/a>/g, '<span class="$1 soon" aria-disabled="true">$2</span>');
   h = must(h, /<a class="uum52i2" href="[^"]*">General<\/a>/, '<span class="uum52i2">General</span>');
   h = must(h, /<div class="d u19j1utx">8888<\/div>/, '<div class="d u19j1utx" id="port">–</div>');
@@ -157,7 +221,7 @@ function nav(h) {
 
 // ---- Components ----------------------------------------------------------
 {
-  let h = nav(fs.readFileSync(path.join(SRC, 'PanelComponents.html'), 'utf8'));
+  let h = nav(screen('Components'));
   h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
     '<span class="umi4u2l">Distribution packages</span>\n      <span class="u1b29gzr" id="ram">–</span>');
   h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">Available</div>');
@@ -165,5 +229,51 @@ function nav(h) {
   h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
     '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
   fs.writeFileSync(path.join(DST, 'components.html'), shell(h, 'JosJis · Components', 'util.js,components.js'));
+}
+
+// ---- Sites ---------------------------------------------------------------
+{
+  let h = nav(screen('Sites'));
+  h = must(h, /<a class="uum52i2" href="[^"]*">Websites<\/a>/, '<span class="uum52i2">Websites</span>');
+  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">([^<]+)<\/a>/g, '<span class="$1 soon" aria-disabled="true">$2</span>');
+  h = must(h, /<a class="u1f1h5lv" href="[^"]*">/, '<a class="u1f1h5lv" href="/sites/new">');
+  h = must(h, /<div class="d u1t0gnf0">8<\/div>/, '<div class="d u1t0gnf0" id="n-sites">–</div>');
+  h = must(h, /REQUESTS TODAY<\/div>\s*<div class="d u1t0gnf0">128k<\/div>/, 'PROXY SITES</div>\n      <div class="d u1t0gnf0" id="n-proxy">–</div>');
+  h = must(h, /SSL EXPIRING SOON<\/div>\s*<div class="uxqia70"><div class="d u1t0gnf0">1<\/div><div class="u1ct3yx3">[^<]*<\/div><\/div>/,
+    'STATIC SITES</div>\n      <div class="d u1t0gnf0" id="n-static">–</div>');
+  h = must(h, /AUTO-RENEW \(LET'S ENCRYPT\)/, 'HTTPS CERTIFICATES');
+  h = must(h, /<div class="u17z4wwy">[\s\S]*?<\/section>/, '<div id="sites"></div>\n  </section>');
+  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'JosJis · Websites', 'util.js,sites.js'));
+}
+
+// ---- Add website ---------------------------------------------------------
+{
+  let h = screen('AddSite');
+  h = nav2(h);
+  h = must(h, /<div class="u1wyiqps">\s*<span class="u17n0q7u">[\s\S]*?<\/div>\s*<div class="u1wyiqps">\s*<span class="uz168pi">[\s\S]*?<\/div>/, '');
+  h = must(h, /Web server virtual host/, 'Caddy site entry');
+  h = must(h, /Site user and directory/, 'Site folder in /var/www');
+  h = must(h, /Let's Encrypt SSL/, 'Automatic HTTPS certificate');
+  h = must(h, /Live in<br>about a minute\./, 'Live in<br>seconds.');
+  h = must(h, /STEP 1 OF 2/, 'NEW WEBSITE');
+  h = must(h, /<a class="u1v6ptzr" href="[^"]*" aria-label="Close">/, '<a class="u1v6ptzr" href="/sites" aria-label="Close">');
+  h = must(h, /<input class="f" id="d1" value="[^"]*">/,
+    '<input class="f" id="d1" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" required>');
+  h = must(h, /<div class="u14ilvqh">\s*<div class="l">Where does the code come from\?<\/div>[\s\S]*?<\/div>\s*<\/div>\s*<div class="u14ilvqh">\s*<div class="l">Runtime[\s\S]*?<\/div>\s*<\/div>\s*<div class="u14ilvqh">\s*<div class="l">Options<\/div>[\s\S]*?<\/div>\s*<\/div>/,
+    `<div class="u14ilvqh">
+      <div class="l">What should it serve?</div>
+      <div class="u1fno1o8" id="kinds">
+          <button class="u13axn9l" type="button" data-kind="static">Static files</button>
+          <button class="u1qg1q6p" type="button" data-kind="proxy">Proxy to a port</button>
+      </div>
+    </div>
+    <div class="u1nbmbbb" id="port-row" hidden><label class="l" for="port">Port of your app on this server</label><input class="f" id="port" name="port" inputmode="numeric" placeholder="3000" autocomplete="off"></div>
+    <div class="u1nbmbbb" id="reauth" hidden><label class="l" for="code">Authenticator code</label><input class="f" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></div>
+    <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>`);
+  h = must(h, /<a class="u1b7zqq2" href="[^"]*">Cancel<\/a>/, '<a class="u1b7zqq2" href="/sites">Cancel</a>');
+  h = must(h, /<a class="ubjnj8e" href="[^"]*">Continue\s*([\s\S]*?)<\/a>/, '<button class="ubjnj8e submit" type="submit" id="go">Add website\n        $1</button>');
+  h = must(h, /<section class="u1h8apof">/, '<form class="u1h8apof" id="add" novalidate>');
+  h = must(h, /<\/section>\s*<\/div>\s*<\/body>/, '</form>\n</div>\n</body>');
+  fs.writeFileSync(path.join(DST, 'sites-new.html'), shell(h, 'JosJis · Add website', 'util.js,add-site.js'));
 }
 console.log('livepages: ok');

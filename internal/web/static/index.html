@@ -8,68 +8,66 @@
 <link rel="stylesheet" href="/static/ui/ui.css">
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body class="pg-PanelDash">
+<body class="pg-PanelDashDark">
 
-<div class="u16rx7q3">
+<div class="u1wru7wy">
 
   <header class="u150ijaj">
-    <div class="ugdui7e">
-      <div class="u1c1kudc">
-        <span class="d u1lgc5me">JosJis</span>
-        <span class="u1oozovc">Server Panel</span>
-      </div>
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc">Server Panel</span>
     </div>
-    <nav class="uq5i1bt">
+    <nav class="u4oc498">
       
         <a class="uet4i4" href="/">Dashboard</a>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Sites</span>
+        <a class="u1mii5ma" href="/sites">Sites</a>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Databases</span>
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Databases</span>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Files</span>
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Docker</span>
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Security</span>
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Security</span>
       
-        <a class="u1f364pg" href="/components">Components</a>
+        <a class="u1mii5ma" href="/components">Components</a>
       
-        <span class="u1f364pg soon" aria-disabled="true" title="Not available yet">Tasks</span>
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Tasks</span>
       
-        <a class="u1f364pg" href="/logs">Logs</a>
+        <a class="u1mii5ma" href="/logs">Logs</a>
       
-        <a class="u1f364pg" href="/settings">Settings</a>
+        <a class="u1mii5ma" href="/settings">Settings</a>
       
     </nav>
-    <button class="u8fich7" type="button" tabindex="-1"><span class="ucubldv"></span><span id="host">server</span></button>
-    <button class="u1v3jtza iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
   </header>
 
   <div class="u1axtysv">
-    <h1 class="d u305g2u" id="headline">Checking<br>your server.</h1>
+    <h1 class="d u305g2u" id="headline">Checking<br><span class="ucad0bd">your server.</span></h1>
     <div class="umg1mws">
-      <span class="umi4u2l" id="who">…</span>
-      <span class="umi4u2l" id="uptime">Uptime …</span>
-      <span class="u1b29gzr" id="load">Load …</span>
+      <span class="u1o4o49j" id="who">…</span>
+      <span class="u1o4o49j" id="uptime">Uptime …</span>
+      <span class="u1rg7lht" id="load">Load …</span>
     </div>
   </div>
 
   <div class="u1xzqoaq">
-    <section class="u1b37ipz">
+    <section class="u1y2y3nt">
       <div class="u1ji4um5">CPU · LOAD</div>
       <div class="d u1gsnnke">–</div>
       <div class="u16w21p"></div>
     </section>
-    <section class="ud810uh">
+    <section class="u14qvkjc">
       <div class="ufe566o">MEMORY</div>
       <div class="d u1gsnnke"><span id="mem-used">–</span><span class="uy1rst2" id="mem-unit"> GB</span></div>
       <div class="uc70xzi">
-        <div class="u1h6gqpa"><div class="u7xiomh" id="mem-bar"></div></div>
+        <div class="usxt78j"><div class="u7xiomh" id="mem-bar"></div></div>
         <div class="uyn0vyf"><span id="mem-sub">of – GB</span></div>
       </div>
     </section>
-    <section class="u1fev4kc">
+    <section class="ulftagg">
       <div class="u1ji4um5">DISK · NVME</div>
       <div class="d u1gsnnke">–</div>
       <div class="uc70xzi">
@@ -77,7 +75,7 @@
         <div class="ue0brv0">Not collected yet</div>
       </div>
     </section>
-    <section class="u1nt8gvw">
+    <section class="u5v4a8g">
       <div class="u1ji4um5">NETWORK</div>
       <div class="u1ognsi2">
         <div class="upfxfo4"><span class="uk3sflw"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9FD8FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="d uzeemfq">–</span></div>
@@ -87,19 +85,19 @@
   </div>
 
   <div class="ul7e0yt">
-    <section class="u1tlep0l">
+    <section class="uou12y4">
       <div class="d uj1upkj">Services</div>
-      <div class="ul2ch3r"><span class="uo055rb">Nothing installed yet.</span></div>
+      <div class="u1vez76j"><span class="uo055rb">Nothing installed yet.</span></div>
     </section>
-    <section class="u1y61jt9">
+    <section class="u1r27v04">
       <div class="u1nfeoow"><div class="d u1sp4o11">Requests · 24h</div></div>
-      <div class="u1qazhe3">Appears once a web server is installed.</div>
+      <div class="uz70www">Appears once a web server is installed.</div>
     </section>
     <div class="u1ono4yn">
       <div class="u19vvfns">
         <div class="d ui5pjfa">Nothing<br>installed</div>
       </div>
-      <section class="udv8eu3">
+      <section class="uh50vea">
         <div class="u1ji4um5">LAST BACKUP</div>
         <div><div class="d ui86h7f">None yet</div></div>
       </section>

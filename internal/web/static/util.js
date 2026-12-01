@@ -50,5 +50,5 @@ window.JJ = (function () {
     }).then(function () { window.location.replace('/login'); });
   });
 
-  return { get: get, post: post, el: el, when: when };
+  return { get: get, post: post, el: el, when: when, csrf: function () { return csrf; } };
 })();

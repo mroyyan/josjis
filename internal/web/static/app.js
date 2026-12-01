@@ -33,10 +33,13 @@
       $('mem-sub').textContent = 'of ' + gb(j.mem_total_kb).toFixed(1) + ' GB' + (j.swap_total_kb ? '' : ' · no swap');
       $('mem-bar').style.width = Math.round(100 * used / j.mem_total_kb) + '%';
     }
-    $('headline').innerHTML = '';
-    $('headline').appendChild(document.createTextNode('Your server'));
-    $('headline').appendChild(document.createElement('br'));
-    $('headline').appendChild(document.createTextNode('is up.'));
+    var h = $('headline');
+    h.textContent = 'Your server';
+    h.appendChild(document.createElement('br'));
+    var accent = document.createElement('span');
+    accent.className = 'ucad0bd'; // the accent colour of the headline's second line
+    accent.textContent = 'is up.';
+    h.appendChild(accent);
   });
 
   $('logout').addEventListener('click', function () {

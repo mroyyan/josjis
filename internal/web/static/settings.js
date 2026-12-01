@@ -1,12 +1,12 @@
 (function () {
   'use strict';
   var J = window.JJ;
-  var badge = { admin: 'u16ef57t', operator: 'u1oit9pg', viewer: 'u1x2kllo' };
+  var badge = { admin: 'u1q61vof', operator: 'u1quyus8', viewer: 'u6sz2o' };
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   function note(target, text) {
     target.textContent = '';
-    target.appendChild(J.el('div', 'u1qazhe3', text));
+    target.appendChild(J.el('div', 'uz70www', text));
   }
 
   J.get('/api/v1/settings').then(function (j) {
@@ -24,14 +24,14 @@
     if (j.error) { note(users, 'Only administrators can see accounts.'); return; }
     users.textContent = '';
     j.users.forEach(function (u) {
-      var r = J.el('div', 'uxo8dfj');
+      var r = J.el('div', 'u12eby6b');
       var who = J.el('div', 'udhd6vl');
       who.appendChild(J.el('div', 'ur0wsim', u.username));
-      who.appendChild(J.el('div', 'm uzsaurg', u.disabled ? 'disabled' : 'active'));
+      who.appendChild(J.el('div', 'm u5aig9x', u.disabled ? 'disabled' : 'active'));
       r.appendChild(who);
-      r.appendChild(J.el('span', badge[u.role] || 'u1x2kllo', cap(u.role)));
+      r.appendChild(J.el('span', badge[u.role] || 'u6sz2o', cap(u.role)));
       r.appendChild(J.el('span', 'u1xn3lfm', u.mfa ? '2FA on' : 'No 2FA'));
-      r.appendChild(J.el('span', 'u1pobysr', J.when(u.created)));
+      r.appendChild(J.el('span', 'u1dmwh4w', J.when(u.created)));
       users.appendChild(r);
     });
   });
@@ -42,7 +42,7 @@
     if (j.error) { note(recent, 'Only administrators can read the audit log.'); return; }
     recent.textContent = '';
     (j.entries || []).slice(0, 5).forEach(function (e) {
-      var r = J.el('div', 'uadn6j6');
+      var r = J.el('div', 'uuqcikj');
       r.appendChild(J.el('span', 'ur15iwx', J.when(e.ts)));
       r.appendChild(J.el('span', 'u9oxvmb', e.actor || '-'));
       r.appendChild(J.el('span', 'u1yvj1fo', [e.action, e.target, e.result === 'ok' ? '' : '(' + e.result + ')'].filter(Boolean).join(' ')));

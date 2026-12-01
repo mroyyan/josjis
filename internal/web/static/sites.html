@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Websites</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelSitesDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="uet4i4" href="/sites">Sites</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Databases</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Security</span>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Tasks</span>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="u1mii5ma" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="u1axtysv">
+    <h1 class="d u305g2u">Websites.</h1>
+    <div class="uurj05q">
+      
+        <span class="u7fg5i4">Websites</span>
+      
+        <span class="u2mi4wy soon" aria-disabled="true">Deployments</span>
+      
+        <span class="u2mi4wy soon" aria-disabled="true">Environment</span>
+      
+    </div>
+    <a class="u1vprjqd" href="/sites/new">Add website
+      <span class="u2mdajo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    </a>
+  </div>
+
+  <div class="uzlfpod">
+    <section class="u1jc61kd">
+      <div class="u1ji4um5">TOTAL SITES</div>
+      <div class="d u1t0gnf0" id="n-sites">–</div>
+    </section>
+    <section class="u1p8w1m0">
+      <div class="ufe566o">PROXY SITES</div>
+      <div class="d u1t0gnf0" id="n-proxy">–</div>
+    </section>
+    <section class="u1wls22g">
+      <div class="u1ji4um5">STATIC SITES</div>
+      <div class="d u1t0gnf0" id="n-static">–</div>
+    </section>
+    <section class="u19grl8w">
+      <div class="u1ji4um5">HTTPS CERTIFICATES</div>
+      <div class="d u14gvfhl">Enabled</div>
+    </section>
+  </div>
+
+  <section class="uql69ik">
+    <div class="u128843r">
+      <span class="ucubw4e">DOMAIN</span><span class="ue1ce9j">STACK</span><span class="ue1ce9j">SSL</span><span class="uckcaff">REQUESTS</span><span class="u21y21v">STATUS</span><span class="u1yxcnfo"></span>
+    </div>
+    
+      <div id="sites"></div>
+  </section>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/sites.js"></script>
+</body>
+</html>

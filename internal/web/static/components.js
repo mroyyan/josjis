@@ -12,14 +12,14 @@
     var ram = 0;
     components.forEach(function (c) {
       if (c.installed) { ram += c.ram_mb; }
-      var row = J.el('div', 'uxxsd35');
+      var row = J.el('div', 'u10oi5i5');
       var who = J.el('div', 'udrcskk');
       who.appendChild(J.el('div', 'u1iedg5n', c.name));
-      who.appendChild(J.el('div', 'uzsaurg', KIND[c.kind] + (c.version ? ' · ' + c.version : '')));
+      who.appendChild(J.el('div', 'u5aig9x', KIND[c.kind] + (c.version ? ' · ' + c.version : '')));
       row.appendChild(who);
       row.appendChild(J.el('span', 'm u1fncgnk', '~' + c.ram_mb + ' MB'));
-      row.appendChild(J.el('span', 'uzosdg4' + (c.installed ? '' : ' badge-off'), c.installed ? 'Installed' : 'Not installed'));
-      var b = J.el('button', 'ui9za5t', c.installed ? 'Remove' : 'Install');
+      row.appendChild(J.el('span', 'ueqye3s' + (c.installed ? '' : ' badge-off'), c.installed ? 'Installed' : 'Not installed'));
+      var b = J.el('button', 'u1rx2uyq', c.installed ? 'Remove' : 'Install');
       b.type = 'button';
       b.disabled = busy;
       b.addEventListener('click', function () { start(c, c.installed ? 'remove' : 'install'); });
@@ -42,7 +42,7 @@
     task.textContent = '';
     var head = J.el('div', 'uuemq1v');
     var box = J.el('div', 'uckcaff');
-    box.appendChild(J.el('div', 'u1yk2lxh', 'TASK'));
+    box.appendChild(J.el('div', 'u1siyic0', 'TASK'));
     box.appendChild(J.el('div', 'd u1rh9y8z', title));
     head.appendChild(box);
     task.appendChild(head);

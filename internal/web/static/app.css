@@ -1,8 +1,8 @@
 /* Additions on top of the generated design CSS (ui/ui.css). */
 button { font-family: inherit; cursor: pointer; }
-.u1h58iuo { margin: 0; }
-.uxjv3pw { border: 0; width: 100%; }
-.uxjv3pw:disabled { opacity: .6; cursor: progress; }
+.un8cpvp { margin: 0; }
+.u1orljfw { border: 0; width: 100%; }
+.u1orljfw:disabled { opacity: .6; cursor: progress; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; text-align: center; }
 .code-box { padding: 0; min-width: 0; text-align: center; color: #111; outline: 0; font-family: inherit; }
 .code-box:focus, .f:focus { box-shadow: 0 0 0 3px #CFFF4A, 0 0 0 5px #111; }
@@ -10,20 +10,29 @@ button { font-family: inherit; cursor: pointer; }
 .f[hidden], .code-box[hidden] { display: none; }
 .err { color: #B42318 !important; font-weight: 700; }
 .soon { opacity: .35; cursor: not-allowed; }
-.iconbtn { border: 0; padding: 0; cursor: pointer; }
+.iconbtn { background: transparent; padding: 0; cursor: pointer; }
 
 /* The designs are fixed artboards; the live pages fill the viewport. */
 body { margin: 0; }
-.u1igiouu { width: 100%; min-height: 100vh; height: auto; overflow: visible; }
-.u1h58iuo { min-width: 0; align-items: stretch; }
-.u1h58iuo > * { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; }
+.ux5eptu { width: 100%; min-height: 100vh; height: auto; overflow: visible; }
+.un8cpvp { min-width: 0; align-items: stretch; }
+.un8cpvp > * { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; }
 .code-box { width: 0; flex: 1 1 0; }
-.u16rx7q3 { width: 100%; min-height: 100vh; height: auto; overflow: visible; }
+.u1wru7wy { width: 100%; min-height: 100vh; height: auto; overflow: visible; }
 
 /* Components page */
-.badge-off { background: #ECEAE2 !important; }
+.badge-off { background: #2A2A2A !important; color: #BDBDBD; }
 .codein { height: 46px; width: 150px; box-sizing: border-box; border-radius: 999px; border: 1.5px solid #555; background: transparent; color: #fff; padding: 0 18px; font: 500 15px 'DM Mono', monospace; letter-spacing: .2em; outline: 0; }
 .codein:focus { border-color: #CFFF4A; }
 .ufhhxny:disabled { opacity: .5; cursor: progress; }
-.ui9za5t:disabled { opacity: .4; cursor: not-allowed; }
+.u1rx2uyq:disabled { opacity: .4; cursor: not-allowed; }
 .u1f4p4bc .info { color: #C9C9C9; white-space: pre-wrap; }
+
+/* Websites */
+.submit { border: 0; cursor: pointer; font-family: inherit; }
+.submit:disabled { opacity: .6; cursor: progress; }
+.empty { padding: 24px 4px; }
+.uk4dm40.iconbtn { cursor: pointer; font-size: 18px; line-height: 1; }
+
+/* The designs set display on many elements; [hidden] must still hide. */
+[hidden] { display: none !important; }
