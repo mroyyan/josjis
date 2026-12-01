@@ -43,6 +43,8 @@ type Config struct {
 	// served over HTTPS.
 	CookieSecure bool
 	Issuer       string
+	// Version is shown to signed-in users.
+	Version string
 }
 
 type Server struct {

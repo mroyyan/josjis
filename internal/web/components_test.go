@@ -348,3 +348,21 @@ func TestDeployRoutesNeedRolesReauthAndValidInput(t *testing.T) {
 		t.Fatalf("rollback: %d %s", w.Code, body(w))
 	}
 }
+
+func TestSettingsReportTheVersionToSignedInUsersOnly(t *testing.T) {
+	f := setup(t, false)
+	f.s.cfg.Version = "9.8.7"
+	if w := f.browser().do("GET", "/api/v1/settings", nil); w.Code != 401 || strings.Contains(body(w), "9.8.7") {
+		t.Fatalf("anonymous settings: %d %s", w.Code, body(w))
+	}
+	b := f.browser()
+	b.signIn("reader")
+	w := b.do("GET", "/api/v1/settings", nil)
+	if w.Code != 200 || !strings.Contains(body(w), `"version":"9.8.7"`) {
+		t.Fatalf("settings: %d %s", w.Code, body(w))
+	}
+	// The sign-in page does not announce the version to strangers.
+	if p := f.browser().do("GET", "/login", nil); strings.Contains(body(p), "9.8.7") || strings.Contains(body(p), `id="ver"`) {
+		t.Fatal("the login page shows the version")
+	}
+}

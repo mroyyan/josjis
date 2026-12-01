@@ -21,6 +21,7 @@ import (
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
+	"josjis/internal/version"
 	"josjis/internal/web"
 )
 
@@ -90,7 +91,7 @@ func runPanel(args []string) error {
 
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: useTLS,
+		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, Version: version.Current(),
 	})
 	hs := srv.HTTPServer(*listen)
 	if useTLS {

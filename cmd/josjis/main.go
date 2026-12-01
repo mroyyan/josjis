@@ -11,9 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-)
 
-var version = "dev"
+	"josjis/internal/version"
+)
 
 func main() {
 	if len(os.Args) < 2 {
@@ -33,7 +33,7 @@ func main() {
 	case "audit-verify":
 		err = runAuditVerify(os.Args[2:])
 	case "version", "--version", "-v":
-		fmt.Println("josjis", version)
+		fmt.Println("josjis", version.Current())
 	case "help", "--help", "-h":
 		usage()
 	default:

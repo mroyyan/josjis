@@ -105,6 +105,7 @@ function nav(h) {
       : `<span class="${cls} soon" aria-disabled="true" title="Not available yet">${text}</span>`);
   h = must(h, /<a class="u1v3jtza" href="PanelLogin\.html" aria-label="Sign out">([\s\S]*?)<\/a>/,
     '<button class="u1v3jtza iconbtn" type="button" id="logout" aria-label="Sign out">$1</button>');
+  h = h.replace(/<span class="([^"]*)">Server Panel<\/span>/, '<span class="$1" id="ver">Server Panel</span>');
   return h.replace(/<button class="u8fich7">\s*<span class="ucubldv"><\/span>sg-vps-01\s*<\/button>/,
     '<button class="u8fich7" type="button" tabindex="-1"><span class="ucubldv"></span><span id="host">server</span></button>');
 }

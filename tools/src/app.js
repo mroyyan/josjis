@@ -21,6 +21,10 @@
     $('who').textContent = j.user.username + ' · ' + j.user.role;
   });
 
+  api('/api/v1/settings').then(function (j) {
+    if (j && j.version) { $('ver').textContent = 'Server Panel \u00b7 v' + j.version; }
+  });
+
   api('/api/v1/system').then(function (j) {
     if (!j) { return; }
     if (j.hostname) { $('host').textContent = j.hostname; }

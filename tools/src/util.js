@@ -40,6 +40,10 @@ window.JJ = (function () {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j }; });
     });
   }
+  get('/api/v1/settings').then(function (j) {
+    var v = document.getElementById('ver');
+    if (j && j.version && v) { v.textContent = 'Server Panel \u00b7 v' + j.version; }
+  });
   get('/api/v1/system').then(function (j) {
     if (j && j.hostname) { document.getElementById('host').textContent = j.hostname; }
   });

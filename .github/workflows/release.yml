@@ -19,6 +19,10 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
+      - name: Tag must match VERSION
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "v$(cat internal/version/VERSION)"
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - name: Build
@@ -28,7 +32,7 @@ jobs:
         run: |
           mkdir dist
           for arch in amd64 arm64; do
-            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$TAG" \
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w" \
               -o "dist/josjis-linux-$arch" ./cmd/josjis
           done
           (cd dist && sha256sum josjis-linux-* > SHA256SUMS)

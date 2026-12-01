@@ -160,5 +160,6 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"mfa_required": true,
 		"https":        s.cfg.CookieSecure,
 		"port":         port,
+		"version":      s.cfg.Version,
 	})
 }
