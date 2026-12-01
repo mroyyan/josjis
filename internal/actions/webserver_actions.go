@@ -77,6 +77,16 @@ var WebServerSet = &Def{
 		if err := env.Files.WriteAtomic(webServerChoice, []byte(p.ID+"\n"), 0o600); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the choice could not be saved"}
 		}
+		// Two web servers cannot both own port 80, and the distribution starts
+		// each one as soon as it is installed. Stop the others, then start this one.
+		for _, other := range installedServers(ctx, env) {
+			if other != p.ID {
+				_, _ = env.Run.Run(ctx, systemctl, "disable", "--now", "--", serviceUnits[other])
+			}
+		}
+		if _, err := env.Run.Run(ctx, systemctl, "enable", "--now", "--", serviceUnits[p.ID]); err != nil {
+			return map[string]any{"active": p.ID, "warning": "the web server could not be started; check that its port is free"}, nil
+		}
 		return map[string]string{"active": p.ID}, nil
 	},
 }

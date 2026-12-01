@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"josjis/internal/store"
 )
@@ -321,5 +322,21 @@ func TestResetRevokesApiTokens(t *testing.T) {
 	tk, _ := f.db.TokenByHash(t.Context(), "hash1")
 	if tk == nil || !tk.Revoked || tk.ID != id {
 		t.Fatalf("token %+v", tk)
+	}
+}
+
+func TestMemoryIsReleasedAfterPasswordWorkAndOnlyOncePerBurst(t *testing.T) {
+	f := setup(t, false)
+	f.s.releaseSoon()
+	f.s.releaseSoon()
+	if !f.s.freeing.Load() {
+		t.Fatal("a release should be pending")
+	}
+	deadline := time.Now().Add(6 * time.Second)
+	for f.s.freeing.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("the release never ran")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

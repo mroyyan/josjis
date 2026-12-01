@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"josjis/internal/notify"
@@ -66,6 +68,7 @@ type Server struct {
 	pendName   string
 	notifier   *notify.Notifier
 	hookLimit  *ratelimit.Limiter // webhook deliveries per client address
+	freeing    atomic.Bool
 	hooks      hookGuard
 }
 
@@ -281,4 +284,15 @@ func clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// releaseSoon hands memory back to the system a few seconds after a request
+// that hashed a password (about 19 MiB at once), so a quiet panel stays small.
+func (s *Server) releaseSoon() {
+	if s.freeing.CompareAndSwap(false, true) {
+		time.AfterFunc(3*time.Second, func() {
+			debug.FreeOSMemory()
+			s.freeing.Store(false)
+		})
+	}
 }

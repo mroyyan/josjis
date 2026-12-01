@@ -28,6 +28,7 @@ type passwordRequest struct {
 // handleChangePassword changes the caller's own password. The current
 // password is required, every other session is ended.
 func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	defer s.releaseSoon()
 	user, sess, ip := userFrom(r), sessionFrom(r), clientIP(r)
 	var req passwordRequest
 	if !decode(w, r, &req) {
@@ -163,6 +164,7 @@ func credentialsJSON(pw string, c *accounts.Created) map[string]any {
 // password, authenticator secret and recovery codes are shown once; the new
 // user must change the password at the first sign-in.
 func (s *Server) handleUserCreate(w http.ResponseWriter, r *http.Request) {
+	defer s.releaseSoon()
 	admin, ip := userFrom(r), clientIP(r)
 	var req userCreateRequest
 	if !decode(w, r, &req) {
@@ -249,6 +251,7 @@ func (s *Server) handleUserUpdate(w http.ResponseWriter, r *http.Request) {
 // handleUserReset issues new credentials for a user who lost their device or
 // password. The old ones stop working immediately.
 func (s *Server) handleUserReset(w http.ResponseWriter, r *http.Request) {
+	defer s.releaseSoon()
 	admin, ip := userFrom(r), clientIP(r)
 	if !s.needReauth(w, r) {
 		return

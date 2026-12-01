@@ -21,20 +21,20 @@ The panel is installed empty, so only the panel and the agent count.
 
 ### Measured
 
-Debian 13 VM, 2 vCPU, 2 GB RAM, release build 0.14.1, empty panel after 60 seconds idle:
+Debian 13 VM, 2 vCPU, 2 GB RAM, empty panel after 60 seconds idle.
 
-| Metric | Target | Measured |
-|---|---|---|
-| Binary | ≤ 15 MB | 14 MB |
-| Panel idle RSS | ≤ 25 MB | **37 MB** (above target) |
-| Agent idle RSS | ≤ 15 MB | 14 MB |
-| Whole VM memory in use, before and after installing the panel | | 223 MB → 307 MB |
-| CPU at idle | ~0% | 0% |
-| Disk, panel and data | < 50 MB | 14 MB binary, about 25 MB for the rest |
+| Metric | Target | 0.14.1 | 0.18.2 |
+|---|---|---|---|
+| Binary | ≤ 15 MB | 14 MB | 14 MB |
+| Panel idle RSS | ≤ 25 MB | 37 MB | **23 MB** |
+| Agent idle RSS | ≤ 15 MB | 14 MB | 17 MB (9 MB heap, 8 MB of the binary's own pages) |
+| CPU at idle | ~0% | 0% | 0% |
 
-With Caddy, PHP-FPM 8.4, MariaDB and one WordPress site installed and idle, the whole VM used 522 MB (MariaDB 155, Caddy 43, PHP-FPM 41, panel and agent 64). Under 15 seconds of 20 concurrent requests to the uncached front page, memory peaked at 565 MB and fell back to 526 MB.
+The panel dropped by 14 MB with no change of language or design. Profiling showed that hashing the dummy password at start-up (argon2id uses 19 MiB on purpose) left that memory with the Go runtime for minutes. The panel now returns it at start-up, a few seconds after any request that hashes a password, and every ten minutes. A sign-in still needs that memory while it runs (three at once peaked at about 63 MB), and gives it back afterwards.
 
-The panel is the one number over target; it is a known item to bring down.
+The agent is above its target. It grew with new features and still reads its whole audit log at start-up; the memory is now released after that, but 17 MB is the honest number.
+
+With Caddy, PHP-FPM 8.4, MariaDB and one WordPress site installed and idle, the whole VM used 522 MB (MariaDB 155, Caddy 43, PHP-FPM 41, panel and agent 64 at the time). Under 15 seconds of 20 concurrent requests to the uncached front page, memory peaked at 565 MB and fell back to 526 MB.
 
 ## 2. Design rules to stay light
 

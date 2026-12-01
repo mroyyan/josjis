@@ -293,3 +293,26 @@ func TestChoosingAWebServer(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestSwitchingWebServerStopsTheOthersAndStartsTheChosenOne(t *testing.T) {
+	r := &fakeRunner{out: "nginx ii  1\ncaddy ii  1\napache2 ii  1\n"}
+	e := env(r)
+	fs := newMemFS()
+	e.Files = fs
+	if _, err := WebServerSet.Run(context.Background(), e, json.RawMessage(`{"id":"nginx"}`)); err != nil {
+		t.Fatal(err)
+	}
+	var calls []string
+	for _, c := range r.calls {
+		calls = append(calls, strings.Join(c, " "))
+	}
+	all := strings.Join(calls, "\n")
+	for _, want := range []string{"disable --now -- caddy.service", "disable --now -- apache2.service", "enable --now -- nginx.service"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "disable --now -- nginx.service") {
+		t.Error("the chosen server was stopped")
+	}
+}

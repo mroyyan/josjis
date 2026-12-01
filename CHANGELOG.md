@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.18.2] - 2026-12-01
+
+Found by trying the file manager, Docker and webhooks on a real Debian 13 server (all worked as designed, including a hacked site's planted links being refused), and by profiling memory.
+
+### Fixed
+- Docker: on Debian 13 the `docker` command is in a separate `docker-cli` package, so every Docker call failed after a successful install. It is now installed too when the distribution has it.
+- Docker: dropping every capability stopped ordinary images such as nginx from starting. Containers now keep a short list (CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, NET_BIND_SERVICE, KILL) and nothing else.
+- Choosing a different web server now stops the others and starts the chosen one; before, both could try to use port 80.
+- Memory: the panel used 37 MB at idle and now uses 23 MB, because the 19 MiB used to hash the dummy password at start-up is returned to the system (also after sign-ins and password changes). The agent returns memory after verifying its log.
+
 ## [0.18.1] - 2026-12-01
 
 Found by running the multi-server and balancing features on two real Debian 13 servers.

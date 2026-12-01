@@ -60,6 +60,7 @@ type loginRequest struct {
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	defer s.releaseSoon()
 	ip := clientIP(r)
 	if !s.ipLimit.Allow(ip) {
 		w.Header().Set("Retry-After", "30")

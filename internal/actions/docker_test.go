@@ -69,12 +69,12 @@ func TestDockerRunUsesFixedConservativeFlags(t *testing.T) {
 	}
 	c := r.calls[len(r.calls)-1]
 	for _, want := range []string{"/usr/bin/docker run -d --name web --label josjis=1", "--restart unless-stopped", "--memory 128m", "--memory-swap 128m",
-		"--security-opt no-new-privileges", "--cap-drop ALL", "--pids-limit 256", "-p 127.0.0.1:8081:80/tcp", "--env-file /dev/stdin", "-- nginx:1.27"} {
+		"--security-opt no-new-privileges", "--cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add NET_BIND_SERVICE --cap-add KILL", "--pids-limit 256", "-p 127.0.0.1:8081:80/tcp", "--env-file /dev/stdin", "-- nginx:1.27"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("argv lacks %q\n%s", want, c)
 		}
 	}
-	for _, bad := range []string{"--privileged", "--network host", "--net=host", "-v ", "--volume", "--pid=", "--pid host", "--cap-add", "0.0.0.0", "s3cret"} {
+	for _, bad := range []string{"--privileged", "--network host", "--net=host", "-v ", "--volume", "--pid=", "--pid host", "--cap-add SYS_ADMIN", "--cap-add NET_RAW", "--cap-add ALL", "0.0.0.0", "s3cret"} {
 		if strings.Contains(c, bad) {
 			t.Errorf("argv contains %q", bad)
 		}
@@ -176,5 +176,56 @@ func TestDockerRolesAndComponent(t *testing.T) {
 	}
 	if c, ok := FindComponent("docker"); !ok || c.Packages[0] != "docker.io" {
 		t.Fatal("docker component missing")
+	}
+}
+
+// Debian 13's docker.io has no `docker` command; it lives in docker-cli. Found
+// on a real server, where every Docker call failed after a successful install.
+func TestDockerInstallAlsoTriesTheSeparateCommandLinePackage(t *testing.T) {
+	c, _ := FindComponent("docker")
+	if len(c.Optional) != 1 || c.Optional[0] != "docker-cli" {
+		t.Fatalf("%v", c.Optional)
+	}
+	r := &fakeRunner{}
+	e := env(r)
+	if _, err := ComponentInstall.Run(context.Background(), e, []byte(`{"id":"docker"}`)); err != nil {
+		t.Fatal(err)
+	}
+	var all []string
+	for _, call := range r.calls {
+		all = append(all, strings.Join(call, " "))
+	}
+	j := strings.Join(all, "\n")
+	if !strings.Contains(j, "docker.io") || !strings.Contains(j, "docker-cli") {
+		t.Fatalf("%s", j)
+	}
+	// A distribution without docker-cli must not fail the install.
+	r2 := &fakeRunner{}
+	e2 := env(r2)
+	e2.Run = &failOnRunner{inner: r2, on: "docker-cli"}
+	if _, err := ComponentInstall.Run(context.Background(), e2, []byte(`{"id":"docker"}`)); err != nil {
+		t.Fatalf("a missing optional package failed the install: %v", err)
+	}
+}
+
+type failOnRunner struct {
+	inner *fakeRunner
+	on    string
+}
+
+func (f *failOnRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	if strings.Contains(strings.Join(args, " "), f.on) {
+		return nil, errors.New("E: Unable to locate package")
+	}
+	return f.inner.Run(ctx, bin, args...)
+}
+
+// Dropping every capability broke ordinary images such as nginx on a real server.
+func TestContainersKeepOnlyTheCapabilitiesOrdinaryImagesNeed(t *testing.T) {
+	for _, c := range dockerCaps {
+		switch c {
+		case "SYS_ADMIN", "NET_RAW", "NET_ADMIN", "SYS_PTRACE", "MKNOD", "SYS_CHROOT", "SETFCAP", "SYS_MODULE", "ALL":
+			t.Errorf("%s must never be allowed", c)
+		}
 	}
 }

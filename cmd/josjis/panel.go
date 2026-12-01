@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -107,6 +108,9 @@ func runPanel(args []string) error {
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
 		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, Version: version.Current(), Remote: rm,
 	})
+	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
+	// would otherwise keep for minutes. Give it back right away.
+	debug.FreeOSMemory()
 	hs := srv.HTTPServer(*listen)
 	if useTLS {
 		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
@@ -124,6 +128,8 @@ func runPanel(args []string) error {
 				return
 			case <-t.C:
 				_, _ = sm.Cleanup(context.Background())
+				// A sign-in needs about 19 MiB for its password hash; return it when idle.
+				debug.FreeOSMemory()
 			}
 		}
 	}()

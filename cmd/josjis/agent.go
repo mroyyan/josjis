@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"syscall"
 
@@ -75,6 +76,8 @@ func runAgent(args []string) error {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sigs; _ = ln.Close() }()
+	// Verifying the audit log at start-up reads it all; give that memory back.
+	debug.FreeOSMemory()
 	log.Info("agent listening", "socket", *sock, "panel_uid", uid)
 	return srv.Serve(ln)
 }

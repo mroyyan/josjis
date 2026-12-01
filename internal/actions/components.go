@@ -27,6 +27,10 @@ type Component struct {
 	Kind     Kind     `json:"kind"`
 	RAMMB    int      `json:"ram_mb"`
 	Packages []string `json:"-"`
+	// Optional packages are installed afterwards when the distribution has
+	// them, and ignored when it does not (Debian 13 splits the Docker command
+	// line into docker-cli; Ubuntu 24.04 ships it inside docker.io).
+	Optional []string `json:"-"`
 	Service  string   `json:"service,omitempty"` // key in serviceUnits
 }
 
@@ -34,7 +38,7 @@ var catalog = []Component{
 	{ID: "certbot", Name: "Certbot (Let's Encrypt for Nginx and Apache)", Kind: KindTool, RAMMB: 0, Packages: []string{"certbot"}},
 	{ID: "clamav", Name: "ClamAV (needs about 1.2 GB free RAM)", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
 	{ID: "nftables", Name: "nftables", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
-	{ID: "docker", Name: "Docker (containers)", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Service: "docker"},
+	{ID: "docker", Name: "Docker (containers)", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},
 	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
@@ -196,6 +200,9 @@ var ComponentInstall = &Def{
 		if err := aptRun(ctx, env, args...); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the installation failed"}
 		}
+		for _, o := range c.Optional {
+			_ = aptRun(ctx, env, "install", "-y", "--no-install-recommends", "--", o)
+		}
 		return map[string]string{"id": c.ID, "result": "installed"}, nil
 	},
 }
@@ -218,6 +225,9 @@ var ComponentRemove = &Def{
 		args := append([]string{"remove", "-y", "--"}, c.Packages...)
 		if err := aptRun(ctx, env, args...); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+		}
+		for _, o := range c.Optional {
+			_ = aptRun(ctx, env, "remove", "-y", "--", o)
 		}
 		return map[string]string{"id": c.ID, "result": "removed"}, nil
 	},
