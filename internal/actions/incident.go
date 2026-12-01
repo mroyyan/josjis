@@ -415,42 +415,59 @@ var BackupRestore = &Def{
 			if err != nil {
 				return nil, err
 			}
-			ts := stamp(env)
-			staging := webRoot + "/.restore-" + domain
-			quarantine := webRoot + "/.quarantine-" + domain + "-" + ts
-			_ = env.Files.RemoveAll(staging)
-			if err := env.Files.MkdirAll(staging, 0o700); err != nil {
-				return nil, &Error{Code: CodeFailed, Message: "the staging folder could not be created"}
-			}
-			if err := pr.RunPipe(ctx, tarBinary, r, "--extract", "--file", "-", "-C", staging, "--no-overwrite-dir"); err != nil {
-				_ = env.Files.RemoveAll(staging)
-				return nil, &Error{Code: CodeFailed, Message: "the backup could not be unpacked; nothing was changed"}
-			}
-			// Links inside a site's code would be followed by the web server.
-			if _, err := env.Files.StripSymlinks(staging); err != nil {
-				_ = env.Files.RemoveAll(staging)
-				return nil, &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
-			}
-			live := webRoot + "/" + domain
-			if err := env.Files.Rename(live, quarantine); err != nil {
-				_ = env.Files.RemoveAll(staging)
-				return nil, &Error{Code: CodeFailed, Message: "the current files could not be set aside"}
-			}
-			if err := env.Files.Rename(staging, live); err != nil {
-				_ = env.Files.Rename(quarantine, live)
-				return nil, &Error{Code: CodeFailed, Message: "the backup could not be put in place; the current files were kept"}
-			}
-			if err := applyCodeMode(ctx, env, s, s.ReadOnlyCode); err != nil {
+			quarantine, err := restoreSiteTree(ctx, env, pr, s, r, true)
+			if err != nil {
 				return nil, err
 			}
-			ws, _ := activeServer(ctx, env)
-			uid, _, _ := lookupUser(env, siteUser(domain))
-			_, webGID, _ := lookupUser(env, ws.User())
-			_ = lockSiteRoot(env, domain, uid, webGID)
 			return map[string]string{"restored": scope, "previous_files_kept_at": strings.TrimPrefix(quarantine, webRoot+"/")}, nil
 		}
 		return nil, invalid("only a website's files or a database can be restored")
 	},
+}
+
+// restoreSiteTree unpacks a site's files from a tar stream into a staging
+// folder, checks them, and swaps them in. With keep the current files are set
+// aside (never deleted); without it they are removed (a site that was just
+// created holds only a placeholder). It returns where the old files went.
+func restoreSiteTree(ctx context.Context, env *Env, pr PipeRunner, s Site, r io.Reader, keep bool) (string, error) {
+	domain := s.Domain
+	ts := stamp(env)
+	staging := webRoot + "/.restore-" + domain
+	quarantine := webRoot + "/.quarantine-" + domain + "-" + ts
+	_ = env.Files.RemoveAll(staging)
+	if err := env.Files.MkdirAll(staging, 0o700); err != nil {
+		return "", &Error{Code: CodeFailed, Message: "the staging folder could not be created"}
+	}
+	if err := pr.RunPipe(ctx, tarBinary, r, "--extract", "--file", "-", "-C", staging, "--no-overwrite-dir", "--no-same-owner"); err != nil {
+		_ = env.Files.RemoveAll(staging)
+		return "", &Error{Code: CodeFailed, Message: "the backup could not be unpacked; nothing was changed"}
+	}
+	// Links inside a site's code would be followed by the web server.
+	if _, err := env.Files.StripSymlinks(staging); err != nil {
+		_ = env.Files.RemoveAll(staging)
+		return "", &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+	}
+	live := webRoot + "/" + domain
+	if err := env.Files.Rename(live, quarantine); err != nil {
+		_ = env.Files.RemoveAll(staging)
+		return "", &Error{Code: CodeFailed, Message: "the current files could not be set aside"}
+	}
+	if err := env.Files.Rename(staging, live); err != nil {
+		_ = env.Files.Rename(quarantine, live)
+		return "", &Error{Code: CodeFailed, Message: "the backup could not be put in place; the current files were kept"}
+	}
+	if err := applyCodeMode(ctx, env, s, s.ReadOnlyCode); err != nil {
+		return "", err
+	}
+	ws, _ := activeServer(ctx, env)
+	uid, _, _ := lookupUser(env, siteUser(domain))
+	_, webGID, _ := lookupUser(env, ws.User())
+	_ = lockSiteRoot(env, domain, uid, webGID)
+	if !keep {
+		_ = env.Files.RemoveAll(quarantine)
+		return "", nil
+	}
+	return quarantine, nil
 }
 
 func wordPressOrPHP(env *Env, domain string) (Site, error) {

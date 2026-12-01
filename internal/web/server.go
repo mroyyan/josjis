@@ -236,6 +236,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "setup.html") })
 	mux.HandleFunc("GET /backups", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "backups.html") })
 	mux.Handle("GET /api/v1/security/permissions", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePermissions)))
+	mux.Handle("POST /api/v1/transfers", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTransfer)))
 	mux.Handle("GET /api/v1/vip", s.authed(store.RoleOperator, http.HandlerFunc(s.handleVIPStatus)))
 	mux.Handle("POST /api/v1/vip", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleVIPSet)))
 	mux.Handle("GET /api/v1/security/crowdsec", s.authed(store.RoleOperator, http.HandlerFunc(s.handleCrowdSec)))

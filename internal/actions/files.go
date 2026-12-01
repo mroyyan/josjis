@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -40,6 +41,10 @@ type FS interface {
 	Create(path string, mode os.FileMode) (io.WriteCloser, error)
 	Open(path string) (io.ReadCloser, error)
 	Size(path string) (int64, error)
+	// ReadChunk reads up to n bytes at an offset; Append adds data to the end
+	// of a file, which must be exactly size bytes long now (0 creates it).
+	ReadChunk(path string, off int64, n int) ([]byte, error)
+	Append(path string, data []byte, size int64) error
 }
 
 // OSFS is the real file system, limited to Roots.
@@ -373,4 +378,41 @@ func (f OSFS) ListFiles(dir string, limit int) ([]string, bool, error) {
 		return nil
 	})
 	return out, truncated, err
+}
+
+func (f OSFS) ReadChunk(p string, off int64, n int) ([]byte, error) {
+	if err := f.check(p); err != nil {
+		return nil, err
+	}
+	fh, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer fh.Close()
+	buf := make([]byte, n)
+	m, err := fh.ReadAt(buf, off)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return buf[:m], nil
+}
+
+func (f OSFS) Append(p string, data []byte, size int64) error {
+	if err := f.check(p); err != nil {
+		return err
+	}
+	fh, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	st, err := fh.Stat()
+	if err != nil {
+		return err
+	}
+	if st.Size() != size {
+		return fmt.Errorf("actions: %s is %d bytes, expected %d", p, st.Size(), size)
+	}
+	_, err = fh.Write(data)
+	return err
 }

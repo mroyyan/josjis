@@ -73,6 +73,17 @@ Tried on two Debian 13 servers on one network: the primary held the address, sto
 
 Limits: both servers must be on one network segment that carries VRRP (many cloud providers do not allow it; use their floating IP feature instead), the address is IPv4, the VRRP password is Keepalived's own 8-character one (so keep the segment private), and the health check only asks whether the web server process runs, not whether sites answer.
 
+## Copying a site to another server
+
+On the Servers page, **Copy a site** moves a PHP or static site from one server to another. The source packs the site's folder (and, for a WordPress site made by JosJis, its MariaDB database) into a temporary file; the panel carries it between the two agents in 192 KB pieces; the target checks a SHA-256 of each part, creates the site from scratch, unpacks the files (links are removed, as in a restore), creates the database with a **new** password and fixes `wp-config.php` to use it. The packs are deleted on both sides, also after a failure.
+
+* It never replaces a site that exists on the target, and it leaves the original untouched. Point DNS at the new server yourself when you are ready.
+* The target needs the same components (web server, PHP, and MariaDB for WordPress). Large sites work but are slow: each part is limited to 1 GiB compressed.
+* The pack is not encrypted on disk while it exists (it is a root-only file, removed afterwards), and it travels over the mutual-TLS link. Both agents ask for a fresh second factor to pack and to import, so the whole copy should finish within five minutes of confirming.
+* Only WordPress sites that JosJis installed (database name chosen by JosJis) are moved with their database; others are refused so nothing is half moved.
+
+Tried between two Debian 13 servers: a WordPress site with a post-install upload arrived intact and served the same page, its database had its own password, a second copy was refused, and no pack was left behind.
+
 ### What this does not do
 
-It does not copy files or databases between servers, and it does not fail over a database: a stateless app or a site that uses one shared database is the good fit.
+It does not keep two servers' data in sync, and it does not fail over a database: a stateless app or a site that uses one shared database is the good fit.

@@ -126,6 +126,49 @@
     refresh();
   }
 
+  // Copy a site to another server.
+  function copySite() {
+    var list = document.getElementById('list');
+    var box = J.el('div', 'infrow');
+    box.appendChild(J.el('div', 't', 'Copy a site to another server'));
+    box.appendChild(J.el('div', 'd', 'Copies the site\'s files and, for WordPress, its database. The copy is built from scratch on the target: it never replaces a site that already exists there, and the original stays where it is. PHP and static sites; install the same components (web server, PHP, MariaDB) on the target first.'));
+    var form = J.el('div', 'tform');
+    var fromHost = J.el('div', 'scopes'), toHost = J.el('div', 'scopes');
+    var dom = J.el('input', 'field'); dom.placeholder = 'Site, e.g. blog.example.com'; dom.autocomplete = 'off'; dom.spellcheck = false;
+    var code = J.el('input', 'field'); code.placeholder = 'Authenticator code'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
+    var msg3 = J.el('div', 'uz70www', '');
+    var go = J.el('button', 'ua7n98 submit', 'Copy the site'); go.type = 'button';
+    [fromHost, toHost, dom, code, msg3, go].forEach(function (e) { form.appendChild(e); });
+    box.appendChild(form);
+    list.parentNode.appendChild(box);
+    var fromPick = null, toPick = null;
+    function say3(t, bad) { msg3.textContent = t || ''; msg3.classList.toggle('err', !!(t && bad)); }
+    J.get('/api/v1/servers').then(function (j) {
+      if (!j || j.error) { return; }
+      var opts = [{ value: 'local', label: 'This server' }].concat(j.servers.map(function (s) { return { value: s.name, label: s.name }; }));
+      fromPick = J.select(fromHost, { options: opts, value: 'local', label: 'From' });
+      toPick = J.select(toHost, { options: opts, value: opts.length > 1 ? opts[1].value : 'local', label: 'To' });
+    });
+    function poll(id) {
+      J.get('/api/v1/jobs/' + id).then(function (j) {
+        if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2500); return; }
+        go.disabled = false;
+        say3(j && j.state === 'ok' ? 'Done. Point the site\'s DNS at the new server when you are ready.' : ((j && j.error) || 'The copy did not finish.'), !(j && j.state === 'ok'));
+      });
+    }
+    go.addEventListener('click', function () {
+      say3(''); go.disabled = true;
+      J.post('/api/v1/auth/reauth', { code: code.value.trim() }).then(function (r) {
+        if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+        return J.post('/api/v1/transfers', { from: fromPick ? fromPick.value() : 'local', to: toPick ? toPick.value() : 'local', domain: dom.value.trim() });
+      }).then(function (r) {
+        if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
+        code.value = ''; say3('Copying…'); poll(r.data.job);
+      }).catch(function (e) { say3(e.message, true); go.disabled = false; });
+    });
+  }
+
   load();
   floating();
+  copySite();
 })();

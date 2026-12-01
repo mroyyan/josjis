@@ -96,6 +96,27 @@ func (m *memFS) Size(p string) (int64, error) {
 	}
 	return int64(len(b)), nil
 }
+func (m *memFS) ReadChunk(p string, off int64, n int) ([]byte, error) {
+	b, ok := m.files[p]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	if off >= int64(len(b)) {
+		return nil, nil
+	}
+	end := off + int64(n)
+	if end > int64(len(b)) {
+		end = int64(len(b))
+	}
+	return append([]byte(nil), b[off:end]...), nil
+}
+func (m *memFS) Append(p string, data []byte, size int64) error {
+	if int64(len(m.files[p])) != size {
+		return os.ErrInvalid
+	}
+	m.files[p] = append(m.files[p], data...)
+	return nil
+}
 func (m *memFS) Chown(p string, u, g int) error     { m.owner[p] = [2]int{u, g}; return nil }
 func (m *memFS) ChownTree(p string, u, g int) error { m.owner[p+"/**"] = [2]int{u, g}; return nil }
 func (m *memFS) ChownTreeMode(p string, u, g int, d, f os.FileMode) error {

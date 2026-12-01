@@ -2,6 +2,15 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.22.0] - 2026-12-01
+
+### Added
+- Copy a site to another server (Servers page): files, and for a JosJis WordPress site its database, are packed on the source, carried between the two agents in small pieces over the mutual-TLS link, verified by SHA-256, and built from scratch on the target with a new database password. Never replaces an existing site; the packs are removed on both sides, also after a failure. Tried between two Debian 13 servers. See [docs/multi-server.md](docs/multi-server.md).
+- The agent can read and append file pieces at an offset (`ReadChunk`, `Append`), restricted to the transfer folder by the actions that use them.
+
+### Changed
+- Restoring a site's files now shares one tested routine with the copy, and unpacks with `--no-same-owner`.
+
 ## [0.21.0] - 2026-12-01
 
 ### Added
