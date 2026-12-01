@@ -50,6 +50,7 @@ CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETGID CAP_SETUI
 AmbientCapabilities=
 
 # Keep it small
+Environment=GOMEMLIMIT=32MiB
 MemoryMax=64M
 TasksMax=64
 

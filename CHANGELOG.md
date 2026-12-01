@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.2.1] - 2026-12-01
+
+### Changed
+- The units set `GOMEMLIMIT`, so panel and agent memory does not creep up during long sessions.
+- `install.sh` accepts `JOSJIS_BASE` to install from a mirror or a local copy of a release; checksums are still required.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

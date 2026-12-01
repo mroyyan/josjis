@@ -45,7 +45,9 @@ SystemCallFilter=~@privileged @resources
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ReadWritePaths=/var/lib/josjis
 
-# Keep it small
+# Keep it small. The Go runtime starts collecting harder before the limit, so
+# memory does not creep up over a long session.
+Environment=GOMEMLIMIT=48MiB
 MemoryMax=96M
 TasksMax=128
 

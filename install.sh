@@ -10,7 +10,9 @@
 set -eu
 
 REPO="mroyyan/josjis"
-BASE="https://github.com/$REPO/releases"
+# JOSJIS_BASE lets you install from a mirror or a local copy of a release
+# (same layout as GitHub: BASE/download/TAG/FILE). Checksums are still required.
+BASE="${JOSJIS_BASE:-https://github.com/$REPO/releases}"
 
 die() { echo "error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
