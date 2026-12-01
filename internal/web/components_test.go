@@ -179,3 +179,33 @@ func TestSitesNeedAdminAndForwardOnlyTypedFields(t *testing.T) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
+
+func TestDatabasesNeedRolesAndNoSecretIsCached(t *testing.T) {
+	f := setup(t, false)
+	viewer, op, admin := f.browser(), f.browser(), f.browser()
+	viewer.signIn("reader")
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/databases", nil); w.Code != 403 {
+		t.Fatalf("viewer list: %d", w.Code)
+	}
+	if w := op.do("GET", "/api/v1/databases", nil); w.Code != 200 {
+		t.Fatalf("operator list: %d", w.Code)
+	}
+	if w := op.do("POST", "/api/v1/databases", map[string]string{"engine": "postgresql", "name": "shop"}); w.Code != 403 {
+		t.Fatalf("operator create: %d", w.Code)
+	}
+	w := admin.do("POST", "/api/v1/databases", map[string]string{"engine": "postgresql", "name": "shop"})
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("admin create: %d %v", w.Code, w.Header())
+	}
+	if w := admin.do("POST", "/api/v1/databases", `{"engine":"postgresql","name":"shop","x":1}`); w.Code != 400 {
+		t.Fatalf("extra field: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/databases/postgresql/shop/drop", map[string]string{"confirm": "shop"}); w.Code != 200 {
+		t.Fatalf("drop: %d", w.Code)
+	}
+	if !strings.Contains(f.agentCalls(), `db.drop {"confirm":"shop","engine":"postgresql","name":"shop"}`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+}

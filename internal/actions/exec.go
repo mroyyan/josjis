@@ -40,7 +40,13 @@ var allowedBinaries = map[string]bool{
 	"/usr/bin/caddy":      true,
 }
 
-func (SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+func (r SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	return r.RunInput(ctx, bin, nil, args...)
+}
+
+// RunInput is Run with data on standard input. Secrets go this way so they
+// never appear in a process's argument list.
+func (SystemRunner) RunInput(ctx context.Context, bin string, input []byte, args ...string) ([]byte, error) {
 	if !allowedBinaries[bin] || filepath.Clean(bin) != bin {
 		return nil, fmt.Errorf("actions: %q is not an allowed program", bin)
 	}
@@ -52,6 +58,9 @@ func (SystemRunner) Run(ctx context.Context, bin string, args ...string) ([]byte
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive"}
 	cmd.Dir = "/"
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var out limitedBuffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out

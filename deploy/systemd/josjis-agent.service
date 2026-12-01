@@ -38,6 +38,8 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# Database actions use runuser, which needs these. Verify on a real server.
+SystemCallFilter=setuid setgid setgroups setresuid setresgid
 RestrictAddressFamilies=AF_UNIX
 ReadWritePaths=/run/josjis /var/lib/josjis-agent /etc/caddy /var/www
 

@@ -73,6 +73,11 @@ type Runner interface {
 	Run(ctx context.Context, bin string, args ...string) ([]byte, error)
 }
 
+// InputRunner is a Runner that can also feed standard input.
+type InputRunner interface {
+	RunInput(ctx context.Context, bin string, input []byte, args ...string) ([]byte, error)
+}
+
 // Env holds what actions need from the system.
 type Env struct {
 	Run   Runner
@@ -134,7 +139,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

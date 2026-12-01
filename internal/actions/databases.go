@@ -1,0 +1,262 @@
+package actions
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"sync"
+	"time"
+
+	"josjis/internal/validate"
+)
+
+const (
+	runuserBin    = "/usr/sbin/runuser"
+	psqlBin       = "/usr/bin/psql"
+	mariadbBin    = "/usr/bin/mariadb"
+	databasesJSON = "/var/lib/josjis-agent/databases.json"
+	maxDatabases  = 100
+)
+
+// Database is a database the panel created. Only these can be dropped by the
+// panel: it never touches databases it did not make.
+type Database struct {
+	Engine  string `json:"engine"` // postgresql or mariadb
+	Name    string `json:"name"`
+	User    string `json:"user"`
+	Created int64  `json:"created"`
+}
+
+var (
+	dbMu sync.Mutex
+
+	reservedDBNames = map[string]bool{
+		"postgres": true, "template0": true, "template1": true, "mysql": true, "root": true,
+		"information_schema": true, "performance_schema": true, "sys": true, "admin": true, "test": true,
+	}
+)
+
+type dbParams struct {
+	Engine  string `json:"engine"`
+	Name    string `json:"name"`
+	Confirm string `json:"confirm,omitempty"`
+}
+
+func (p dbParams) validate() error {
+	if p.Engine != "postgresql" && p.Engine != "mariadb" {
+		return invalid("the engine must be postgresql or mariadb")
+	}
+	if err := validate.Identifier(p.Name); err != nil || len(p.Name) > 32 || reservedDBNames[p.Name] {
+		return invalid("the name must be 2 to 32 lowercase letters, digits or underscores and not reserved")
+	}
+	if len(p.Name) < 2 {
+		return invalid("the name is too short")
+	}
+	return nil
+}
+
+func dbTarget(raw json.RawMessage) string {
+	var p dbParams
+	if json.Unmarshal(raw, &p) != nil || p.validate() != nil {
+		return "invalid"
+	}
+	return p.Engine + "/" + p.Name
+}
+
+const passAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+
+// newPassword returns 24 random characters from an alphabet that needs no
+// quoting in SQL.
+func newPassword() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	for i := range b {
+		b[i] = passAlphabet[int(b[i])%len(passAlphabet)] // slight bias is irrelevant at 24 chars
+	}
+	return string(b), nil
+}
+
+func loadDBs(env *Env) ([]Database, error) {
+	b, err := env.Files.ReadFile(databasesJSON)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var l []Database
+	return l, json.Unmarshal(b, &l)
+}
+
+func saveDBs(env *Env, l []Database) error {
+	sort.Slice(l, func(i, j int) bool { return l[i].Engine+l[i].Name < l[j].Engine+l[j].Name })
+	b, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	return env.Files.WriteAtomic(databasesJSON, b, 0o600)
+}
+
+// runSQL feeds statements to the database client on standard input, so a
+// password is never part of a command line.
+func runSQL(ctx context.Context, env *Env, engine, sql string) error {
+	ir, ok := env.Run.(InputRunner)
+	if !ok {
+		return errors.New("actions: runner cannot take input")
+	}
+	var err error
+	switch engine {
+	case "postgresql":
+		_, err = ir.RunInput(ctx, runuserBin, []byte(sql), "-u", "postgres", "--", psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1")
+	default:
+		_, err = ir.RunInput(ctx, mariadbBin, []byte(sql))
+	}
+	return err
+}
+
+func createSQL(engine, name, pass string) []string {
+	if engine == "postgresql" {
+		// CREATE DATABASE cannot share a transaction with other statements.
+		return []string{
+			fmt.Sprintf("CREATE ROLE %s LOGIN PASSWORD '%s';", name, pass),
+			fmt.Sprintf("CREATE DATABASE %s OWNER %s;", name, name),
+		}
+	}
+	return []string{
+		fmt.Sprintf("CREATE DATABASE `%s` CHARACTER SET utf8mb4;", name),
+		fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED BY '%s';", name, pass),
+		fmt.Sprintf("GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'localhost';", name, name),
+	}
+}
+
+func dropSQL(engine, name string) []string {
+	if engine == "postgresql" {
+		return []string{fmt.Sprintf("DROP DATABASE IF EXISTS %s;", name), fmt.Sprintf("DROP ROLE IF EXISTS %s;", name)}
+	}
+	return []string{fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;", name), fmt.Sprintf("DROP USER IF EXISTS '%s'@'localhost';", name)}
+}
+
+// DBList returns the databases the panel created.
+var DBList = &Def{
+	Name: "db.list", MinRole: RoleOperator, Timeout: 10 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		dbMu.Lock()
+		defer dbMu.Unlock()
+		l, err := loadDBs(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
+		}
+		if l == nil {
+			l = []Database{}
+		}
+		return map[string]any{"databases": l}, nil
+	},
+}
+
+// DBCreate creates a database and a user of the same name with a random password.
+var DBCreate = &Def{
+	Name: "db.create", MinRole: RoleAdmin, Sensitive: true, Timeout: 60 * time.Second, Target: dbTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p dbParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if p.Confirm != "" {
+			return nil, invalid("unexpected field")
+		}
+		if err := p.validate(); err != nil {
+			return nil, err
+		}
+		dbMu.Lock()
+		defer dbMu.Unlock()
+		cur, err := loadDBs(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
+		}
+		if len(cur) >= maxDatabases {
+			return nil, invalid("too many databases")
+		}
+		for _, d := range cur {
+			if d.Engine == p.Engine && d.Name == p.Name {
+				return nil, invalid("that database already exists")
+			}
+		}
+		pass, err := newPassword()
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "could not create a password"}
+		}
+		for _, stmt := range createSQL(p.Engine, p.Name, pass) {
+			if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+				// Undo what was made so a retry starts clean.
+				for _, d := range dropSQL(p.Engine, p.Name) {
+					_ = runSQL(ctx, env, p.Engine, d)
+				}
+				return nil, &Error{Code: CodeFailed, Message: "the database could not be created; is the engine installed and running?"}
+			}
+		}
+		now := time.Now()
+		if env.Now != nil {
+			now = env.Now()
+		}
+		next := append(cur, Database{Engine: p.Engine, Name: p.Name, User: p.Name, Created: now.Unix()})
+		if err := saveDBs(env, next); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database was created but could not be recorded"}
+		}
+		// The password is returned once and stored nowhere.
+		return map[string]string{"engine": p.Engine, "name": p.Name, "user": p.Name, "password": pass}, nil
+	},
+}
+
+// DBDrop deletes a database the panel created, after the caller types its name.
+var DBDrop = &Def{
+	Name: "db.drop", MinRole: RoleAdmin, Sensitive: true, Timeout: 60 * time.Second, Target: dbTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p dbParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if err := p.validate(); err != nil {
+			return nil, err
+		}
+		if p.Confirm != p.Name {
+			return nil, invalid("type the database name to confirm")
+		}
+		dbMu.Lock()
+		defer dbMu.Unlock()
+		cur, err := loadDBs(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
+		}
+		next := make([]Database, 0, len(cur))
+		found := false
+		for _, d := range cur {
+			if d.Engine == p.Engine && d.Name == p.Name {
+				found = true
+				continue
+			}
+			next = append(next, d)
+		}
+		if !found {
+			return nil, invalid("no such database created by the panel")
+		}
+		for _, stmt := range dropSQL(p.Engine, p.Name) {
+			if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the database could not be dropped"}
+			}
+		}
+		if err := saveDBs(env, next); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database was dropped but the list could not be saved"}
+		}
+		return map[string]string{"engine": p.Engine, "name": p.Name, "result": "dropped"}, nil
+	},
+}

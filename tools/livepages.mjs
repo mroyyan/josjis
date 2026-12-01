@@ -95,7 +95,7 @@ function shell(html, title, script) {
   return toDark(html).replace(/\n{3,}/g, '\n\n');
 }
 
-const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelAddSite.html': '/sites/new' };
+const ROUTES = { 'PanelDash.html': '/', 'PanelLogs.html': '/logs', 'PanelSettings.html': '/settings', 'PanelComponents.html': '/components', 'PanelSites.html': '/sites', 'PanelSettings.html': '/settings', 'PanelTokens.html': '/tokens', 'PanelDatabases.html': '/databases', 'PanelAddSite.html': '/sites/new' };
 
 // Pages that exist are links; the rest of the tabs are shown but disabled.
 function nav(h) {
@@ -300,5 +300,26 @@ const nav2 = (h) => h;
   h = must(h, />IP LIMIT</, '>OWNER<');
   h = must(h, /<div class="unv2gwg">[\s\S]*?<\/section>/, '<div id="tokens"></div>\n    </section>');
   fs.writeFileSync(path.join(DST, 'tokens.html'), shell(h, 'JosJis · API tokens', 'util.js,tokens.js'));
+}
+
+// ---- Databases -----------------------------------------------------------
+{
+  let h = nav(screen('Databases'));
+  h = must(h, /<a class="u1f1h5lv" href="[^"]*">Add database/, '<a class="u1f1h5lv" href="#create" id="open-create">Add database');
+  h = must(h, /<div class="u1m2uw6r">[\s\S]*?<\/section>\s*<\/div>\s*<section class="u14fbvm1">/,
+    `<section class="u14fbvm1 dbform" id="create-box" hidden>
+    <form id="create" class="dbrow" novalidate>
+      <input class="field" id="dbname" placeholder="database_name" maxlength="32" autocomplete="off" spellcheck="false" required>
+      <select class="field" id="engine" aria-label="Engine"><option value="postgresql">PostgreSQL</option><option value="mariadb">MariaDB</option></select>
+      <input class="field" id="dbcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+      <button class="ua7n98 submit" type="submit" id="go">Create</button>
+    </form>
+    <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
+    <div class="secret" id="secret" hidden></div>
+  </section>
+  <section class="u14fbvm1">`);
+  h = must(h, />LAST BACKUP</, '>CREATED<');
+  h = must(h, /<div class="uhe3d3w">[\s\S]*?<\/section>/, '<div id="dbs"></div>\n  </section>');
+  fs.writeFileSync(path.join(DST, 'databases.html'), shell(h, 'JosJis · Databases', 'util.js,databases.js'));
 }
 console.log('livepages: ok');
