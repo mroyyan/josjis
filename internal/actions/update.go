@@ -16,14 +16,20 @@ import (
 )
 
 const (
-	updateBase = "https://github.com/mroyyan/josjis/releases"
-	binPath    = "/usr/local/bin/josjis"
-	binNew     = binPath + ".new"
-	binPrev    = binPath + ".prev"
-	updateWork = "/var/lib/josjis-agent/update"
+	binPath = "/usr/local/bin/josjis"
+	binNew  = binPath + ".new"
+	binPrev = binPath + ".prev"
+	// The unprivileged downloader must be able to reach it, which the agent's own
+	// state folder (mode 0700) does not allow.
+	updateWork = webRoot + "/.josjis-update"
 	// The binary is about 15 MB; anything much larger is not ours.
 	maxBinary = 60 << 20
 )
+
+// updateBase is where releases come from. Only a test build changes it, with
+// -ldflags "-X josjis/internal/actions.updateBase=...", to try the update path
+// against a server of its own; nothing at run time can.
+var updateBase = "https://github.com/mroyyan/josjis/releases"
 
 var tagRe = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 

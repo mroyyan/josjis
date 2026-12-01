@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.14.2] - 2026-12-01
+
+Found by trying updates, hardening checks and the WordPress timer on a real Debian 13 server.
+
+### Fixed
+- The update download failed on a real server: its work folder was inside the agent's private state folder, which the unprivileged downloader cannot enter. It now works beside the site folders.
+- The WordPress timer logged a PHP warning on every run because WordPress expects a host name; the timer now sets one.
+
 ## [0.14.1] - 2026-12-01
 
 Found by a self-audit before going public.

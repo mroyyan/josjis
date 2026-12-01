@@ -31,6 +31,8 @@ func wpCronService(domain string) string {
 	var b strings.Builder
 	b.WriteString(unitMarker)
 	fmt.Fprintf(&b, "[Unit]\nDescription=JosJis WordPress cron for %s\n\n[Service]\nType=oneshot\nUser=%s\nGroup=%s\nUMask=0027\n", domain, u, u)
+	// WordPress expects a host name even when it is started from a timer.
+	fmt.Fprintf(&b, "Environment=\"HTTP_HOST=%s\" \"SERVER_NAME=%s\"\n", domain, domain)
 	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s %s/public/wp-cron.php\nTimeoutStartSec=120\n", root, phpCLI, root)
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")

@@ -48,7 +48,8 @@ Goal: deploy a Go application from Git, safely.
 - [x] MySQL or MariaDB driver
 - [ ] Lightweight protection mode for low-RAM servers
 - [ ] Artifact mode for deploys (build in CI)
-- [ ] Outgoing webhooks and the `panelctl` CLI
+- [x] Outgoing webhook alerts
+- [ ] The `panelctl` CLI
 - [ ] GitHub and GitLab webhooks
 - [x] Log viewer and dashboard charts
 

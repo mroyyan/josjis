@@ -211,3 +211,12 @@ func TestUpdateActionsAreAdminOnlyAndNeedASecondFactor(t *testing.T) {
 }
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
+
+// The downloader runs as an unprivileged user, so its work folder must be
+// somewhere that user can reach. The agent's own state folder is mode 0700,
+// which made the first real-server try fail.
+func TestUpdateWorkFolderIsReachableByTheDownloader(t *testing.T) {
+	if !strings.HasPrefix(updateWork, webRoot+"/") || strings.Contains(updateWork, "josjis-agent") {
+		t.Fatalf("work folder %s", updateWork)
+	}
+}

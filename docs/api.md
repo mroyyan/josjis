@@ -163,6 +163,11 @@ Endpoint summary. The full list is in the OpenAPI specification.
 | GET | `/account`, `/account/sessions` | Own details and sessions | session only |
 | POST / DELETE | `/account/password`, `/account/recovery`, `/account/sessions/...` | Change password, new recovery codes, end sessions | session only |
 | GET | `/approvals` | Requests awaiting approval | `admin:*` |
+| GET | `/security/permissions` | Every action the agent can run, with role and description | session only (admin) |
+| GET | `/security/hardening` | Read-only hardening checklist | session only (operator) |
+| GET / POST | `/update`, `/update/apply`, `/update/rollback` | Check for, install or undo an update | session only (check: operator; others: admin, fresh 2FA) |
+| GET / POST | `/notifications`, `/notifications/test` | Webhook for alerts (the address is write-only) | session only (admin) |
+| POST | `/sites/{domain}/wpcron` | WordPress cron from a systemd timer | session only (admin) |
 
 ## Jobs
 
