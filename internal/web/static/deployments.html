@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Deployments</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelDeployDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc">Server Panel</span>
+    </div>
+    <nav class="u4oc498">
+      
+        <a class="u1mii5ma" href="/">Dashboard</a>
+      
+        <a class="uet4i4" href="/sites">Sites</a>
+      
+        <a class="u1mii5ma" href="/databases">Databases</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Files</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Docker</span>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Security</span>
+      
+        <a class="u1mii5ma" href="/components">Components</a>
+      
+        <span class="u1mii5ma soon" aria-disabled="true" title="Not available yet">Tasks</span>
+      
+        <a class="u1mii5ma" href="/logs">Logs</a>
+      
+        <a class="u1mii5ma" href="/settings">Settings</a>
+      
+    </nav>
+    <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  </header>
+
+  <div class="u1axtysv">
+    <div class="uckcaff">
+      <div class="m u1sqbffh" id="site"></div>
+      <h1 class="d u1euewj">Deployments.</h1>
+    </div>
+    <div class="uurj05q">
+      
+        <a class="u2mi4wy" href="/sites">Websites</a>
+      
+        <span class="u7fg5i4">Deployments</span>
+      
+        <a class="u2mi4wy" id="env-link" href="/sites">Environment</a>
+      
+    </div>
+    <button class="u1h9ctvm" type="button" id="deploy-open">Deploy now
+      <span class="u2mdajo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>
+    </button>
+  </div>
+
+  <div class="ul7e0yt">
+    <section class="u1epn4fs">
+      <form class="dform" id="deploy" novalidate hidden>
+        <input class="field" id="repo" placeholder="https://github.com/owner/repo.git or git@github.com:owner/repo.git" autocomplete="off" spellcheck="false" required>
+        <div class="drow">
+          <input class="field" id="ref" placeholder="Branch or tag (main)" value="main" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="dir" placeholder="Folder to publish (optional, e.g. dist)" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="drow">
+          <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <button class="field submit go" type="submit" id="go">Deploy</button>
+        </div>
+      </form>
+      <div class="m dlog" id="log" role="log" aria-live="polite"></div>
+      <div class="dkey"><button class="field submit" type="button" id="key-btn">Show deploy key</button><div class="m dkeyout" id="key-out" hidden></div></div>
+    </section>
+
+    <div class="u18p3o6">
+      <section class="u984eq7">
+        <div class="u1ji4um5">LIVE NOW</div>
+        <div class="d u14gvfhl" id="live">–</div>
+        <div class="ua53ok4" id="live-sub"></div>
+      </section>
+      <section class="uvqb0ve">
+        <div class="d u9e2dpl">Releases</div>
+        <div id="releases"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/deployments.js"></script>
+</body>
+</html>

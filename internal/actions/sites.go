@@ -73,7 +73,7 @@ func RenderCaddyfile(sites []Site) string {
 		case "proxy":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)
 		default:
-			fmt.Fprintf(&b, "\troot * %s/%s\n\tfile_server\n", webRoot, s.Domain)
+			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
 		}
 		b.WriteString("}\n")
 	}
@@ -202,14 +202,20 @@ var SiteAdd = &Def{
 			return nil, invalid("too many sites")
 		}
 		if site.Kind == "static" {
-			dir := webRoot + "/" + site.Domain
-			if err := env.Files.MkdirAll(dir, 0o755); err != nil {
+			base := webRoot + "/" + site.Domain
+			first := base + "/releases/initial"
+			if err := env.Files.MkdirAll(first, 0o755); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the site folder could not be created"}
 			}
-			if idx := dir + "/index.html"; !env.Files.Exists(idx) {
+			if idx := first + "/index.html"; !env.Files.Exists(idx) {
 				page := "<!doctype html><meta charset=utf-8><title>" + site.Domain + "</title><p>This site is ready.</p>\n"
 				if err := env.Files.WriteAtomic(idx, []byte(page), 0o644); err != nil {
 					return nil, &Error{Code: CodeFailed, Message: "the site folder could not be written"}
+				}
+			}
+			if _, err := env.Files.Readlink(base + "/current"); err != nil {
+				if err := env.Files.Symlink("releases/initial", base+"/current"); err != nil {
+					return nil, &Error{Code: CodeFailed, Message: "the site folder could not be linked"}
 				}
 			}
 		}

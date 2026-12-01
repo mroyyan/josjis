@@ -24,6 +24,10 @@
     var envLink = J.el('a', 'u1dypf0i envlink', 'Env');
     envLink.href = '/sites/' + encodeURIComponent(s.domain) + '/env';
     envLink.setAttribute('aria-label', 'Environment variables of ' + s.domain);
+    var depLink = J.el('a', 'u1dypf0i envlink', 'Deploy');
+    depLink.href = '/sites/' + encodeURIComponent(s.domain) + '/deployments';
+    depLink.setAttribute('aria-label', 'Deployments of ' + s.domain);
+    if (s.kind === 'static') { act.appendChild(depLink); }
     act.appendChild(envLink);
     var del = J.el('button', 'u1dypf0i iconbtn', '×');
     del.type = 'button';

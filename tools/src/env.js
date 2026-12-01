@@ -5,6 +5,7 @@
   var box = document.getElementById('vars');
   var msg = document.getElementById('msg');
   document.getElementById('site').textContent = site;
+  document.getElementById('deploy-link').href = '/sites/' + encodeURIComponent(site) + '/deployments';
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
   var base = '/api/v1/sites/' + encodeURIComponent(site) + '/env';
 

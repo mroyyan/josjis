@@ -298,3 +298,53 @@ func TestEnvInputIsValidated(t *testing.T) {
 		t.Fatal("invalid input reached the agent")
 	}
 }
+
+func TestDeployRoutesNeedRolesReauthAndValidInput(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	good := map[string]string{"repo": "https://github.com/acme/site.git", "ref": "main"}
+	if w := op.do("GET", "/api/v1/sites/example.com/deployments", nil); w.Code != 200 {
+		t.Fatalf("operator list: %d", w.Code)
+	}
+	for _, p := range [][2]string{{"POST", "/api/v1/sites/example.com/deploy"}, {"POST", "/api/v1/sites/example.com/deploy-key"}, {"POST", "/api/v1/sites/example.com/rollback"}} {
+		if w := op.do(p[0], p[1], good); w.Code != 403 {
+			t.Errorf("operator %s: %d", p[1], w.Code)
+		}
+	}
+	w := admin.do("POST", "/api/v1/sites/example.com/deploy", good)
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("deploy without reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	for _, bad := range []map[string]string{
+		{"repo": "file:///etc", "ref": "main"}, {"repo": "ext::sh -c id", "ref": "main"},
+		{"repo": "https://github.com/a/b", "ref": "--upload-pack=id"}, {"repo": "https://github.com/a/b", "ref": "main", "dir": "../x"},
+	} {
+		if w := admin.do("POST", "/api/v1/sites/example.com/deploy", bad); w.Code != 400 {
+			t.Errorf("%v: %d", bad, w.Code)
+		}
+	}
+	if strings.Contains(f.agentCalls(), "deploy.run") {
+		t.Fatal("invalid input reached the agent")
+	}
+	w = admin.do("POST", "/api/v1/sites/example.com/deploy", good)
+	if w.Code != 202 {
+		t.Fatalf("deploy: %d %s", w.Code, body(w))
+	}
+	id := jobID(t, body(w))
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(body(admin.do("GET", "/api/v1/jobs/"+id, nil)), `"state":"ok"`) {
+		if time.Now().After(deadline) {
+			t.Fatal("deploy job did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(f.agentCalls(), `deploy.run {"dir":"","domain":"example.com","ref":"main","repo":"https://github.com/acme/site.git"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+	if w := admin.do("POST", "/api/v1/sites/example.com/rollback", map[string]string{"release": "initial"}); w.Code != 200 {
+		t.Fatalf("rollback: %d %s", w.Code, body(w))
+	}
+}

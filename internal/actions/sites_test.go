@@ -14,9 +14,58 @@ import (
 type memFS struct {
 	files map[string][]byte
 	dirs  map[string]bool
+	links map[string]string
+	owner map[string][2]int
+	// symlinksInTree is what StripSymlinks pretends to find.
+	symlinksInTree int
 }
 
-func newMemFS() *memFS { return &memFS{files: map[string][]byte{}, dirs: map[string]bool{}} }
+func newMemFS() *memFS {
+	return &memFS{files: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, owner: map[string][2]int{}}
+}
+
+func (m *memFS) ReadDir(p string) ([]string, error) {
+	seen := map[string]bool{}
+	add := func(full string) {
+		if rest, ok := strings.CutPrefix(full, p+"/"); ok {
+			seen[strings.SplitN(rest, "/", 2)[0]] = true
+		}
+	}
+	for k := range m.files {
+		add(k)
+	}
+	for k := range m.dirs {
+		add(k)
+	}
+	out := []string{}
+	for k := range seen {
+		out = append(out, k)
+	}
+	return out, nil
+}
+func (m *memFS) Readlink(p string) (string, error) {
+	t, ok := m.links[p]
+	if !ok {
+		return "", os.ErrNotExist
+	}
+	return t, nil
+}
+func (m *memFS) Symlink(t, l string) error { m.links[l] = t; return nil }
+func (m *memFS) RemoveAll(p string) error {
+	for k := range m.files {
+		if k == p || strings.HasPrefix(k, p+"/") {
+			delete(m.files, k)
+		}
+	}
+	for k := range m.dirs {
+		if k == p || strings.HasPrefix(k, p+"/") {
+			delete(m.dirs, k)
+		}
+	}
+	return nil
+}
+func (m *memFS) StripSymlinks(string) (int, error) { return m.symlinksInTree, nil }
+func (m *memFS) Chown(p string, u, g int) error    { m.owner[p] = [2]int{u, g}; return nil }
 func (m *memFS) ReadFile(p string) ([]byte, error) {
 	b, ok := m.files[p]
 	if !ok {
@@ -71,7 +120,7 @@ func TestCaddyfileIsRenderedFromValidatedFieldsOnly(t *testing.T) {
 	want := managedHeader + `
 a.example.com {
 	encode zstd gzip
-	root * /var/www/a.example.com
+	root * /var/www/a.example.com/current
 	file_server
 }
 
@@ -103,7 +152,7 @@ func TestAddSiteValidatesThenSwapsThenReloads(t *testing.T) {
 	if _, ok := fs.files[caddyCandidate]; ok {
 		t.Fatal("candidate file was left behind")
 	}
-	if !fs.dirs["/var/www/example.com"] || len(fs.files["/var/www/example.com/index.html"]) == 0 {
+	if !fs.dirs["/var/www/example.com/releases/initial"] || len(fs.files["/var/www/example.com/releases/initial/index.html"]) == 0 || fs.links["/var/www/example.com/current"] != "releases/initial" {
 		t.Fatal("site folder not prepared")
 	}
 	if !strings.Contains(string(fs.files[sitesPath]), "example.com") {
@@ -203,7 +252,7 @@ func TestRemoveKeepsFilesAndUpdatesConfig(t *testing.T) {
 	if strings.Contains(string(fs.files[caddyfilePath]), "a.example.com") || !strings.Contains(string(fs.files[caddyfilePath]), "b.example.com") {
 		t.Fatalf("Caddyfile: %s", fs.files[caddyfilePath])
 	}
-	if len(fs.files["/var/www/a.example.com/index.html"]) == 0 {
+	if len(fs.files["/var/www/a.example.com/releases/initial/index.html"]) == 0 {
 		t.Fatal("the site's files were deleted")
 	}
 	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"nope.example.com"}`)); err == nil {

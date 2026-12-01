@@ -327,7 +327,7 @@ const nav2 = (h) => h;
 {
   let h = nav(screen('Env'));
   h = must(h, /<a class="([^"]*)" href="PanelSites\.html">Websites<\/a>/, '<a class="$1" href="/sites">Websites</a>');
-  h = must(h, /<a class="([^"]*)" href="PanelDeploy\.html">Deployments<\/a>/, '<span class="$1 soon" aria-disabled="true">Deployments</span>');
+  h = must(h, /<a class="([^"]*)" href="PanelDeploy\.html">Deployments<\/a>/, '<a class="$1" id="deploy-link" href="/sites">Deployments</a>');
   h = must(h, /<a class="([^"]*)" href="PanelEnv\.html">Environment<\/a>/, '<span class="$1">Environment</span>');
   h = must(h, /<div class="(m [^"]*)">shop\.example\.com<\/div>/, '<div class="$1" id="site"></div>');
   h = must(h, /<div class="(d [^"]*)">\d+ variables<\/div>/, '<div class="$1" id="count">–</div>');
@@ -339,5 +339,35 @@ const nav2 = (h) => h;
   h = h.replace(/<input class="(m [^"]*)" aria-label="Variable name" placeholder="NAME">/, '<input class="$1" id="vname" aria-label="Variable name" placeholder="NAME" autocomplete="off" spellcheck="false" required>');
   h = h.replace(/<input class="(m [^"]*)" aria-label="Variable value" placeholder="value \(write-only\)">/, '<input class="$1" id="vvalue" aria-label="Variable value" placeholder="value (write-only)" autocomplete="off" spellcheck="false" required>');
   fs.writeFileSync(path.join(DST, 'env.html'), shell(h, 'JosJis · Environment', 'util.js,env.js'));
+}
+
+// ---- Deployments (per site) ----------------------------------------------
+{
+  let h = nav(screen('Deploy'));
+  h = must(h, /<a class="([^"]*)" href="PanelSites\.html">Websites<\/a>/, '<a class="$1" href="/sites">Websites</a>');
+  h = must(h, /<a class="([^"]*)" href="PanelDeploy\.html">Deployments<\/a>/, '<span class="$1">Deployments</span>');
+  h = must(h, /<a class="([^"]*)" href="PanelEnv\.html">Environment<\/a>/, '<a class="$1" id="env-link" href="/sites">Environment</a>');
+  h = must(h, /<div class="(m [^"]*)">shop\.example\.com · main<\/div>/, '<div class="$1" id="site"></div>');
+  h = must(h, /<button class="([^"]*)">Deploy now/, '<button class="$1" type="button" id="deploy-open">Deploy now');
+  // Left column: the form, the deploy key and a log replace the build stepper.
+  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">Clone[\s\S]*?<span class="[^"]*">Live<\/span>\s*<\/div>\s*<div class="m [^"]*">[\s\S]*?<\/div>\s*<\/section>/,
+    `<form class="dform" id="deploy" novalidate hidden>
+        <input class="field" id="repo" placeholder="https://github.com/owner/repo.git or git@github.com:owner/repo.git" autocomplete="off" spellcheck="false" required>
+        <div class="drow">
+          <input class="field" id="ref" placeholder="Branch or tag (main)" value="main" autocomplete="off" spellcheck="false" required>
+          <input class="field" id="dir" placeholder="Folder to publish (optional, e.g. dist)" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="drow">
+          <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
+          <button class="field submit go" type="submit" id="go">Deploy</button>
+        </div>
+      </form>
+      <div class="m dlog" id="log" role="log" aria-live="polite"></div>
+      <div class="dkey"><button class="field submit" type="button" id="key-btn">Show deploy key</button><div class="m dkeyout" id="key-out" hidden></div></div>
+    </section>`);
+  h = must(h, /<div class="u1ji4um5">BUILDING<\/div>\s*<div class="(d [^"]*)">[^<]*<\/div>\s*<div class="([^"]*)">[^<]*<\/div>\s*<div class="[^"]*"><div class="[^"]*"><\/div><\/div>/,
+    '<div class="u1ji4um5">LIVE NOW</div>\n        <div class="$1" id="live">–</div>\n        <div class="$2" id="live-sub"></div>');
+  h = must(h, /(<div class="d [^"]*">Releases<\/div>)\s*<div class="[^"]*">[\s\S]*?<\/section>/, '$1\n        <div id="releases"></div>\n      </section>');
+  fs.writeFileSync(path.join(DST, 'deployments.html'), shell(h, 'JosJis · Deployments', 'util.js,deployments.js'));
 }
 console.log('livepages: ok');

@@ -15,6 +15,15 @@ type FS interface {
 	MkdirAll(path string, mode os.FileMode) error
 	Remove(path string) error
 	Exists(path string) bool
+	// ReadDir lists entry names; Readlink and Symlink manage a link, and Symlink
+	// replaces an existing link atomically.
+	ReadDir(path string) ([]string, error)
+	Readlink(path string) (string, error)
+	Symlink(target, link string) error
+	RemoveAll(path string) error
+	// StripSymlinks deletes every symlink under dir and reports how many.
+	StripSymlinks(dir string) (int, error)
+	Chown(path string, uid, gid int) error
 }
 
 // OSFS is the real file system, limited to Roots.
@@ -96,4 +105,78 @@ func (f OSFS) WriteAtomic(p string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), p)
+}
+
+func (f OSFS) ReadDir(p string) ([]string, error) {
+	if err := f.check(p); err != nil {
+		return nil, err
+	}
+	ents, err := os.ReadDir(p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(ents))
+	for _, e := range ents {
+		out = append(out, e.Name())
+	}
+	return out, nil
+}
+
+func (f OSFS) Readlink(p string) (string, error) {
+	if err := f.check(p); err != nil {
+		return "", err
+	}
+	return os.Readlink(p)
+}
+
+// Symlink points link at target, replacing a previous link in one step.
+func (f OSFS) Symlink(target, link string) error {
+	if err := f.check(link); err != nil {
+		return err
+	}
+	tmp := link + ".josjis-tmp"
+	_ = os.Remove(tmp)
+	if err := os.Symlink(target, tmp); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, link); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+func (f OSFS) RemoveAll(p string) error {
+	if err := f.check(p); err != nil {
+		return err
+	}
+	return os.RemoveAll(p)
+}
+
+func (f OSFS) Chown(p string, uid, gid int) error {
+	if err := f.check(p); err != nil {
+		return err
+	}
+	return os.Lchown(p, uid, gid)
+}
+
+// StripSymlinks removes symlinks from a downloaded tree. A link in a
+// repository could point at any file on the server, and the web server would
+// follow it.
+func (f OSFS) StripSymlinks(dir string) (int, error) {
+	if err := f.check(dir); err != nil {
+		return 0, err
+	}
+	n := 0
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			n++
+			return os.Remove(p)
+		}
+		return nil
+	})
+	return n, err
 }

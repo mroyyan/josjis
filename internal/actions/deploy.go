@@ -1,0 +1,342 @@
+package actions
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+
+	"josjis/internal/validate"
+)
+
+const (
+	systemdRun    = "/usr/bin/systemd-run"
+	gitBin        = "/usr/bin/git"
+	keysDir       = "/var/lib/josjis-agent/keys"
+	keepReleases  = 5
+	deployTimeout = 5 * time.Minute
+	unprivileged  = 65534 // nobody: owns a release while it is being downloaded
+)
+
+var releaseIDRe = regexp.MustCompile(`^(initial|[0-9]{8}-[0-9]{6})$`)
+
+// ReleaseMeta describes one release. It lives next to the release, outside
+// the tree the web server shows.
+type ReleaseMeta struct {
+	ID      string `json:"id"`
+	Repo    string `json:"repo,omitempty"`
+	Ref     string `json:"ref,omitempty"`
+	Dir     string `json:"dir,omitempty"`
+	Created int64  `json:"created"`
+}
+
+type deployParams struct {
+	Domain  string `json:"domain"`
+	Repo    string `json:"repo"`
+	Ref     string `json:"ref"`
+	Dir     string `json:"dir"`
+	Release string `json:"release"`
+}
+
+func (p deployParams) site() (string, error) {
+	if err := validate.Domain(p.Domain); err != nil {
+		return "", invalid("the domain is not valid")
+	}
+	return webRoot + "/" + p.Domain, nil
+}
+
+func deployTarget(raw json.RawMessage) string {
+	var p deployParams
+	if json.Unmarshal(raw, &p) != nil || validate.Domain(p.Domain) != nil {
+		return "invalid"
+	}
+	return p.Domain
+}
+
+// requireStaticSite makes sure the domain is a site the panel manages.
+func requireStaticSite(env *Env, domain string) error {
+	sitesMu.Lock()
+	defer sitesMu.Unlock()
+	list, err := loadSites(env)
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the site list could not be read"}
+	}
+	for _, s := range list {
+		if s.Domain == domain && s.Kind == "static" {
+			return nil
+		}
+	}
+	return invalid("deployments are for static sites the panel manages")
+}
+
+// DeployKey returns the site's deploy key, creating it the first time. The
+// private half never leaves the server.
+var DeployKey = &Def{
+	Name: "deploy.key", MinRole: RoleAdmin, Sensitive: true, Timeout: 15 * time.Second, Target: deployTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p deployParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if _, err := p.site(); err != nil {
+			return nil, err
+		}
+		if err := requireStaticSite(env, p.Domain); err != nil {
+			return nil, err
+		}
+		priv, pub := keysDir+"/"+p.Domain, keysDir+"/"+p.Domain+".pub"
+		if b, err := env.Files.ReadFile(pub); err == nil {
+			return map[string]string{"public_key": strings.TrimSpace(string(b))}, nil
+		}
+		pk, sk, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key could not be created"}
+		}
+		block, err := ssh.MarshalPrivateKey(sk, "josjis deploy key for "+p.Domain)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key could not be created"}
+		}
+		sshPub, err := ssh.NewPublicKey(pk)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key could not be created"}
+		}
+		text := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub))) + " josjis-" + p.Domain
+		if err := env.Files.MkdirAll(keysDir, 0o700); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key folder could not be created"}
+		}
+		if err := env.Files.WriteAtomic(priv, pem.EncodeToMemory(block), 0o600); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key could not be saved"}
+		}
+		if err := env.Files.WriteAtomic(pub, []byte(text+"\n"), 0o644); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the key could not be saved"}
+		}
+		return map[string]string{"public_key": text}, nil
+	},
+}
+
+// cloneArgv builds the command that downloads a repository. It runs in a
+// throwaway, sandboxed systemd service as an unprivileged user, never as root
+// and never inside the agent. Everything variable has been validated.
+func cloneArgv(repo, ref, dest, keyPath string) []string {
+	ssh := strings.HasPrefix(repo, "git@")
+	a := []string{
+		"--quiet", "--pipe", "--wait", "--collect",
+		"--property=User=65534", "--property=Group=65534",
+		"--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=",
+		"--property=ProtectSystem=strict", "--property=ProtectHome=yes",
+		"--property=PrivateTmp=yes", "--property=PrivateDevices=yes",
+		"--property=ProtectKernelTunables=yes", "--property=ProtectControlGroups=yes",
+		"--property=RestrictNamespaces=yes", "--property=LockPersonality=yes",
+		"--property=RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
+		"--property=MemoryMax=256M", "--property=TasksMax=64", "--property=RuntimeMaxSec=240",
+		"--property=ReadWritePaths=" + dest,
+		"--setenv=HOME=/tmp", "--setenv=GIT_TERMINAL_PROMPT=0",
+		"--setenv=GIT_CONFIG_NOSYSTEM=1", "--setenv=GIT_CONFIG_GLOBAL=/dev/null",
+	}
+	cfg := []string{
+		"-c", "core.hooksPath=/dev/null",
+		"-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "protocol.ssh.allow=always",
+		"-c", "transfer.fsckObjects=true", "-c", "submodule.recurse=false",
+	}
+	if ssh {
+		a = append(a, "--property=LoadCredential=key:"+keyPath)
+		cfg = append(cfg, "-c", `core.sshCommand=ssh -i "$CREDENTIALS_DIRECTORY/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts`)
+	}
+	a = append(a, gitBin)
+	a = append(a, cfg...)
+	return append(a, "clone", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules", "--branch", ref, "--", repo, dest)
+}
+
+// DeployRun downloads a branch or tag into a new release and switches the
+// site to it. Nothing from the repository is executed: the files are only
+// served.
+var DeployRun = &Def{
+	Name: "deploy.run", MinRole: RoleAdmin, Sensitive: true, Timeout: deployTimeout, Target: deployTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p deployParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		base, err := p.site()
+		if err != nil {
+			return nil, err
+		}
+		if p.Release != "" {
+			return nil, invalid("unexpected field")
+		}
+		if validate.RepoURL(p.Repo) != nil {
+			return nil, invalid("only git@host:owner/name and https repositories are allowed")
+		}
+		if validate.GitRef(p.Ref) != nil {
+			return nil, invalid("the branch or tag is not valid")
+		}
+		if p.Dir != "" && validate.RelPath(p.Dir) != nil {
+			return nil, invalid("the folder is not valid")
+		}
+		if err := requireStaticSite(env, p.Domain); err != nil {
+			return nil, err
+		}
+		keyPath := keysDir + "/" + p.Domain
+		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
+			return nil, invalid("create the deploy key first")
+		}
+		now := time.Now().UTC()
+		if env.Now != nil {
+			now = env.Now().UTC()
+		}
+		id := now.Format("20060102-150405")
+		dest := base + "/releases/" + id
+		if env.Files.Exists(dest) {
+			return nil, invalid("a release with this time already exists; try again")
+		}
+		if err := env.Files.MkdirAll(dest, 0o755); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
+		}
+		cleanup := func() { _ = env.Files.RemoveAll(dest) }
+		// The downloader runs as an unprivileged user and must own its target.
+		if err := env.Files.Chown(dest, unprivileged, unprivileged); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be prepared"}
+		}
+		if _, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the repository could not be downloaded; check the address, the branch and the deploy key"}
+		}
+		_ = env.Files.RemoveAll(dest + "/.git")
+		if _, err := env.Files.StripSymlinks(dest); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the downloaded files could not be checked"}
+		}
+		link := "releases/" + id
+		if p.Dir != "" {
+			if !env.Files.Exists(dest + "/" + p.Dir) {
+				cleanup()
+				return nil, invalid("that folder does not exist in the repository")
+			}
+			link += "/" + p.Dir
+		}
+		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix()})
+		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, 0o600); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
+		}
+		if err := env.Files.Symlink(link, base+"/current"); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched to the new release"}
+		}
+		pruneReleases(env, base, link)
+		return map[string]string{"release": id, "result": "live"}, nil
+	},
+}
+
+// pruneReleases keeps the newest few releases and whichever one is live.
+func pruneReleases(env *Env, base, live string) {
+	names, err := env.Files.ReadDir(base + "/releases")
+	if err != nil {
+		return
+	}
+	var ids []string
+	for _, n := range names {
+		if releaseIDRe.MatchString(n) && n != "initial" {
+			ids = append(ids, n)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(ids)))
+	for i, id := range ids {
+		if i < keepReleases || strings.HasPrefix(live, "releases/"+id) {
+			continue
+		}
+		_ = env.Files.RemoveAll(base + "/releases/" + id)
+		_ = env.Files.Remove(base + "/releases/" + id + ".json")
+	}
+}
+
+// DeployList shows a site's releases, newest first, and which one is live.
+var DeployList = &Def{
+	Name: "deploy.list", MinRole: RoleOperator, Timeout: 10 * time.Second, Target: deployTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p deployParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		base, err := p.site()
+		if err != nil {
+			return nil, err
+		}
+		names, err := env.Files.ReadDir(base + "/releases")
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				names = nil
+			} else {
+				return nil, &Error{Code: CodeFailed, Message: "the releases could not be read"}
+			}
+		}
+		live, _ := env.Files.Readlink(base + "/current")
+		type row struct {
+			ReleaseMeta
+			Live bool `json:"live"`
+		}
+		out := []row{}
+		for _, n := range names {
+			if !releaseIDRe.MatchString(n) {
+				continue
+			}
+			m := ReleaseMeta{ID: n}
+			if b, err := env.Files.ReadFile(base + "/releases/" + n + ".json"); err == nil {
+				_ = json.Unmarshal(b, &m)
+				m.ID = n
+			}
+			out = append(out, row{m, live == "releases/"+n || strings.HasPrefix(live, "releases/"+n+"/")})
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+		return map[string]any{"releases": out}, nil
+	},
+}
+
+// DeployRollback points the site at an earlier release.
+var DeployRollback = &Def{
+	Name: "deploy.rollback", MinRole: RoleAdmin, Sensitive: true, Timeout: 15 * time.Second, Target: deployTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p deployParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		base, err := p.site()
+		if err != nil {
+			return nil, err
+		}
+		if p.Repo != "" || p.Ref != "" || p.Dir != "" {
+			return nil, invalid("unexpected field")
+		}
+		if !releaseIDRe.MatchString(p.Release) {
+			return nil, invalid("the release is not valid")
+		}
+		if err := requireStaticSite(env, p.Domain); err != nil {
+			return nil, err
+		}
+		dir := base + "/releases/" + p.Release
+		if !env.Files.Exists(dir) {
+			return nil, invalid("no such release")
+		}
+		link := "releases/" + p.Release
+		if b, err := env.Files.ReadFile(dir + ".json"); err == nil {
+			var m ReleaseMeta
+			if json.Unmarshal(b, &m) == nil && m.Dir != "" && validate.RelPath(m.Dir) == nil {
+				link += "/" + m.Dir
+			}
+		}
+		if err := env.Files.Symlink(link, base+"/current"); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched"}
+		}
+		return map[string]string{"release": p.Release, "result": "live"}, nil
+	},
+}

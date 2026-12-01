@@ -1,0 +1,104 @@
+(function () {
+  'use strict';
+  var J = window.JJ;
+  var site = decodeURIComponent((location.pathname.match(/^\/sites\/([^/]+)\/deployments$/) || [])[1] || '');
+  var base = '/api/v1/sites/' + encodeURIComponent(site);
+  var log = document.getElementById('log');
+  document.getElementById('site').textContent = site;
+  document.getElementById('env-link').href = '/sites/' + encodeURIComponent(site) + '/env';
+
+  function line(t) {
+    var d = J.el('div', '', new Date().toLocaleTimeString([], { hour12: false }) + '  ' + t);
+    log.appendChild(d);
+  }
+
+  function withCode(code, fn) {
+    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
+      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+      return fn();
+    });
+  }
+
+  function loadReleases() {
+    return J.get(base + '/deployments').then(function (j) {
+      var box = document.getElementById('releases');
+      if (!j) { return; }
+      box.textContent = '';
+      if (j.error) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'Could not load releases. Is the agent running?')); return; }
+      var live = j.releases.filter(function (r) { return r.live; })[0];
+      document.getElementById('live').textContent = live ? live.id : '–';
+      document.getElementById('live-sub').textContent = live && live.ref ? live.ref + ' · ' + (live.repo || '') : 'Placeholder page';
+      if (!j.releases.length) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'No releases yet.')); }
+      j.releases.forEach(function (r) {
+        var row = J.el('div', 'u12eby6b');
+        var t = J.el('div', 'uckcaff');
+        t.appendChild(J.el('div', 'm uc5cz4b', r.id));
+        t.appendChild(J.el('div', 'u5aig9x', r.ref ? r.ref + (r.dir ? ' · /' + r.dir : '') : 'Initial page'));
+        row.appendChild(t);
+        row.appendChild(J.el('span', r.live ? 'u157t3k7' : 'udsyzcy', r.live ? 'Live' : 'Kept'));
+        var b = J.el('button', r.live ? 'uj6wsm7' : 'u1kqmo6m', 'Roll back');
+        b.type = 'button';
+        b.disabled = r.live;
+        b.addEventListener('click', function () { rollback(r.id); });
+        row.appendChild(b);
+        box.appendChild(row);
+      });
+    });
+  }
+
+  function rollback(id) {
+    var c = window.prompt('Roll back to ' + id + '. Enter the current code from your authenticator app:');
+    if (!c) { return; }
+    withCode(c.trim(), function () { return J.post(base + '/rollback', { release: id }); }).then(function (r) {
+      if (r.status !== 200) { throw new Error(r.data.error || 'Could not roll back.'); }
+      line('Rolled back to ' + id);
+      return loadReleases();
+    }).catch(function (e) { window.alert(e.message); });
+  }
+
+  document.getElementById('deploy-open').addEventListener('click', function () {
+    var f = document.getElementById('deploy');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { document.getElementById('repo').focus(); }
+  });
+
+  document.getElementById('key-btn').addEventListener('click', function () {
+    var c = window.prompt('The deploy key is created on first use. Enter the current code from your authenticator app:');
+    if (!c) { return; }
+    withCode(c.trim(), function () { return J.post(base + '/deploy-key'); }).then(function (r) {
+      if (r.status !== 200) { throw new Error(r.data.error || 'Could not get the key.'); }
+      var out = document.getElementById('key-out');
+      out.textContent = r.data.public_key + '\nAdd this as a read-only deploy key in your repository settings.';
+      out.hidden = false;
+    }).catch(function (e) { window.alert(e.message); });
+  });
+
+  function poll(id) {
+    J.get('/api/v1/jobs/' + id).then(function (j) {
+      if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2000); return; }
+      document.getElementById('go').disabled = false;
+      line(j && j.state === 'ok' ? 'Done. The new release is live.' : 'Failed: ' + ((j && j.error) || 'the task did not finish.'));
+      loadReleases();
+    });
+  }
+
+  document.getElementById('deploy').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var go = document.getElementById('go');
+    go.disabled = true;
+    withCode(document.getElementById('code').value.trim(), function () {
+      return J.post(base + '/deploy', {
+        repo: document.getElementById('repo').value.trim(),
+        ref: document.getElementById('ref').value.trim(),
+        dir: document.getElementById('dir').value.trim()
+      });
+    }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the deployment.'); }
+      document.getElementById('code').value = '';
+      line('Downloading ' + document.getElementById('ref').value.trim() + ' (nothing from the repository is run)...');
+      poll(r.data.job);
+    }).catch(function (err) { line('Error: ' + err.message); go.disabled = false; });
+  });
+
+  loadReleases();
+})();
