@@ -175,7 +175,7 @@ func caddyBalance(s Site) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\treverse_proxy %s {\n", strings.Join(s.Upstreams, " "))
 	fmt.Fprintf(&b, "\t\tlb_policy %s\n\t\tlb_try_duration 5s\n\t\tlb_try_interval 250ms\n", policy)
-	fmt.Fprintf(&b, "\t\thealth_uri %s\n\t\thealth_interval 10s\n\t\thealth_timeout 3s\n\t\thealth_passes 2\n\t\thealth_fails 2\n", s.healthPath())
+	fmt.Fprintf(&b, "\t\thealth_uri %s\n\t\thealth_interval 10s\n\t\thealth_timeout 3s\n", s.healthPath())
 	b.WriteString("\t\tfail_duration 30s\n\t}\n")
 	return b.String()
 }

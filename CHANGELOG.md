@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.18.1] - 2026-12-01
+
+Found by running the multi-server and balancing features on two real Debian 13 servers.
+
+### Fixed
+- Balanced sites on Caddy were rejected: Debian 13 ships Caddy 2.6, which does not know `health_passes` or `health_fails`.
+- Balanced sites on Apache crashed `apache2ctl configtest` because of the `failonstatus` option; it is no longer written.
+
+Verified on the two servers: adding a server (and refusing an unauthorized panel or a wrong fingerprint), installing a package on the second server from the first one's panel, revoking access, round robin, least busy and failover on Caddy, Nginx and Apache, and recovery after a backend goes away (a backend that returns is used again within about a minute).
+
 ## [0.18.0] - 2026-12-01
 
 ### Added

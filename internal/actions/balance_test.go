@@ -115,3 +115,24 @@ func TestBalancedSiteCanBeAddedThroughTheAction(t *testing.T) {
 		t.Fatal("a single server accepted")
 	}
 }
+
+// Debian 13 ships Caddy 2.6, which does not know health_passes or health_fails
+// (found by running this on a real server); only options that version
+// understands may be written.
+func TestCaddyBalanceUsesOnlyOptionsCaddy26Knows(t *testing.T) {
+	c := RenderCaddyfile([]Site{balSite("round_robin", "10.0.0.2:3000", "10.0.0.3:3000")})
+	for _, bad := range []string{"health_passes", "health_fails", "lb_retries", "health_request_body"} {
+		if strings.Contains(c, bad) {
+			t.Errorf("%s is not available in Caddy 2.6", bad)
+		}
+	}
+}
+
+// `failonstatus` makes Apache 2.4.66 on Debian 13 crash in `apache2ctl configtest`
+// (found on a real server), so it must never be written.
+func TestApacheBalanceAvoidsDirectivesThatCrashApache(t *testing.T) {
+	a := RenderApacheSite(balSite("round_robin", "10.0.0.2:3000", "10.0.0.3:3000"))
+	if strings.Contains(a, "failonstatus") {
+		t.Fatal("failonstatus crashes Apache's config test")
+	}
+}

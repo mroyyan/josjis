@@ -46,7 +46,7 @@ Add a site of kind **Balance servers**: give it two to eight `address:port` upst
 | Least busy | The server with the fewest active requests gets the next one. |
 | Failover | The first server gets everything; the others only take over when it is down. |
 
-Caddy checks each server every 10 seconds (`/` by default) and stops using one that fails twice; Nginx and Apache stop using a server after failed attempts and retry it later. A request that hits a dead server is retried on another.
+Caddy checks each server every 10 seconds (`/` by default) and stops using one that fails twice; Nginx and Apache stop using a server after failed attempts and retry it later. A request that hits a dead server is retried on another, and a server that comes back is used again within about a minute.
 
 Things you must provide:
 

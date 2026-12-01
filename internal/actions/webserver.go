@@ -324,7 +324,7 @@ func RenderApacheSite(s Site) string {
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {
 		case "balance":
-			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / balancer://%s/ failonstatus=502,503,504\n\tProxyPassReverse / balancer://%s/\n", upstreamName(s.Domain), upstreamName(s.Domain))
+			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / balancer://%s/\n\tProxyPassReverse / balancer://%s/\n", upstreamName(s.Domain), upstreamName(s.Domain))
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / http://127.0.0.1:%d/\n\tProxyPassReverse / http://127.0.0.1:%d/\n", s.Port, s.Port)
 		case "php":
