@@ -63,6 +63,13 @@ Goal: deploy a Go application from Git, safely.
 - [ ] Full security checklist and permission review
 - [x] Dark UI version
 
+## Phase 5: Multiple servers
+
+- [ ] Connect two or more servers under one panel (each runs its own agent; the link is mutually authenticated and encrypted)
+- [ ] Load balancing for an app: round-robin or weighted across servers, with health checks
+- [ ] Automatic failover: traffic moves to a healthy server when one stops answering
+- [ ] Shared pieces made explicit: deploys to every server, replicated environment variables, a database that is not a single point of failure (to be designed first)
+
 ## Before the first public release
 
 - [ ] Self-audit of the agent action list and parameter validation
