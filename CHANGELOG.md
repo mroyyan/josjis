@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.19.1] - 2026-12-01
+
+Found by running the full scenario (installs, tuning, databases, WordPress, file manager and a planted-link attack, backups and their verification, Docker, firewall, switching web servers) on Ubuntu 24.04 and Debian 12 and 13. All steps pass on all three.
+
+### Fixed
+- Switching the web server did not stop the old one on Ubuntu and Debian: `systemctl disable` on a service that still has a SysV script (nginx, apache2) calls `update-rc.d`, which fails inside the agent's read-only sandbox and aborted before anything was stopped. It now runs in a throwaway unit.
+
+### Verified
+- Ubuntu 24.04 and Debian 12 work, not just Debian 13.
+- An existing 0.14.2 installation (real release binary) upgrades in place: schema 7 to 8, the account and its authenticator, an API token, an environment variable, the audit chain and the site list all survive.
+- PostgreSQL tuning, MariaDB tuning, and ClamAV (found the EICAR test file; the built-in scanner found a webshell).
+- A systemd drop-in survives `josjis setup --refresh-units`; edits made directly to the unit file do not.
+
 ## [0.19.0] - 2026-12-01
 
 ### Added

@@ -4,7 +4,7 @@
 
 Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a single service running until *you* choose it. Pick your web server, runtime and database, and manage them all from one beautiful place, even on a 256 MB VPS.
 
-> **Status: beta.** Everything listed under "What works today" is built and tested, and was tried on real Debian 13 servers. It has had no outside security review, and Debian 13 is the only system it has been run on (Ubuntu 24.04 is the intended second target but untested). Back up before you rely on it, and read the [threat model](docs/threat-model.md).
+> **Status: beta.** Everything listed under "What works today" is built and tested, and was tried on real Debian 13 servers. It has had no outside security review, and it has been run on Debian 12, Debian 13 and Ubuntu 24.04 (the same end-to-end scenario passes on all three). Back up before you rely on it, and read the [threat model](docs/threat-model.md).
 
 <p align="center">
   <img src="docs/img/dashboard.png" alt="JosJis dashboard" width="49%">

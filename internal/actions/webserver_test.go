@@ -307,9 +307,16 @@ func TestSwitchingWebServerStopsTheOthersAndStartsTheChosenOne(t *testing.T) {
 		calls = append(calls, strings.Join(c, " "))
 	}
 	all := strings.Join(calls, "\n")
-	for _, want := range []string{"disable --now -- caddy.service", "disable --now -- apache2.service", "enable --now -- nginx.service"} {
+	for _, want := range []string{"systemd-run --quiet --pipe --wait --collect /usr/bin/systemctl disable --now -- caddy.service", "systemd-run --quiet --pipe --wait --collect /usr/bin/systemctl disable --now -- apache2.service", "systemd-run --quiet --pipe --wait --collect /usr/bin/systemctl enable --now -- nginx.service"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in\n%s", want, all)
+		}
+	}
+	// Found on Ubuntu 24.04: called from the agent's sandbox, systemctl fails on
+	// units that have a SysV script because /etc/rc*.d is read-only there.
+	for _, c := range r.calls {
+		if len(c) > 0 && c[0] == systemctl && (c[1] == "disable" || c[1] == "enable") {
+			t.Errorf("systemctl %s runs inside the agent's sandbox: %v", c[1], c)
 		}
 	}
 	if strings.Contains(all, "disable --now -- nginx.service") {

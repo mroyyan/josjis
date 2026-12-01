@@ -79,12 +79,15 @@ var WebServerSet = &Def{
 		}
 		// Two web servers cannot both own port 80, and the distribution starts
 		// each one as soon as it is installed. Stop the others, then start this one.
+		// Run in a throwaway unit: for services that still have a SysV script
+		// (nginx, apache2) systemctl calls update-rc.d, which needs /etc/rc*.d,
+		// and the agent's own sandbox keeps that read-only.
 		for _, other := range installedServers(ctx, env) {
 			if other != p.ID {
-				_, _ = env.Run.Run(ctx, systemctl, "disable", "--now", "--", serviceUnits[other])
+				_, _ = env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", systemctl, "disable", "--now", "--", serviceUnits[other])
 			}
 		}
-		if _, err := env.Run.Run(ctx, systemctl, "enable", "--now", "--", serviceUnits[p.ID]); err != nil {
+		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", systemctl, "enable", "--now", "--", serviceUnits[p.ID]); err != nil {
 			return map[string]any{"active": p.ID, "warning": "the web server could not be started; check that its port is free"}, nil
 		}
 		return map[string]string{"active": p.ID}, nil
