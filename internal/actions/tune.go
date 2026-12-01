@@ -13,6 +13,10 @@ import (
 
 const tuneHeader = "# Managed by JosJis."
 
+// redisDropIn is where Redis gets its memory cap: a systemd drop-in, because
+// the distribution's redis.conf has no include directory to add to.
+const redisDropIn = "/etc/systemd/system/redis-server.service.d/99-josjis.conf"
+
 // tuneTarget is one component's tuning file.
 type tuneTarget struct {
 	Component string `json:"component"`
@@ -55,6 +59,10 @@ func tuneTargets(ctx context.Context, env *Env) ([]tuneTarget, tuning.Server) {
 		}
 	}
 	out = append(out, withCurrent(env, tuneTarget{Component: "postgresql", Path: path, Profile: profile, Desired: pgText, Installed: pgOK && path != ""}))
+
+	redisText, _ := tuning.Redis(srv)
+	_, redisOK := have["redis-server"]
+	out = append(out, withCurrent(env, tuneTarget{Component: "redis", Path: redisDropIn, Profile: profile, Desired: redisText, Installed: redisOK}))
 	return out, srv
 }
 
@@ -106,7 +114,7 @@ func tuneTargetName(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &p) != nil {
 		return ""
 	}
-	if p.Component == "mariadb" || p.Component == "postgresql" {
+	if p.Component == "mariadb" || p.Component == "postgresql" || p.Component == "redis" {
 		return p.Component
 	}
 	return "invalid"
@@ -121,7 +129,7 @@ var TuneApply = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if p.Component != "mariadb" && p.Component != "postgresql" {
+		if p.Component != "mariadb" && p.Component != "postgresql" && p.Component != "redis" {
 			return nil, invalid("unknown component")
 		}
 		targets, _ := tuneTargets(ctx, env)
@@ -141,14 +149,25 @@ var TuneApply = &Def{
 		if !t.Changed {
 			return map[string]string{"component": p.Component, "result": "already tuned"}, nil
 		}
+		if p.Component == "redis" {
+			if err := env.Files.MkdirAll("/etc/systemd/system/redis-server.service.d", 0o755); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the tuning folder could not be created"}
+			}
+		}
 		if err := env.Files.WriteAtomic(t.Path, []byte(t.Desired), 0o644); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the tuning file could not be written"}
+		}
+		if p.Component == "redis" {
+			_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
 		}
 		if _, err := env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[p.Component]); err != nil {
 			if t.Current == "" {
 				_ = env.Files.Remove(t.Path)
 			} else {
 				_ = env.Files.WriteAtomic(t.Path, []byte(t.Current), 0o644)
+			}
+			if p.Component == "redis" {
+				_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
 			}
 			_, _ = env.Run.Run(ctx, systemctl, "restart", "--", serviceUnits[p.Component])
 			return nil, &Error{Code: CodeFailed, Message: "it did not restart with the new settings; the previous ones were restored"}

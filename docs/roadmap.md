@@ -38,7 +38,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Deploy from Git: deploy key, build log, releases, rollback
 - [x] Encrypted environment variables
 - [x] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification (partly)
-- [ ] CrowdSec (optional)
+- [x] CrowdSec (optional, from the distribution repositories)
 - [x] Encrypted backups and cron jobs
 
 ## Phase 3: Broaden the options

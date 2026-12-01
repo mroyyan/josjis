@@ -6,7 +6,7 @@
 
   var COLUMNS = [
     { title: 'Web server', ids: ['caddy', 'nginx', 'apache'], single: true },
-    { title: 'Runtime and tools', ids: ['golang', 'nodejs', 'php', 'git', 'certbot', 'nftables'], single: false },
+    { title: 'Runtime and tools', ids: ['golang', 'nodejs', 'php', 'git', 'docker', 'certbot', 'nftables', 'crowdsec'], single: false },
     { title: 'Database', ids: ['postgresql', 'mariadb', 'redis'], single: false }
   ];
   var comps = {}, est = {}, chosen = {}, ram = 512;
@@ -121,7 +121,7 @@
       if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the installation.'); }
       return waitJob(r.data.job);
     }).then(function () {
-      if (id === 'mariadb' || id === 'postgresql') {
+      if (id === 'mariadb' || id === 'postgresql' || id === 'redis') {
         say('Tuning ' + comps[id].name + ' for this server...');
         return J.post('/api/v1/tuning/' + id + '/apply').then(function (r) {
           if (r.status !== 200) { throw new Error(r.data.error || 'Tuning failed.'); }

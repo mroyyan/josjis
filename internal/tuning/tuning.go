@@ -111,6 +111,18 @@ func Postgres(s Server) (string, []Setting) {
 	return render("", kv, " = "), kv
 }
 
+// Redis returns a systemd drop-in that starts Redis with a memory cap. The cap
+// is what stops a runaway cache from taking the whole server; "noeviction"
+// means a full Redis refuses new writes instead of silently deleting keys, so
+// no data is lost behind your back.
+func Redis(s Server) (string, int) {
+	mb := clamp(s.RAMMB/16, 16, 1024)
+	var b strings.Builder
+	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n[Service]\nExecStart=\n")
+	fmt.Fprintf(&b, "ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no --maxmemory %dmb --maxmemory-policy noeviction\n", mb)
+	return b.String(), mb
+}
+
 // PHPPool returns the process manager settings for one PHP-FPM pool. Pools are
 // "ondemand": no worker runs until a request arrives, and idle ones exit.
 func PHPPool(s Server) []Setting {
@@ -146,6 +158,8 @@ func Estimate(component string, s Server) int {
 		return map[Profile]int{Tiny: 90, Small: 200, Medium: 500, Large: 1200}[p]
 	case "redis":
 		return 10
+	case "crowdsec":
+		return 100
 	case "php":
 		return map[Profile]int{Tiny: 40, Small: 80, Medium: 160, Large: 300}[p]
 	case "nodejs", "golang", "git":

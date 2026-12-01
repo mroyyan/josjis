@@ -42,7 +42,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Containment for hacked sites: closed folders, no shell functions, private PHP service, read-only code, network limits, file checks, scans, one-click isolation | ✅ |
 | Encrypted backups (with an offline decrypt tool) and an nftables firewall that undoes itself unless confirmed | ✅ |
 | Accounts: change password, recovery codes, own sessions; administrators add users, change roles and reset sign-in | ✅ |
-| Security pages: every action the root agent can run, and a read-only hardening checklist | ✅ |
+| Security pages: every action the root agent can run, a read-only hardening checklist, and optional CrowdSec | ✅ |
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
 | Deploy on push from GitHub or GitLab; a confined file manager for PHP sites; Docker containers with fixed limits | ✅ |
 | Manage several servers from one panel (pinned mutual TLS) and balance a site across them ([docs](docs/multi-server.md)) | ✅ |

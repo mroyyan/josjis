@@ -59,3 +59,12 @@ func (s *Server) handleHardening(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"checks": append(panel, out.Checks...)})
 }
+
+func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgent(w, r, "crowdsec.status", nil)
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}

@@ -85,6 +85,7 @@ var permissionDocs = map[string]permissionInfo{
 	"docker.run":        {EffectChange, "Starts a container from a public image with fixed limits: published on 127.0.0.1 only, no volumes, no privileges, memory capped."},
 	"docker.op":         {EffectDestructive, "Starts, stops, restarts or removes one container the panel created."},
 	"docker.logs":       {EffectRead, "Reads the end of a container's log."},
+	"crowdsec.status":   {EffectRead, "Shows whether CrowdSec and its firewall bouncer run and how many addresses are banned."},
 	"site.wpcron":       {EffectChange, "Runs WordPress's scheduled tasks from a systemd timer instead of on page loads."},
 	"update.check":      {EffectRead, "Asks the release page which version is newest. Downloads nothing."},
 	"update.apply":      {EffectChange, "Installs a newer release after verifying its checksum and test-starting it; keeps the old program for rollback."},

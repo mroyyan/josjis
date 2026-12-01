@@ -67,16 +67,9 @@ Full details in [api.md](api.md). The main rules:
 - The panel depends only on "a private network interface exists", so the provider can be swapped.
 - **HTTPS for the panel**: over an SSH tunnel to `127.0.0.1`, plain HTTP is acceptable because the tunnel already encrypts it. Over a private network or a domain, the panel uses HTTPS with automatic certificates, and the remaining certificate validity is shown in Settings.
 
-## CrowdSec (optional component, not built yet)
+## CrowdSec (optional component)
 
-> The Components list does not offer CrowdSec yet. Today, brute-force protection for the panel is account lockout and rate limits; the hardening checklist suggests fail2ban or CrowdSec for SSH.
-
-Installed only if the user chooses it. For servers with little RAM, the wizard offers a lightweight mode consisting of nftables rate limiting and a small log watcher in the agent.
-
-- The CrowdSec agent reads logs (SSH, web server) and decides who is malicious.
-- A firewall bouncer blocks the IPs.
-- Uses community blocklists, so IPs already known to attack are blocked early.
-- Since the panel and SSH are not publicly exposed, the main focus is web traffic on ports 80 and 443.
+Installed only if you choose it, from the distribution's own repositories (`crowdsec` and `crowdsec-firewall-bouncer`; the versions are the distribution's, 1.4.x on Debian 12 and 13 and Ubuntu 24.04). The agent reads logs (SSH and, as configured, the web server) and decides who is malicious; the firewall bouncer blocks those addresses through nftables, and community blocklists are pulled in. It uses about 100 MB. The Hardening checklist says whether both parts run, and `GET /api/v1/security/crowdsec` shows the number of active bans. Tried on Ubuntu 24.04: both services start, a manual ban is counted, and the bouncer loads the community blocklist into an nftables set with a drop rule. Not verified: that a specific manually added ban reaches the set within seconds, and the web server log acquisition (CrowdSec configures itself from what it detects; check `cscli metrics`).
 
 ## Vulnerability disclosure
 

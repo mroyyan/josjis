@@ -130,3 +130,42 @@ func TestApplyRefusesBadInputAndUninstalledComponents(t *testing.T) {
 		t.Fatal("roles")
 	}
 }
+
+func TestRedisGetsAMemoryCapThroughASystemdDropIn(t *testing.T) {
+	r := &fakeRunner{out: "redis-server ii  7\n"}
+	e := env(r)
+	fs := newMemFS()
+	e.Files = fs
+	res, err := TuneApply.Run(context.Background(), e, json.RawMessage(`{"component":"redis"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.(map[string]string)["result"] != "tuned" {
+		t.Fatalf("%v", res)
+	}
+	text := string(fs.files[redisDropIn])
+	for _, want := range []string{"# Managed by JosJis.", "[Service]", "ExecStart=\n", "--maxmemory ", "--maxmemory-policy noeviction", "--supervised systemd --daemonize no"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("drop-in lacks %q:\n%s", want, text)
+		}
+	}
+	var calls []string
+	for _, c := range r.calls {
+		calls = append(calls, strings.Join(c, " "))
+	}
+	all := strings.Join(calls, "\n")
+	if strings.Index(all, "daemon-reload") < 0 || strings.Index(all, "daemon-reload") > strings.Index(all, "restart -- redis-server.service") {
+		t.Fatalf("daemon-reload must come before the restart:\n%s", all)
+	}
+	// A file JosJis did not write is never replaced.
+	fs.files[redisDropIn] = []byte("[Service]\nExecStart=/custom\n")
+	if _, err := TuneApply.Run(context.Background(), e, json.RawMessage(`{"component":"redis"}`)); err == nil {
+		t.Fatal("overwrote somebody else's drop-in")
+	}
+	// Without the package nothing is written.
+	e2 := env(&fakeRunner{})
+	e2.Files = newMemFS()
+	if _, err := TuneApply.Run(context.Background(), e2, json.RawMessage(`{"component":"redis"}`)); err == nil {
+		t.Fatal("tuned Redis without Redis")
+	}
+}

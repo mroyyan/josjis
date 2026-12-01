@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.20.0] - 2026-12-01
+
+### Added
+- CrowdSec as an optional component (Components, and the setup page): the agent and the firewall bouncer, from the distribution's repositories. The Hardening checklist tells a running install from a stopped or half-installed one, and `GET /api/v1/security/crowdsec` reports the services and the number of bans. Tried on Ubuntu 24.04.
+- Redis tuning: a memory cap by server size (1/16 of RAM, at least 16 MB) with `noeviction`, written as a systemd drop-in and applied with a restart, like the database profiles. Tried on Ubuntu 24.04 (2 GB: cap 122 MB).
+- The setup page also offers Docker and CrowdSec.
+
 ## [0.19.1] - 2026-12-01
 
 Found by running the full scenario (installs, tuning, databases, WordPress, file manager and a planted-link attack, backups and their verification, Docker, firewall, switching web servers) on Ubuntu 24.04 and Debian 12 and 13. All steps pass on all three.

@@ -1,6 +1,6 @@
 # Component matrix
 
-> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL.
+> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV, CrowdSec and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL, and Redis gets a memory cap (1/16 of the RAM, at least 16 MB) with `noeviction`, so a full Redis refuses writes instead of silently deleting keys.
 
 The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
 
@@ -38,7 +38,7 @@ Interface: create database and user, delete, backup, restore, size.
 | PostgreSQL | MVP | `pg_dump` |
 | MySQL or MariaDB | Built | `mysqldump` |
 | MongoDB | Later | `mongodump` |
-| Redis | Install only | RDB snapshot |
+| Redis | Built (install, memory cap) | RDB snapshot |
 
 ## Security
 

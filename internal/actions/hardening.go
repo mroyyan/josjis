@@ -57,7 +57,7 @@ func sshSettings(env *Env) map[string]string {
 }
 
 func hardeningPackages(ctx context.Context, env *Env) map[string]bool {
-	out, _ := env.Run.Run(ctx, dpkgQuery, "-W", "-f=${Package} ${db:Status-Abbrev}\\n", "--", "unattended-upgrades", "fail2ban", "crowdsec", "nftables")
+	out, _ := env.Run.Run(ctx, dpkgQuery, "-W", "-f=${Package} ${db:Status-Abbrev}\\n", "--", "unattended-upgrades", "fail2ban", "crowdsec", "crowdsec-firewall-bouncer", "nftables")
 	have := map[string]bool{}
 	for _, l := range strings.Split(string(out), "\n") {
 		f := strings.Fields(l)
@@ -106,9 +106,19 @@ func RunChecks(ctx context.Context, env *Env) []Check {
 	} else {
 		add("reboot", "Restart needed", statusOK, "No restart is pending.")
 	}
-	if have["fail2ban"] || have["crowdsec"] {
-		add("bruteforce", "Brute-force protection", statusOK, "fail2ban or CrowdSec is installed.")
-	} else {
+	switch {
+	case have["crowdsec"]:
+		a, b := unitState(ctx, env, serviceUnits["crowdsec"]), unitState(ctx, env, serviceUnits["crowdsec-bouncer"])
+		if !have["crowdsec-firewall-bouncer"] {
+			add("bruteforce", "Brute-force protection", statusWarn, "CrowdSec is installed without its firewall bouncer, so it detects attacks but blocks nothing. Install CrowdSec again from Components.")
+		} else if a != "active" || b != "active" {
+			add("bruteforce", "Brute-force protection", statusWarn, "CrowdSec is installed but not running (agent "+a+", bouncer "+b+").")
+		} else {
+			add("bruteforce", "Brute-force protection", statusOK, "CrowdSec and its firewall bouncer are running.")
+		}
+	case have["fail2ban"]:
+		add("bruteforce", "Brute-force protection", statusOK, "fail2ban is installed.")
+	default:
 		add("bruteforce", "Brute-force protection", statusInfo, "Optional: fail2ban or CrowdSec bans addresses that keep guessing passwords. The panel already locks accounts and needs a second factor.")
 	}
 
