@@ -12,7 +12,7 @@
 | CrowdSec for IP protection | Community blocklists, agent and bouncer architecture |
 | Driver architecture per category | Add components without changing the core |
 | Go, one binary with two modes (panel and agent) | Static binary, lightweight, easy to audit |
-| Server-rendered UI with htmx, embedded | No Node or SPA, small footprint |
+| Static pages built from the designs, small vanilla JS on the JSON API, embedded | No framework or third-party script, one API for UI and tokens, strict CSP without inline code, no Node on the server |
 | Pure-Go SQLite for panel data | No database server, binary stays static |
 | First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |

@@ -28,7 +28,7 @@ The panel is installed empty, so only the panel and the agent count.
 - A Go memory limit is set (`GOMEMLIMIT`) and the number of goroutines is capped.
 
 **UI**
-- Server-rendered HTML, with htmx as the only script (~14 KB). No SPA and no frontend build step.
+- Static HTML generated from the designs, plus a few kilobytes of plain JavaScript per page that calls the JSON API. No framework, no SPA, no third-party script. The UI is built ahead of time (`make ui`) and embedded in the binary, so the server needs no Node.
 - All assets are embedded in the binary (`go:embed`) and precompressed (brotli and gzip).
 - Self-hosted fonts, only the subsets in use (woff2). No CDN.
 - Icons are inline SVG, no icon fonts.

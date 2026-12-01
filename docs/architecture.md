@@ -84,7 +84,7 @@ Only the panel and the agent are installed on the server. Every other component 
 |---|---|---|
 | Language | Go | Static binary with no runtime, easy cross-compilation to amd64 and arm64 |
 | Process | One binary, two modes: `panel` (non-root) and `agent` (root) | Process separation is kept, but only one file is installed |
-| UI | Server-rendered HTML (`html/template` or `templ`) plus htmx, embedded via `go:embed` | No Node, no SPA, no frontend build step on the server |
+| UI | Static HTML and CSS built from the designs (`make ui`), plain JavaScript calling the JSON API, embedded via `go:embed` | No framework or third-party script, no Node on the server, strict CSP without inline code |
 | Data | SQLite in WAL mode, pure-Go driver (`modernc.org/sqlite`) | No database server, no CGO, binary stays static |
 | Realtime | Server-Sent Events | Lighter than WebSocket, active only while a page is open |
 | Metrics | Read from `/proc`, small ring buffer | No Prometheus or metrics agent |
