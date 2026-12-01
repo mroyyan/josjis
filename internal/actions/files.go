@@ -31,7 +31,7 @@ type OSFS struct{ Roots []string }
 
 // DefaultFS allows exactly the places the agent writes to.
 func DefaultFS() OSFS {
-	return OSFS{Roots: []string{"/etc/caddy", "/var/www", "/var/lib/josjis-agent"}}
+	return OSFS{Roots: []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/var/www", "/var/lib/josjis-agent"}}
 }
 
 func (f OSFS) check(p string) error {

@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.3.0] - 2026-12-01
+
+### Added
+- Tuning profiles (tiny, small, medium, large) chosen from the server's RAM and CPU, with settings for MariaDB and PostgreSQL. The agent shows the plan, writes a managed drop-in, restarts the service, and restores the previous file if the restart fails. A file JosJis did not write is never overwritten.
+- First-run setup page (`/setup`): pick a web server, runtimes and databases, see the memory budget for this server, and install and tune them in one go. The dashboard links to it while nothing is installed.
+- `GET /api/v1/tuning` and `POST /api/v1/tuning/{component}/apply`.
+
+### Changed
+- `josjis setup` creates `/etc/mysql`, `/etc/postgresql` and `/etc/php`, which the agent may now write to.
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed

@@ -152,6 +152,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/sites/{domain}/deploy-key", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeployKey)))
 	mux.Handle("POST /api/v1/sites/{domain}/deploy", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeploy)))
 	mux.Handle("POST /api/v1/sites/{domain}/rollback", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleDeployRollback)))
+	mux.Handle("GET /api/v1/tuning", s.authed(store.RoleViewer, http.HandlerFunc(s.handleTuning)))
+	mux.Handle("POST /api/v1/tuning/{component}/apply", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTuningApply)))
 	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))
 	mux.Handle("GET /api/v1/settings", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSettings)))
 	mux.Handle("GET /api/v1/audit", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAudit)))
@@ -172,6 +174,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /databases", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "databases.html") })
 	mux.HandleFunc("GET /sites/{domain}/env", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "env.html") })
 	mux.HandleFunc("GET /sites/{domain}/deployments", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "deployments.html") })
+	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "setup.html") })
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
 
 	return s.recoverer(s.headers(s.hostCheck(mux)))

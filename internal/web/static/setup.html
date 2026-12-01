@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JosJis · Setup</title>
+<link rel="stylesheet" href="/static/ui/fonts.css">
+<link rel="stylesheet" href="/static/ui/setup.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="pg-PanelSetupDark">
+
+<div class="u1wru7wy">
+
+  <header class="u150ijaj">
+    <div class="u1c1kudc">
+      <span class="d u1lgc5me">JosJis</span>
+      <span class="u1oozovc">Server Panel</span>
+    </div>
+    <nav class="u4oc498" aria-label="Setup steps"><span class="u172j2rp">1  Choose</span><span class="u1v8y42p">2  Install</span></nav>
+    <a class="m u1sqbffh backlink" href="/">‹ Dashboard</a>
+  </header>
+
+  <div class="u1axtysv">
+    <h1 class="d u305g2u">Pick what<br><span class="ucad0bd">you need.</span></h1>
+    <div class="u175l129">Your server is empty. Nothing runs until you choose it. RAM numbers are estimates after tuning for this server.</div>
+  </div>
+
+  <div class="ul7e0yt">
+    <section class="u4ywtht"><div id="cols" class="cols"></div></section>
+
+    <aside class="u1ivsbo7">
+      <section class="u63emm9">
+        <div class="ufe566o" id="budget-title">MEMORY BUDGET</div>
+        <div class="d u1t0gnf0"><span id="used">–</span><span class="u1egknv7"> MB</span></div>
+        <div class="u4i8w5h" id="bar"></div>
+        <div id="rows"></div>
+      </section>
+      <section class="u18xjwp2">
+        <div class="u1ji4um5">TUNING PROFILE</div>
+        <div class="d uympujk" id="profile">–</div>
+        <div class="u186lz61">Chosen from your RAM and CPU. Every config change is shown as a diff before it is applied.</div>
+        <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
+        <button class="uf9wvk8 submit" type="button" id="install">Install selected
+          <span class="ulju9a0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </button>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="/static/util.js"></script>
+<script src="/static/setup.js"></script>
+</body>
+</html>

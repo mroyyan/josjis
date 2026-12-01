@@ -25,7 +25,7 @@ for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) {
 // transforms below were written against the light class names, so each dark
 // screen is first translated to light names, wired, and translated back. The
 // two vocabularies are aligned by walking both screens' tag sequences.
-const THEME_PAGES = ['Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
+const THEME_PAGES = ['Setup', 'Login', 'Dash', 'Logs', 'Settings', 'Components', 'Sites', 'AddSite', 'Tokens', 'Databases', 'NewDb', 'Env', 'Deploy', 'AddGit'];
 const tagsOf = (h) => [...h.matchAll(/<([a-zA-Z][\w-]*)([^>]*)>/g)].map((m) => ({ tag: m[1], cls: ((/class="([^"]*)"/.exec(m[2]) || [])[1] || '').split(/\s+/).filter(Boolean) }));
 
 function align(a, b) { // LCS of tag names
@@ -174,7 +174,7 @@ const nav2 = (h) => h;
   h = must(h, /<section class="u1tlep0l">[\s\S]*?<\/section>/,
     `<section class="u1tlep0l">
       <div class="d uj1upkj">Services</div>
-      <div class="ul2ch3r"><span class="uo055rb">Nothing installed yet.</span></div>
+      <div class="ul2ch3r"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install \u2192</a></div>
     </section>`);
   h = must(h, /<section class="u1y61jt9">[\s\S]*?<\/section>/,
     `<section class="u1y61jt9">
@@ -372,6 +372,23 @@ const nav2 = (h) => h;
   fs.writeFileSync(path.join(DST, 'deployments.html'), shell(h, 'JosJis · Deployments', 'util.js,deployments.js'));
 }
 
+
+// ---- First-run setup -----------------------------------------------------
+{
+  let h = screen('Setup');
+  h = must(h, /<nav class="([^"]*)" aria-label="Setup steps">[\s\S]*?<\/nav>/,
+    '<nav class="$1" aria-label="Setup steps"><span class="u172j2rp">1  Choose</span><span class="u1v8y42p">2  Install</span></nav>');
+  h = must(h, /<span class="m ([^"]*)">127\.0\.0\.1:8888 · via SSH tunnel<\/span>/, '<a class="m $1 backlink" href="/">‹ Dashboard</a>');
+  h = must(h, /(<section class="u4ywtht">)[\s\S]*?(<\/section>\s*<aside)/, '$1<div id="cols" class="cols"></div>$2');
+  h = must(h, /MEMORY BUDGET · 512 MB SERVER/, 'MEMORY BUDGET');
+  h = must(h, /<div class="ufe566o">MEMORY BUDGET<\/div>/, '<div class="ufe566o" id="budget-title">MEMORY BUDGET</div>');
+  h = must(h, /<div class="d u1t0gnf0">~110<span class="u1egknv7"> MB<\/span><\/div>/, '<div class="d u1t0gnf0"><span id="used">–</span><span class="u1egknv7"> MB</span></div>');
+  h = must(h, /<div class="([^"]*)">\s*<span class="[^"]*"><\/span>\s*<span class="[^"]*"><\/span>\s*<span class="[^"]*"><\/span>\s*<\/div>[\s\S]*?<\/section>/, '<div class="$1" id="bar"></div>\n        <div id="rows"></div>\n      </section>');
+  h = must(h, /<div class="d uympujk">Small<\/div>/, '<div class="d uympujk" id="profile">–</div>');
+  h = must(h, /<a class="u170w5qn" href="[^"]*">[^<]*<\/a>\s*/, '<div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>\n        ');
+  h = must(h, /<a class="uf9wvk8" href="[^"]*">Continue\s*([\s\S]*?)<\/a>/, '<button class="uf9wvk8 submit" type="button" id="install">Install selected\n          $1</button>');
+  fs.writeFileSync(path.join(DST, 'setup.html'), shell(h, 'JosJis · Setup', 'util.js,setup.js'));
+}
 // ---- Per-page stylesheets ------------------------------------------------
 // ui.css holds the rules of every design screen. Each page only gets the rules
 // whose classes it actually uses (in its HTML and its scripts).

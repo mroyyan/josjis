@@ -366,3 +366,25 @@ func TestSettingsReportTheVersionToSignedInUsersOnly(t *testing.T) {
 		t.Fatal("the login page shows the version")
 	}
 }
+
+func TestTuningRoutes(t *testing.T) {
+	f := setup(t, false)
+	viewer, admin := f.browser(), f.browser()
+	viewer.signIn("reader")
+	admin.signIn("owner")
+	if w := viewer.do("GET", "/api/v1/tuning", nil); w.Code != 200 {
+		t.Fatalf("viewer plan: %d", w.Code)
+	}
+	if w := viewer.do("POST", "/api/v1/tuning/mariadb/apply", ""); w.Code != 403 {
+		t.Fatalf("viewer apply: %d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/tuning/mariadb/apply", ""); w.Code != 200 {
+		t.Fatalf("admin apply: %d %s", w.Code, body(w))
+	}
+	if !strings.Contains(f.agentCalls(), `tune.apply {"component":"mariadb"} by owner/admin`) {
+		t.Fatalf("calls: %s", f.agentCalls())
+	}
+	if w := f.browser().do("GET", "/api/v1/tuning", nil); w.Code != 401 {
+		t.Fatalf("anonymous: %d", w.Code)
+	}
+}

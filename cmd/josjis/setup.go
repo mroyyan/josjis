@@ -77,7 +77,7 @@ func doSetup(e setupEnv) error {
 	}
 	// Folders the agent is allowed to write. They must exist before it starts,
 	// because its sandbox lists them explicitly.
-	for _, d := range []string{"/etc/caddy", "/var/www"} {
+	for _, d := range []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/var/www"} {
 		if err := e.Run("install", "-d", "-m", "0755", "-o", "root", "-g", "root", d); err != nil {
 			return fmt.Errorf("creating %s: %w", d, err)
 		}
