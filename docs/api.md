@@ -2,6 +2,27 @@
 
 The panel exposes a JSON REST API for everything that can be done through the UI. The goal is automation (CI, scripts, your own tooling) without opening a shortcut around the security rules.
 
+## What is implemented today
+
+The rest of this document is the design. These endpoints exist now, under `/api/v1`. Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **token**; everything else needs a browser session. A token is never more than an operator, can never run an action that needs a second factor, and every change made with one is audited first.
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /system` | viewer | **token** `system:read` |
+| `GET /services/{service}`, `POST /services/{service}/restart` | viewer, operator | **token** `services:read`, `services:write` |
+| `GET /components` | viewer | **token** `components:read` |
+| `POST /components/{id}/install`, `/remove` | admin | second factor, runs as a job |
+| `GET /jobs/{id}` | admin | state of a background task |
+| `GET /sites` | viewer | **token** `sites:read` |
+| `POST /sites`, `DELETE /sites/{domain}` | admin | second factor |
+| `GET /sites/{domain}/deployments` | operator | releases, which one is live |
+| `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | second factor; deploy runs as a job |
+| `GET /sites/{domain}/env`, `PUT`/`DELETE /sites/{domain}/env/{name}`, `POST .../reveal` | admin | second factor; values are never listed |
+| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin | create and drop need a second factor |
+| `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only, create needs a second factor |
+| `GET /users`, `GET /audit`, `GET /settings`, `GET /me` | admin, admin, viewer, viewer | session only |
+| `POST /auth/login`, `/totp`, `/recovery`, `/reauth`, `/logout` | | sign-in and second-factor confirmation |
+
 ## Principles
 
 1. **One path.** The UI and the API use the same service layer, and both can only request actions from the agent's fixed list ([security.md](security.md)). The API has no more privileges than the UI.

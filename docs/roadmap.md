@@ -34,10 +34,10 @@ Goal: deploy a Go application from Git, safely.
 - [ ] Wizard shows estimated RAM cost per component
 - [ ] Version selection at install time and component settings pages (starting with Nginx, PostgreSQL, and one runtime)
 - [ ] Testing on 256 MB and 512 MB VMs
-- [ ] Add website, automatic SSL
+- [x] Add website, automatic SSL
 - [ ] Deploy from Git: deploy key, build log, releases, rollback
-- [ ] Encrypted environment variables
-- [ ] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification
+- [x] Encrypted environment variables
+- [x] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification (partly)
 - [ ] CrowdSec (optional)
 - [ ] Encrypted backups and cron jobs
 

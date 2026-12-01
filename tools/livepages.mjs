@@ -370,4 +370,40 @@ const nav2 = (h) => h;
   h = must(h, /(<div class="d [^"]*">Releases<\/div>)\s*<div class="[^"]*">[\s\S]*?<\/section>/, '$1\n        <div id="releases"></div>\n      </section>');
   fs.writeFileSync(path.join(DST, 'deployments.html'), shell(h, 'JosJis · Deployments', 'util.js,deployments.js'));
 }
+
+// ---- Per-page stylesheets ------------------------------------------------
+// ui.css holds the rules of every design screen. Each page only gets the rules
+// whose classes it actually uses (in its HTML and its scripts).
+function splitRules(css) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '{') depth++;
+    else if (c === '}') {
+      depth--;
+      if (depth === 0) { out.push(css.slice(start, i + 1)); start = i + 1; }
+    }
+  }
+  return out.map((r) => r.trim()).filter(Boolean);
+}
+const uiCss = fs.readFileSync(path.join(DST, 'ui', 'ui.css'), 'utf8');
+const rules = splitRules(uiCss).map((r) => {
+  const sel = r.slice(0, r.indexOf('{'));
+  return { text: r, classes: [...sel.matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]), atRule: sel.trim().startsWith('@') };
+});
+const words = (t) => new Set(t.match(/[A-Za-z_][\w-]*/g) || []);
+for (const f of fs.readdirSync(DST).filter((x) => x.endsWith('.html'))) {
+  let html = fs.readFileSync(path.join(DST, f), 'utf8');
+  const used = words(html);
+  for (const m of html.matchAll(/src="\/static\/([\w.-]+\.js)"/g)) {
+    for (const w of words(fs.readFileSync(path.join(DST, m[1]), 'utf8'))) used.add(w);
+  }
+  const keep = rules.filter((r) => r.atRule || r.classes.every((c) => used.has(c)));
+  const name = f.replace(/\.html$/, '.css');
+  fs.writeFileSync(path.join(DST, 'ui', name), keep.map((r) => r.text).join('\n') + '\n');
+  html = html.replace('href="/static/ui/ui.css"', `href="/static/ui/${name}"`);
+  fs.writeFileSync(path.join(DST, f), html);
+}
+fs.rmSync(path.join(DST, 'ui', 'ui.css'));
 console.log('livepages: ok');
