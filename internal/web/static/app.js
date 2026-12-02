@@ -183,17 +183,20 @@
     var bw = W / n;
     j.buckets.forEach(function (b, i) {
       if (b.t < j.from) { return; }
-      var h = Math.max(b.n ? 3 : 0, (b.n / max) * (H - 6));
+      var h = Math.max(3, (b.n / max) * (H - 6));
       var r = document.createElementNS(SVGNS, 'rect');
       r.setAttribute('x', (i * bw + 1.5).toFixed(1)); r.setAttribute('y', (H - h).toFixed(1));
-      r.setAttribute('width', Math.max(1, bw - 3).toFixed(1)); r.setAttribute('height', h.toFixed(1)); r.setAttribute('rx', '3');
-      r.setAttribute('class', b.e ? 'jj-reqbar err' : 'jj-reqbar');
+      r.setAttribute('width', Math.max(1, bw - 3).toFixed(1)); r.setAttribute('height', h.toFixed(1)); r.setAttribute('rx', '2');
+      r.setAttribute('class', b.e ? 'jj-reqbar err' : b.n ? 'jj-reqbar' : 'jj-reqbar nil');
       var tt = document.createElementNS(SVGNS, 'title');
       tt.textContent = new Date(b.t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ': ' + b.n + ' requests' + (b.e ? ', ' + b.e + ' errors' : '');
       r.appendChild(tt);
       svg.appendChild(r);
     });
     body.appendChild(svg);
+    var axis = document.createElement('div'); axis.className = 'jj-reqaxis';
+    ['24 h ago', '12 h ago', 'Now'].forEach(function (s) { var x = document.createElement('span'); x.textContent = s; axis.appendChild(x); });
+    body.appendChild(axis);
     if (j.from > j.buckets[0].t) {
       var note = document.createElement('div'); note.className = 'jj-reqnote';
       note.textContent = 'Counted from ' + new Date(j.from * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ': the log is longer than what is read.';
