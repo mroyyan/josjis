@@ -26,7 +26,7 @@ type setupEnv struct {
 }
 
 // writableDirs are the folders the agent's unit lists as writable.
-var writableDirs = []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/nginx", "/etc/apache2", "/var/www", "/etc/keepalived", "/etc/josjis-certs", "/etc/josjis-redis"}
+var writableDirs = []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/nginx", "/etc/apache2", "/var/www", "/etc/keepalived", "/etc/josjis-certs", "/etc/josjis-redis", "/var/lib/josjis-sftp"}
 
 const (
 	binPath  = "/usr/local/bin/josjis"

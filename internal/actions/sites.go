@@ -647,6 +647,7 @@ var SiteRemove = &Def{
 		removeProcs(ctx, env, p.Domain)
 		// Its Redis user and object cache keys go with it.
 		redisForgetSite(ctx, env, p.Domain)
+		removeSFTP(ctx, env, p.Domain) // its SFTP accounts, users and folder mounts go too
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}

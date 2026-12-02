@@ -87,7 +87,14 @@ func setIsolated(ctx context.Context, env *Env, raw json.RawMessage, on bool) (a
 		return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 	}
 	enforced, _ := applyEgress(ctx, env, list)
-	return map[string]any{"domain": p.Domain, "isolated": on, "network_cut": enforced}, nil
+	res := map[string]any{"domain": p.Domain, "isolated": on, "network_cut": enforced}
+	if s.Kind == "php" {
+		// Its SFTP accounts lose (or get back) their logins and folder mounts.
+		if err := suspendSFTP(ctx, env, s.Domain, on); err != nil {
+			res["sftp_problem"] = err.Error()
+		}
+	}
+	return res, nil
 }
 
 // ------------------------------------------------------------ rotate
