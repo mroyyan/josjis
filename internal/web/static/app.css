@@ -945,12 +945,10 @@ dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 /* Side menu (sidebar.js): the whole menu in a column at the left edge, brand on top; the page is one large rounded panel with a slim top bar. Folded, a rail of icons. */
 html[data-jj-side] { --jj-w: 264px; }
 html[data-jj-side="folded"] { --jj-w: 84px; }
-.jj-side-btn { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #1E1E22; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-.jj-side-btn:hover { background: #26262B; }
+.jj-side-btn { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; border: 0; background: transparent; color: #A8A8B0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.jj-side-btn:hover { background: #1E1E22; color: #F4F2EC; }
+.jj-side-btn .jj-side-ico { color: inherit; }
 .jj-side-btn:focus-visible, .jj-side-link:focus-visible, .jj-side-brand:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
-.jj-side-bars, .jj-side-bars::before, .jj-side-bars::after { display: block; width: 16px; height: 2px; border-radius: 2px; background: #F4F2EC; content: ''; position: relative; }
-.jj-side-bars::before { position: absolute; top: -5px; left: 0; }
-.jj-side-bars::after { position: absolute; top: 5px; left: 0; }
 .jj-side { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; background: #08080A; width: var(--jj-w, 264px); box-sizing: border-box; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .jj-side-brand { display: flex; align-items: center; gap: 12px; padding: 0 12px 6px; min-height: 48px; text-decoration: none; color: #F4F2EC; }
 .jj-side-logo { flex: 0 0 auto; }

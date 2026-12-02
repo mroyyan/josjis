@@ -31,6 +31,7 @@
     '/notifications': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     '/servers': '<rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M12 9v3"/><path d="M6 15v-3h12v3"/>',
     '/settings': '<path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M4 18h8"/><path d="M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',
+    '/panel': '<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9.5 4v16"/>',
     '/account': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
   };
   function icon(path) {
@@ -121,7 +122,7 @@
   btn.id = 'jj-side-btn';
   btn.setAttribute('aria-controls', 'jj-side');
   btn.setAttribute('aria-label', 'Menu');
-  btn.appendChild(el('span', 'jj-side-bars'));
+  btn.appendChild(icon('/panel'));
   hdr.insertBefore(btn, hdr.firstChild);
 
   function state() {
