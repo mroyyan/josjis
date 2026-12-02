@@ -3,7 +3,7 @@
 // to move between its pages.
 (function () {
   'use strict';
-  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks|access|performance|activity))?$/.exec(window.location.pathname);
+  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks|access|performance|activity|processes))?$/.exec(window.location.pathname);
   if (m && m[1] === 'new') { return; }
   var header = document.querySelector('body > div > header');
   if (!m || !header) { return; }
@@ -21,12 +21,13 @@
     ['access', 'Access', base + '/access'],
     ['performance', 'Performance', base + '/performance'],
     ['activity', 'Activity', base + '/activity'],
+    ['processes', 'Processes', base + '/processes'],
     ['protect', 'Protection', base + '/protect']
   ];
   var BY_KIND = {
     static: ['overview', 'deployments', 'env', 'files', 'access', 'activity'],
-    php: ['overview', 'wordpress', 'files', 'tasks', 'access', 'performance', 'protect', 'activity'],
-    app: ['overview', 'deployments', 'env', 'access', 'protect', 'activity']
+    php: ['overview', 'wordpress', 'files', 'tasks', 'processes', 'access', 'performance', 'protect', 'activity'],
+    app: ['overview', 'deployments', 'env', 'processes', 'access', 'protect', 'activity']
   };
 
   function el(tag, cls, text) {
