@@ -147,90 +147,96 @@ var BackupCreate = &Def{
 		if p.File != "" {
 			return nil, invalid("unexpected field")
 		}
-		sr, ok := env.Run.(StreamRunner)
-		if !ok {
-			return nil, &Error{Code: CodeFailed, Message: "backups are not available here"}
-		}
 		backupMu.Lock()
 		defer backupMu.Unlock()
-		var scope, ext string
-		var produce func(io.Writer) error
-		switch p.Scope {
-		case "sites":
-			if p.Engine != "" || p.Name != "" {
-				return nil, invalid("unexpected field")
-			}
-			scope, ext = "sites", "tar"
-			produce = func(w io.Writer) error {
-				return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--warning=no-file-changed", "-C", webRoot, ".")
-			}
-		case "site":
-			if p.Engine != "" || validate.Domain(p.Name) != nil {
-				return nil, invalid("give the site's domain as the name")
-			}
-			if !env.Files.Exists(webRoot + "/" + p.Name) {
-				return nil, invalid("no such site")
-			}
-			scope, ext = "site-"+p.Name, "tar"
-			dir := webRoot + "/" + p.Name
-			produce = func(w io.Writer) error {
-				return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", dir, ".")
-			}
-		case "database":
-			dp := dbParams{Engine: p.Engine, Name: p.Name}
-			if err := dp.validate(); err != nil {
-				return nil, err
-			}
-			dbMu.Lock()
-			list, err := loadDBs(env)
-			dbMu.Unlock()
-			if err != nil {
-				return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
-			}
-			found := false
-			for _, d := range list {
-				if d.Engine == p.Engine && d.Name == p.Name {
-					found = true
-				}
-			}
-			if !found {
-				return nil, invalid("no such database created by the panel")
-			}
-			scope, ext = "db-"+p.Engine+"-"+p.Name, "sql"
-			if p.Engine == "mariadb" {
-				produce = func(w io.Writer) error {
-					return sr.RunStream(ctx, mariadbDump, w, "--single-transaction", "--quick", "--routines", "--databases", p.Name)
-				}
-			} else {
-				produce = func(w io.Writer) error {
-					return sr.RunStream(ctx, systemdRun, w, "--quiet", "--pipe", "--wait", "--collect",
-						"--property=User=postgres", "--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
-						"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=RestrictAddressFamilies=AF_UNIX",
-						"--property=CapabilityBoundingSet=", "--property=TimeoutStartSec=1700",
-						pgDump, "--no-owner", "--clean", "--if-exists", p.Name)
-				}
-			}
-		default:
-			return nil, invalid("the scope must be sites or database")
-		}
-		key, err := backupKey(env, true)
-		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the backup key could not be prepared"}
-		}
-		if err := env.Files.MkdirAll(backupDir, 0o700); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the backup folder could not be created"}
-		}
-		name := fmt.Sprintf("%s-%s.%s.gz.jjbk", scope, stamp(env), ext)
-		if !backupNameRe.MatchString(name) {
-			return nil, invalid("that name cannot be backed up")
-		}
-		if err := writeBackup(ctx, env, name, key, produce); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the backup failed; nothing was saved"}
-		}
-		prune(env, scope)
-		size, _ := env.Files.Size(backupDir + "/" + name)
-		return map[string]any{"file": name, "size": size}, nil
+		return createBackupLocked(ctx, env, p)
 	},
+}
+
+// createBackupLocked makes one backup. The caller holds backupMu, so a job that
+// needs the lock for longer (a staging push) can take backups inside it.
+func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[string]any, error) {
+	sr, ok := env.Run.(StreamRunner)
+	if !ok {
+		return nil, &Error{Code: CodeFailed, Message: "backups are not available here"}
+	}
+	var scope, ext string
+	var produce func(io.Writer) error
+	switch p.Scope {
+	case "sites":
+		if p.Engine != "" || p.Name != "" {
+			return nil, invalid("unexpected field")
+		}
+		scope, ext = "sites", "tar"
+		produce = func(w io.Writer) error {
+			return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--warning=no-file-changed", "-C", webRoot, ".")
+		}
+	case "site":
+		if p.Engine != "" || validate.Domain(p.Name) != nil {
+			return nil, invalid("give the site's domain as the name")
+		}
+		if !env.Files.Exists(webRoot + "/" + p.Name) {
+			return nil, invalid("no such site")
+		}
+		scope, ext = "site-"+p.Name, "tar"
+		dir := webRoot + "/" + p.Name
+		produce = func(w io.Writer) error {
+			return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", dir, ".")
+		}
+	case "database":
+		dp := dbParams{Engine: p.Engine, Name: p.Name}
+		if err := dp.validate(); err != nil {
+			return nil, err
+		}
+		dbMu.Lock()
+		list, err := loadDBs(env)
+		dbMu.Unlock()
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
+		}
+		found := false
+		for _, d := range list {
+			if d.Engine == p.Engine && d.Name == p.Name {
+				found = true
+			}
+		}
+		if !found {
+			return nil, invalid("no such database created by the panel")
+		}
+		scope, ext = "db-"+p.Engine+"-"+p.Name, "sql"
+		if p.Engine == "mariadb" {
+			produce = func(w io.Writer) error {
+				return sr.RunStream(ctx, mariadbDump, w, "--single-transaction", "--quick", "--routines", "--databases", p.Name)
+			}
+		} else {
+			produce = func(w io.Writer) error {
+				return sr.RunStream(ctx, systemdRun, w, "--quiet", "--pipe", "--wait", "--collect",
+					"--property=User=postgres", "--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
+					"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=RestrictAddressFamilies=AF_UNIX",
+					"--property=CapabilityBoundingSet=", "--property=TimeoutStartSec=1700",
+					pgDump, "--no-owner", "--clean", "--if-exists", p.Name)
+			}
+		}
+	default:
+		return nil, invalid("the scope must be sites or database")
+	}
+	key, err := backupKey(env, true)
+	if err != nil {
+		return nil, &Error{Code: CodeFailed, Message: "the backup key could not be prepared"}
+	}
+	if err := env.Files.MkdirAll(backupDir, 0o700); err != nil {
+		return nil, &Error{Code: CodeFailed, Message: "the backup folder could not be created"}
+	}
+	name := fmt.Sprintf("%s-%s.%s.gz.jjbk", scope, stamp(env), ext)
+	if !backupNameRe.MatchString(name) {
+		return nil, invalid("that name cannot be backed up")
+	}
+	if err := writeBackup(ctx, env, name, key, produce); err != nil {
+		return nil, &Error{Code: CodeFailed, Message: "the backup failed; nothing was saved"}
+	}
+	prune(env, scope)
+	size, _ := env.Files.Size(backupDir + "/" + name)
+	return map[string]any{"file": name, "size": size}, nil
 }
 
 // BackupList lists backups, newest first.

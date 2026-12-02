@@ -34,6 +34,8 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /sites/{domain}/wp/change` | admin | fresh 2FA. `op` is one of `plugin-` or `theme-` `activate`, `deactivate`, `update`, `delete`, `install` (with `slug`), `plugin-update-all`, `theme-update-all`, `setting-maintenance`, `setting-indexing` (with `on`), `user-password` (with `user_id` and `password`). Updates and installs run as a job |
 | `POST /sites/{domain}/wp/login` | admin | fresh 2FA; returns a token for a login link that works once, for two minutes |
 | `POST /sites/{domain}/wp/clone`, `/wp/snapshot` | admin | clone to a new domain (`target`, optional `staging`), or back up the site's files and database; both run as jobs, the clone needs fresh 2FA |
+| `POST /sites/{domain}/wp/push` | admin | push this staging site to the live site it is recorded as a copy of (`scope`: `files`, `database` or `both`; `uploads`; `skip_users`): a job with fresh 2FA that backs up the live site first and rolls back on failure ([design](staging-design.md)) |
+| `POST /sites/{domain}/wp/link`, `GET /wp/pairs` | admin, operator | record (`live`) or forget (`live: ""`) that this site is the staging copy of another; list the pairs |
 | `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | read-only reports, run as jobs |
 | `GET /sites/{domain}/deployments` | operator | releases, which one is live |
 | `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | fresh 2FA; deploy is a job |

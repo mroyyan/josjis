@@ -90,6 +90,10 @@ type Site struct {
 	CacheTTL   int    `json:"cache_ttl,omitempty"`
 	RedisCache bool   `json:"redis_cache,omitempty"`
 	Preset     string `json:"preset,omitempty"`
+	// StagingOf names the live site this WordPress site is a staging copy of,
+	// recorded by wp.clone (staging) or wp.link. Only a recorded pair can be
+	// pushed to live (wp.push); removing either site forgets the pair.
+	StagingOf string `json:"staging_of,omitempty"`
 }
 
 const maxHosts = 10
@@ -619,6 +623,10 @@ var SiteRemove = &Def{
 			if s.Domain == p.Domain {
 				found = true
 				continue
+			}
+			// A new site with the removed one's name must not inherit its staging pair.
+			if s.StagingOf == p.Domain {
+				s.StagingOf = ""
 			}
 			next = append(next, s)
 		}

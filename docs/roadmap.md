@@ -115,7 +115,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.
 - [x] Python (WSGI, through Gunicorn) apps next to Go and Node.js.
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
-- [ ] Staging in one click for any PHP site with a push back to live. Not built: design in docs/staging-design.md.
+- [ ] Staging in one click for any PHP site with a push back to live. WordPress is built (`wp.clone` staging and `wp.push`, docs/staging-design.md); other PHP sites are not.
 - [x] Malware scan on a schedule, with an alert.
 - [ ] A WAF preset (a small set of rules in front of PHP). Not built: design in docs/waf-design.md.
 

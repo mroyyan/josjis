@@ -109,7 +109,7 @@ var permissionDocs = map[string]permissionInfo{
 	"wp.read":           {EffectRead, "Reads a WordPress site through WP-CLI as the site's own user: version, plugins, themes, users, available updates."},
 	"wp.change":         {EffectChange, "Activates, updates, installs or removes a plugin or theme, switches maintenance mode or search engine visibility, or resets a user's password, through WP-CLI as the site's own user."},
 	"wp.login":          {EffectChange, "Prepares a one-time login link for a WordPress user: a hash stored in the site's database for two minutes, used once."},
-	"wp.clone":          {EffectChange, "Copies a WordPress site the panel made to a new domain on this server: files, a new database with its own password and keys, and every address changed to the new domain. The original is only read."},
+	"wp.clone":          {EffectChange, "Copies a WordPress site the panel made to a new domain on this server: files, a new database with its own password and keys, and every address changed to the new domain. The original is only read. A staging copy is recorded as such, so it can later be pushed back (wp.push)."},
 	"wp.snapshot":       {EffectChange, "Backs up a WordPress site's files and database as two encrypted backups, before a change."},
 	"docker.images":     {EffectRead, "Lists images already on the server, or searches Docker Hub by name through the Docker daemon; nothing is pulled."},
 	"docker.logs":       {EffectRead, "Reads the end of a container's log."},

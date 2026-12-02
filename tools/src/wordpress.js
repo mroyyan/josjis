@@ -10,7 +10,7 @@
   var base = '/api/v1/sites/' + encodeURIComponent(domain);
   document.title = 'Josjis · ' + domain;
 
-  var S = { info: null, users: [], plugins: [], themes: [], core: null, server: '', tls: false, readonly: false };
+  var S = { info: null, users: [], plugins: [], themes: [], core: null, server: '', tls: false, readonly: false, stagingOf: '' };
   var X_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   var MORE_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   function el(tag, cls, text) { return J.el(tag, cls, text); }
@@ -142,6 +142,7 @@
     var login = btn('Log in to WordPress', 'fm-btn fm-primary jj-bigbtn', function () { loginMenu(login); });
     wrap.appendChild(login);
     acts.appendChild(btn('Clone…', 'fm-btn jj-bigbtn jj-wpclone', cloneDialog));
+    if (S.stagingOf) { acts.appendChild(btn('Push to ' + S.stagingOf + '…', 'fm-btn jj-bigbtn jj-wppush', pushDialog)); }
     acts.appendChild(wrap);
     top.appendChild(acts);
     c.appendChild(top);
@@ -384,6 +385,66 @@
     });
   }
 
+  // Push this staging copy to the live site it was cloned from.
+  function pushDialog() {
+    var live = S.stagingOf;
+    modal('Push to ' + live, function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Replaces parts of ' + live + ' with this staging site. A backup of ' + live + ' (files and database) is taken first and kept. ' + live + ' shows a short maintenance page during the swap. If anything fails, ' + live + ' is put back as it was. This staging site is only read.'));
+      var r = el('div', 'jj-frow');
+      r.appendChild(el('label', 'jj-flabel', 'What to push'));
+      var scope = el('select', 'field');
+      [['both', 'Files and database'], ['files', 'Files only (code, themes, plugins)'], ['database', 'Database only']].forEach(function (o) {
+        var opt = el('option', '', o[1]); opt.value = o[0]; scope.appendChild(opt);
+      });
+      r.appendChild(scope);
+      body.appendChild(r);
+      function check(label, on) {
+        var l = el('label', 'jj-wpcheck'); var c = el('input'); c.type = 'checkbox'; c.checked = on;
+        l.appendChild(c); l.appendChild(document.createTextNode(' ' + label)); body.appendChild(l);
+        return c;
+      }
+      var up = check('Also push uploads (replaces the media library of ' + live + ')', false);
+      var users = check('Keep the users and passwords of ' + live, true);
+      var warn = el('p', 'jj-fhint', '');
+      body.appendChild(warn);
+      function sync() {
+        var s = scope.value;
+        up.disabled = s === 'database'; if (up.disabled) { up.checked = false; }
+        users.disabled = s === 'files';
+        warn.textContent = s === 'files' ? 'wp-config.php, the panel helpers and the object cache of ' + live + ' are kept.' :
+          'Everything written on ' + live + ' since the copy was made (posts, comments, orders, form entries) is replaced by the staging database' + (users.checked ? ', except its users.' : ', its users too.');
+      }
+      scope.addEventListener('change', sync); users.addEventListener('change', sync); sync();
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = btn('Back up and push', 'fm-btn fm-primary jj-addgo', start);
+      body.appendChild(go);
+      function start() {
+        if (!window.confirm('Replace ' + (scope.value === 'both' ? 'the files and the database' : 'the ' + scope.value) + ' of ' + live + ' with ' + domain + '?')) { return; }
+        go.disabled = true; scope.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () {
+          go.textContent = 'Backing up ' + live + ' and pushing…';
+          return J.withCode(function () {
+            return J.post(base + '/wp/push', { scope: scope.value, uploads: up.checked && scope.value !== 'database', skip_users: users.checked && scope.value !== 'files' });
+          });
+        }).then(function (r2) {
+          if (r2.status !== 202) { throw new Error(r2.data.error || 'Could not start the push.'); }
+          return pollJob(r2.data.job);
+        }).then(function (res) {
+          res = res || {};
+          body.textContent = '';
+          body.appendChild(el('h2', 'd jj-dtitle', live + ' is updated.'));
+          body.appendChild(el('p', 'jj-dtext', 'The backup taken first is kept in Backups: ' + [res.backup_files, res.backup_database].filter(Boolean).join(' and ') + '.'));
+          var a = el('a', 'fm-btn fm-primary jj-addgo', 'Manage ' + live);
+          a.href = '/sites/' + encodeURIComponent(live) + '/wordpress';
+          body.appendChild(a);
+        }).catch(function (e) {
+          go.disabled = false; scope.disabled = false; go.textContent = 'Back up and push';
+          msg.textContent = e.message === 'Cancelled.' ? '' : e.message;
+        });
+      }
+    });
+  }
+
   // ---- Users -----------------------------------------------------------------
   function password() {
     var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -474,9 +535,9 @@
   var CACHE = 'jj-wp-' + domain;
   function cacheGet() { try { return JSON.parse(window.sessionStorage.getItem(CACHE) || 'null'); } catch (e) { return null; } }
   function cachePut() {
-    try { window.sessionStorage.setItem(CACHE, JSON.stringify({ info: S.info, plugins: S.plugins, themes: S.themes, users: S.users, core: S.core, coreAt: S.coreAt, server: S.server, tls: S.tls, readonly: S.readonly })); } catch (e) { /* nothing to keep it in */ }
+    try { window.sessionStorage.setItem(CACHE, JSON.stringify({ info: S.info, plugins: S.plugins, themes: S.themes, users: S.users, core: S.core, coreAt: S.coreAt, server: S.server, tls: S.tls, readonly: S.readonly, stagingOf: S.stagingOf })); } catch (e) { /* nothing to keep it in */ }
   }
-  function snapshotOfState() { return JSON.stringify([S.info, S.plugins, S.themes, S.users, S.core, S.server, S.tls, S.readonly]); }
+  function snapshotOfState() { return JSON.stringify([S.info, S.plugins, S.themes, S.users, S.core, S.server, S.tls, S.readonly, S.stagingOf]); }
 
   // Looking for a new WordPress goes to wordpress.org, so it never holds the page
   // up (no loading bar) and is asked at most every half hour.
@@ -507,6 +568,7 @@
       S.server = (sj && sj.webserver) || '';
       var site = ((sj && sj.sites) || []).filter(function (x) { return x.domain === domain; })[0];
       S.tls = !!(site && site.tls);
+      S.stagingOf = (site && site.staging_of) || '';
       if (!S.drawn || snapshotOfState() !== before) { draw(); }
       cachePut();
       checkCore();
@@ -535,7 +597,7 @@
   var cached = cacheGet();
   if (cached && cached.info) {
     S.info = cached.info; S.plugins = cached.plugins || []; S.themes = cached.themes || []; S.users = cached.users || [];
-    S.core = cached.core || null; S.coreAt = cached.coreAt || 0; S.server = cached.server || ''; S.tls = !!cached.tls; S.readonly = !!cached.readonly;
+    S.core = cached.core || null; S.coreAt = cached.coreAt || 0; S.server = cached.server || ''; S.tls = !!cached.tls; S.readonly = !!cached.readonly; S.stagingOf = cached.stagingOf || '';
     draw();
   } else {
     skeleton();
