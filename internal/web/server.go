@@ -223,6 +223,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/firewall/cancel", s.authed(store.RoleAdmin, s.fwCall("firewall.cancel", nil)))
 	mux.Handle("GET /api/v1/webserver", s.authed(store.RoleViewer, http.HandlerFunc(s.handleWebServer)))
 	mux.Handle("POST /api/v1/webserver", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleWebServerSet)))
+	mux.Handle("POST /api/v1/sites/{domain}/hosts", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSiteHosts)))
 	mux.Handle("POST /api/v1/sites/{domain}/tls", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTLS)))
 	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))
 	mux.Handle("POST /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUserCreate)))

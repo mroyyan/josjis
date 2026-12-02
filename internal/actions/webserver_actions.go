@@ -157,16 +157,23 @@ var TLSIssue = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the challenge folder could not be created"}
 		}
 		// The challenge is answered over plain HTTP, so the site must already be live.
-		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=300",
-			certbotBin, "certonly", "--webroot", "-w", acme, "-d", p.Domain, "--non-interactive", "--agree-tos",
-			"-m", p.Email, "--no-eff-email", "--deploy-hook", "/usr/bin/systemctl reload "+serviceUnits[map[string]string{"nginx": "nginx", "apache": "apache"}[ws.ID()]]); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the certificate could not be issued; check that the domain points at this server and port 80 is open"}
+		// One certificate covers the domain, its aliases and its redirect hosts. Asking again
+		// with more names extends it.
+		args := []string{"--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=300", certbotBin, "certonly", "--webroot", "-w", acme}
+		for _, h := range list[idx].certHosts() {
+			args = append(args, "-d", h)
+		}
+		args = append(args, "--cert-name", p.Domain, "--expand", "--non-interactive", "--agree-tos",
+			"-m", p.Email, "--no-eff-email", "--deploy-hook", "/usr/bin/systemctl reload "+serviceUnits[map[string]string{"nginx": "nginx", "apache": "apache"}[ws.ID()]])
+		if _, err := env.Run.Run(ctx, systemdRun, args...); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the certificate could not be issued; check that the domain and every alias point at this server and port 80 is open"}
 		}
 		full, _ := certPaths(p.Domain)
 		if !env.Files.Exists(full) {
 			return nil, &Error{Code: CodeFailed, Message: "the certificate was not found after issuing"}
 		}
 		list[idx].TLS = true
+		list[idx].CertNames = list[idx].certHosts()
 		if err := ws.Apply(ctx, env, list); err != nil {
 			return nil, err
 		}
@@ -174,5 +181,82 @@ var TLSIssue = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
 		return map[string]string{"domain": p.Domain, "result": "https enabled"}, nil
+	},
+}
+
+type hostsParams struct {
+	Domain    string   `json:"domain"`
+	Aliases   []string `json:"aliases"`
+	Redirects []string `json:"redirects"`
+}
+
+// SiteHosts sets the extra host names of a site: aliases that serve the same
+// site, and hosts that redirect to the main domain.
+var SiteHosts = &Def{
+	Name: "site.hosts", MinRole: RoleAdmin, Sensitive: true, Timeout: 60 * time.Second, Target: tlsTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p hostsParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if validate.Domain(p.Domain) != nil {
+			return nil, invalid("the domain is not valid")
+		}
+		sitesMu.Lock()
+		defer sitesMu.Unlock()
+		list, err := loadSites(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be read"}
+		}
+		idx := -1
+		for i, s := range list {
+			if s.Domain == p.Domain {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			return nil, invalid("no such site")
+		}
+		old := list[idx]
+		next := old
+		next.Aliases, next.Redirects = p.Aliases, p.Redirects
+		if err := next.validateHosts(); err != nil {
+			return nil, err
+		}
+		for _, h := range append(append([]string(nil), next.Aliases...), next.Redirects...) {
+			if owner := hostOwner(list, h, p.Domain); owner != "" {
+				return nil, invalid("%s is already used by %s", h, owner)
+			}
+		}
+		// A name that was dropped no longer needs to be in the certificate list.
+		var kept []string
+		for _, n := range next.CertNames {
+			if n == next.Domain || contains(next.Aliases, n) || contains(next.Redirects, n) {
+				kept = append(kept, n)
+			}
+		}
+		next.CertNames = kept
+		ws, err := activeServer(ctx, env)
+		if err != nil {
+			return nil, err
+		}
+		list[idx] = next
+		if err := ws.Apply(ctx, env, list); err != nil {
+			list[idx] = old
+			_ = ws.Apply(ctx, env, list)
+			return nil, err
+		}
+		if err := saveSites(env, list); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
+		}
+		var uncovered []string
+		if next.TLS && ws.ID() != "caddy" {
+			for _, h := range next.certHosts() {
+				if !contains(next.CertNames, h) {
+					uncovered = append(uncovered, h)
+				}
+			}
+		}
+		return map[string]any{"domain": p.Domain, "aliases": next.Aliases, "redirects": next.Redirects, "needs_certificate": uncovered}, nil
 	},
 }

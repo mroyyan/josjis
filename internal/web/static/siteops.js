@@ -3,15 +3,66 @@ window.JJSite = (function () {
   'use strict';
   var J = window.JJ;
 
+  function names(s) { return [s.domain].concat(s.aliases || [], s.redirects || []); }
+
+  // HTTPS from Let's Encrypt for the domain and every alias and redirect name.
   function enableTLS(s, done) {
-    var email = window.prompt('Contact email for Let\'s Encrypt (expiry notices are sent here):');
-    if (!email) { return; }
-    if (!window.confirm('Get a free certificate for ' + s.domain + ' from Let\'s Encrypt?\n\nBy continuing you accept the Let\'s Encrypt Subscriber Agreement (https://letsencrypt.org/repository/). The domain must already point at this server, with port 80 open.')) { return; }
-    J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.trim(), agree: true }); }).then(function (r) {
-      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
-      return pollJob(r.data.job);
-    }).then(function () { window.alert('HTTPS is on for ' + s.domain + '. Renewal is automatic.'); if (done) { done(); } })
-      .catch(function (e) { window.alert(e.message); });
+    J.modal('Turn on HTTPS', function (body, close) {
+      body.appendChild(J.el('p', 'jj-dtext', 'A free certificate from Let\u2019s Encrypt for ' + names(s).join(', ') + '. Every one of these names must already point at this server, with port 80 open.'));
+      var email = J.el('input', 'field'); email.type = 'email'; email.placeholder = 'you@example.com'; email.autocomplete = 'email';
+      var r = J.el('div', 'jj-frow'); r.appendChild(J.el('label', 'jj-flabel', 'Contact email (expiry notices go here)')); r.appendChild(email); body.appendChild(r);
+      var agree = J.el('label', 'jj-wpcheck'); var ai = document.createElement('input'); ai.type = 'checkbox';
+      agree.appendChild(ai);
+      var sp = J.el('span', '', 'I accept the ');
+      var link = J.el('a', '', 'Let\u2019s Encrypt Subscriber Agreement'); link.href = 'https://letsencrypt.org/repository/'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      sp.appendChild(link); agree.appendChild(sp); body.appendChild(agree);
+      var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Get the certificate'); go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!email.value.trim()) { msg.textContent = 'Type a contact email.'; return; }
+        if (!ai.checked) { msg.textContent = 'Accept the agreement to continue.'; return; }
+        go.disabled = true; msg.textContent = 'Getting the certificate…';
+        J.confirm2FA().then(function () {
+          return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.value.trim(), agree: true }); });
+        }).then(function (x) {
+          if (x.status !== 202) { throw new Error(x.data.error || 'Could not start.'); }
+          return pollJob(x.data.job);
+        }).then(function () { close(); J.toast('HTTPS is on for ' + s.domain + '. Renewal is automatic.'); if (done) { done(); } })
+          .catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+
+  // Alias names serve the same site; redirect names send visitors to the main domain.
+  function editHosts(s, done, needsCert) {
+    J.modal('Domain names', function (body, close) {
+      body.appendChild(J.el('p', 'jj-dtext', 'Other names for ' + s.domain + '. Subdomains are websites of their own: add them with Add website.'));
+      function area(label, hint, value) {
+        var t = J.el('textarea', 'field jj-textarea'); t.rows = 3; t.spellcheck = false; t.autocapitalize = 'none'; t.value = (value || []).join('\n');
+        var r = J.el('div', 'jj-frow'); r.appendChild(J.el('label', 'jj-flabel', label)); r.appendChild(t); r.appendChild(J.el('div', 'jj-fhint', hint)); body.appendChild(r);
+        return t;
+      }
+      var al = area('Also serve this site', 'One name per line, for example shop.example.com. They show the same site.', s.aliases);
+      var re = area('Redirect to ' + s.domain, 'One name per line, for example www.example.com. Visitors are sent to ' + s.domain + ' with a permanent redirect.', s.redirects);
+      body.appendChild(J.el('p', 'jj-fhint', 'Each name must point at this server. At most 10 names in all.'));
+      var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Save'); go.type = 'button';
+      function lines(t) { return t.value.split(/[\s,]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); }
+      go.addEventListener('click', function () {
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () {
+          return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/hosts', { aliases: lines(al), redirects: lines(re) }); });
+        }).then(function (x) {
+          if (x.status !== 200) { throw new Error(x.data.error || 'Could not save.'); }
+          close();
+          var need = x.data.needs_certificate || [];
+          J.toast(need.length ? 'Saved. ' + need.join(', ') + ' will redirect to ' + s.domain + ' until the certificate is renewed.' : 'The names are saved.');
+          if (done) { done(); }
+        }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
   }
 
   function installWordPress(s, done) {
@@ -85,5 +136,5 @@ window.JJSite = (function () {
     }).catch(function (e) { if (e.message !== 'Cancelled.') { window.alert(e.message); } });
   }
 
-  return { enableTLS: enableTLS, installWordPress: installWordPress, restartApp: restartApp, confirmRemove: confirmRemove };
+  return { editHosts: editHosts, enableTLS: enableTLS, installWordPress: installWordPress, restartApp: restartApp, confirmRemove: confirmRemove };
 })();

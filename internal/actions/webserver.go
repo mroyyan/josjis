@@ -250,18 +250,55 @@ func RenderNginxSite(s Site) string {
 			fmt.Fprintf(&b, "\troot %s/current;\n\tindex index.html index.htm;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n", root)
 		}
 	}
+	scheme := "http"
+	if s.TLS {
+		scheme = "https"
+	}
+	names, rnames := hostGroups(s)
+	if len(rnames.plain) > 0 {
+		// Names that have no certificate yet, and every redirect host, send visitors to the main domain.
+		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 %s://%s$request_uri;\n\t}\n}\n", strings.Join(rnames.plain, " "), acme, scheme, s.Domain)
+	}
 	if s.TLS {
 		full, key := certPaths(s.Domain)
-		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 https://$host$request_uri;\n\t}\n}\n", s.Domain, acme)
-		fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n", s.Domain, full, key)
+		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 https://$host$request_uri;\n\t}\n}\n", strings.Join(names, " "), acme)
+		if len(rnames.tls) > 0 {
+			fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n\treturn 301 https://%s$request_uri;\n}\n", strings.Join(rnames.tls, " "), full, key, s.Domain)
+		}
+		fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n", strings.Join(names, " "), full, key)
 		body()
 		b.WriteString("}\n")
 		return b.String()
 	}
-	fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n", s.Domain)
+	fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n", strings.Join(names, " "))
 	body()
 	b.WriteString("}\n")
 	return b.String()
+}
+
+// redirectNames splits the redirect hosts: the ones that have a certificate
+// (answered on HTTPS too) and the ones that are answered on plain HTTP only.
+type redirectNames struct{ tls, plain []string }
+
+// hostGroups returns the names that serve the site (the main domain and the
+// aliases that have a certificate) and where the other names go. An alias
+// without a certificate behaves like a redirect until the certificate is renewed.
+func hostGroups(s Site) (serve []string, redirect redirectNames) {
+	serve = []string{s.Domain}
+	for _, a := range s.Aliases {
+		if s.covered(a) {
+			serve = append(serve, a)
+		} else {
+			redirect.plain = append(redirect.plain, a)
+		}
+	}
+	for _, r := range s.Redirects {
+		if s.TLS && s.covered(r) {
+			redirect.tls = append(redirect.tls, r)
+		}
+		redirect.plain = append(redirect.plain, r)
+	}
+	return serve, redirect
 }
 
 // ---------------------------------------------------------------- Apache
@@ -350,15 +387,33 @@ func RenderApacheSite(s Site) string {
 			fmt.Fprintf(&b, "\tDocumentRoot %s\n\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n", dir, dir)
 		}
 	}
+	scheme := "http"
+	if s.TLS {
+		scheme = "https"
+	}
+	names, rnames := hostGroups(s)
+	alias := func(list []string) string {
+		if len(list) == 0 {
+			return ""
+		}
+		return "\tServerAlias " + strings.Join(list, " ") + "\n"
+	}
+	acmeBlock := fmt.Sprintf("\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
+	if len(rnames.plain) > 0 {
+		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s%s\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ %s://%s%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", rnames.plain[0], alias(rnames.plain[1:]), acmeBlock, scheme, s.Domain)
+	}
 	if s.TLS {
 		full, key := certPaths(s.Domain)
-		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ https://%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", s.Domain, acme, acme)
-		fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n", s.Domain, full, key)
+		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s%s\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ https://%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", s.Domain, alias(names[1:]), acmeBlock)
+		if len(rnames.tls) > 0 {
+			fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n%s\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n\tRewriteEngine On\n\tRewriteRule ^ https://%s%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", rnames.tls[0], alias(rnames.tls[1:]), full, key, s.Domain)
+		}
+		fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n%s\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n", s.Domain, alias(names[1:]), full, key)
 		inner()
 		b.WriteString("</VirtualHost>\n")
 		return b.String()
 	}
-	fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n", s.Domain)
+	fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s", s.Domain, alias(names[1:]))
 	inner()
 	b.WriteString("</VirtualHost>\n")
 	return b.String()

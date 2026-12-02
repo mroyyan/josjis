@@ -47,3 +47,32 @@ func (s *Server) handleTLS(w http.ResponseWriter, r *http.Request) {
 	}
 	s.startAgentJob(w, r, "tls.issue", d, map[string]any{"domain": d, "email": req.Email, "agree": req.Agree}, "", true, 8*time.Minute)
 }
+
+type hostsRequest struct {
+	Aliases   []string `json:"aliases"`
+	Redirects []string `json:"redirects"`
+}
+
+// handleSiteHosts sets a site's alias and redirect host names.
+func (s *Server) handleSiteHosts(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.deploySite(w, r)
+	if !ok {
+		return
+	}
+	var req hostsRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Aliases == nil {
+		req.Aliases = []string{}
+	}
+	if req.Redirects == nil {
+		req.Redirects = []string{}
+	}
+	res, ok := s.callAgent(w, r, "site.hosts", map[string]any{"domain": d, "aliases": req.Aliases, "redirects": req.Redirects})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}

@@ -70,6 +70,73 @@ type Site struct {
 	// Weights is how much of the traffic each server takes, in the order of
 	// Upstreams (1 to 100). Empty means an even share. Nginx and Apache only.
 	Weights []int `json:"weights,omitempty"`
+	// Aliases are more host names that serve this same site. Redirects are host
+	// names that send visitors to the main domain with a permanent redirect
+	// (www to the bare domain, an old domain to the new one).
+	Aliases   []string `json:"aliases,omitempty"`
+	Redirects []string `json:"redirects,omitempty"`
+	// CertNames are the names the Let's Encrypt certificate of a site on Nginx
+	// or Apache covers; other names are sent to the main domain until it is renewed.
+	CertNames []string `json:"cert_names,omitempty"`
+}
+
+const maxHosts = 10
+
+// validateHosts checks the aliases and redirect hosts of one site.
+func (s Site) validateHosts() error {
+	if len(s.Aliases)+len(s.Redirects) == 0 {
+		return nil
+	}
+	if s.Kind == "" || len(s.Aliases)+len(s.Redirects) > maxHosts {
+		return invalid("a site can have at most %d extra host names", maxHosts)
+	}
+	seen := map[string]bool{s.Domain: true}
+	for _, h := range append(append([]string(nil), s.Aliases...), s.Redirects...) {
+		if validate.Domain(h) != nil {
+			return invalid("%q is not a valid host name", h)
+		}
+		if seen[h] {
+			return invalid("%s is listed twice or is the site's own domain", h)
+		}
+		seen[h] = true
+	}
+	return nil
+}
+
+// hostOwner finds the site that already answers for host, other than except.
+func hostOwner(list []Site, host, except string) string {
+	for _, s := range list {
+		if s.Domain == except {
+			continue
+		}
+		if s.Domain == host {
+			return s.Domain
+		}
+		for _, h := range append(append([]string(nil), s.Aliases...), s.Redirects...) {
+			if h == host {
+				return s.Domain
+			}
+		}
+	}
+	return ""
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// covered says whether a host name has a certificate (always true without HTTPS,
+// and on Caddy, which gets certificates by itself).
+func (s Site) covered(h string) bool { return !s.TLS || contains(s.CertNames, h) }
+
+// certHosts are the names a certificate for this site should cover.
+func (s Site) certHosts() []string {
+	return append(append([]string{s.Domain}, s.Aliases...), s.Redirects...)
 }
 
 // sitesMu serializes changes to the site list and the Caddyfile.
@@ -90,6 +157,9 @@ func (s Site) validate() error {
 	}
 	if s.AllowExec && s.Kind != "php" {
 		return invalid("only a PHP site has PHP functions to allow")
+	}
+	if err := s.validateHosts(); err != nil {
+		return err
 	}
 	if s.PHPVersion != "" {
 		if s.Kind != "php" {
@@ -261,9 +331,10 @@ func RenderCaddyfile(sites []Site) string {
 	var b strings.Builder
 	b.WriteString(managedHeader)
 	for _, s := range list {
-		fmt.Fprintf(&b, "\n%s {\n", s.Domain)
+		fmt.Fprintf(&b, "\n%s {\n", strings.Join(append([]string{s.Domain}, s.Aliases...), ", "))
 		if s.Isolated {
 			b.WriteString("\trespond \"This site is offline for maintenance.\" 503\n}\n")
+			caddyRedirects(&b, s)
 			continue
 		}
 		b.WriteString("\tencode zstd gzip\n")
@@ -282,8 +353,15 @@ func RenderCaddyfile(sites []Site) string {
 			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
 		}
 		b.WriteString("}\n")
+		caddyRedirects(&b, s)
 	}
 	return b.String()
+}
+
+func caddyRedirects(b *strings.Builder, s Site) {
+	if len(s.Redirects) > 0 {
+		fmt.Fprintf(b, "\n%s {\n\tredir https://%s{uri} permanent\n}\n", strings.Join(s.Redirects, ", "), s.Domain)
+	}
 }
 
 func loadSites(env *Env) ([]Site, error) {
@@ -410,6 +488,9 @@ var SiteAdd = &Def{
 			if s.Domain == site.Domain {
 				return nil, invalid("that domain already exists")
 			}
+		}
+		if owner := hostOwner(cur, site.Domain, ""); owner != "" {
+			return nil, invalid("that name is already an alias or redirect of %s", owner)
 		}
 		if len(cur) >= maxSites {
 			return nil, invalid("too many sites")

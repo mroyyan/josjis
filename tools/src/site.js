@@ -48,6 +48,8 @@
       : s.tls ? 'Enabled. The certificate renews itself.'
       : 'Disabled. The site is served over HTTP only. Point the domain at this server, then turn HTTPS on.';
     rows.push(['HTTPS', https]);
+    if ((s.aliases || []).length) { rows.push(['Also serves', s.aliases.join(', ')]); }
+    if ((s.redirects || []).length) { rows.push(['Redirects to this site', s.redirects.join(', ')]); }
     if (s.kind === 'php') {
       rows.push(['PHP isolation', s.isolation === 'service' ? 'its own PHP service' : s.isolation === 'pool' ? 'its own PHP pool' : 'shared pool']);
       rows.push(['PHP functions', s.allow_exec ? 'program execution allowed' : 'program execution blocked']);
@@ -68,6 +70,15 @@
     function add(el) { todo.appendChild(el); any = true; }
     if (server && server !== 'caddy' && !s.tls) {
       add(actionRow('HTTPS', 'A free certificate from Let\'s Encrypt. The domain must already point at this server.', 'Turn on HTTPS', function () { Ops.enableTLS(s, reload); }));
+    }
+    {
+      add(actionRow('Domain names', 'Other names for this site: aliases that show it, and names that redirect to it (www to the bare domain, an old domain to the new one).', 'Edit names', function () { Ops.editHosts(s, reload); }));
+    }
+    if (server && server !== 'caddy' && s.tls) {
+      var missing = [s.domain].concat(s.aliases || [], s.redirects || []).filter(function (h) { return (s.cert_names || []).indexOf(h) < 0; });
+      if (missing.length) {
+        add(actionRow('HTTPS', 'The certificate does not cover ' + missing.join(', ') + ' yet. Until it is renewed with all names they redirect to ' + s.domain + '.', 'Renew certificate', function () { Ops.enableTLS(s, reload); }));
+      }
     }
     if (s.kind === 'php') {
       add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));

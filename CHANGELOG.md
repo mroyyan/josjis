@@ -6,6 +6,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ### Added
 - Backups: the daily backup is set on the Backups page (on or off, and the time) instead of a flag, and takes effect at once. The `--backup-daily` flag only gives the default until something is saved there.
+- Domain names per site: aliases that serve the same site and redirect names that send visitors to the main domain with a permanent redirect (www to the bare domain, an old domain to the new one), up to ten in all, on Caddy, Nginx and Apache. Edit them on the site's Overview page (`POST /sites/{domain}/hosts`). One Let's Encrypt certificate covers the domain and all its names; a name that is not in the certificate yet redirects to the main domain until the certificate is renewed from the same page. HTTPS is now turned on from a dialog instead of browser prompts.
 - Backups: copy to remote storage. Any S3-compatible service works (Amazon S3, Backblaze B2, Wasabi, Cloudflare R2, MinIO): set it up and test it from the Backups page, copy each new backup automatically or one by one, and see which backups are copied. The upload is made by a small sandboxed process with no privileges, which sees only its own settings and the one file; the secret key is readable by root only and is never shown, logged or put on a command line. Alerts also fire when only the copy fails. Files over 5 GB are not supported yet, and old copies are removed by a lifecycle rule at the provider.
 
 ## [0.30.0] - 2026-12-02

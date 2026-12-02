@@ -35,6 +35,7 @@ var permissionDocs = map[string]permissionInfo{
 	"remote.clear":      {EffectChange, "Forgets the remote storage settings and its secret key."},
 	"remote.test":       {EffectRead, "Writes and deletes a tiny file in the remote storage, in a sandboxed unit with network access and nothing else."},
 	"remote.push":       {EffectChange, "Copies one backup file (already encrypted) to the remote storage, in a sandboxed unit."},
+	"site.hosts":        {EffectChange, "Sets the extra host names of a site: aliases that serve it and hosts that redirect to its main domain."},
 	"repo.sury.enable":  {EffectChange, "Adds the Sury package repository (third party, for several PHP versions) with its built-in signing key, at low priority."},
 	"repo.sury.disable": {EffectChange, "Removes the Sury package repository and its key."},
 	"component.install": {EffectChange, "Installs one package set from the distribution repositories, in a sandboxed unit."},

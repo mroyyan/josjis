@@ -248,7 +248,7 @@ func TestTLSIssueRunsCertbotThenSwitchesTheSiteToHTTPS(t *testing.T) {
 		t.Fatal(err)
 	}
 	cb := r.calls[0]
-	for _, want := range []string{"/usr/bin/certbot certonly --webroot -w /var/www/blog.example.com/acme -d blog.example.com --non-interactive --agree-tos -m me@example.com", "--deploy-hook /usr/bin/systemctl reload nginx.service"} {
+	for _, want := range []string{"/usr/bin/certbot certonly --webroot -w /var/www/blog.example.com/acme -d blog.example.com --cert-name blog.example.com --expand --non-interactive --agree-tos -m me@example.com", "--deploy-hook /usr/bin/systemctl reload nginx.service"} {
 		if !strings.Contains(cb, want) {
 			t.Errorf("certbot argv lacks %q\n%s", want, cb)
 		}
