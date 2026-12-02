@@ -82,9 +82,9 @@ func TestSwapCreateRunsFixedCommandsAndMarksFstab(t *testing.T) {
 func TestSwapRefusals(t *testing.T) {
 	cases := []struct {
 		name, swaps, fstab, params string
-		avail, total            uint64
-		file                    int64
-		want                    string
+		avail, total               uint64
+		file                       int64
+		want                       string
 	}{
 		{"foreign partition", "/dev/vda3 partition 1048572 0 -2\n", fstabBase, `{"size_mb":1024}`, 20 << 30, 40 << 30, -1, "did not make"},
 		{"foreign swap file in fstab only", "", fstabBase + "/swapfile none swap sw 0 0\n", `{"size_mb":1024}`, 20 << 30, 40 << 30, -1, "/swapfile"},

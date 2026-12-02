@@ -22,8 +22,8 @@ import (
 func init() {
 	RegisterDefs(OSUpdatesList, OSUpdatesApply, OSUnattendedGet, OSUnattendedSet)
 	for k, v := range map[string]permissionInfo{
-		"os.updates.list":  {EffectRead, "Lists the operating system packages that have a newer version and which of them are security updates (a simulated apt upgrade); can first refresh the package lists."},
-		"os.updates.apply": {EffectChange, "Installs operating system updates with apt, all of them or security updates only, in a sandboxed unit, keeping changed configuration files. Never reboots."},
+		"os.updates.list":   {EffectRead, "Lists the operating system packages that have a newer version and which of them are security updates (a simulated apt upgrade); can first refresh the package lists."},
+		"os.updates.apply":  {EffectChange, "Installs operating system updates with apt, all of them or security updates only, in a sandboxed unit, keeping changed configuration files. Never reboots."},
 		"os.unattended.get": {EffectRead, "Says whether automatic security updates (unattended-upgrades) are installed and switched on."},
 		"os.unattended.set": {EffectChange, "Switches automatic security updates on or off: installs unattended-upgrades if needed and writes a fixed /etc/apt/apt.conf.d/20auto-upgrades."},
 	} {
