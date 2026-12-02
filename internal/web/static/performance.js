@@ -242,7 +242,7 @@
       right.appendChild(cacheCard(d));
       right.appendChild(redisCard(d));
     }
-    right.appendChild(presetCard(d));
+    (d.kind === 'php' ? left : right).appendChild(presetCard(d));
     box.appendChild(left); box.appendChild(right);
   }
 

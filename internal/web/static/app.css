@@ -994,6 +994,14 @@ html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 .jj-tilesm .jj-tile .jj-ts { padding-top: 8px; }
 .jj-ov > .jj-tilesm, .jj-ov > .jj-col > .jj-tilesm { grid-column: 1 / -1; }
 
+/* Performance: the right column is narrow, so a setting's text sits above its control instead of beside it. */
+.jj-performance .jj-col:last-child .jj-act { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+.jj-performance .jj-col:last-child .jj-act .jj-act-text { max-width: none; }
+.jj-performance .jj-col:last-child .jj-protpick { width: 100%; }
+.jj-performance .jj-col:last-child .jj-act > .envlink, .jj-performance .jj-col:last-child .jj-act > .fm-btn { align-self: flex-start; }
+.jj-performance .jj-col:last-child .jj-card-head { flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.jj-performance .jj-col:last-child .jj-card-title { white-space: nowrap; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }
