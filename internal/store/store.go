@@ -241,6 +241,17 @@ var migrations = []string{
 		WHEN (SELECT last_used FROM api_tokens WHERE id = NEW.token_id) <> 0
 		BEGIN SELECT RAISE(ABORT, 'the sites of a token are set when it is made'); END;
 	CREATE INDEX audit_target ON audit(target);`,
+	// 10: one row a minute of server health, kept for 14 days (see metrics.go).
+	// IF NOT EXISTS so the step stays harmless if migrations are renumbered.
+	`CREATE TABLE IF NOT EXISTS metrics (
+		ts   INTEGER PRIMARY KEY,
+		cpu  INTEGER NOT NULL,
+		mem  INTEGER NOT NULL,
+		disk INTEGER NOT NULL,
+		rx   INTEGER,
+		tx   INTEGER,
+		load INTEGER NOT NULL
+	) WITHOUT ROWID;`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

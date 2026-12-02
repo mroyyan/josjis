@@ -232,3 +232,18 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 
 Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`.
+## Server health and operations
+
+Routes of the Monitoring (`/monitoring`) and Server (`/server`) pages, under `/api/v1`.
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /metrics?hours=1..336` | viewer | **token** `system:read`. One sample a minute kept 14 days, averaged into at most 300 points: `cpu`, `mem`, `disk` in tenths of a percent (CPU is load against all cores), `load` in hundredths, `rx`/`tx` in bytes per second (-1 unknown), `t` the start of each bucket, `step` its length in seconds |
+| `GET /metrics/alerts`, `POST /metrics/alerts` | viewer, admin | **token** `system:read` for the read. `{"cpu_percent":90,"cpu_minutes":10,"mem_percent":90,"disk_percent":0}`; 0 turns an alert off. Sends `metric.cpu`, `metric.memory`, `metric.disk` |
+| `GET /os/updates`, `POST /os/updates/check` | operator | **token** `update:read` for the read. Upgradable packages (`name`, `current`, `version`, `security`), `reboot_required`; check refreshes the package lists first and runs as a job |
+| `POST /os/updates/apply` | admin | fresh 2FA; runs as a job. `{"security_only":true}` or all updates. Never reboots |
+| `GET /os/unattended`, `POST /os/unattended` | operator, admin | **token** `update:read` for the read; the change needs a fresh 2FA and runs as a job. `{"enabled":true}` installs unattended-upgrades if needed and writes `20auto-upgrades` |
+| `GET /server/system` | operator | **token** `system:read`. Host name, time zone and the known zones, swap in use, free disk |
+| `POST /server/swap` | admin | fresh 2FA; runs as a job. `{"size_mb":1024}`: 256, 512, 1024, 2048, 4096 or 8192, or 0 to remove `/swapfile-josjis` |
+| `POST /server/timezone`, `POST /server/hostname` | admin | fresh 2FA. `{"timezone":"Asia/Jakarta"}`, `{"hostname":"web1"}` |
+| `GET /server/ssh-keys`, `POST /server/ssh-keys`, `POST /server/ssh-keys/remove` | operator, admin | **token** `security:read` for the read; changes need a fresh 2FA. `{"key":"ssh-ed25519 ..."}`; `{"fingerprint":"SHA256:...","confirm_last":false}` |

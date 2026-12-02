@@ -83,6 +83,9 @@ func (OSProc) ReadFile(path string) ([]byte, error) {
 	switch path {
 	case "/proc/meminfo", "/proc/loadavg", "/proc/uptime", "/var/run/reboot-required", "/proc/net/fib_trie", "/proc/net/route", "/proc/net/dev", "/etc/os-release":
 		return os.ReadFile(path)
+	// Server operations (serverops.go): what needs a reboot, automatic updates, swap, host name.
+	case "/var/run/reboot-required.pkgs", autoUpgradesConf, "/proc/swaps", fstabPath, hostnamePath, hostsPath:
+		return readSmall(path)
 	}
 	return nil, fmt.Errorf("actions: %q is not readable", path)
 }
