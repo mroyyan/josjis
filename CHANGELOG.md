@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.2] - 2026-12-02
+
+### Changed
+- The two-step dialog on the sign-in page now matches the page: the same card shape and heading style, six equal code boxes, the same Verify button with its arrow, a blurred dark backdrop instead of a tinted one, and the recovery and cancel links on one line.
+
 ## [0.26.1] - 2026-12-02
 
 ### Changed

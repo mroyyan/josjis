@@ -21,7 +21,7 @@
   var dtitle = document.createElement('h2');
   dtitle.id = 'jj-code-title';
   dtitle.className = 'd jj-dtitle';
-  dtitle.textContent = 'Two-step check';
+  dtitle.innerHTML = 'Two-step <span class="ucad0bd">check.</span>';
   var dtext = document.createElement('p');
   dtext.className = 'jj-dtext';
   dtext.textContent = 'Enter the current code from your authenticator app.';
@@ -31,7 +31,7 @@
   var dgo = document.createElement('button');
   dgo.type = 'submit';
   dgo.className = 'u1orljfw jj-dgo';
-  dgo.textContent = 'Verify';
+  dgo.innerHTML = go.innerHTML.replace('Sign in', 'Verify');
   var dcancel = document.createElement('button');
   dcancel.type = 'button';
   dcancel.className = 'u1srcl30 linkbtn';
@@ -40,8 +40,11 @@
   dform.appendChild(codeGroup);
   dform.appendChild(dmsg);
   dform.appendChild(dgo);
-  dform.appendChild(toggle);
-  dform.appendChild(dcancel);
+  var links = document.createElement('div');
+  links.className = 'jj-dlinks';
+  links.appendChild(toggle);
+  links.appendChild(dcancel);
+  dform.appendChild(links);
   dlg.appendChild(dform);
   document.body.appendChild(dlg);
   dcancel.addEventListener('click', function () { dlg.close(); });
