@@ -172,6 +172,11 @@ var WPClone = &Def{
 				undo()
 				return nil, wpFail("the copy could not be hidden from search engines, so it was removed", out)
 			}
+			// The pair is remembered, so the copy can later be pushed back to this site.
+			if err := setStagingOf(env, p.Target, src.Domain); err != nil {
+				undo()
+				return nil, &Error{Code: CodeFailed, Message: "the staging pair could not be recorded, so the copy was removed"}
+			}
 		}
 		return map[string]any{"domain": p.Target, "database": dstDB, "staging": p.Staging}, nil
 	},
