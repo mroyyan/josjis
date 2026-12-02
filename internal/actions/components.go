@@ -37,6 +37,8 @@ type Component struct {
 	// line into docker-cli; Ubuntu 24.04 ships it inside docker.io).
 	Optional []string `json:"-"`
 	Service  string   `json:"service,omitempty"` // key in serviceUnits
+	// Repo names a third-party repository the packages may need ("sury").
+	Repo string `json:"repo,omitempty"`
 }
 
 var catalog = []Component{
@@ -56,6 +58,19 @@ var catalog = []Component{
 	{ID: "postgresql", Name: "PostgreSQL", Desc: "Relational database for applications", Kind: KindDatabase, RAMMB: 60, Packages: []string{"postgresql"}, Service: "postgresql"},
 	{ID: "mariadb", Name: "MariaDB", Desc: "MySQL-compatible database, the one WordPress uses", Kind: KindDatabase, RAMMB: 120, Packages: []string{"mariadb-server"}, Service: "mariadb"},
 	{ID: "redis", Name: "Redis", Desc: "In-memory cache and queue", Kind: KindDatabase, RAMMB: 10, Packages: []string{"redis-server"}, Service: "redis"},
+}
+
+func init() {
+	// Several PHP versions side by side. Versions the distribution does not ship
+	// come from the Sury repository, which an administrator adds first.
+	for _, v := range phpVersions {
+		pre := "php" + v + "-"
+		catalog = append(catalog, Component{
+			ID: "php" + v, Name: "PHP " + v, Desc: "PHP " + v + " next to the default one; choose it per site", Kind: KindRuntime, RAMMB: 0,
+			Packages: []string{pre + "fpm", pre + "cli", pre + "mysql", pre + "curl", pre + "gd", pre + "mbstring", pre + "xml", pre + "zip", pre + "intl"},
+			Service:  "php" + v + "-fpm", Repo: "sury",
+		})
+	}
 }
 
 // Catalog returns the installable components.
@@ -184,7 +199,7 @@ var ComponentList = &Def{
 			}
 			list = append(list, info)
 		}
-		return map[string]any{"components": list}, nil
+		return map[string]any{"components": list, "repos": map[string]bool{"sury": suryEnabled(env)}}, nil
 	},
 }
 
@@ -204,6 +219,9 @@ var ComponentInstall = &Def{
 		_ = json.Unmarshal(raw, &fp)
 		installMu.Lock()
 		defer installMu.Unlock()
+		if c.Repo == "sury" && !packageAvailable(ctx, env, c.Packages[0]) && !suryEnabled(env) {
+			return nil, invalid("%s is not in this system's own repositories. Add the Sury repository first", c.Name)
+		}
 		if msg := memoryShortfall(ctx, env, c); msg != "" && !fp.Force {
 			return nil, &Error{Code: CodeInvalidParams, Message: msg}
 		}
@@ -246,6 +264,11 @@ var ComponentRemove = &Def{
 		c, err := componentFor(raw)
 		if err != nil {
 			return nil, err
+		}
+		if c.Repo == "sury" {
+			if users := sitesOnPHP(env, strings.TrimPrefix(c.ID, "php")); len(users) > 0 {
+				return nil, invalid("%s is used by %s. Change those sites to another PHP version first", c.Name, strings.Join(users, ", "))
+			}
 		}
 		installMu.Lock()
 		defer installMu.Unlock()

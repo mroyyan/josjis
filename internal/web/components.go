@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -112,6 +113,7 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 			Installed bool   `json:"installed"`
 			Version   string `json:"version"`
 		} `json:"components"`
+		Repos map[string]bool `json:"repos"`
 	}
 	if err := json.Unmarshal(res, &have); err != nil {
 		writeError(w, http.StatusBadGateway, "unexpected answer from the agent")
@@ -137,14 +139,17 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 		st := state[c.ID]
 		out = append(out, row{c, st.in, st.ver})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"components": out})
+	writeJSON(w, http.StatusOK, map[string]any{"components": out, "repos": have.Repos})
 }
 
 // componentJob starts a package action in the background and returns at once.
 func (s *Server) componentJob(action string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		if _, ok := actions.FindComponent(id); !ok {
+		repo := strings.HasPrefix(action, "repo.")
+		if repo {
+			id = "sury"
+		} else if _, ok := actions.FindComponent(id); !ok {
 			writeError(w, http.StatusNotFound, "unknown component")
 			return
 		}
@@ -162,6 +167,9 @@ func (s *Server) componentJob(action string) http.Handler {
 			}
 		}
 		params := map[string]any{"id": id}
+		if repo {
+			params = map[string]any{}
+		}
 		if body.Force && action == "component.install" {
 			params["force"] = true
 		}

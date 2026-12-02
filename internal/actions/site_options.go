@@ -40,8 +40,18 @@ var SiteOptions = &Def{
 		}
 		next := list[idx]
 		next.Isolation, next.AllowExec, next.Egress = p.Isolation, p.AllowExec, p.Egress
+		switch p.PHPVersion {
+		case "":
+		case "default":
+			next.PHPVersion = ""
+		default:
+			next.PHPVersion = p.PHPVersion
+		}
 		if err := next.validate(); err != nil {
 			return nil, err
+		}
+		if next.PHPVersion != "" && next.PHPVersion != list[idx].PHPVersion && !phpInstalled(env, next.PHPVersion) {
+			return nil, invalid("PHP %s is not installed. Install it from Components first", next.PHPVersion)
 		}
 		ws, err := activeServer(ctx, env)
 		if err != nil {

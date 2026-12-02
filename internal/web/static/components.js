@@ -7,7 +7,7 @@
   var KIND = { webserver: 'Web server', runtime: 'Runtime', database: 'Database', tool: 'Tool' };
   var GROUPS = [['webserver', 'Web servers'], ['runtime', 'Runtimes'], ['database', 'Databases'], ['tool', 'Tools']];
   var TUNABLE = { mariadb: 1, postgresql: 1, redis: 1 };
-  var all = [], server = null, filter = 'all', query = '', working = null;
+  var all = [], repos = {}, server = null, filter = 'all', query = '', working = null;
   var gridHost = null, summaryHost = null;
   function el(tag, cls, text) { return J.el(tag, cls, text); }
 
@@ -44,7 +44,39 @@
     });
   }
 
+  // The Sury repository: a third-party source of PHP versions the distribution does not ship.
+  function repoTask(verb, then) {
+    if (working) { J.toast('Wait for ' + working.name + ' to finish first.'); return; }
+    J.confirm2FA().then(function () {
+      working = { name: 'the repository', id: 'sury', verb: verb };
+      drawGrid();
+      return J.withCode(function () { return J.post('/api/v1/repos/sury/' + verb); });
+    }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the task.'); }
+      return pollJob(r.data.job);
+    }).then(function () {
+      working = null;
+      J.toast(verb === 'enable' ? 'The Sury repository is added.' : 'The Sury repository is removed.');
+      return load().then(function () { if (then) { then(); } });
+    }).catch(function (e) {
+      working = null; drawGrid();
+      if (e.message !== 'Cancelled.') { J.modal('The repository task failed', function (body) { body.appendChild(el('p', 'jj-dtext', e.message)); }); }
+    });
+  }
+
+  function suryDialog(c) {
+    J.modal('Add the Sury repository?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', c.name + ' is not in this system’s own repositories. Several PHP versions side by side come from the Sury repository (packages.sury.org), run by Ondřej Surý, a PHP maintainer of Debian. It is a third party: its packages are not checked by your distribution.'));
+      body.appendChild(el('p', 'jj-dtext', 'Josjis adds it with its signing key built into the program, trusts that key for this one source only, and gives it a low priority, so it is used only for packages your distribution does not have. One thing changes: the shared php-common package has to come from Sury, and with it the PHP packages already installed (and a few libraries such as PCRE and GD) may be replaced by Sury’s builds of the same version when apt upgrades them. The default PHP version number stays the same. You can remove the repository again here.'));
+      var go = el('button', 'fm-btn jj-addgo fm-primary', 'Add the repository and install');
+      go.type = 'button';
+      go.addEventListener('click', function () { close(); repoTask('enable', function () { run(c, 'install'); }); });
+      body.appendChild(go);
+    });
+  }
+
   function failure(c, verb, msg) {
+    if (verb === 'install' && /Sury repository first/.test(msg)) { suryDialog(c); return; }
     J.modal((verb === 'install' ? 'Could not install ' : 'Could not remove ') + c.name, function (body, close) {
       body.appendChild(el('p', 'jj-dtext', msg));
       if (verb === 'install' && /^not enough memory/.test(msg)) {
@@ -105,7 +137,7 @@
     var top = el('div', 'jj-wptop');
     var left = el('div', 'jj-wptitle');
     left.appendChild(el('h2', 'd jj-wpname', installed.length + (installed.length === 1 ? ' component installed' : ' components installed')));
-    left.appendChild(el('div', 'jj-fwsub', 'Packages come from your distribution’s own repositories, checked by apt. Removing keeps configuration and data.'));
+    left.appendChild(el('div', 'jj-fwsub', (repos.sury ? 'Packages come from your distribution’s own repositories and, for extra PHP versions, the Sury repository, checked by apt. ' : 'Packages come from your distribution’s own repositories, checked by apt. ') + 'Removing keeps configuration and data.'));
     top.appendChild(left);
     if (server && server.ram_mb) {
       var mem = el('div', 'jj-compmem');
@@ -119,6 +151,15 @@
       top.appendChild(mem);
     }
     summaryHost.appendChild(top);
+    if (repos.sury) {
+      var rr = el('div', 'jj-fwsub jj-reporow');
+      rr.appendChild(document.createTextNode('The Sury repository (third party) is added, for PHP versions the distribution does not ship. '));
+      var rb = el('button', 'fm-btn fm-small', 'Remove the repository');
+      rb.type = 'button'; rb.disabled = !!working;
+      rb.addEventListener('click', function () { repoTask('disable'); });
+      rr.appendChild(rb);
+      summaryHost.appendChild(rr);
+    }
   }
 
   function matches(c) {
@@ -233,6 +274,7 @@
       if (!j) { return; }
       if (j.error) { box.textContent = ''; box.appendChild(el('div', 'jj-empty', 'Could not load components. Is the agent running?')); return; }
       all = j.components || [];
+      repos = j.repos || {};
       server = a[1] && !a[1].error ? a[1] : null;
       if (!gridHost || !gridHost.isConnected) { build(); } else { drawGrid(); }
     });

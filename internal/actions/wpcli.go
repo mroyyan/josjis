@@ -68,7 +68,7 @@ func ensureWPCLI(ctx context.Context, env *Env) error {
 // wpcliArgv is the whole command line to run WP-CLI for one site: as the
 // site's user, seeing only that site's folder under /var/www, with the folder
 // as the only writable place.
-func wpcliArgv(domain string, network bool, args ...string) []string {
+func wpcliArgv(domain, php string, network bool, args ...string) []string {
 	root := webRoot + "/" + domain
 	fam := "AF_UNIX"
 	if network {
@@ -88,7 +88,7 @@ func wpcliArgv(domain string, network bool, args ...string) []string {
 	if !network {
 		a = append(a, "--property=PrivateNetwork=yes")
 	}
-	a = append(a, phpBin, "-d", "memory_limit=256M", "-d", "display_errors=0", wpcliPath,
+	a = append(a, php, "-d", "memory_limit=256M", "-d", "display_errors=0", wpcliPath,
 		"--path="+root+"/public", "--no-color", "--skip-plugins", "--skip-themes")
 	return append(a, args...)
 }
@@ -96,7 +96,15 @@ func wpcliArgv(domain string, network bool, args ...string) []string {
 // runWPCLI runs one WP-CLI command for a site. Secrets go through stdin, never
 // the command line, where other users' process listings could show them.
 func runWPCLI(ctx context.Context, env *Env, domain string, stdin string, network bool, args ...string) ([]byte, error) {
-	argv := wpcliArgv(domain, network, args...)
+	php := phpBin
+	if list, err := loadSites(env); err == nil {
+		for _, s := range list {
+			if s.Domain == domain {
+				php = phpCLIFor(env, s)
+			}
+		}
+	}
+	argv := wpcliArgv(domain, php, network, args...)
 	if stdin != "" {
 		ir, ok := env.Run.(InputRunner)
 		if !ok {

@@ -56,7 +56,7 @@ Goal: deploy a Go application from Git, safely.
 ## Phase 4: Extras
 
 - [x] PHP-FPM
-- [ ] Several PHP versions side by side, with a version chosen per site. Open: whether to offer the third-party repositories that package them (sury.org for Debian, the ondrej PPA for Ubuntu) as a separate, explicit step with a pinned signing key, or to offer only what the distribution packages. The agent assumes one PHP version today (`phpVersion()` in `internal/actions/php.go`), so pools, WP-CLI and the WP-Cron timer would all move to the site's version ([decisions.md](decisions.md))
+- [x] Several PHP versions side by side, with a version chosen per site, from the Sury repository as an explicit step with a pinned signing key ([decisions.md](decisions.md)). Not yet: choosing the version when a site is created, and the memory estimate per version
 - [x] Redis
 - [x] Apache
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))

@@ -26,7 +26,7 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 ## What you can do with it
 
-**Host websites.** Static sites, PHP sites and Go or Node.js apps, each in its own sandbox, with automatic HTTPS. Deploy from GitHub or GitLab (also on every push), roll back with one click, and keep secrets in encrypted environment variables.
+**Host websites.** Static sites, PHP sites (each on the PHP version you choose) and Go or Node.js apps, each in its own sandbox, with automatic HTTPS. Deploy from GitHub or GitLab (also on every push), roll back with one click, and keep secrets in encrypted environment variables.
 
 **Run WordPress.** Create a site, its database and the admin account in one step, then manage it from its own tab: log in with one click, update plugins and themes, reset passwords, switch maintenance mode, and make a staging copy on another domain. A backup is taken before every update. A hacked site is contained: it cannot read other sites, run shell commands, or send spam, and you can take it offline in one click.
 
@@ -38,7 +38,7 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 **Automate.** API tokens with narrow scopes, a command line, and a server for AI assistants, all through the same API the pages use ([CLI](docs/cli.md), [MCP](docs/mcp.md), [API](docs/api.md)).
 
-Not built yet: several PHP versions side by side, OpenLiteSpeed, and automatic failover of databases. See the [roadmap](docs/roadmap.md).
+Not built yet: OpenLiteSpeed and automatic failover of databases. See the [roadmap](docs/roadmap.md).
 
 ## What you need
 
@@ -77,7 +77,7 @@ Updates come from **Settings → Updates**: the download is checked, test-starte
 - **Access.** An SSH tunnel is the simplest way in. A private network such as WireGuard or Tailscale also works; the panel refuses to listen on a public address.
 - **Lost authenticator.** Each account has single-use recovery codes. Keep them somewhere safe.
 - **Backups.** They are encrypted on the server. Keep a copy of the recovery key somewhere else: without it, backups cannot be read if the server is lost.
-- **What is installed.** Packages come from your distribution's own repositories, checked by apt. WordPress comes from wordpress.org and WP-CLI from its official release, both verified before use.
+- **What is installed.** Packages come from your distribution's own repositories, checked by apt. The one exception is optional: if you want several PHP versions side by side, you can add the third-party Sury repository from Components (explained there, with its signing key built into Josjis). WordPress comes from wordpress.org and WP-CLI from its official release, both verified before use.
 
 ## Help and more
 

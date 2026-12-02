@@ -155,6 +155,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/components", s.api(store.RoleViewer, "components:read", http.HandlerFunc(s.handleComponents)))
 	mux.Handle("POST /api/v1/components/{id}/install", s.authed(store.RoleAdmin, s.componentJob("component.install")))
 	mux.Handle("POST /api/v1/components/{id}/remove", s.authed(store.RoleAdmin, s.componentJob("component.remove")))
+	mux.Handle("POST /api/v1/repos/sury/enable", s.authed(store.RoleAdmin, s.componentJob("repo.sury.enable")))
+	mux.Handle("POST /api/v1/repos/sury/disable", s.authed(store.RoleAdmin, s.componentJob("repo.sury.disable")))
 	mux.Handle("GET /api/v1/jobs/{id}", s.authed(store.RoleOperator, http.HandlerFunc(s.handleJob)))
 	mux.Handle("GET /api/v1/jobs/{id}/events", s.authed(store.RoleOperator, http.HandlerFunc(s.handleJobEvents)))
 	mux.Handle("GET /api/v1/sites", s.api(store.RoleViewer, "sites:read", http.HandlerFunc(s.handleSites)))

@@ -37,19 +37,74 @@ func phpSocket(s Site) string {
 
 func phpUnit(domain string) string { return "josjis-php-" + siteUser(domain) + ".service" }
 
-// phpVersion finds the installed PHP-FPM version from /etc/php.
+// distroPHP is the PHP version each supported release ships as "php".
+var distroPHP = map[string]string{"bookworm": "8.2", "trixie": "8.4", "noble": "8.3"}
+
+func phpInstalled(env *Env, v string) bool {
+	return env.Files.Exists("/etc/php/" + v + "/fpm/pool.d")
+}
+
+// phpVersion is the version sites use when they have not chosen one: the one the
+// distribution ships, or else the newest that is installed.
 func phpVersion(env *Env) (string, error) {
-	names, _ := env.Files.ReadDir("/etc/php")
-	have := map[string]bool{}
-	for _, n := range names {
-		have[n] = true
+	if v := distroPHP[osCodename(env)]; v != "" && phpInstalled(env, v) {
+		return v, nil
 	}
 	for _, v := range phpVersions {
-		if have[v] && env.Files.Exists("/etc/php/"+v+"/fpm/pool.d") {
+		if phpInstalled(env, v) {
 			return v, nil
 		}
 	}
 	return "", invalid("install PHP-FPM from Components first")
+}
+
+// phpVersionFor is the PHP version a site runs on.
+func phpVersionFor(env *Env, s Site) (string, error) {
+	if s.PHPVersion != "" && phpInstalled(env, s.PHPVersion) {
+		return s.PHPVersion, nil
+	}
+	return phpVersion(env)
+}
+
+// phpCLIFor is the command-line PHP that matches a site's PHP-FPM.
+func phpCLIFor(env *Env, s Site) string {
+	if v, err := phpVersionFor(env, s); err == nil {
+		return "/usr/bin/php" + v
+	}
+	return "/usr/bin/php"
+}
+
+// sitesOnPHP lists the PHP sites that have chosen this version.
+func sitesOnPHP(env *Env, v string) []string {
+	list, err := loadSites(env)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range list {
+		if s.Kind == "php" && s.PHPVersion == v {
+			out = append(out, s.Domain)
+		}
+	}
+	return out
+}
+
+// dropOtherVersions removes a site's pool and private-service configuration
+// from every PHP version but keep, so moving a site to another version leaves
+// nothing behind.
+func dropOtherVersions(ctx context.Context, env *Env, s Site, keep string) {
+	u := siteUser(s.Domain)
+	for _, v := range phpVersions {
+		if v == keep {
+			continue
+		}
+		pool := "/etc/php/" + v + "/fpm/pool.d/" + u + ".conf"
+		if env.Files.Exists(pool) {
+			_ = env.Files.Remove(pool)
+			_ = refreshSharedFPM(ctx, env, v)
+		}
+		_ = env.Files.Remove("/etc/php/" + v + "/fpm/josjis/" + u + ".conf")
+	}
 }
 
 func phpService(v string) string { return serviceUnits["php"+v+"-fpm"] }
@@ -172,8 +227,8 @@ func lockSiteRoot(env *Env, domain string, ownerUID, webGID int) error {
 
 // preparePHPSite creates the user, the folders and the PHP side of a site.
 func preparePHPSite(ctx context.Context, env *Env, s Site) error {
-	if _, ok := installedPackages(ctx, env)["php-fpm"]; !ok {
-		return invalid("install PHP-FPM from Components first")
+	if _, err := phpVersionFor(env, s); err != nil {
+		return err
 	}
 	ws, err := activeServer(ctx, env)
 	if err != nil {
@@ -216,10 +271,11 @@ func preparePHPSite(ctx context.Context, env *Env, s Site) error {
 // configurePHP writes the pool or the private service for the site's current
 // settings and removes the other form, so changing a setting is one call.
 func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
-	ver, err := phpVersion(env)
+	ver, err := phpVersionFor(env, s)
 	if err != nil {
 		return err
 	}
+	dropOtherVersions(ctx, env, s, ver)
 	srv := serverFacts(env)
 	u := siteUser(s.Domain)
 	pool := "/etc/php/" + ver + "/fpm/pool.d/" + u + ".conf"
@@ -278,22 +334,12 @@ func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
 // removePHP drops a site's pool or service. Its files and user are kept.
 func removePHP(ctx context.Context, env *Env, s Site) {
 	removeWPCronUnits(ctx, env, s.Domain)
-	ver, err := phpVersion(env)
-	if err != nil {
-		return
-	}
-	u := siteUser(s.Domain)
 	if env.Files.Exists(unitsDir + "/" + phpUnit(s.Domain)) {
 		_, _ = env.Run.Run(ctx, systemctl, "disable", "--now", "--", phpUnit(s.Domain))
 		_ = env.Files.Remove(unitsDir + "/" + phpUnit(s.Domain))
-		_ = env.Files.Remove("/etc/php/" + ver + "/fpm/josjis/" + u + ".conf")
 		_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
 	}
-	pool := "/etc/php/" + ver + "/fpm/pool.d/" + u + ".conf"
-	if env.Files.Exists(pool) {
-		_ = env.Files.Remove(pool)
-		_ = refreshSharedFPM(ctx, env, ver)
-	}
+	dropOtherVersions(ctx, env, s, "")
 }
 
 // refreshSharedFPM makes the shared PHP-FPM match the pools on disk. It has to

@@ -25,7 +25,7 @@ func cronUnitBase(domain string) string { return "josjis-wpcron-" + siteUser(dom
 // view of the machine as its PHP service: only its own folder, no other site,
 // no panel data. The site's network policy applies to it too, because that is
 // keyed on the user.
-func wpCronService(domain string) string {
+func wpCronService(domain, php string) string {
 	u := siteUser(domain)
 	root := webRoot + "/" + domain
 	var b strings.Builder
@@ -33,7 +33,7 @@ func wpCronService(domain string) string {
 	fmt.Fprintf(&b, "[Unit]\nDescription=JosJis WordPress cron for %s\n\n[Service]\nType=oneshot\nUser=%s\nGroup=%s\nUMask=0027\n", domain, u, u)
 	// WordPress expects a host name even when it is started from a timer.
 	fmt.Fprintf(&b, "Environment=\"HTTP_HOST=%s\" \"SERVER_NAME=%s\"\n", domain, domain)
-	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s %s/public/wp-cron.php\nTimeoutStartSec=120\n", root, phpCLI, root)
+	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s %s/public/wp-cron.php\nTimeoutStartSec=120\n", root, php, root)
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
 	b.WriteString("RestrictNamespaces=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nSystemCallArchitectures=native\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\n")
@@ -131,7 +131,7 @@ var SiteWPCron = &Def{
 		base := cronUnitBase(p.Domain)
 		if p.Enabled {
 			// Units first, so that WordPress is never left with no cron at all.
-			if err := env.Files.WriteAtomic(unitsDir+"/"+base+".service", []byte(wpCronService(p.Domain)), 0o644); err != nil {
+			if err := env.Files.WriteAtomic(unitsDir+"/"+base+".service", []byte(wpCronService(p.Domain, phpCLIFor(env, s))), 0o644); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the timer could not be written"}
 			}
 			if err := env.Files.WriteAtomic(unitsDir+"/"+base+".timer", []byte(wpCronTimer(p.Domain)), 0o644); err != nil {

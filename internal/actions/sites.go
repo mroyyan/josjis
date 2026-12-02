@@ -43,6 +43,8 @@ type Site struct {
 	Isolation string `json:"isolation,omitempty"`
 	// AllowExec lets PHP run shell commands; off by default.
 	AllowExec bool `json:"allow_exec,omitempty"`
+	// PHPVersion is the PHP version of a PHP site; empty means the default one.
+	PHPVersion string `json:"php_version,omitempty"`
 	// Egress limits what the site's code may reach on the network: "" or
 	// "smtp" blocks outgoing mail, "strict" allows only web and DNS, "off" nothing.
 	Egress string `json:"egress,omitempty"`
@@ -83,6 +85,18 @@ func (s Site) validate() error {
 	}
 	if s.AllowExec && s.Kind != "php" {
 		return invalid("only a PHP site has PHP functions to allow")
+	}
+	if s.PHPVersion != "" {
+		if s.Kind != "php" {
+			return invalid("only a PHP site has a PHP version")
+		}
+		known := false
+		for _, v := range phpVersions {
+			known = known || v == s.PHPVersion
+		}
+		if !known {
+			return invalid("unknown PHP version")
+		}
 	}
 	if s.Egress != "" && s.Egress != "smtp" && s.Egress != "strict" && s.Egress != "off" {
 		return invalid("the network limit must be smtp, strict or off")
@@ -295,6 +309,8 @@ type siteParams struct {
 	Isolation string `json:"isolation"`
 	AllowExec bool   `json:"allow_exec"`
 	Egress    string `json:"egress"`
+	// PHPVersion: empty keeps the site's version, "default" returns to the default one.
+	PHPVersion string `json:"php_version"`
 
 	Upstreams  []string `json:"upstreams"`
 	LB         string   `json:"lb"`
@@ -349,7 +365,7 @@ var SiteAdd = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath, Weights: p.Weights}
+		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, PHPVersion: p.PHPVersion, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath, Weights: p.Weights}
 		if err := site.validate(); err != nil {
 			return nil, err
 		}

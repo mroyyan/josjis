@@ -27,6 +27,8 @@ var permissionDocs = map[string]permissionInfo{
 	"service.status":    {EffectRead, "Asks systemd whether one managed service is running."},
 	"service.restart":   {EffectChange, "Restarts one managed service (web server, database, runtime)."},
 	"component.list":    {EffectRead, "Lists which optional packages are installed."},
+	"repo.sury.enable":  {EffectChange, "Adds the Sury package repository (third party, for several PHP versions) with its built-in signing key, at low priority."},
+	"repo.sury.disable": {EffectChange, "Removes the Sury package repository and its key."},
 	"component.install": {EffectChange, "Installs one package set from the distribution repositories, in a sandboxed unit."},
 	"component.remove":  {EffectDestructive, "Removes one package set."},
 	"site.list":         {EffectRead, "Lists the sites the panel manages."},

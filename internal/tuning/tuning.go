@@ -145,6 +145,9 @@ func AppMemoryMax(s Server) int {
 // MB, for the budget shown in the wizard. They are estimates, not promises.
 func Estimate(component string, s Server) int {
 	p := Detect(s)
+	if strings.HasPrefix(component, "php") && component != "php" {
+		return 0 // extra PHP versions use memory only through the sites that run on them
+	}
 	switch component {
 	case "nginx":
 		return 10 // measured with one site (see docs/performance.md)

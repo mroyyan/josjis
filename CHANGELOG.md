@@ -4,12 +4,16 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Added
+- Several PHP versions side by side. PHP 8.1 to 8.5 are components; the Sury repository (third party, explained and confirmed with a fresh code, signing key built in, low priority) is added from the Components page when a version is not in the distribution. Each PHP site has its own version (Protection page, `php_version` in the API); pools, private services, WP-CLI and the WP-Cron timer follow it, and a version in use cannot be removed. Sites that choose nothing stay on the distribution's version.
+
 ### Changed
 - The dashboard's service list shows the first five installed services and a "View all" button that opens Components; the percent signs on the CPU and disk tiles have some room.
 - The orange dashboard tile now links to Logs and Files instead of "Add a website".
 - The network tile draws the last five minutes of upload and download speed as a line chart.
 - The dashboard badge that showed the load now shows the distribution name (the load is on the CPU tile).
 - The two-step dialog inside the panel is now the same dialog as the sign-in page (title, label, boxes, button); on the sign-in page the "Verify" label no longer sits under the arrow.
+- The code boxes of the two-step dialog keep a fixed size instead of stretching across it.
 
 ## [0.28.2] - 2026-12-02
 

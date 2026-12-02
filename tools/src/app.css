@@ -895,7 +895,14 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 
 /* The two-step dialog used inside the panel is the sign-in one; these rules let it stand on any page. */
 .jj-code .ucad0bd { color: #CFFF4A; }
-.jj-code .u12v1gap { height: 56px; border-radius: 18px; background: #0E0E10; color: #F4F2EC; border: 2px solid #4A4A52; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+.jj-code .u12v1gap { border-radius: 18px; background: #0E0E10; color: #F4F2EC; border: 2px solid #4A4A52; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
 .jj-code .u1orljfw { height: 60px; border-radius: 999px; background: #CFFF4A; color: #111; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 28px; box-sizing: border-box; }
 .jj-code .u2mdajo { width: 42px; height: 42px; border-radius: 50%; background: #111; display: flex; align-items: center; justify-content: center; flex: none; }
 .jj-code .code-box.filled { background: #CFFF4A; color: #111; }
+.jj-reporow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+
+/* The code boxes keep a fixed size instead of stretching across the dialog. */
+.jj-code .umm2ujz { grid-template-columns: repeat(6, 64px); gap: 12px; justify-content: start; }
+.jj-code .code-box { height: 72px; aspect-ratio: auto; }
+@media (max-width: 520px) { .jj-code .umm2ujz { grid-template-columns: repeat(6, 1fr); gap: 8px; } .jj-code .code-box { height: 60px; } }
+@media (max-height: 560px) { .jj-code .umm2ujz { grid-template-columns: repeat(6, 48px); justify-content: start; } .jj-code .code-box { height: 52px; } }

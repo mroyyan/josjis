@@ -42,6 +42,8 @@ type optionsRequest struct {
 	Isolation string `json:"isolation"`
 	AllowExec bool   `json:"allow_exec"`
 	Egress    string `json:"egress"`
+	// PHPVersion: empty keeps it, "default" returns to the default version.
+	PHPVersion string `json:"php_version"`
 }
 
 // handleSiteOptions changes a site's isolation and limits.
@@ -54,7 +56,7 @@ func (s *Server) handleSiteOptions(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	res, ok := s.callAgent(w, r, "site.options", map[string]any{"domain": d, "isolation": req.Isolation, "allow_exec": req.AllowExec, "egress": req.Egress})
+	res, ok := s.callAgent(w, r, "site.options", map[string]any{"domain": d, "isolation": req.Isolation, "allow_exec": req.AllowExec, "egress": req.Egress, "php_version": req.PHPVersion})
 	if !ok {
 		return
 	}

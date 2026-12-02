@@ -23,6 +23,11 @@
       help: 'Blocked stops exec, system and shell_exec, which stops most webshells. Allow only if a plugin of yours truly needs them.',
       options: [{ value: 'blocked', label: 'Blocked' }, { value: 'allowed', label: 'Allowed' }]
     },
+    phpver: {
+      title: 'PHP version',
+      help: 'Each site can run on its own PHP version. Install more versions from Components. WordPress and its plugins decide which versions they support.',
+      options: []
+    },
     code: {
       title: 'WordPress code',
       help: 'Writable lets WordPress install and update plugins itself. Read-only makes the code belong to root, so a hacked plugin cannot rewrite code or plant a webshell; updates then go through Josjis.',
@@ -40,6 +45,7 @@
     }
   };
 
+  var phpVersions = [];
   var current = null, picks = {}, startValues = {}, applyBtn = null, busy = false;
 
   // ---- Dialogs ----------------------------------------------------------------
@@ -144,6 +150,10 @@
 
   function settingRow(key, value) {
     var o = OPTIONS[key];
+    if (key === 'phpver') {
+      o.options = [{ value: 'default', label: 'Default' }].concat(phpVersions.map(function (v) { return { value: v, label: 'PHP ' + v }; }));
+      if (!o.options.some(function (x) { return x.value === value; })) { o.options.push({ value: value, label: 'PHP ' + value + ' (not installed)' }); }
+    }
     var r = el('div', 'jj-act jj-protset');
     var t = el('div', 'jj-act-text');
     t.appendChild(el('div', 'jj-act-title', o.title));
@@ -173,7 +183,8 @@
           return J.post(base + '/options', {
             isolation: picks.isolation ? picks.isolation.value() : '',
             allow_exec: picks.exec ? picks.exec.value() === 'allowed' : false,
-            egress: picks.egress ? picks.egress.value() : ''
+            egress: picks.egress ? picks.egress.value() : '',
+            php_version: picks.phpver ? picks.phpver.value() : ''
           });
         });
       }).then(function (r) {
@@ -201,6 +212,7 @@
     var c = card('Containment', 'Limits what a hacked site could do to the rest of the server');
     picks = {}; startValues = {};
     if (s.kind === 'php') {
+      c.appendChild(settingRow('phpver', s.php_version || 'default'));
       c.appendChild(settingRow('isolation', s.isolation || 'pool'));
       c.appendChild(settingRow('exec', s.allow_exec ? 'allowed' : 'blocked'));
       c.appendChild(settingRow('code', s.readonly_code ? 'readonly' : 'writable'));
@@ -333,8 +345,11 @@
   }
 
   function load() {
-    return J.get('/api/v1/sites').then(function (j) {
+    return Promise.all([J.get('/api/v1/sites'), J.get('/api/v1/components')]).then(function (a) {
+      var j = a[0];
       if (!j) { return; }
+      phpVersions = ((a[1] && a[1].components) || []).filter(function (c) { return /^php\d\.\d$/.test(c.id) && c.installed; })
+        .map(function (c) { return c.id.slice(3); }).sort().reverse();
       var s = ((j.sites || []).filter(function (x) { return x.domain === site; }))[0];
       if (!s) { box.textContent = ''; box.appendChild(el('div', 'jj-empty', 'There is no website called ' + site + '.')); return; }
       current = s;

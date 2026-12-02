@@ -20,7 +20,7 @@ func TestWPCronMovesSchedulingToATimerRunningAsTheSiteUser(t *testing.T) {
 	base := cronUnitBase("blog.example.com")
 	svc := string(s.fs.files[unitsDir+"/"+base+".service"])
 	u := siteUser("blog.example.com")
-	for _, want := range []string{"User=" + u, "Group=" + u, "Type=oneshot", "ExecStart=/usr/bin/php " + pub + "/wp-cron.php",
+	for _, want := range []string{"User=" + u, "Group=" + u, "Type=oneshot", "ExecStart=/usr/bin/php", pub + "/wp-cron.php",
 		"Environment=\"HTTP_HOST=blog.example.com\"", "NoNewPrivileges=yes", "TemporaryFileSystem=/var/www:ro", "BindPaths=/var/www/blog.example.com", "InaccessiblePaths=", "MemoryMax=256M", "CapabilityBoundingSet="} {
 		if !strings.Contains(svc, want) {
 			t.Errorf("service lacks %q", want)
