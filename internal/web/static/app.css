@@ -1033,3 +1033,14 @@ dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 .jj-sh-fp { font-family: 'DM Mono', ui-monospace, monospace; word-break: break-all; }
 @media (max-width: 1100px) { .jj-sh-duo { grid-template-columns: minmax(0, 1fr); } .jj-sh-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .jj-sh-charts { grid-template-columns: minmax(0, 1fr); } .jj-sh-form { grid-template-columns: minmax(0, 1fr); } .jj-sh-auto { flex-direction: column; align-items: stretch; } }
+
+/* SFTP accounts of a site */
+.jj-ov.jj-sftp { grid-template-columns: minmax(0, 1fr); }
+.jj-sftpkeys { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.jj-sftpkey { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 500 12px 'DM Sans', system-ui, sans-serif; color: #9A9AA2; }
+.jj-sftpkey code { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.jj-sftphint { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 6px 12px; align-items: center; margin: 6px 0 2px; }
+.jj-sftphint code { font: 500 13px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.jj-sftpfp { font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; min-height: 1.4em; }
+textarea.jj-sftppaste { min-height: 96px; font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+@media (max-width: 640px) { .jj-sftphint { grid-template-columns: minmax(0, 1fr); } }
