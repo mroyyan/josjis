@@ -9,6 +9,8 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | Endpoint | Role | Notes |
 |---|---|---|
 | `POST /auth/login`, `/totp`, `/recovery`, `/reauth`, `/logout`; `GET /me`, `/settings` | | sign-in, second factor, session info |
+| `POST /auth/passkey/options`, `/auth/passkey` | | second step with a passkey instead of the code, after the password (needs the pending session). `options` returns `challenge`, `rpId`, `userVerification: "required"` and `allowCredentials`; the second call sends `credential_id`, `client_data`, `authenticator_data`, `signature`, `user_handle` (base64url). Limits and lockout as `/totp`; see [passkeys.md](passkeys.md) |
+| `POST /auth/passkey/login/options`, `/auth/passkey/login` | | passwordless sign-in with a discoverable passkey, for users who turned it on. Same fields; no session needed. A passkey counts as password and second factor |
 | `GET /system` | viewer | **token** `system:read` |
 | `GET /services/{service}`, `POST /services/{service}/restart` | viewer, operator | **token** `services:read`, `services:write` |
 | `GET /components` | viewer | **token** `components:read` |
@@ -57,7 +59,10 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /transfers` | admin | copy a site to another server, runs as a job; fresh 2FA |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |
-| `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
+| `GET /account/passkeys` | viewer | own passkeys (name, times, `usable` at the current address; never key material), `max` (5), `login` (passwordless on), `available` and a `reason` when the address cannot use passkeys |
+| `POST /account/passkeys/register/options`, `POST /account/passkeys/register` | viewer | add a passkey: fresh 2FA and `{"password","name"}` for `options`; the second call sends `client_data`, `attestation`, `transports`. Up to five; 409 beyond that |
+| `POST /account/passkeys/{id}/delete`, `POST /account/passkeys/login` | viewer | fresh 2FA and `{"password"}` to delete; `{"enabled":bool,"password"}` for passwordless sign-in (fresh 2FA and password only to turn it on) |
+| `GET /account` (also `passkeys` and `passkey_login`), `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
 | `GET /audit?limit=N&before=SEQ` | admin | newest first; `next` in the answer is the `before` for the following page |
 
 Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`. The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.

@@ -85,7 +85,7 @@ Updates come from **Settings → Updates**: the download is checked, test-starte
 
 ## Help and more
 
-[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Security model](docs/security.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
+[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Security model](docs/security.md) · [Passkeys](docs/passkeys.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
 
 Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
 
