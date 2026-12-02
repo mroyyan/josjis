@@ -82,6 +82,9 @@
     }
     if (s.kind === 'php') {
       add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));
+      if (window.JJApps) {
+        add(actionRow('Joomla', 'Installs the pinned Joomla release into this empty site, with its database and your admin account. Needs PHP 8.3 or newer.', 'Install Joomla', function () { window.JJApps.install(s, 'joomla', reload); }));
+      }
     }
     if (s.kind === 'app') {
       add(actionRow('Restart', 'Restarts the application service. It is unavailable for a moment.', 'Restart app', function () { Ops.restartApp(s); }));
