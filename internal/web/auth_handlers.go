@@ -126,7 +126,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setCookie(w, s.pendName, token, int(s.cfg.Sessions.Pending.Seconds()))
 	s.audit(ctx, user.Username, "login", "password", ip, "ok", "second factor required")
-	writeJSON(w, http.StatusOK, map[string]any{"mfa_required": true})
+	keys, _ := s.cfg.DB.ListPasskeys(ctx, user.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"mfa_required": true, "passkeys": len(keys) > 0})
 }
 
 type codeRequest struct {
@@ -150,10 +151,16 @@ func (s *Server) pending(w http.ResponseWriter, r *http.Request) (*session.Sessi
 }
 
 func (s *Server) failSecondFactor(w http.ResponseWriter, r *http.Request, user *store.User, token, how string) {
+	s.failSecondFactorDetail(w, r, user, token, how, "")
+}
+
+// failSecondFactorDetail counts a failed second factor (a wrong code or a
+// passkey that did not verify) towards the lock. detail goes to the audit log only.
+func (s *Server) failSecondFactorDetail(w http.ResponseWriter, r *http.Request, user *store.User, token, how, detail string) {
 	ctx := r.Context()
 	now := s.cfg.DB.Now().Unix()
 	n, _ := s.cfg.DB.RecordFailure(ctx, user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
-	s.audit(ctx, user.Username, "login", how, clientIP(r), "denied", "")
+	s.audit(ctx, user.Username, "login", how, clientIP(r), "denied", detail)
 	if n >= lockAfter {
 		// Too many wrong codes ends the pending session so the password must be entered again.
 		_ = s.cfg.Sessions.Revoke(ctx, token)

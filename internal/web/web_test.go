@@ -120,6 +120,8 @@ type browser struct {
 	cookies map[string]*http.Cookie
 	csrf    string
 	ip      string
+	// host overrides the Host header (default: the 127.0.0.1 test host).
+	host string
 }
 
 func (f *fixture) browser() *browser {
@@ -144,14 +146,18 @@ func (b *browser) do(method, path string, body any, o ...opts) *httptest.Respons
 		j, _ := json.Marshal(v)
 		rdr = bytes.NewReader(j)
 	}
-	r := httptest.NewRequest(method, "http://"+host+path, rdr)
+	h := host
+	if b.host != "" {
+		h = b.host
+	}
+	r := httptest.NewRequest(method, "http://"+h+path, rdr)
 	r.RemoteAddr = b.ip
 	r.Header.Set("User-Agent", "TestUA/1")
 	if rdr != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
 	if method != http.MethodGet {
-		r.Header.Set("Origin", "http://"+host)
+		r.Header.Set("Origin", "http://"+h)
 	}
 	for _, c := range b.cookies {
 		r.AddCookie(c)
