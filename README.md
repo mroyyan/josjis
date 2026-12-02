@@ -64,7 +64,7 @@ The panel listens on `127.0.0.1:8888` only. From your own computer, open a tunne
 ssh -L 8888:127.0.0.1:8888 you@your-server
 ```
 
-Sign in with the administrator you made and your authenticator app. A short setup page then asks which web server, runtime and database you want, and shows what each will cost in memory.
+Sign in with the administrator you made and your authenticator app. The dashboard starts empty: its "Choose what to install" link opens a setup page where you pick the web server, runtime and database you want, with what each will cost in memory. Then, for WordPress, use **Sites → Add website → WordPress**.
 
 Updates come from **Settings → Updates**: the download is checked, test-started, and kept so you can roll back in one step (`sudo josjis rollback` on the server also works). Releases and how to verify them are on the [releases page](https://github.com/mroyyan/josjis/releases) and in [verifying releases](docs/verifying-releases.md).
 

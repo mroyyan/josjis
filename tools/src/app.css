@@ -855,3 +855,19 @@ header .u1lgc5me { display: inline-flex; align-items: center; gap: 10px; }
 .jj-logo { height: 25px; width: auto; flex: none; display: block; margin-top: 2px; }
 header .u1lgc5me { font-size: 34px; gap: 9px; }
 header .jj-logo { height: 21px; margin-top: 1px; }
+
+/* Narrow screens (found on a phone-sized window) */
+@media (max-width: 860px) {
+  .jj-comprow.jj-thead, .jj-bkrow.jj-thead, .jj-svrow.jj-thead, .jj-secrow.jj-thead, .jj-tokrow.jj-thead, .jj-lgrow.jj-thead { display: none; }
+  .jj-wpacts { width: 100%; flex-wrap: wrap; }
+  .jj-wpacts > * { flex: 1 1 auto; }
+  .jj-wpacts .fm-morewrap { flex: 1 1 auto; display: flex; }
+  .jj-wpacts .fm-morewrap > button { flex: 1; }
+}
+@media (max-width: 480px) {
+  header .u1lgc5me { font-size: 28px; gap: 7px; }
+  header .jj-logo { height: 17px; }
+  body > div:not(.ux5eptu) > header { gap: 8px 10px; }
+  header button:has(> #host) { padding-left: 14px; padding-right: 14px; }
+}
+.jj-dtitle { word-break: normal; overflow-wrap: anywhere; }

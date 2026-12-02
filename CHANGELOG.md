@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.28.1] - 2026-12-02
+
+### Fixed
+- The setup page lost its "1 Choose, 2 Install" steps when you reached it from the dashboard's "Choose what to install" link: the page change kept the dashboard's header. The setup page now loads on its own.
+- On a phone-sized window the header wrapped, leaving the avatar alone on a second row, and the WordPress page's "Log in to WordPress" button ran out of its card. The header fits on one row, the buttons fill the card, and the table headers that had lost their columns are hidden.
+- A dialog title could break in the middle of a word on a narrow screen ("Two-step chec k.").
+- The first administrator's authenticator label, the installer's first line and the command line's usage text read Josjis, like the rest.
+
+### Changed
+- README: the first steps after signing in match what the panel does (the setup page is reached from the dashboard).
+
 ## [0.28.0] - 2026-12-02
 
 ### Added
