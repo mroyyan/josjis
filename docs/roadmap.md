@@ -128,5 +128,9 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] An activity page per site from the audit log.
 - [x] `josjis export` and `josjis apply`: sites and settings as a JSON file, dry run by default, never deletes without `--prune` and a `managed` list, nothing a token cannot do ([iac.md](iac.md)). Not covered because the API has no routes for them yet: SFTP accounts and WAF filter groups.
 
+### G. Uptime and a public status page
+- [x] Monitors of this server's sites or of a public host name: HTTP(S) (status code, optional text) or TCP, every 1 to 60 minutes, 90 days of daily results and the last 100 checks, `monitor.down` and `monitor.up` alerts ([uptime.md](uptime.md)).
+- [x] An optional public status page (`/status`, off by default) with component groups, 90-day bars and manual incident notes. Not built: ICMP ping (needs raw sockets), checks from outside this server, maintenance windows, subscribers by e-mail.
+
 ### Not planned
 A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much.

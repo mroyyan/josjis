@@ -80,6 +80,7 @@ type Server struct {
 	alertSnap  alertSnapshot
 	heal       healState
 	ceremonies *webauthn.Ceremonies // outstanding passkey challenges
+	uptime     uptimeRuntime
 }
 
 func New(cfg Config) *Server {

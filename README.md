@@ -30,7 +30,7 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 **Run WordPress.** Create a site, its database and the admin account in one step, then manage it from its own tab (traffic and logs, scheduled tasks, domain names and redirects, protection): log in with one click, update plugins and themes, reset passwords, switch maintenance mode, and make a staging copy on another domain. A backup is taken before every update. A hacked site is contained: it cannot read other sites, run shell commands, or send spam, and you can take it offline in one click.
 
-**Run the server.** Monitoring with two weeks of history and alerts, operating system updates and automatic security updates, swap, time zone, host name and SSH keys, every certificate with its expiry (upload your own or get a wildcard through Cloudflare), and Python apps and one-click Joomla next to WordPress, Go and Node.js.
+**Run the server.** Monitoring with two weeks of history and alerts, uptime checks of your sites with an optional public status page, operating system updates and automatic security updates, swap, time zone, host name and SSH keys, every certificate with its expiry (upload your own or get a wildcard through Cloudflare), and Python apps and one-click Joomla next to WordPress, Go and Node.js.
 
 **Keep data.** Databases (MariaDB and PostgreSQL, with Redis as a component) with password reset, backup and a browser for their data (Adminer, one database at a time), encrypted backups that run every day and can be copied to S3-compatible storage, a file manager with permissions, zip and download, and Docker containers with fixed limits.
 
