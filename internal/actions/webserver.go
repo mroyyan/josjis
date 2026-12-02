@@ -196,7 +196,15 @@ func (nginxServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 			"--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes", "--property=TimeoutStartSec=30", nginxBin, "-t")
 		return err
 	}
-	return applyFiles(ctx, env, nginxDir, ".conf", serviceUnits["nginx"], "Nginx", sites, RenderNginxSite, check)
+	restore, err := syncAuthFiles(env, nginxAuthDir, "www-data", sites)
+	if err != nil {
+		return err
+	}
+	if err := applyFiles(ctx, env, nginxDir, ".conf", serviceUnits["nginx"], "Nginx", sites, RenderNginxSite, check); err != nil {
+		restore()
+		return err
+	}
+	return nil
 }
 
 // RenderNginxSite writes one site as an Nginx server block. Only validated
@@ -204,6 +212,7 @@ func (nginxServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 func RenderNginxSite(s Site) string {
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	b.WriteString(nginxAccessHTTP(s))
 	if s.Kind == "balance" {
 		fmt.Fprintf(&b, "upstream %s {\n", upstreamName(s.Domain))
 		if s.LB == "least_conn" {
@@ -228,6 +237,7 @@ func RenderNginxSite(s Site) string {
 			b.WriteString("\tdefault_type text/plain;\n\treturn 503 \"This site is offline for maintenance.\\n\";\n")
 			return
 		}
+		b.WriteString(nginxAccessServer(s))
 		b.WriteString("\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot " + acme + ";\n\t}\n")
 		b.WriteString("\tlocation ~ /\\.(?!well-known) {\n\t\tdeny all;\n\t}\n")
 		switch s.Kind {
@@ -338,7 +348,15 @@ func (apacheServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 			"--property=PrivateTmp=yes", "--property=NoNewPrivileges=yes", "--property=TimeoutStartSec=30", apacheCtl, "configtest")
 		return err
 	}
-	return applyFiles(ctx, env, apacheDir, ".conf", serviceUnits["apache"], "Apache", sites, RenderApacheSite, check)
+	restore, err := syncAuthFiles(env, apacheAuthDir, "www-data", sites)
+	if err != nil {
+		return err
+	}
+	if err := applyFiles(ctx, env, apacheDir, ".conf", serviceUnits["apache"], "Apache", sites, RenderApacheSite, check); err != nil {
+		restore()
+		return err
+	}
+	return nil
 }
 
 // RenderApacheSite writes one site as an Apache virtual host. .htaccess files
@@ -369,6 +387,7 @@ func RenderApacheSite(s Site) string {
 			b.WriteString("\tErrorDocument 503 \"This site is offline for maintenance.\"\n\tRewriteEngine On\n\tRewriteRule ^ - [R=503,L]\n")
 			return
 		}
+		b.WriteString(apacheAccess(s))
 		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {

@@ -78,12 +78,17 @@ type Site struct {
 	// CertNames are the names the Let's Encrypt certificate of a site on Nginx
 	// or Apache covers; other names are sent to the main domain until it is renewed.
 	CertNames []string `json:"cert_names,omitempty"`
+	// Access is the site's access control and hardening (access.go).
+	Access *SiteAccess `json:"access,omitempty"`
 }
 
 const maxHosts = 10
 
 // validateHosts checks the aliases and redirect hosts of one site.
 func (s Site) validateHosts() error {
+	if err := s.validateAccessHosts(); err != nil {
+		return err
+	}
 	if len(s.Aliases)+len(s.Redirects) == 0 {
 		return nil
 	}
@@ -159,6 +164,9 @@ func (s Site) validate() error {
 		return invalid("only a PHP site has PHP functions to allow")
 	}
 	if err := s.validateHosts(); err != nil {
+		return err
+	}
+	if err := s.validateAccess(); err != nil {
 		return err
 	}
 	if s.PHPVersion != "" {
@@ -338,6 +346,7 @@ func RenderCaddyfile(sites []Site) string {
 			continue
 		}
 		b.WriteString("\tencode zstd gzip\n")
+		b.WriteString(caddyAccess(s))
 		fmt.Fprintf(&b, "\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 3\n\t\t}\n\t}\n", accessLogPath("caddy", s.Domain))
 		switch s.Kind {
 		case "proxy", "app":
@@ -446,6 +455,10 @@ var SiteList = &Def{
 		}
 		if s == nil {
 			s = []Site{}
+		}
+		// Password hashes never leave the agent.
+		for i := range s {
+			s[i] = s[i].redacted()
 		}
 		server := ""
 		if ws, err := activeServer(ctx, env); err == nil {
