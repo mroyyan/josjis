@@ -195,7 +195,7 @@
       return c;
     }
     if (d.readonly_code) { c.appendChild(el('div', 'jj-empty', 'The code of this site is read-only. Make it writable in Protection to change this.')); return c; }
-    var x = pickRow('Redis object cache', 'Installs the Redis Object Cache plugin from wordpress.org and points it at this server’s Redis, with a key prefix of its own. All sites share one Redis, which only listens on this server: use it for sites that trust each other.', [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], d.redis_cache ? 'on' : 'off');
+    var x = pickRow('Redis object cache', 'Installs the Redis Object Cache plugin from wordpress.org and points it at this server’s Redis, with a key prefix of its own. All sites on this server share one Redis without a password: a hostile site could write into the cache of another and take it over. Turn it on only when every site here is yours and trusted.', [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], d.redis_cache ? 'on' : 'off');
     c.appendChild(x.row);
     var ab = applyBar('This can take a minute: the plugin is downloaded.', 'Apply', function (btn) {
       working(btn, 'Working…', function () {
