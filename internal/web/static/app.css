@@ -908,3 +908,7 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 @media (max-height: 560px) { .jj-code .umm2ujz { grid-template-columns: repeat(6, 48px); justify-content: start; } .jj-code .code-box { height: 52px; } }
 .jj-extlist { display: flex; flex-direction: column; margin: 8px 0 4px; max-height: 52vh; overflow-y: auto; }
 .jj-extrow { padding: 12px 0; }
+
+/* A long dialog scrolls inside the window instead of running off it. */
+dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
+.jj-dbrow { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }

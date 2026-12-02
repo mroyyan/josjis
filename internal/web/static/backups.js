@@ -7,6 +7,7 @@
   var MORE_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
   var all = [], filter = 'all', busy = null;
   var sideHost = null, listHost = null;
+  var remote = { configured: false }, schedule = { enabled: false, time: '03:00' };
   function el(tag, cls, text) { return J.el(tag, cls, text); }
 
   function size(n) {
@@ -42,8 +43,19 @@
     return J.post('/api/v1/backups', body).then(function (r) {
       if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the backup.'); }
       return pollJob(r.data.job);
-    }).then(function () { busy = null; J.toast('Backup saved.'); return load(); })
-      .catch(function (e) { busy = null; drawSummary(); drawList(); J.modal('The backup failed', function (b) { b.appendChild(el('p', 'jj-dtext', e.message)); }); });
+    }).then(function (res) {
+      if (remote.configured && remote.enabled && res && res.file) {
+        working('Copying the backup to ' + remote.bucket + '.');
+        return J.post('/api/v1/backups/' + encodeURIComponent(res.file) + '/upload').then(function (r) {
+          if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the copy.'); }
+          return pollJob(r.data.job);
+        }).then(function () { busy = null; J.toast('Backup saved and copied to ' + remote.bucket + '.'); return load(); }, function (e) {
+          busy = null; load();
+          J.modal('The backup is saved, but not copied', function (b) { b.appendChild(el('p', 'jj-dtext', e.message)); });
+        });
+      }
+      busy = null; J.toast('Backup saved.'); return load();
+    }).catch(function (e) { busy = null; drawSummary(); drawList(); J.modal('The backup failed', function (b) { b.appendChild(el('p', 'jj-dtext', e.message)); }); });
   }
 
   function verify(b) {
@@ -54,6 +66,110 @@
       return pollJob(r.data.job);
     }).then(function () { busy = null; drawSummary(); drawList(); J.toast('The backup is intact: every part decrypted and checked.'); })
       .catch(function (e) { busy = null; drawSummary(); drawList(); J.modal('The check failed', function (body) { body.appendChild(el('p', 'jj-dtext', e.message)); }); });
+  }
+
+  function upload(b) {
+    if (busy) { J.toast('Wait for the task that is running.'); return; }
+    working('Copying ' + labelOf(b.scope) + ' to ' + remote.bucket + '.');
+    J.post('/api/v1/backups/' + encodeURIComponent(b.file) + '/upload').then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the copy.'); }
+      return pollJob(r.data.job);
+    }).then(function () { busy = null; J.toast('Copied to ' + remote.bucket + '.'); return load(); })
+      .catch(function (e) { busy = null; drawSummary(); drawList(); J.modal('The copy failed', function (body) { body.appendChild(el('p', 'jj-dtext', e.message)); }); });
+  }
+
+  function saveSchedule(body, close, msg, go) {
+    go.disabled = true; msg.textContent = '';
+    return fetch('/api/v1/backups/schedule', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify(body) })
+      .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); })
+      .then(function (r) {
+        if (r.status !== 200) { throw new Error(r.data.error || 'Could not save.'); }
+        schedule = r.data; close(); J.toast(r.data.enabled ? 'Daily backup at ' + r.data.time + '.' : 'Daily backup is off.'); drawSummary();
+      }).catch(function (e) { go.disabled = false; msg.textContent = e.message; });
+  }
+
+  function scheduleDialog() {
+    J.modal('Daily backup', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Backs up all websites and every database the panel made, once a day, and keeps the seven newest of each kind. A failure sends an alert if notifications are set up.'));
+      var onHost = el('div', 'scopes');
+      var on = J.select(onHost, { options: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], value: schedule.enabled ? 'on' : 'off', label: 'Daily backup' });
+      var r1 = el('div', 'jj-frow'); r1.appendChild(el('label', 'jj-flabel', 'Daily backup')); r1.appendChild(onHost); body.appendChild(r1);
+      var time = el('input', 'field'); time.type = 'time'; time.value = schedule.time || '03:00';
+      var r2 = el('div', 'jj-frow'); r2.appendChild(el('label', 'jj-flabel', 'Time (server time)')); r2.appendChild(time); body.appendChild(r2);
+      if (remote.configured && remote.enabled) { body.appendChild(el('p', 'jj-fhint', 'Each backup is also copied to ' + remote.bucket + '.')); }
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Save'); go.type = 'button';
+      go.addEventListener('click', function () { saveSchedule({ enabled: on.value() === 'on', time: time.value || '03:00' }, close, msg, go); });
+      body.appendChild(go);
+    });
+  }
+
+  function remoteDialog() {
+    J.modal('Remote storage', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Copies each backup (already encrypted) to S3-compatible storage: Amazon S3, Backblaze B2, Wasabi, Cloudflare R2, MinIO and others. The secret key stays on this server, readable by root only. The provider keeps old copies until you delete them: set a lifecycle rule there.'));
+      var f = {};
+      function field(key, label, ph, type) {
+        var i = el('input', 'field'); i.autocomplete = 'off'; i.spellcheck = false; i.autocapitalize = 'none';
+        if (type) { i.type = type; }
+        i.placeholder = ph || ''; f[key] = i;
+        var r = el('div', 'jj-frow'); r.appendChild(el('label', 'jj-flabel', label)); r.appendChild(i); body.appendChild(r);
+        return i;
+      }
+      field('endpoint', 'Address', 'https://s3.eu-central-1.amazonaws.com').value = remote.endpoint || '';
+      field('region', 'Region', 'eu-central-1').value = remote.region || '';
+      field('bucket', 'Bucket', 'my-backups').value = remote.bucket || '';
+      field('prefix', 'Folder (optional)', 'josjis/server1').value = remote.prefix || '';
+      field('access_key', 'Access key', '').value = remote.access_key || '';
+      field('secret_key', 'Secret key', remote.configured ? 'Unchanged' : '', 'password');
+      var auto = el('label', 'jj-wpcheck'); var ai = document.createElement('input'); ai.type = 'checkbox'; ai.checked = remote.configured ? !!remote.enabled : true;
+      auto.appendChild(ai); auto.appendChild(el('span', '', 'Copy every new backup automatically'));
+      var path = el('label', 'jj-wpcheck'); var pi = document.createElement('input'); pi.type = 'checkbox'; pi.checked = !!remote.path_style;
+      path.appendChild(pi); path.appendChild(el('span', '', 'Put the bucket in the path (MinIO and some others need this)'));
+      body.appendChild(auto); body.appendChild(path);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var acts = el('div', 'jj-dbrow');
+      var save = el('button', 'fm-btn fm-primary jj-addgo', 'Save'); save.type = 'button';
+      acts.appendChild(save);
+      if (remote.configured) {
+        var test = el('button', 'fm-btn jj-addgo', 'Test'); test.type = 'button'; acts.appendChild(test);
+        var rm = el('button', 'fm-btn jj-addgo fm-danger', 'Remove'); rm.type = 'button'; acts.appendChild(rm);
+        test.addEventListener('click', function () {
+          test.disabled = true; msg.textContent = 'Testing…';
+          J.post('/api/v1/backups/remote/test').then(function (r) {
+            if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the test.'); }
+            return pollJob(r.data.job);
+          }).then(function () { msg.textContent = 'It works: a small file was written and deleted.'; test.disabled = false; })
+            .catch(function (e) { msg.textContent = e.message; test.disabled = false; });
+        });
+        rm.addEventListener('click', function () {
+          rm.disabled = true;
+          J.confirm2FA().then(function () {
+            return J.withCode(function () {
+              return fetch('/api/v1/backups/remote', { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } })
+                .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+            });
+          }).then(function (r) {
+            if (r.status !== 200) { throw new Error(r.data.error || 'Could not remove.'); }
+            remote = { configured: false }; close(); J.toast('Remote storage removed.'); load();
+          }).catch(function (e) { rm.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+        });
+      }
+      body.appendChild(acts);
+      save.addEventListener('click', function () {
+        save.disabled = true; msg.textContent = '';
+        var payload = { endpoint: f.endpoint.value.trim(), region: f.region.value.trim(), bucket: f.bucket.value.trim(), prefix: f.prefix.value.trim(),
+          access_key: f.access_key.value.trim(), secret_key: f.secret_key.value, path_style: pi.checked, enabled: ai.checked };
+        J.confirm2FA().then(function () {
+          return J.withCode(function () {
+            return fetch('/api/v1/backups/remote', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify(payload) })
+              .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+          });
+        }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not save.'); }
+          remote = r.data; close(); J.toast('Remote storage saved. Use Test to check it.'); drawSummary(); drawList();
+        }).catch(function (e) { save.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+      });
+    });
   }
 
   function remove(b) {
@@ -159,7 +275,7 @@
     J.modal('Restore on another machine', function (body) {
       body.appendChild(el('p', 'jj-dtext', 'Any machine that has the recovery key can read a backup, even if this server is gone:'));
       body.appendChild(el('pre', 'jj-logbox', 'josjis backup-decrypt --key key.txt --in FILE.jjbk --out data'));
-      body.appendChild(el('p', 'jj-dtext', 'Daily backups: start the panel with --backup-daily 03:00. The seven newest of each kind are kept.'));
+      body.appendChild(el('p', 'jj-dtext', 'Daily backups and the remote copy are set on this page. The seven newest of each kind are kept on this server.'));
     });
   }
 
@@ -179,8 +295,15 @@
     now.appendChild(icon);
     now.appendChild(el('div', 'jj-ts', busy || 'Encrypted on this server. Keep a copy of the recovery key somewhere else.'));
     sideHost.appendChild(now);
-    sideHost.appendChild(J.tile('orange', 'Backups', all.length, all.length ? 'Latest ' + when(all[0].created) : 'None yet'));
-    sideHost.appendChild(J.tile('yellow', 'In all', size(total), '7 kept of each kind'));
+    sideHost.appendChild(J.tile('orange', 'Backups', all.length, (all.length ? size(total) + ' · latest ' + when(all[0].created) : 'None yet')));
+    var auto = J.tile('yellow', 'Automatic', schedule.enabled ? 'Daily ' + schedule.time : 'Off',
+      remote.configured ? 'Copied to ' + remote.bucket + (remote.enabled ? '' : ' by hand only') : 'Only on this server');
+    var ab = el('div', 'jj-tilebtns');
+    var sb = el('button', 'jj-tilebtn', 'Schedule'); sb.type = 'button'; sb.addEventListener('click', scheduleDialog);
+    var rb = el('button', 'jj-tilebtn', 'Remote storage'); rb.type = 'button'; rb.addEventListener('click', remoteDialog);
+    ab.appendChild(sb); ab.appendChild(rb);
+    auto.insertBefore(ab, auto.querySelector('.jj-ts'));
+    sideHost.appendChild(auto);
     var more = J.tile('dark', 'Recovery', null, 'The key decrypts every backup, even on another machine.');
     var mb = el('div', 'jj-tilebtns');
     var key = el('button', 'jj-tilebtn', 'Recovery key');
@@ -200,7 +323,7 @@
     r.appendChild(name);
     r.appendChild(el('span', 'jj-wpchip', typeOf(b.scope)));
     r.appendChild(el('span', 'jj-bksize', size(b.size)));
-    var st = el('span', 'jj-dstate jj-dstate-on', 'Encrypted');
+    var st = el('span', 'jj-dstate jj-dstate-on', b.remote ? 'Encrypted · copied' : 'Encrypted');
     var sc = el('div', 'jj-compstatus'); sc.appendChild(st);
     r.appendChild(sc);
     var acts = el('div', 'jj-compacts');
@@ -217,6 +340,7 @@
       if (J.isMenuOpenIn(wrap)) { document.body.click(); return; }
       var items = [];
       if (b.scope.indexOf('site-') === 0) { items.push({ label: 'Restore…', run: function () { restore(b); } }); items.push(null); }
+      if (remote.configured) { items.push({ label: b.remote ? 'Copy again to ' + remote.bucket : 'Copy to ' + remote.bucket, run: function () { upload(b); } }); items.push(null); }
       items.push({ label: 'Delete…', danger: true, run: function () { remove(b); } });
       J.menu(wrap, items);
     });
@@ -275,7 +399,7 @@
     var tiles = el('div', 'jj-tiles4');
     tiles.appendChild(J.tile('lime', 'Back up', null, ''));
     tiles.appendChild(J.tile('orange', 'Backups', '–', ''));
-    tiles.appendChild(J.tile('yellow', 'In all', '–', ''));
+    tiles.appendChild(J.tile('yellow', 'Automatic', '–', ''));
     tiles.appendChild(J.tile('dark', 'Recovery', null, ''));
     box.appendChild(tiles);
     var card = el('section', 'jj-card jj-complist');
@@ -284,8 +408,11 @@
   }
 
   function load() {
-    return J.get('/api/v1/backups').then(function (j) {
+    return Promise.all([J.get('/api/v1/backups'), J.get('/api/v1/backups/remote'), J.get('/api/v1/backups/schedule')]).then(function (a) {
+      var j = a[0];
       if (!j) { return; }
+      if (a[1] && !a[1].error) { remote = a[1]; }
+      if (a[2] && !a[2].error) { schedule = a[2]; }
       if (j.error) { box.textContent = ''; box.appendChild(el('div', 'jj-empty', j.error === 403 ? 'Only operators and administrators can see backups.' : 'Could not load backups. Is the agent running?')); return; }
       all = (j.backups || []).slice();
       if (!listHost || !listHost.isConnected) { build(); } else { drawSummary(); drawList(); }

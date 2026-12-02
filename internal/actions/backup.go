@@ -39,6 +39,8 @@ type BackupInfo struct {
 	Scope   string `json:"scope"` // "sites" or "db-mariadb-shop"
 	Created string `json:"created"`
 	Size    int64  `json:"size"`
+	// Remote says the backup has been copied to the remote storage.
+	Remote bool `json:"remote,omitempty"`
 }
 
 func backupKey(env *Env, create bool) ([]byte, error) {
@@ -244,13 +246,14 @@ var BackupList = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the backups could not be listed"}
 		}
 		out := []BackupInfo{}
+		sent := loadSent(env)
 		for _, n := range names {
 			m := backupNameRe.FindStringSubmatch(n)
 			if m == nil {
 				continue
 			}
 			size, _ := env.Files.Size(backupDir + "/" + n)
-			out = append(out, BackupInfo{File: n, Scope: m[1], Created: m[3], Size: size})
+			out = append(out, BackupInfo{File: n, Scope: m[1], Created: m[3], Size: size, Remote: sent[n]})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
 		_, keyErr := backupKey(env, false)

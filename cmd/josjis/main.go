@@ -29,6 +29,10 @@ func main() {
 		err = runAgent(os.Args[2:])
 	case "backup-decrypt":
 		err = runBackupDecrypt(os.Args[2:])
+	case "remote-put":
+		err = runRemote("put", os.Args[2:])
+	case "remote-test":
+		err = runRemote("test", os.Args[2:])
 	case "relay":
 		err = runRelay(os.Args[2:])
 	case "relay-info":

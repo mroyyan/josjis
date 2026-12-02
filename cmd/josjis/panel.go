@@ -136,13 +136,24 @@ func runPanel(args []string) error {
 
 	go srv.Monitor(ctx)
 
+	// The daily backup comes from the Backups page; the flag only sets the default time
+	// until something is saved there.
+	defHH, defMM, defOn := 3, 0, false
 	if *backupAt != "" {
 		hh, mm, err := parseClock(*backupAt)
 		if err != nil {
 			return usageError("--backup-daily: " + err.Error())
 		}
-		go dailyBackups(ctx, agentclient.New(*sock), log, srv.Notify, hh, mm)
+		defHH, defMM, defOn = hh, mm, true
 	}
+	go dailyBackups(ctx, agentclient.New(*sock), log, srv.Notify, func() backupPlan {
+		if sc, ok := srv.LoadBackupSchedule(ctx); ok {
+			if hh, mm, err := parseClock(sc.Time); err == nil {
+				return backupPlan{enabled: sc.Enabled, hh: hh, mm: mm}
+			}
+		}
+		return backupPlan{enabled: defOn, hh: defHH, mm: defMM}
+	})
 
 	errc := make(chan error, 1)
 	go func() {
