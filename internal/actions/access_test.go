@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -754,4 +755,23 @@ func TestSiteAccessSurvivesOtherChanges(t *testing.T) {
 	if _, ok := fs.files["/etc/nginx/josjis-auth/example.com.htpasswd"]; ok {
 		t.Error("the password file of a removed site was kept")
 	}
+}
+
+// FuzzAccessValues checks that whatever a path or address looks like, what the
+// validators let through can only contain characters that are safe in every
+// web server's configuration.
+func FuzzAccessValues(f *testing.F) {
+	for _, s := range []string{"/admin", "/a.b/c~d", "/../x", "/a;b", "10.0.0.1", "10.0.0.0/8", "2001:db8::/32", "fe80::1%eth0", "::ffff:1.2.3.4", "/a\nb", "{x}"} {
+		f.Add(s)
+	}
+	safePath := regexp.MustCompile(`^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$`)
+	safeIP := regexp.MustCompile(`^[0-9a-f.:/]+$`)
+	f.Fuzz(func(t *testing.T, s string) {
+		if p, err := cleanAccessPath(s); err == nil && !safePath.MatchString(p) {
+			t.Fatalf("path %q let %q through", s, p)
+		}
+		if c, err := canonicalIP(s); err == nil && !safeIP.MatchString(c) {
+			t.Fatalf("address %q let %q through", s, c)
+		}
+	})
 }
