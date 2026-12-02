@@ -2,7 +2,7 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
-## [Unreleased]
+## [0.29.0] - 2026-12-02
 
 ### Added
 - Several PHP versions side by side. PHP 8.1 to 8.5 are components; the Sury repository (third party, explained and confirmed with a fresh code, signing key built in, low priority) is added from the Components page when a version is not in the distribution. Each PHP site has its own version (Protection page, `php_version` in the API); pools, private services, WP-CLI and the WP-Cron timer follow it, and a version in use cannot be removed. Sites that choose nothing stay on the distribution's version.
