@@ -56,6 +56,19 @@ type wpSide struct {
 	pass   string
 }
 
+// readWPConfig reads a site's wp-config.php, a file the site controls, through
+// a handle on its folder: a link, a pipe or a device in its place is refused
+// (never opened, so it cannot block the agent) and the size is capped.
+func readWPConfig(env *Env, pub string) ([]byte, error) {
+	root, err := env.siteFiles().OpenRoot(pub)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	b, _, err := root.Read("wp-config.php", 1<<20)
+	return b, err
+}
+
 // wpPanelSite finds a WordPress site the panel manages: a PHP site with
 // WordPress in it whose database is the one the panel created for it.
 func wpPanelSite(env *Env, domain string) (wpSide, error) {
@@ -63,7 +76,7 @@ func wpPanelSite(env *Env, domain string) (wpSide, error) {
 	if err != nil {
 		return wpSide{}, err
 	}
-	cfg, err := env.Files.ReadFile(webRoot + "/" + domain + "/public/wp-config.php")
+	cfg, err := readWPConfig(env, webRoot+"/"+domain+"/public")
 	if err != nil {
 		return wpSide{}, &Error{Code: CodeFailed, Message: "wp-config.php of " + domain + " could not be read"}
 	}
@@ -226,7 +239,7 @@ type pushRun struct {
 	webGID    int
 	secrets   []string
 	opts      [][2]string // the live site's own options, put back after the import
-	tables    []string    // the live database's tables before the push
+	objects   []dbObject  // what the live database held before the push
 	newDir    string
 	oldDir    string
 	files     string // the backups taken first
@@ -257,13 +270,39 @@ func (r *pushRun) wp(prefix string, args ...string) error {
 	return nil
 }
 
-// tarCopy streams a tar of one tree into another folder, as root, without
-// keeping owners or modes; the caller normalizes them afterwards.
-func (r *pushRun) tarCopy(create []string, dest string) error {
+// siteTarArgv is the command line of a tar that reads one site's files as that
+// site's own user, in a throwaway unit that sees only that site's folder (read
+// only), with no network and no way to gain privileges. Reading a tree is where
+// a site's code can race the reader (swap a folder for a link while it is being
+// walked); done as root that would copy another site's files, or the panel's
+// own, into the live site's public folder. Done as the site, a won race can only
+// read what the site could already read.
+func siteTarArgv(domain string, tarArgs ...string) []string {
+	user, root := siteUser(domain), webRoot+"/"+domain
+	a := []string{
+		"--quiet", "--pipe", "--wait", "--collect",
+		"--property=User=" + user, "--property=Group=" + user,
+		"--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=",
+		"--property=ProtectSystem=strict", "--property=ProtectHome=yes",
+		"--property=PrivateTmp=yes", "--property=PrivateDevices=yes", "--property=LockPersonality=yes",
+		"--property=RestrictAddressFamilies=AF_UNIX", "--property=PrivateNetwork=yes",
+		"--property=MemoryMax=256M", "--property=TasksMax=64", "--property=TimeoutStartSec=3000",
+		"--property=TemporaryFileSystem=/var/www:ro", "--property=BindReadOnlyPaths=" + root,
+		"--property=InaccessiblePaths=-/var/lib/josjis -/var/lib/josjis-agent -/var/backups -/etc/letsencrypt -/etc/ssh",
+		tarBinary,
+	}
+	return append(a, tarArgs...)
+}
+
+// tarCopy streams a tar of one site's tree, made by that site's own user (see
+// siteTarArgv), into another folder, extracted as root without keeping owners
+// or modes; the caller normalizes them afterwards. The folder it extracts into
+// is root's alone.
+func (r *pushRun) tarCopy(srcDomain string, create []string, dest string) error {
 	rd, wr := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		err := r.sr.RunStream(r.ctx, tarBinary, wr, create...)
+		err := r.sr.RunStream(r.ctx, systemdRun, wr, siteTarArgv(srcDomain, create...)...)
 		wr.CloseWithError(err)
 		done <- err
 	}()
@@ -274,29 +313,6 @@ func (r *pushRun) tarCopy(create []string, dest string) error {
 		return err
 	}
 	return cerr
-}
-
-func showTables(ctx context.Context, env *Env, db string) ([]string, error) {
-	ir, ok := env.Run.(InputRunner)
-	if !ok || !sqlTableRe.MatchString(db) {
-		return nil, errors.New("tables cannot be listed")
-	}
-	out, err := ir.RunInput(ctx, mariadbBin, []byte("SHOW TABLES FROM `"+db+"`;"), "-N", "-B")
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, l := range strings.Split(string(out), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" {
-			continue
-		}
-		if !sqlTableRe.MatchString(l) {
-			return nil, invalid("the database has a table whose name JosJis does not handle")
-		}
-		names = append(names, l)
-	}
-	return names, nil
 }
 
 // treeSize adds up the sizes of the regular files under dir (links are not followed).
@@ -341,7 +357,7 @@ func (r *pushRun) stageFiles() error {
 		args = append(args, "--exclude=./wp-content/uploads")
 	}
 	args = append(args, "--warning=no-file-changed", "-C", webRoot+"/"+r.stg.site.Domain+"/public", ".")
-	if err := r.tarCopy(args, r.newDir); err != nil {
+	if err := r.tarCopy(r.stg.site.Domain, args, r.newDir); err != nil {
 		return &Error{Code: CodeFailed, Message: "the staging files could not be copied"}
 	}
 	if _, err := r.env.Files.StripSymlinks(r.newDir); err != nil {
@@ -368,8 +384,10 @@ func (r *pushRun) maintenanceOn() error {
 
 func (r *pushRun) keepLiveFiles() error {
 	pub := r.livePub()
-	if !r.env.Files.Exists(pub + "/wp-config.php") {
-		return &Error{Code: CodeFailed, Message: "the live wp-config.php is missing"}
+	// A link (or anything but a file) in its place would be dropped from the
+	// copy, and the new tree would have no configuration: stop before the swap.
+	if _, err := readWPConfig(r.env, pub); err != nil {
+		return &Error{Code: CodeFailed, Message: "the live wp-config.php is missing or is not a regular file"}
 	}
 	members := []string{"./wp-config.php"}
 	keeps := liveKeeps
@@ -386,11 +404,16 @@ func (r *pushRun) keepLiveFiles() error {
 		}
 	}
 	args := append([]string{"--create", "--file", "-", "--exclude=.josjis-tmp", "--warning=no-file-changed", "-C", pub, "--"}, members...)
-	if err := r.tarCopy(args, r.newDir); err != nil {
+	if err := r.tarCopy(r.live.site.Domain, args, r.newDir); err != nil {
 		return &Error{Code: CodeFailed, Message: "the live site's own files could not be kept"}
 	}
 	if _, err := r.env.Files.StripSymlinks(r.newDir); err != nil {
 		return &Error{Code: CodeFailed, Message: "the copied files could not be checked"}
+	}
+	// Links are stripped, so what is left at this name is a real file (a link
+	// swapped in while the copy ran would have been removed just now).
+	if !r.env.Files.Exists(r.newDir + "/wp-config.php") {
+		return &Error{Code: CodeFailed, Message: "the live wp-config.php changed while it was copied"}
 	}
 	if err := r.env.Files.WriteAtomic(r.newDir+"/.maintenance", []byte(maintenancePHP), 0o644); err != nil {
 		return &Error{Code: CodeFailed, Message: "maintenance mode could not be prepared in the new files"}
@@ -424,7 +447,9 @@ func (r *pushRun) keepLiveFiles() error {
 }
 
 func (r *pushRun) importDatabase() error {
-	args := []string{"--single-transaction", "--quick", "--routines"}
+	// No triggers and no routines: the staging database's user may have made
+	// some with itself as the definer, and this import runs as root.
+	args := []string{"--single-transaction", "--quick", "--skip-triggers"}
 	if r.p.SkipUsers {
 		args = append(args, "--ignore-table="+r.stg.db+"."+r.stg.prefix+"users", "--ignore-table="+r.stg.db+"."+r.stg.prefix+"usermeta")
 	}
@@ -437,7 +462,7 @@ func (r *pushRun) importDatabase() error {
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := r.pr.RunPipe(r.ctx, mariadbBin, rd, r.live.db)
+	err := r.pr.RunPipe(r.ctx, mariadbBin, rd, "--binary-mode", r.live.db)
 	_ = rd.Close()
 	if cerr := <-done; err == nil {
 		err = cerr
@@ -445,7 +470,79 @@ func (r *pushRun) importDatabase() error {
 	if err != nil {
 		return &Error{Code: CodeFailed, Message: "the staging database could not be imported"}
 	}
+	// Whatever the dump still carried (views are in it, and a dump can be
+	// written by a hostile database user), nothing in the live schema may run
+	// with another account's rights.
+	objs, err := dbObjects(r.ctx, r.env, r.live.db)
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the imported database could not be checked"}
+	}
+	own := r.live.db + "@localhost"
+	for _, o := range objs {
+		if o.Kind != "TABLE" && o.Definer != own {
+			return &Error{Code: CodeFailed, Message: "the staging database has a " + strings.ToLower(o.Kind) + " (" + o.Name + ") that belongs to another database user; it cannot be pushed"}
+		}
+	}
 	return nil
+}
+
+// dbObject is one thing in a database: a TABLE (a base table), a VIEW, a
+// PROCEDURE, a FUNCTION or a TRIGGER, with the account whose rights it runs with.
+type dbObject struct {
+	Kind, Name, Definer string
+}
+
+// dbObjects lists what a database holds, from information_schema. Names that
+// are not plain words are refused, so every later statement can quote them.
+func dbObjects(ctx context.Context, env *Env, db string) ([]dbObject, error) {
+	ir, ok := env.Run.(InputRunner)
+	if !ok || !sqlTableRe.MatchString(db) {
+		return nil, errors.New("objects cannot be listed")
+	}
+	q := "SELECT 'TABLE', TABLE_NAME, '' FROM information_schema.TABLES WHERE TABLE_SCHEMA='" + db + "' AND TABLE_TYPE='BASE TABLE'" +
+		" UNION ALL SELECT 'VIEW', TABLE_NAME, DEFINER FROM information_schema.VIEWS WHERE TABLE_SCHEMA='" + db + "'" +
+		" UNION ALL SELECT ROUTINE_TYPE, ROUTINE_NAME, DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='" + db + "'" +
+		" UNION ALL SELECT 'TRIGGER', TRIGGER_NAME, DEFINER FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='" + db + "';"
+	out, err := ir.RunInput(ctx, mariadbBin, []byte(q), "-N", "-B")
+	if err != nil {
+		return nil, err
+	}
+	var objs []dbObject
+	for _, l := range strings.Split(string(out), "\n") {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		f := strings.Split(l, "\t")
+		if len(f) != 3 {
+			return nil, errors.New("unexpected object list")
+		}
+		switch f[0] {
+		case "TABLE", "VIEW", "PROCEDURE", "FUNCTION", "TRIGGER":
+		default:
+			return nil, errors.New("unexpected object kind")
+		}
+		if !sqlTableRe.MatchString(f[1]) {
+			return nil, invalid("the database has an object whose name JosJis does not handle")
+		}
+		objs = append(objs, dbObject{Kind: f[0], Name: f[1], Definer: f[2]})
+	}
+	return objs, nil
+}
+
+// quoteIdent quotes a name for SQL, doubling any backtick.
+func quoteIdent(s string) string { return "`" + strings.ReplaceAll(s, "`", "``") + "`" }
+
+// dropSQL is the statement that removes an object of a database.
+func (o dbObject) dropSQL(db string) string {
+	switch o.Kind {
+	case "VIEW":
+		return "DROP VIEW IF EXISTS " + quoteIdent(db) + "." + quoteIdent(o.Name) + ";"
+	case "PROCEDURE", "FUNCTION":
+		return "DROP " + o.Kind + " IF EXISTS " + quoteIdent(db) + "." + quoteIdent(o.Name) + ";"
+	case "TRIGGER":
+		return "DROP TRIGGER IF EXISTS " + quoteIdent(db) + "." + quoteIdent(o.Name) + ";"
+	}
+	return "DROP TABLE IF EXISTS " + quoteIdent(db) + "." + quoteIdent(o.Name) + ";"
 }
 
 func (r *pushRun) replaceAddresses() error {
@@ -570,18 +667,22 @@ func (r *pushRun) restoreFiles() error {
 }
 
 func (r *pushRun) restoreDatabase() error {
-	now, err := showTables(r.ctx, r.env, r.live.db)
+	now, err := dbObjects(r.ctx, r.env, r.live.db)
 	if err != nil {
 		return err
 	}
-	before := map[string]bool{}
-	for _, t := range r.tables {
-		before[t] = true
+	before := map[dbObject]bool{}
+	for _, o := range r.objects {
+		before[dbObject{Kind: o.Kind, Name: o.Name}] = true
 	}
+	// What the push added goes: triggers, views and routines first, then tables
+	// (the backup puts back what was there before).
 	var drops []string
-	for _, t := range now {
-		if !before[t] {
-			drops = append(drops, "DROP TABLE IF EXISTS `"+r.live.db+"`.`"+t+"`;")
+	for _, pass := range []bool{false, true} {
+		for _, o := range now {
+			if (o.Kind == "TABLE") == pass && !before[dbObject{Kind: o.Kind, Name: o.Name}] {
+				drops = append(drops, o.dropSQL(r.live.db))
+			}
 		}
 	}
 	if len(drops) > 0 {
@@ -679,8 +780,25 @@ var WPPush = &Def{
 				}
 				r.opts = append(r.opts, [2]string{name, v})
 			}
-			if r.tables, err = showTables(ctx, env, live.db); err != nil {
+			if r.objects, err = dbObjects(ctx, env, live.db); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the live database's tables could not be listed"}
+			}
+			// What the push will bring is checked now, before anything changes,
+			// so the rollback never meets a name it cannot quote.
+			stgObjs, err := dbObjects(ctx, env, stg.db)
+			if err != nil {
+				var e *Error
+				if errors.As(err, &e) {
+					return nil, err
+				}
+				return nil, &Error{Code: CodeFailed, Message: "the staging database's tables could not be listed"}
+			}
+			for _, o := range stgObjs {
+				// A view is dumped with the staging user as its definer, which the
+				// live database must not end up with (see importDatabase).
+				if o.Kind == "VIEW" && o.Definer != live.db+"@localhost" {
+					return nil, invalid("the staging database has a view (%s) that belongs to another database user; it cannot be pushed", o.Name)
+				}
 			}
 		}
 		sizes := dbSizes(ctx, env)

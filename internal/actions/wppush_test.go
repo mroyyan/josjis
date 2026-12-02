@@ -28,11 +28,17 @@ const (
 )
 
 type pushRunner struct {
-	fs    *memFS
-	dbs   map[string]map[string]string
-	opts  map[string]map[string]string
-	calls []string
-	stdin []string
+	fs   *memFS
+	dbs  map[string]map[string]string
+	opts map[string]map[string]string
+	// objs are the views, routines and triggers of a database, as "KIND\tname\tdefiner" lines.
+	objs map[string][]string
+	// units are the systemd-run options of every tar run in a sandboxed unit.
+	units []string
+	// hostileDump emits triggers even when told to skip them.
+	hostileDump bool
+	calls       []string
+	stdin       []string
 	// failOn fails the failNth (0 = first) call that contains it.
 	failOn  string
 	failNth int
@@ -54,7 +60,7 @@ func (r *pushRunner) Run(ctx context.Context, bin string, args ...string) ([]byt
 	return r.RunInput(ctx, bin, nil, args...)
 }
 
-var dropRe = regexp.MustCompile("DROP TABLE IF EXISTS `([^`]+)`\\.`([^`]+)`;")
+var dropRe = regexp.MustCompile("DROP (TABLE|VIEW|PROCEDURE|FUNCTION|TRIGGER) IF EXISTS `([^`]+)`\\.`([^`]+)`;")
 
 func (r *pushRunner) RunInput(ctx context.Context, bin string, in []byte, args ...string) ([]byte, error) {
 	if bin == dpkgQuery {
@@ -72,17 +78,28 @@ func (r *pushRunner) RunInput(ctx context.Context, bin string, in []byte, args .
 	if bin == mariadbBin {
 		q := string(in)
 		switch {
-		case strings.HasPrefix(q, "SHOW TABLES FROM `"):
-			db := strings.TrimSuffix(strings.TrimPrefix(q, "SHOW TABLES FROM `"), "`;")
+		case strings.HasPrefix(q, "SELECT 'TABLE', TABLE_NAME"):
+			db := strings.SplitN(strings.SplitN(q, "TABLE_SCHEMA='", 2)[1], "'", 2)[0]
 			var names []string
 			for t := range r.dbs[db] {
-				names = append(names, t)
+				names = append(names, "TABLE\t"+t+"\t")
 			}
 			sort.Strings(names)
+			names = append(names, r.objs[db]...)
 			return []byte(strings.Join(names, "\n") + "\n"), nil
-		case strings.HasPrefix(q, "DROP TABLE"):
+		case strings.HasPrefix(q, "DROP "):
 			for _, m := range dropRe.FindAllStringSubmatch(q, -1) {
-				delete(r.dbs[m[1]], m[2])
+				if m[1] == "TABLE" {
+					delete(r.dbs[m[2]], m[3])
+					continue
+				}
+				var keep []string
+				for _, o := range r.objs[m[2]] {
+					if f := strings.Split(o, "\t"); f[1] != m[3] {
+						keep = append(keep, o)
+					}
+				}
+				r.objs[m[2]] = keep
 			}
 		}
 		return nil, nil
@@ -116,6 +133,15 @@ func (r *pushRunner) RunInput(ctx context.Context, bin string, in []byte, args .
 		r.opts[domain][wp[2]] = wp[3]
 	}
 	return nil, nil
+}
+
+func slicesContains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 func tarArgs(args []string) (dir string, members, excludes []string) {
@@ -157,6 +183,15 @@ func excluded(rel string, excludes []string) bool {
 func (r *pushRunner) RunStream(ctx context.Context, bin string, w io.Writer, args ...string) error {
 	if err := r.log("stream " + bin + " " + strings.Join(args, " ")); err != nil {
 		return err
+	}
+	if bin == systemdRun { // a tar in a sandboxed unit: run the tar inside it
+		for i, a := range args {
+			if a == tarBinary {
+				r.units = append(r.units, strings.Join(args[:i], " "))
+				bin, args = tarBinary, args[i+1:]
+				break
+			}
+		}
 	}
 	switch bin {
 	case tarBinary:
@@ -202,6 +237,17 @@ func (r *pushRunner) RunStream(ctx context.Context, bin string, w io.Writer, arg
 				fmt.Fprintf(w, "T\t%s\t%s\n", t, base64.StdEncoding.EncodeToString([]byte(r.dbs[db][t])))
 			}
 		}
+		for _, o := range r.objs[db] { // a dump carries views, and triggers unless told not to
+			if strings.HasPrefix(o, "TRIGGER\t") && slicesContains(args, "--skip-triggers") && !r.hostileDump {
+				continue
+			}
+			if strings.HasPrefix(o, "PROCEDURE\t") || strings.HasPrefix(o, "FUNCTION\t") {
+				if !slicesContains(args, "--routines") {
+					continue
+				}
+			}
+			fmt.Fprintf(w, "O\t%s\n", o)
+		}
 	}
 	return nil
 }
@@ -231,6 +277,13 @@ func (r *pushRunner) RunPipe(ctx context.Context, bin string, in io.Reader, args
 			switch f[0] {
 			case "DB":
 				db = f[1]
+			case "O":
+				if r.objs == nil {
+					r.objs = map[string][]string{}
+				}
+				if o := strings.Join(f[1:], "\t"); !slicesContains(r.objs[db], o) {
+					r.objs[db] = append(r.objs[db], o)
+				}
 			case "T":
 				data, _ := base64.StdEncoding.DecodeString(f[2])
 				if r.dbs[db] == nil {
@@ -264,6 +317,9 @@ type memSites struct {
 	r          *pushRunner
 	failWrite  bool
 	failRemove int // fail this many removals
+	// notRegularFrom makes a path read as a link or pipe from its nth read on (1 = always).
+	notRegularFrom map[string]int
+	reads          map[string]int
 }
 
 func (m *memSites) OpenRoot(dir string) (SiteRoot, error) { return &memRoot{m: m, dir: dir}, nil }
@@ -279,6 +335,13 @@ func (r *memRoot) Read(p string, max int64) ([]byte, int64, error) {
 	b, ok := r.m.fs.files[r.dir+"/"+p]
 	if !ok {
 		return nil, 0, fs.ErrNotExist
+	}
+	if r.m.reads == nil {
+		r.m.reads = map[string]int{}
+	}
+	r.m.reads[r.dir+"/"+p]++
+	if n := r.m.notRegularFrom[r.dir+"/"+p]; n > 0 && r.m.reads[r.dir+"/"+p] >= n {
+		return nil, 0, ErrNotRegular
 	}
 	return b, int64(len(b)), nil
 }
@@ -479,7 +542,7 @@ func TestWPPushPutsStagingOnLiveAfterABackup(t *testing.T) {
 	calls := w.r.calls
 	bt, bdb := indexOf(calls, "stream "+tarBinary+" --create --file - --exclude=.josjis-tmp --exclude=./acme --warning=no-file-changed -C /var/www/"+liveD+" ."), indexOf(calls, "--databases "+wpDBName(liveD))
 	first := len(calls)
-	for _, sub := range []string{"sitefiles write", "pipe " + mariadbBin + " " + wpDBName(liveD), "rename ", " search-replace ", " option update "} {
+	for _, sub := range []string{"sitefiles write", "pipe " + mariadbBin + " --binary-mode " + wpDBName(liveD), "rename ", " search-replace ", " option update "} {
 		if i := indexOf(calls, sub); i >= 0 && i < first {
 			first = i
 		}
@@ -487,7 +550,7 @@ func TestWPPushPutsStagingOnLiveAfterABackup(t *testing.T) {
 	if bt < 0 || bdb < 0 || bt > first || bdb > first {
 		t.Fatalf("backup %d %d, first change %d\n%s", bt, bdb, first, strings.Join(calls, "\n"))
 	}
-	mOn, imp, sw, mOff := indexOf(calls, "sitefiles write "+livePubPath()+"/.maintenance"), indexOf(calls, "pipe "+mariadbBin+" "+wpDBName(liveD)), indexOf(calls, "rename "+livePubPath()), indexOf(calls, "sitefiles remove "+livePubPath()+"/.maintenance")
+	mOn, imp, sw, mOff := indexOf(calls, "sitefiles write "+livePubPath()+"/.maintenance"), indexOf(calls, "pipe "+mariadbBin+" --binary-mode "+wpDBName(liveD)), indexOf(calls, "rename "+livePubPath()), indexOf(calls, "sitefiles remove "+livePubPath()+"/.maintenance")
 	if !(mOn >= 0 && mOn < imp && imp < sw && sw < mOff) {
 		t.Fatalf("order %d %d %d %d\n%s", mOn, imp, sw, mOff, strings.Join(calls, "\n"))
 	}
@@ -577,7 +640,7 @@ func TestWPPushRollsBackAfterAFailureAtEveryStep(t *testing.T) {
 		"copy staging files": on("pipe "+tarBinary+" --extract --file - -C /var/www/.push-"+liveD, 0),
 		"maintenance on":     func(w *pushWorld) { w.sites.failWrite = true },
 		"keep live files":    on("-C "+livePubPath()+" --", 0),
-		"import":             on("pipe "+mariadbBin+" "+wpDBName(liveD), 0),
+		"import":             on("pipe "+mariadbBin+" --binary-mode "+wpDBName(liveD), 0),
 		"search-replace":     on(" search-replace ", 1),
 		"keep settings":      on(" option update blog_public", 0),
 		"swap": func(w *pushWorld) {

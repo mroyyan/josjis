@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // FileEntry is one line of a folder listing.
@@ -149,11 +150,17 @@ func (o osRoot) Read(p string, max int64) ([]byte, int64, error) {
 	if li.Size() > max {
 		return nil, li.Size(), ErrTooBig
 	}
-	f, err := o.r.Open(p)
+	// Between the check above and the open the file may have been swapped for
+	// a pipe; opening one for reading would block forever. So it is opened
+	// without waiting, without following a link, and looked at again.
+	f, err := o.r.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return nil, 0, ErrNotRegular
+	}
 	b, err := io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {
 		return nil, 0, err
