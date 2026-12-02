@@ -68,9 +68,53 @@ func activeServer(ctx context.Context, env *Env) (webServer, error) {
 		}
 	}
 	if len(inst) > 1 {
+		// Installing a second web server must not leave the panel without one: the
+		// server that already serves the sites stays the chosen one.
+		if id := serverWithSites(env, inst); id != "" {
+			_ = env.Files.WriteAtomic(webServerChoice, []byte(id+"\n"), 0o600)
+			return driverFor(id), nil
+		}
 		return nil, invalid("more than one web server is installed; choose which one the panel should use")
 	}
+	// Remember the only server, so a second one installed later cannot make the choice ambiguous.
+	_ = env.Files.WriteAtomic(webServerChoice, []byte(inst[0]+"\n"), 0o600)
 	return driverFor(inst[0]), nil
+}
+
+// serverWithSites finds the one installed web server that has sites written by
+// the panel, or "" when none or more than one has.
+func serverWithSites(env *Env, installed []string) string {
+	found := ""
+	for _, id := range installed {
+		has := false
+		switch id {
+		case "nginx":
+			has = dirHasPrefix(env, nginxDir, siteFilePfx)
+		case "apache":
+			has = dirHasPrefix(env, apacheDir, siteFilePfx)
+		case "caddy":
+			if b, err := env.Files.ReadFile(caddyfilePath); err == nil && bytes.HasPrefix(b, []byte(managedHeader)) {
+				has = true
+			}
+		}
+		if has {
+			if found != "" {
+				return ""
+			}
+			found = id
+		}
+	}
+	return found
+}
+
+func dirHasPrefix(env *Env, dir, prefix string) bool {
+	names, _ := env.Files.ReadDir(dir)
+	for _, n := range names {
+		if strings.HasPrefix(n, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // ---------------------------------------------------------------- Caddy
