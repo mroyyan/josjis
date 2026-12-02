@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.1] - 2026-12-02
+
+### Changed
+- Sign-in: the two columns are now equal in width, and the authenticator code is asked for in a dialog after the password step instead of sitting on the form. A wrong code returns to the password step with the reason.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added

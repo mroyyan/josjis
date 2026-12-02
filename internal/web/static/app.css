@@ -115,6 +115,18 @@ body { margin: 0; }
 .esmall { min-height: 90px; }
 .elog { min-height: 200px; overflow: auto; white-space: pre-wrap; }
 
+/* Sign-in: the two columns are equal. */
+.u1goliwx { flex: 1 1 0; width: auto; min-width: 0; }
+.un8cpvp { flex: 1 1 0; min-width: 0; }
+.jj-code { width: min(92vw, 440px); font-family: 'DM Sans', system-ui, sans-serif; }
+.jj-code button { font-family: inherit; }
+.jj-dtext { margin: 0 0 14px; color: #BDBDBD; font: 500 14px 'DM Sans', system-ui, sans-serif; }
+.jj-dmsg { min-height: 20px; margin: 10px 0 6px; color: #FF8A7A; font: 700 13px 'DM Sans', system-ui, sans-serif; }
+.jj-code .jj-dgo { width: 100%; border: 0; cursor: pointer; font-family: inherit; margin-bottom: 12px; }
+.jj-code .jj-dgo:disabled { opacity: .6; cursor: progress; }
+.jj-code form { display: flex; flex-direction: column; }
+.jj-code .linkbtn { color: #CFFF4A; padding: 6px 0; }
+
 /* Small screens. The designs are fixed-width artboards, so below 860 px the
    page is restacked: one column, the menu scrolls sideways, rows wrap. */
 @media (max-width: 860px) {

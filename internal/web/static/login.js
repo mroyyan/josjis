@@ -11,6 +11,48 @@
   var recovery = false;
   var defaultMsg = msg.textContent;
 
+  // The code is asked for in a dialog after the password step, not on the form.
+  var codeGroup = boxWrap.parentElement;
+  var dlg = document.createElement('dialog');
+  dlg.className = 'jj-dialog jj-code';
+  dlg.setAttribute('aria-labelledby', 'jj-code-title');
+  var dform = document.createElement('form');
+  dform.noValidate = true;
+  var dtitle = document.createElement('h2');
+  dtitle.id = 'jj-code-title';
+  dtitle.className = 'd jj-dtitle';
+  dtitle.textContent = 'Two-step check';
+  var dtext = document.createElement('p');
+  dtext.className = 'jj-dtext';
+  dtext.textContent = 'Enter the current code from your authenticator app.';
+  var dmsg = document.createElement('div');
+  dmsg.className = 'jj-dmsg';
+  dmsg.setAttribute('role', 'alert');
+  var dgo = document.createElement('button');
+  dgo.type = 'submit';
+  dgo.className = 'u1orljfw jj-dgo';
+  dgo.textContent = 'Verify';
+  var dcancel = document.createElement('button');
+  dcancel.type = 'button';
+  dcancel.className = 'u1srcl30 linkbtn';
+  dcancel.textContent = 'Cancel';
+  dform.appendChild(dtitle); dform.appendChild(dtext);
+  dform.appendChild(codeGroup);
+  dform.appendChild(dmsg);
+  dform.appendChild(dgo);
+  dform.appendChild(toggle);
+  dform.appendChild(dcancel);
+  dlg.appendChild(dform);
+  document.body.appendChild(dlg);
+  dcancel.addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('close', function () {
+    go.disabled = false;
+    boxes.forEach(function (b) { b.value = ''; paint(b); });
+    recoveryInput.value = '';
+    dmsg.textContent = '';
+    document.getElementById('p').focus();
+  });
+
   function say(text, bad) {
     msg.textContent = text || defaultMsg;
     msg.classList.toggle('err', !!(text && bad));
@@ -67,25 +109,39 @@
     return recovery ? recoveryInput.value.trim() : boxes.map(function (b) { return b.value; }).join('');
   }
 
+  // Step 1: the password. The panel answers that a code is needed.
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var c = code();
-    if (!c) { say('Enter your ' + (recovery ? 'recovery' : 'authenticator') + ' code.', true); return; }
+    var u = document.getElementById('u').value, p = document.getElementById('p').value;
+    if (!u || !p) { say('Enter your username and password.', true); return; }
     go.disabled = true;
     say('');
-    post('/api/v1/auth/login', {
-      username: document.getElementById('u').value,
-      password: document.getElementById('p').value
-    }).then(function (r) {
+    post('/api/v1/auth/login', { username: u, password: p }).then(function (r) {
       if (!(r.ok && r.data.mfa_required)) { throw new Error(r.data.error || 'Sign in failed'); }
       document.getElementById('p').value = '';
-      return post(recovery ? '/api/v1/auth/recovery' : '/api/v1/auth/totp', { code: c });
-    }).then(function (r) {
-      if (!r.ok) { throw new Error(r.data.error || 'Sign in failed'); }
-      window.location.assign('/');
+      dlg.showModal();
+      boxes[0].focus();
     }).catch(function (err) {
       say(err.message, true);
       go.disabled = false;
     });
+  });
+
+  // Step 2: the code, in the dialog.
+  dform.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = code();
+    if (!c) { dmsg.textContent = 'Enter your ' + (recovery ? 'recovery' : 'authenticator') + ' code.'; return; }
+    dgo.disabled = true;
+    dmsg.textContent = '';
+    post(recovery ? '/api/v1/auth/recovery' : '/api/v1/auth/totp', { code: c }).then(function (r) {
+      if (!r.ok) { throw new Error(r.data.error || 'Sign in failed'); }
+      window.location.assign('/');
+    }).catch(function (err) {
+      // After a wrong code the panel may have dropped the half-finished sign-in,
+      // so go back to the password step with the reason shown there.
+      dlg.close();
+      say(err.message, true);
+    }).then(function () { dgo.disabled = false; });
   });
 })();
