@@ -88,6 +88,18 @@ func newPanel(t *testing.T) *fakePanel {
 				return
 			}
 			reply(w, 200, map[string]any{"state": "ok", "result": map[string]string{"id": "nginx", "result": "installed"}})
+		case "/api/v1/replication":
+			if !authed {
+				reply(w, 401, map[string]string{"error": "not signed in"})
+				return
+			}
+			if r.Method == "GET" {
+				reply(w, 200, map[string]any{"role": "primary", "version": "17", "running": true, "replicas": []any{map[string]any{"address": "10.0.0.3", "state": "streaming", "lag_bytes": 0}}})
+				return
+			}
+			reply(w, 202, map[string]string{"job": "j1"})
+		case "/api/v1/replication/promote", "/api/v1/replication/disable":
+			reply(w, 200, map[string]string{"result": "ok"})
 		case "/api/v1/redirect":
 			http.Redirect(w, r, "http://evil.example/steal", http.StatusFound)
 		case "/api/v1/boom":
@@ -313,5 +325,28 @@ func TestUsageAndUnknownCommands(t *testing.T) {
 	}
 	if err := r.do("services"); err == nil {
 		t.Error("services without a name")
+	}
+}
+
+func TestReplicationCommandsGuardWhatCannotBeUndone(t *testing.T) {
+	p := newPanel(t)
+	r := newRun(t, p, map[string]string{"JOSJIS_TOKEN": "jj_testtoken"}, "", false)
+	if err := r.do("replication"); err != nil || !strings.Contains(r.out.String(), "primary") || !strings.Contains(r.out.String(), "10.0.0.3  streaming") {
+		t.Fatalf("status: %v\n%s", err, r.out.String())
+	}
+	before := len(p.seen)
+	for _, args := range [][]string{{"replication", "promote"}, {"replication", "disable"}, {"replication", "setup"}, {"replication", "setup", "--replica", "db2"}, {"replication", "bogus"}} {
+		if err := r.do(args...); err == nil {
+			t.Errorf("%v was accepted", args)
+		}
+	}
+	if len(p.seen) != before {
+		t.Fatalf("a refused command still reached the panel: %v", p.seen[before:])
+	}
+	if err := r.do("replication", "promote", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.do("replication", "setup", "--replica", "db2", "--primary-addr", "10.0.0.2", "--replica-addr", "10.0.0.3"); err != nil {
+		t.Fatal(err)
 	}
 }

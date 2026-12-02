@@ -47,7 +47,11 @@ type Client struct {
 	Prompt func(what string) (string, error)
 
 	cookies map[string]string
-	csrf    string
+	// changed is set when the panel sets or clears a cookie; loadedAt is when
+	// the saved session was made, so saving it again does not extend its life.
+	changed  bool
+	loadedAt int64
+	csrf     string
 }
 
 // ErrInsecure is returned for a plain-http address that leaves this machine or its network.
@@ -129,10 +133,13 @@ func (c *Client) send(ctx context.Context, method, path string, body any) (int, 
 	}
 	defer resp.Body.Close()
 	for _, ck := range resp.Cookies() {
+		old, had := c.cookies[ck.Name]
 		if ck.MaxAge < 0 || ck.Value == "" {
 			delete(c.cookies, ck.Name)
+			c.changed = c.changed || had
 		} else {
 			c.cookies[ck.Name] = ck.Value
+			c.changed = c.changed || !had || old != ck.Value
 		}
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
@@ -328,8 +335,27 @@ func (c *Client) LoadSession() bool {
 	if json.Unmarshal(b, &s) != nil || s.Base != c.Base || len(s.Cookies) == 0 || time.Now().Unix()-s.At > 12*3600 {
 		return false
 	}
-	c.cookies, c.csrf = s.Cookies, s.CSRF
+	c.cookies, c.csrf, c.loadedAt = s.Cookies, s.CSRF, s.At
 	return true
+}
+
+// SaveIfChanged keeps what the panel changed in the session (such as which
+// server is selected) without making the session look newer than it is.
+func (c *Client) SaveIfChanged() error {
+	if !c.changed || c.Token != "" || c.loadedAt == 0 {
+		return nil
+	}
+	p, err := SessionPath()
+	if err != nil {
+		return err
+	}
+	b, _ := json.Marshal(saved{Base: c.Base, Cookies: c.cookies, CSRF: c.csrf, At: c.loadedAt})
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	c.changed = false
+	return os.Rename(tmp, p)
 }
 
 // ForgetSession removes the saved session.

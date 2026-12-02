@@ -160,8 +160,11 @@ func (m *memFS) ReadFile(p string) ([]byte, error) {
 	}
 	return b, nil
 }
-func (m *memFS) WriteAtomic(p string, d []byte, _ os.FileMode) error {
+func (m *memFS) WriteAtomic(p string, d []byte, mode os.FileMode) error {
 	m.files[p] = append([]byte(nil), d...)
+	if m.modes != nil {
+		m.modes[p] = mode
+	}
 	return nil
 }
 func (m *memFS) MkdirAll(p string, _ os.FileMode) error { m.dirs[p] = true; return nil }

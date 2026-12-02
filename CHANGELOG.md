@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.0] - 2026-12-02
+
+### Added
+- PostgreSQL replication between two servers ([docs/replication.md](docs/replication.md)): `josjis replication setup` prepares the primary (settings, a replication user with a random password, one TLS access rule, a slot), copies it to an empty replica with `pg_basebackup` from a sandboxed unit, and starts a read-only standby. `replication` shows the role, replicas, backlog and state; `promote --yes` makes the replica writable; `disable --yes` removes the access from a primary. API: `GET/POST /api/v1/replication`, `/promote`, `/disable`. Five new agent actions, all audited, with a fresh second factor to change anything.
+- `josjis servers` and `josjis servers select NAME`: manage another server from the command line, as the browser can. The choice is kept in the saved session.
+
+### Fixed
+- The command-line client kept cookies the panel set only for the login command; it now keeps a changed cookie without making the session look newer.
+- The main program had its own copy of the list of client commands; it now uses the client's list.
+
+### Verified
+- On two Debian 13 virtual machines: 50 000 rows copied to the replica, new rows streamed, the replica refused writes until promoted and then accepted them, `disable` left no trace, and a copy that failed (access refused) put the old data folder back and left no password file. Setting up PostgreSQL on the second server through the relay worked too.
+- Real runs found two bugs the unit tests missed, both fixed: a rewritten `pg_hba.conf` belonged to root so PostgreSQL could not start, and the agent has no clock set in its environment.
+
 ## [0.25.0] - 2026-12-02
 
 ### Added

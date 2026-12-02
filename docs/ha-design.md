@@ -1,6 +1,6 @@
 # Keeping data in sync and a database without a single point of failure
 
-Status: **design only, not built.** What exists today is described in [multi-server.md](multi-server.md): traffic sharing, failover of the entry address, and copying a site once.
+Status: the **database part, stage 1, is built** for PostgreSQL ([replication.md](replication.md)). The file sync and stage 2 are design only. The rest of what exists is in [multi-server.md](multi-server.md): traffic sharing, failover of the entry address, and copying a site once.
 
 ## What is missing
 
@@ -25,11 +25,11 @@ For a site with several backends, one is the **source**. The others are **mirror
 
 ## Database: primary and replica with a manual switch first
 
-Stage 1 (smallest useful step):
+Stage 1 (smallest useful step; built for PostgreSQL, see [replication.md](replication.md)):
 
 * MariaDB or PostgreSQL **streaming replication** from a primary to one replica, using the engine's own tools: `pg_basebackup` and a replication slot for PostgreSQL, and `CHANGE MASTER` with GTIDs for MariaDB.
 * The panel sets it up through typed actions: create the replication user (random password kept in the encrypted settings), write the tuning file for the primary and the replica, take the first copy, start replication.
-* The link between the two is TLS with a pinned certificate, over the private network the relay already uses. The replica is read-only.
+* The link between the two is TLS (`sslmode=require`) over a private network, limited to the replica's address. The certificate is not pinned yet. The replica is read-only.
 * The panel shows lag and replication state. Nothing switches by itself.
 * "Promote replica" is a deliberate action with a fresh second factor. It stops replication, makes the replica writable, and shows the connection settings to change in the sites. The old primary is not started again until a person chooses to rebuild it as a replica.
 

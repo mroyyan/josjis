@@ -13,6 +13,8 @@ josjis components install nginx   # asks for a code, follows the task to the end
 josjis components install --force clamav   # even if the memory check says it will not fit
 josjis backups | databases | firewall | hardening | audit -n 10 | users
 josjis update check | update apply
+josjis servers | servers select db2   # other servers; later commands act on the selected one
+josjis replication ...            # PostgreSQL replication, see replication.md
 josjis api GET /api/v1/system     # any API call, printed as JSON
 josjis api POST /api/v1/sites '{"domain":"example.com","kind":"static","port":0}'
 ```

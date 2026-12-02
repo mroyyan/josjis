@@ -38,6 +38,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |
 | `GET /security/permissions`, `/security/hardening`, `/security/crowdsec` | admin, operator, operator | read-only |
 | `GET /vip`, `POST /vip` | operator, admin | floating address for the entry server; fresh 2FA to change |
+| `GET /replication`, `POST /replication`, `POST /replication/promote`, `POST /replication/disable` | operator, admin | PostgreSQL replication between two servers; see [replication.md](replication.md). Fresh 2FA to change; setup runs as a job |
 | `POST /transfers` | admin | copy a site to another server, runs as a job; fresh 2FA |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |

@@ -38,7 +38,7 @@ const DefaultURL = "http://127.0.0.1:8888"
 // Names lists the client commands, so the main program knows which words are ours.
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
-	"databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
+	"servers": true, "replication": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
 	"users": true, "api": true, "mcp": true,
 }
 
@@ -46,6 +46,9 @@ var Names = map[string]bool{
 const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / --url):
   josjis login [--user NAME]        sign in with your password and authenticator code
   josjis logout                     forget the saved session
+  josjis replication                PostgreSQL replication: "setup --primary local --replica NAME --primary-addr IP --replica-addr IP",
+                                    "promote --yes" or "disable --yes" (act on the selected server; see "servers select")
+  josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
   josjis services NAME              state of a service; "services restart NAME" restarts it
@@ -67,9 +70,11 @@ Add --json to print the raw answer.
 `
 
 type opts struct {
-	url, tokenFile string
-	json, insecure bool
-	force          bool
+	url, tokenFile                             string
+	json, insecure                             bool
+	force                                      bool
+	yes                                        bool
+	primary, replica, primaryAddr, replicaAddr string
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -77,6 +82,11 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.tokenFile, "token-file", "", "file holding an API token (or set JOSJIS_TOKEN)")
 	fs.BoolVar(&o.json, "json", false, "print the raw JSON answer")
 	fs.BoolVar(&o.force, "force", false, "install even when the memory check says the server is too small")
+	fs.BoolVar(&o.yes, "yes", false, "confirm a step that cannot be undone")
+	fs.StringVar(&o.primary, "primary", "local", "replication: the server that keeps the data (local or a name from `josjis servers`)")
+	fs.StringVar(&o.replica, "replica", "", "replication: the server that receives a copy")
+	fs.StringVar(&o.primaryAddr, "primary-addr", "", "replication: the primary's private address")
+	fs.StringVar(&o.replicaAddr, "replica-addr", "", "replication: the replica's private address")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -158,33 +168,54 @@ func Run(ctx context.Context, e Env, args []string) error {
 	if err != nil {
 		return err
 	}
+	err = e.dispatch(ctx, c, &o, cmd, pos, *n)
+	if serr := c.SaveIfChanged(); err == nil {
+		err = serr
+	}
+	return err
+}
+
+func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd string, pos []string, n int) error {
 	switch cmd {
+	case "servers":
+		return e.servers(ctx, c, o, pos)
+	case "replication":
+		return e.replication(ctx, c, o, pos)
 	case "status":
-		return e.status(ctx, c, &o)
+		return e.status(ctx, c, o)
 	case "sites":
-		return e.sites(ctx, c, &o)
+		return e.sites(ctx, c, o)
 	case "services":
-		return e.services(ctx, c, &o, pos)
+		return e.services(ctx, c, o, pos)
 	case "components":
-		return e.components(ctx, c, &o, pos)
+		return e.components(ctx, c, o, pos)
 	case "databases":
-		return e.list(ctx, c, &o, "/api/v1/databases", "databases", []string{"engine", "name", "user"})
+		return e.list(ctx, c, o, "/api/v1/databases", "databases", []string{"engine", "name", "user"})
 	case "backups":
-		return e.backups(ctx, c, &o, pos)
+		return e.backups(ctx, c, o, pos)
 	case "firewall":
-		return e.firewall(ctx, c, &o)
+		return e.firewall(ctx, c, o)
 	case "hardening":
-		return e.hardening(ctx, c, &o)
+		return e.hardening(ctx, c, o)
 	case "update":
-		return e.update(ctx, c, &o, pos)
+		return e.update(ctx, c, o, pos)
 	case "audit":
-		return e.audit(ctx, c, &o, *n)
+		return e.audit(ctx, c, o, n)
 	case "users":
-		return e.list(ctx, c, &o, "/api/v1/users", "users", []string{"username", "role", "mfa", "disabled"})
+		return e.list(ctx, c, o, "/api/v1/users", "users", []string{"username", "role", "mfa", "disabled"})
 	case "api":
-		return e.api(ctx, c, &o, pos)
+		return e.api(ctx, c, o, pos)
 	}
 	return fmt.Errorf("unknown command %q", cmd)
+}
+
+// isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
+func isValueFlag(a string) bool {
+	switch strings.TrimLeft(a, "-") {
+	case "primary", "replica", "primary-addr", "replica-addr":
+		return true
+	}
+	return false
 }
 
 // reorder lets flags come after the words (josjis audit -n 5 or josjis sites --json).
@@ -194,7 +225,7 @@ func reorder(args []string) []string {
 		a := args[i]
 		if strings.HasPrefix(a, "-") && a != "-" {
 			flags = append(flags, a)
-			if (a == "-n" || a == "--n" || a == "-url" || a == "--url" || a == "--token-file" || a == "-token-file") && i+1 < len(args) {
+			if (a == "-n" || a == "--n" || a == "-url" || a == "--url" || a == "--token-file" || a == "-token-file" || isValueFlag(a)) && i+1 < len(args) {
 				i++
 				flags = append(flags, args[i])
 			}
@@ -591,4 +622,105 @@ func SortedKeys(m map[string]any) []string {
 	}
 	sort.Strings(k)
 	return k
+}
+
+// servers lists the servers this panel manages, or selects one. The choice is
+// kept in the saved session, like the browser keeps it, so later commands act
+// on that server until you select "local" again. An API token always acts on
+// the panel's own server.
+func (e *Env) servers(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	if len(pos) == 2 && pos[0] == "select" {
+		var out any
+		if err := c.Do(ctx, "POST", "/api/v1/servers/select", map[string]string{"name": pos[1]}, &out); err != nil {
+			return err
+		}
+		fmt.Fprintln(e.Stdout, "Now managing", pos[1])
+		return nil
+	}
+	if len(pos) != 0 {
+		return errors.New("usage: josjis servers | josjis servers select NAME   (use \"local\" for this panel's own server)")
+	}
+	var out struct {
+		Selected string `json:"selected"`
+		Servers  []struct {
+			Name string `json:"name"`
+			Addr string `json:"addr"`
+		} `json:"servers"`
+	}
+	if err := c.Do(ctx, "GET", "/api/v1/servers", nil, &out); err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out)
+	}
+	rows := [][]string{{"NAME", "ADDRESS", "SELECTED"}, {"local", "this server", mark(out.Selected == "local" || out.Selected == "")}}
+	for _, s := range out.Servers {
+		rows = append(rows, []string{s.Name, s.Addr, mark(out.Selected == s.Name)})
+	}
+	table(e.Stdout, rows)
+	return nil
+}
+
+func mark(b bool) string {
+	if b {
+		return "yes"
+	}
+	return ""
+}
+
+// replication shows PostgreSQL replication on the selected server, or sets it
+// up, promotes a replica or turns it off. Setting up changes two servers and
+// needs a fresh code; promote and disable need --yes as well.
+func (e *Env) replication(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	usage := errors.New("usage: josjis replication | replication setup --primary local --replica NAME --primary-addr IP --replica-addr IP | replication promote --yes | replication disable --yes")
+	if len(pos) == 0 {
+		var out map[string]any
+		if err := c.Do(ctx, "GET", "/api/v1/replication", nil, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		fmt.Fprintf(e.Stdout, "Role      %s\nVersion   %s\nRunning   %s\n", str(out["role"]), str(out["version"]), str(out["running"]))
+		if v, ok := out["receiver"]; ok {
+			fmt.Fprintf(e.Stdout, "Primary   %s (%s)\nBacklog   %s bytes\nLast change %s s ago\n", str(out["primary"]), str(v), str(out["backlog_bytes"]), str(out["last_change_seconds"]))
+		}
+		if reps, ok := out["replicas"].([]any); ok {
+			for _, r := range reps {
+				if m, ok := r.(map[string]any); ok {
+					fmt.Fprintf(e.Stdout, "Replica   %s  %s  lag %s bytes\n", str(m["address"]), str(m["state"]), str(m["lag_bytes"]))
+				}
+			}
+		}
+		return nil
+	}
+	if len(pos) != 1 {
+		return usage
+	}
+	switch pos[0] {
+	case "setup":
+		if o.replica == "" || o.primaryAddr == "" || o.replicaAddr == "" {
+			return usage
+		}
+		return e.job(ctx, c, o, "POST", "/api/v1/replication", map[string]string{"primary": o.primary, "replica": o.replica, "primary_addr": o.primaryAddr, "replica_addr": o.replicaAddr})
+	case "promote":
+		if !o.yes {
+			return errors.New("promote makes this server a writable primary and cannot be undone; run it again with --yes")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", "/api/v1/replication/promote", map[string]string{}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	case "disable":
+		if !o.yes {
+			return errors.New("disable removes the replication user, slot and access from this primary; run it again with --yes")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", "/api/v1/replication/disable", map[string]string{}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	}
+	return usage
 }

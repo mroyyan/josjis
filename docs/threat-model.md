@@ -57,6 +57,7 @@ What JosJis protects, from whom, and which test fails if a protection is removed
 
 * **Root on the server.** Whoever has it owns JosJis too.
 * **A compromised panel that is authorized on other servers.** It controls all of them (see multi-server.md).
+* **PostgreSQL replication ([replication.md](replication.md)).** The replication user can only read the WAL stream, only from one address, over TLS, with a random password that only the two agents see. The link does not check the primary's certificate, so someone who can take over the private address could pose as the primary and feed the replica false data; keep it on a private network you control. `pgrepl.replica` replaces a server's data, so it refuses a server that has databases and keeps the old folder; the copy runs in a sandbox that can reach only the primary's address. Tests: the password never appears in a command line, files PostgreSQL reads keep the postgres owner, and a failed copy puts the old data back.
 * **Kernel and hypervisor bugs.** Sandboxing narrows what a hacked site can reach; a kernel exploit goes around it.
 * **A malicious or careless administrator.** Administrators are trusted with everything the registry offers.
 * **Malware the scanner does not know.** The built-in scanner and optional ClamAV catch common patterns only. Read-only code, containment and backups are what limit the damage.

@@ -71,7 +71,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Load balancing for an app: round robin, least busy or failover across servers, with health checks, and weights on Nginx and Apache
 - [x] Failover between backends: traffic moves to a healthy server when one stops answering ; the entry server itself can share a floating address with a second server (Keepalived)
 - [x] Environment variables and webhooks kept per server; copy a site (and its WordPress database) to another server
-- [ ] Keeping data in sync between servers, and a database that is not a single point of failure (designed in [ha-design.md](ha-design.md); not built)
+- [ ] Keeping data in sync between servers, and a database that is not a single point of failure (PostgreSQL primary and replica with a manual promote is built, see [replication.md](replication.md); file sync and automatic failover are designed in [ha-design.md](ha-design.md), not built)
 
 ## Before the first public release
 
