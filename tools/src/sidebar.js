@@ -1,20 +1,19 @@
-// The side menu. It is built from this fixed list, outside the page the router
-// swaps, so it stays while pages change; the old menu in the header is hidden
-// by CSS once this runs. On a narrow screen it is a drawer; on a wide one it
-// can be folded away. Nothing here is typed by a user or read from a page.
+// The side menu: the whole menu, in a column at the left edge with the brand on top. The header
+// above the page keeps only the actions (server, notifications, account). It is built from this
+// fixed list, outside the page the router swaps, so it stays while pages change. Wide screens fold
+// it to a rail of icons; narrow ones show it as a drawer. Nothing here is typed by a user.
 (function () {
   'use strict';
   if (window.JJSidebar || !document.body || !document.querySelector('body > div > header')) { return; }
   window.JJSidebar = true;
 
-  // The main menu is here; the header carries the other pages (HEADER below), so nothing is in both.
   var GROUPS = [
-    { title: 'Main', items: [['Dashboard', '/'], ['Sites', '/sites'], ['Databases', '/databases'], ['Docker', '/docker']] },
+    { title: 'Platform', items: [['Dashboard', '/'], ['Sites', '/sites'], ['Databases', '/databases'], ['Docker', '/docker']] },
     { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
-    { title: 'Protect', items: [['Security', '/security']] },
-    { title: '', items: [['Settings', '/settings']] }
+    { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
+    { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates'], ['Tokens', '/tokens']] },
+    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Settings', '/settings']] }
   ];
-  var HEADER = [['Uptime', '/uptime'], ['Monitoring', '/monitoring'], ['Certificates', '/certificates'], ['Tokens', '/tokens'], ['Server', '/server'], ['Notifications', '/notifications'], ['Servers', '/servers']];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     '/sites': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
@@ -32,12 +31,25 @@
     '/notifications': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     '/servers': '<rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M12 9v3"/><path d="M6 15v-3h12v3"/>',
     '/settings': '<path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M4 18h8"/><path d="M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',
+    '/bell': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     '/account': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
   };
   function icon(path) {
     var ns = 'http://www.w3.org/2000/svg';
     var s = document.createElementNS(ns, 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8');
+    s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'jj-side-ico');
+    // The shapes are constants from the table above, parsed as SVG.
+    var d = new DOMParser().parseFromString('<svg xmlns="' + ns + '">' + (ICONS[path] || '') + '</svg>', 'image/svg+xml').documentElement;
+    Array.prototype.slice.call(d.childNodes).forEach(function (n) { s.appendChild(document.importNode(n, true)); });
+    return s;
+  }
+  function icon(path) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '19'); s.setAttribute('height', '19');
     s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8');
     s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
     s.setAttribute('class', 'jj-side-ico');
@@ -62,55 +74,62 @@
   var aside = el('aside', 'jj-side');
   aside.id = 'jj-side';
   aside.setAttribute('aria-label', 'Menu');
+  var brand = el('a', 'jj-side-brand');
+  brand.href = '/';
+  var logo = document.createElement('img');
+  logo.src = '/static/logo.svg'; logo.alt = ''; logo.width = 38; logo.height = 24; logo.className = 'jj-side-logo';
+  var bt = el('span', 'jj-side-brandtext');
+  bt.appendChild(el('span', 'jj-side-name', 'Josjis'));
+  var verEl = el('span', 'jj-side-ver', 'Server panel');
+  bt.appendChild(verEl);
+  brand.appendChild(logo); brand.appendChild(bt);
+  aside.appendChild(brand);
+  function syncVer() { var v = document.getElementById('ver'); var m = v && /v\s*\d[\w.\-+]*/i.exec(v.textContent); verEl.textContent = m ? 'Server panel ' + m[0].replace(/\s+/g, '') : 'Server panel'; }
+  syncVer();
+  var vnode = document.getElementById('ver');
+  if (vnode && window.MutationObserver) { new MutationObserver(syncVer).observe(vnode, { childList: true, characterData: true, subtree: true }); }
+
   var links = [];
   var nav = el('nav', 'jj-side-nav');
-  nav.setAttribute('aria-label', 'Menu');
   aside.appendChild(nav);
   GROUPS.forEach(function (g) {
     var sec = el('div', 'jj-side-group');
-    if (g.title) { sec.appendChild(el('div', 'jj-side-title', g.title)); } else { sec.className += ' jj-side-foot'; }
+    sec.appendChild(el('div', 'jj-side-title', g.title));
     g.items.forEach(function (it) {
       var a = el('a', 'jj-side-link');
       a.href = it[1];
       a.title = it[0];
-      var chip = el('span', 'jj-side-chip');
-      chip.appendChild(icon(it[1]));
-      a.appendChild(chip);
+      a.appendChild(icon(it[1]));
       a.appendChild(el('span', 'jj-side-label', it[0]));
       links.push(a);
       sec.appendChild(a);
     });
-    (g.title ? nav : aside).appendChild(sec);
+    nav.appendChild(sec);
   });
-  var fold = el('button', 'jj-side-fold');
-  fold.type = 'button';
-  fold.setAttribute('aria-label', 'Fold the menu');
-  fold.title = 'Fold the menu';
-  fold.appendChild(el('span', 'jj-side-foldic'));
-  aside.appendChild(fold);
   var shade = el('div', 'jj-side-shade');
   document.body.appendChild(aside);
   document.body.appendChild(shade);
 
+  var hdr = document.querySelector('body > div > header');
+  // The old menu of the header becomes one button: notifications.
+  var hnav = hdr.querySelector('nav');
+  var bell = null;
+  if (hnav && !hnav.hasAttribute('aria-label')) {
+    while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
+    hnav.className += ' jj-hnav';
+    bell = el('a', 'jj-hbell');
+    bell.href = '/notifications';
+    bell.title = 'Notifications';
+    bell.setAttribute('aria-label', 'Notifications');
+    bell.appendChild(icon('/bell'));
+    hnav.appendChild(bell);
+  }
   var btn = el('button', 'jj-side-btn');
   btn.type = 'button';
   btn.id = 'jj-side-btn';
   btn.setAttribute('aria-controls', 'jj-side');
   btn.setAttribute('aria-label', 'Menu');
   btn.appendChild(el('span', 'jj-side-bars'));
-  var hdr = document.querySelector('body > div > header');
-  var hnav = hdr.querySelector('nav');
-  var hlinks = [];
-  if (hnav && !hnav.hasAttribute('aria-label')) {
-    while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
-    hnav.className += ' jj-hnav';
-    HEADER.forEach(function (it) {
-      var a = el('a', 'jj-hnav-link', it[0]);
-      a.href = it[1];
-      hlinks.push(a);
-      hnav.appendChild(a);
-    });
-  }
   hdr.insertBefore(btn, hdr.firstChild);
 
   function state() {
@@ -126,18 +145,15 @@
       var hit = h === '/' ? path === '/' : (path === h || path.indexOf(h + '/') === 0);
       if (hit && h.length > len) { best = a; len = h.length; }
     });
-    hlinks.forEach(function (a) {
-      var h = a.getAttribute('href');
-      if (path === h || path.indexOf(h + '/') === 0) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
-    });
     links.forEach(function (a) {
       if (a === best) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
     });
+    if (bell) { if (path === '/notifications') { bell.setAttribute('aria-current', 'page'); } else { bell.removeAttribute('aria-current'); } }
   }
   function closeDrawer() { root.removeAttribute('data-jj-drawer'); state(); }
 
   root.setAttribute('data-jj-side', stored() === 'folded' ? 'folded' : 'open');
-  var toggle = function () {
+  btn.addEventListener('click', function () {
     if (narrow()) {
       if (root.getAttribute('data-jj-drawer') === 'open') { root.removeAttribute('data-jj-drawer'); } else { root.setAttribute('data-jj-drawer', 'open'); }
     } else if (root.getAttribute('data-jj-side') === 'folded') {
@@ -146,9 +162,7 @@
       root.setAttribute('data-jj-side', 'folded'); store('folded');
     }
     state();
-  };
-  btn.addEventListener('click', toggle);
-  fold.addEventListener('click', toggle);
+  });
   shade.addEventListener('click', closeDrawer);
   aside.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('a')) { closeDrawer(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.getAttribute('data-jj-drawer') === 'open') { closeDrawer(); btn.focus(); } });
