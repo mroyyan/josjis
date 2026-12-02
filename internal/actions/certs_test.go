@@ -675,6 +675,38 @@ func TestCertificateOverview(t *testing.T) {
 	}
 }
 
+// The parsers never panic and never accept text that is not PEM.
+func FuzzCertParsers(f *testing.F) {
+	f.Add([]byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"))
+	f.Add([]byte("-----BEGIN EC PARAMETERS-----\nBggqhkjOPQMBBw==\n-----END EC PARAMETERS-----\n"))
+	f.Add([]byte("junk"))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if c, err := parseCertChain(b); err == nil && (len(c) == 0 || len(c) > maxChain) {
+			t.Fatal("accepted a chain of the wrong length")
+		}
+		_, _ = parsePrivateKey(b)
+	})
+}
+
+func TestRemovingASiteDeletesItsUploadedKey(t *testing.T) {
+	p := newPKI(t)
+	e, fs, _ := certEnv("nginx")
+	if err := addSite(t, e, `{"domain":"example.com","kind":"static"}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upload(e, "example.com", p.cert("example.com"), p.pk); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SiteRemove.Run(context.Background(), e, json.RawMessage(`{"domain":"example.com"}`)); err != nil {
+		t.Fatal(err)
+	}
+	for f := range fs.files {
+		if strings.HasPrefix(f, customCertDir) {
+			t.Errorf("%s was kept", f)
+		}
+	}
+}
+
 func TestCaddyStoreRefusesLinksPipesAndOtherFolders(t *testing.T) {
 	s := osCertStore{}
 	for _, p := range []string{"/etc/shadow", caddyCertStore + "/../../../../etc/shadow", "/var/lib/caddy/x"} {

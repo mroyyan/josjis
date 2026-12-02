@@ -616,6 +616,8 @@ var SiteRemove = &Def{
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
+		// An uploaded private key is not kept for a site that is gone.
+		_ = env.Files.RemoveAll(customCertDir + "/" + p.Domain)
 		_, _ = applyEgress(ctx, env, next)
 		return map[string]string{"domain": p.Domain, "result": "removed"}, nil
 	},
