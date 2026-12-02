@@ -15,6 +15,14 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /components/{id}/install`, `/remove` | admin | fresh 2FA; runs as a job. Install refuses what would not fit in memory; `{"force":true}` installs anyway. Extra PHP versions are components named `php8.1` to `php8.5`; removing one that a site uses is refused |
 | `GET /php/{version}/extensions` | operator | **token** `components:read`. The closed list of extra extensions of one installed PHP version, with what is installed and available |
 | `POST /php/{version}/extensions/{ext}/install`, `/remove` | admin | fresh 2FA; runs as a job. Only the listed extensions: apcu, bcmath, gmp, imagick, ldap, memcached, pgsql, redis, soap, sqlite3 |
+| `GET /backups/remote`, `GET /backups/schedule` | operator | **token** `backups:read`. Where backups are copied to (never the secret key) and the daily backup time |
+| `PUT /backups/remote`, `DELETE /backups/remote` | admin | fresh 2FA. Saves or forgets the S3-compatible storage (endpoint, region, bucket, folder, access key, secret key, path style, copy automatically) |
+| `POST /backups/remote/test`, `POST /backups/{file}/upload` | admin, operator | runs as a job. Writes and deletes a tiny test file; copies one backup |
+| `PUT /backups/schedule` | admin | the daily backup: `{"enabled":true,"time":"03:00"}` |
+| `POST /sites/{domain}/hosts` | admin | fresh 2FA. `{"aliases":[],"redirects":[]}`: other names that serve the site or redirect to it (up to ten) |
+| `GET /sites/{domain}/tasks`, `POST /sites/{domain}/tasks`, `DELETE /sites/{domain}/tasks/{id}`, `POST .../{id}/run`, `GET .../{id}/log` | operator for reads, admin for the rest | **token** `sites:read` for reads; writes need a fresh 2FA except run. Scheduled tasks of a PHP site: a script of the site or one of the listed WordPress tasks |
+| `GET /sites/{domain}/stats?hours=`, `GET /sites/{domain}/logs?kind=&lines=`, `GET /traffic` | operator, operator, viewer | **token** `sites:read` / `system:read`. Requests per hour, busiest pages and visitors; the last lines of a site's access or error log; the last 24 hours of all sites |
+| `POST /databases/{engine}/{name}/adminer`, `POST /adminer/{token}/close` | admin | fresh 2FA. Opens a half-hour Adminer session for one database (returns an address under `/adminer/`) or closes it |
 | `POST /repos/sury/enable`, `/disable` | admin | fresh 2FA; runs as a job. Adds or removes the third-party Sury repository (needed for PHP versions the distribution does not ship) |
 | `GET /jobs/{id}`, `GET /jobs/{id}/events` | operator | state and result of a background task; the second is a server-sent event stream that ends with the task |
 | `GET /openapi.json` | viewer | **token** `system:read`; every route with its method, minimum role and token scope |
