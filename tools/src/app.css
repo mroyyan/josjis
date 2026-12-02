@@ -972,9 +972,9 @@ html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 @media (min-width: 861px) {
   html[data-jj-side] body { background: #08080A; }
   /* The page is one large rounded panel to the right of the menu. */
-  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { box-sizing: border-box; width: auto; max-width: none; min-height: calc(100vh - 20px); margin: 10px 10px 10px var(--jj-w); padding: 22px 40px 56px; border-radius: 32px; background: #101013; }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { box-sizing: border-box; width: auto; max-width: none; min-height: calc(100vh - 20px); margin: 10px 10px 10px var(--jj-w); padding: 22px 40px 56px; border: 1px solid #202026; border-radius: 32px; background: #131317; }
   html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
-  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin: -22px -40px 0; padding: 16px 40px 12px; border-radius: 32px 32px 0 0; gap: 12px; }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { box-sizing: content-box; height: 48px !important; margin: -22px -40px 0; padding: 12px 40px 10px; border-radius: 32px 32px 0 0; gap: 12px; }
   html[data-jj-side] body > div > header > .u1c1kudc { display: none; }
   html[data-jj-side="folded"] .jj-side { padding-left: 14px; padding-right: 14px; }
   html[data-jj-side="folded"] .jj-side-brandtext, html[data-jj-side="folded"] .jj-side-label, html[data-jj-side="folded"] .jj-side-title { display: none; }
