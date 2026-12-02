@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.10] - 2026-12-02
+
+### Fixed
+- Setup: the two cards in the side column had different top and bottom padding than left and right (22/26 against 28 px), and an empty message line added a gap above the button. All four sides are 28 px now.
+
 ## [0.26.9] - 2026-12-02
 
 ### Fixed
