@@ -137,6 +137,8 @@ func phpSettings(s Site, srv tuning.Server) string {
 	if s.PHPTime > 0 {
 		fmt.Fprintf(&b, "php_admin_value[max_execution_time] = %d\n", s.PHPTime)
 	}
+	// The site's own php.ini choices, from a closed list (perf.go).
+	b.WriteString(s.PHPIni.lines())
 	if !s.AllowExec {
 		fmt.Fprintf(&b, "php_admin_value[disable_functions] = %s\n", execFunctions)
 	}
