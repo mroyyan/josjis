@@ -105,8 +105,6 @@
     if (!j || !j.components || !box) { return; }
     var list = j.components.filter(function (c) { return c.installed && c.service; });
     if (!list.length) { return; }
-    var cta = $('cta');
-    if (cta) { cta.setAttribute('href', '/sites/new'); $('cta-text').textContent = ''; $('cta-text').appendChild(document.createTextNode('Add a')); $('cta-text').appendChild(document.createElement('br')); $('cta-text').appendChild(document.createTextNode('website')); }
     box.textContent = '';
     var all = $('svc-all');
     if (all) { all.hidden = false; }

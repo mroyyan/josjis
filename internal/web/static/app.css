@@ -885,3 +885,6 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 .jj-svcall { font-size: 13px; font-weight: 600; color: inherit; opacity: .7; text-decoration: none; padding: 4px 12px; border: 1.5px solid #2C2C32; border-radius: 999px; }
 .jj-svcall:hover { opacity: 1; }
 .jj-svcall[hidden] { display: none; }
+.jj-cta2 { flex-direction: column; align-items: stretch; justify-content: center; gap: 10px; }
+.jj-ctalink { display: flex; align-items: center; justify-content: space-between; flex: none; color: #111; text-decoration: none; }
+.jj-ctalink:hover { text-decoration: underline; text-underline-offset: 5px; }

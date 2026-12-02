@@ -186,9 +186,10 @@ const nav2 = (h) => h;
       <div class="u1qazhe3">Appears once a web server is installed.</div>
     </section>`);
   h = must(h, /<a class="u19vvfns" href="PanelAddSite\.html">[\s\S]*?<\/a>/,
-    `<a class="u19vvfns" id="cta" href="/setup">
-        <div class="d ui5pjfa" id="cta-text">Choose what<br>to install</div>
-      </a>`);
+    `<div class="u19vvfns jj-cta2">
+        <a class="d ui5pjfa jj-ctalink" href="/logs">Logs <span aria-hidden="true">\u2192</span></a>
+        <a class="d ui5pjfa jj-ctalink" href="/sites">Files <span aria-hidden="true">\u2192</span></a>
+      </div>`);
   h = must(h, /<div><div class="d ui86h7f">Today, 03:00<\/div><div class="u1qazhe3">Encrypted · 2\.4 GB<\/div><\/div>/,
     '<div><div class="d ui86h7f" id="lastbk">None yet</div><div class="u1qazhe3" id="lastbk-sub"></div></div>');
   fs.writeFileSync(path.join(DST, 'index.html'), shell(h, 'Josjis · Server Panel', 'app.js'));
