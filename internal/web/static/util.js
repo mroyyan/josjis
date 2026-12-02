@@ -3,8 +3,52 @@ window.JJ = (function () {
   'use strict';
   var csrf = '';
 
+  // Loading and error states shared by every page: a thin bar while a request
+  // takes longer than a moment, and a notice when the panel cannot be reached,
+  // is busy (429) or fails (5xx). The notice goes away with the next good answer.
+  var inflight = 0, barTimer = null, bar = null, note = null;
+  function showBar(on) {
+    if (on && !bar) {
+      bar = document.createElement('div');
+      bar.className = 'jj-bar';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', 'Loading');
+      document.body.appendChild(bar);
+    } else if (!on && bar) {
+      bar.parentNode.removeChild(bar);
+      bar = null;
+    }
+  }
+  function begin() {
+    inflight++;
+    if (!barTimer) { barTimer = setTimeout(function () { barTimer = null; if (inflight > 0) { showBar(true); } }, 400); }
+  }
+  function end() {
+    inflight = Math.max(0, inflight - 1);
+    if (inflight === 0) { clearTimeout(barTimer); barTimer = null; showBar(false); }
+  }
+  function notice(text) {
+    if (!text) { if (note) { note.parentNode.removeChild(note); note = null; } return; }
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'jj-note';
+      note.setAttribute('role', 'alert');
+      document.body.appendChild(note);
+    }
+    note.textContent = text;
+  }
+  function judge(status) {
+    if (status >= 500) { notice('The panel answered with an error (' + status + '). Try again in a moment.'); }
+    else if (status === 429) { notice('Too many requests. Wait a few seconds.'); }
+    else { notice(''); }
+  }
+  function unreachable() { notice('Cannot reach the panel. Check your connection or that it is running; this page will keep trying when you act.'); }
+
   function get(path) {
+    begin();
     return fetch(path, { credentials: 'same-origin' }).then(function (r) {
+      end();
+      judge(r.status);
       if (r.status === 401) { window.location.replace('/login'); return null; }
       if (r.status === 403) {
         return r.json().catch(function () { return {}; }).then(function (j) {
@@ -13,7 +57,7 @@ window.JJ = (function () {
         });
       }
       return r.ok ? r.json() : { error: r.status };
-    });
+    }, function () { end(); unreachable(); return { error: 'network' }; });
   }
 
   function el(tag, cls, text) {
@@ -35,6 +79,7 @@ window.JJ = (function () {
   });
 
   function post(path, body) {
+    begin();
     return ready.then(function () {
       return fetch(path, {
         method: 'POST', credentials: 'same-origin',
@@ -42,9 +87,11 @@ window.JJ = (function () {
         body: JSON.stringify(body || {})
       });
     }).then(function (r) {
+      end();
+      judge(r.status);
       if (r.status === 401) { window.location.replace('/login'); }
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, data: j }; });
-    });
+    }, function () { end(); unreachable(); return { status: 0, data: { error: 'The panel could not be reached.' } }; });
   }
   get('/api/v1/settings').then(function (j) {
     var v = document.getElementById('ver');

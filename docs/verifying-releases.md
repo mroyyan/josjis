@@ -13,7 +13,7 @@ grep ' josjis-linux-amd64$' SHA256SUMS | sha256sum -c -
 
 This catches a damaged or swapped download. It does not prove who built the file, because `SHA256SUMS` comes from the same place.
 
-## 2. Build provenance (when the repository is public)
+## 2. Build provenance (releases from v0.25.0)
 
 Releases are built by the release workflow on GitHub, which signs an attestation that ties each file to the exact commit and workflow that produced it.
 

@@ -163,6 +163,11 @@ func (s *Server) authed(min store.Role, next http.Handler) http.Handler {
 		token := s.cookieValue(r, s.cookieName)
 		sess, err := s.cfg.Sessions.Lookup(r.Context(), token, r.UserAgent())
 		if err != nil || sess.Kind != session.KindFull {
+			if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+				// Say why, so a script author does not hunt for a bad token.
+				writeError(w, http.StatusUnauthorized, "this route does not accept API tokens; it needs a signed-in session")
+				return
+			}
 			writeError(w, http.StatusUnauthorized, "not signed in")
 			return
 		}

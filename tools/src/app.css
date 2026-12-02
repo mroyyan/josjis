@@ -114,3 +114,50 @@ body { margin: 0; }
 .frow .fm { color: #B9B9C0; font: 400 12px 'DM Mono', monospace; }
 .esmall { min-height: 90px; }
 .elog { min-height: 200px; overflow: auto; white-space: pre-wrap; }
+
+/* Small screens. The designs are fixed-width artboards, so below 860 px the
+   page is restacked: one column, the menu scrolls sideways, rows wrap. */
+@media (max-width: 860px) {
+  html { -webkit-text-size-adjust: 100%; }
+  /* Sign-in: the picture panel shrinks to a banner above the form. */
+  .ux5eptu { width: 100%; height: auto; min-height: 100vh; flex-direction: column; padding: 12px; gap: 12px; overflow: visible; box-sizing: border-box; }
+  .u1goliwx { width: 100%; flex: none; min-height: 0; padding: 20px 24px; border-radius: 28px; }
+  .u1goliwx > svg, .u1goliwx > .u1f7m8wp { display: none; }
+  .un8cpvp { flex: none; width: 100%; padding: 24px 20px; border-radius: 28px; }
+  /* Panel pages */
+  body > div:not(.ux5eptu) { width: 100% !important; min-width: 0 !important; box-sizing: border-box; overflow-x: hidden; }
+  body > div:not(.ux5eptu) > header { flex-wrap: wrap; height: auto !important; padding: 12px 16px !important; gap: 8px 12px; }
+  body > div:not(.ux5eptu) > header > nav { order: 9; flex: 1 1 100%; width: 100%; overflow-x: auto; flex-wrap: nowrap; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  body > div:not(.ux5eptu) > header > nav > a { flex: none; white-space: nowrap; }
+  body > div:not(.ux5eptu) > div { padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box; min-width: 0; max-width: 100%; }
+  body > div:not(.ux5eptu) > div > * { min-width: 0; max-width: 100%; }
+  /* Rows that hold a list and a side panel become a column. */
+  body > div:not(.ux5eptu) > div:has(> section) { flex-direction: column; }
+  body > div:not(.ux5eptu) > div > section,
+  body > div:not(.ux5eptu) > div > aside { width: 100% !important; flex: none !important; box-sizing: border-box; }
+  /* The artboards give boxes fixed heights; let them grow with their content. */
+  body > div:not(.ux5eptu) div, body > div:not(.ux5eptu) section, body > div:not(.ux5eptu) header { height: auto !important; min-height: 0 !important; }
+  body > div:not(.ux5eptu) section div { flex-wrap: wrap; min-width: 0; row-gap: 8px; }
+  body > div:not(.ux5eptu) section div > :first-child:not(:only-child) { flex: 1 1 60%; min-width: 0; }
+  body > div:not(.ux5eptu) pre, body > div:not(.ux5eptu) code { white-space: pre-wrap; word-break: break-all; max-width: 100%; }
+  body > div:not(.ux5eptu) table { display: block; overflow-x: auto; max-width: 100%; }
+  .codein, .field { max-width: 100%; }
+  body > div:not(.ux5eptu) > div:has(> h1) { flex-direction: column; align-items: flex-start !important; gap: 12px; }
+  h1.d { font-size: clamp(30px, 9vw, 48px) !important; line-height: 1.05 !important; }
+}
+
+/* Loading and error states (see util.js) */
+.jj-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50; background: linear-gradient(90deg, transparent, #CFFF4A, transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: jj-slide 1.1s linear infinite; }
+@keyframes jj-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.jj-note { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: min(92vw, 560px); padding: 12px 18px; border-radius: 18px; background: #3B1512; color: #FFD9D4; border: 1.5px solid #B42318; font: 500 14px 'DM Sans', system-ui, sans-serif; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+@media (prefers-reduced-motion: reduce) { .jj-bar { animation: none; background: #CFFF4A; } }
+
+/* Site details */
+.jj-dialog { width: min(92vw, 560px); max-height: 86vh; overflow: auto; border: 1.5px solid #3A3A40; border-radius: 28px; background: #1B1B1F; color: #F4F2EC; padding: 24px 26px; box-sizing: border-box; }
+.jj-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.jj-dtitle { margin: 0 0 14px; font-size: 26px; word-break: break-all; }
+.jj-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font: 500 14px 'DM Sans', system-ui, sans-serif; }
+.jj-dl dt { color: #9A9AA2; }
+.jj-dl dd { margin: 0; color: #E6E6E6; overflow-wrap: anywhere; }
+.jj-dfoot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+@media (max-width: 480px) { .jj-dl { grid-template-columns: 1fr; gap: 2px; } .jj-dl dd { margin-bottom: 8px; } }

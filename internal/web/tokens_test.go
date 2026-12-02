@@ -225,8 +225,12 @@ func TestReadScopesOpenOnlyTheirOwnRoutesAndRespectTheOwnersRole(t *testing.T) {
 	}
 	// A scope never opens a route that changes something or needs a second factor.
 	for _, c := range []struct{ m, p string }{{"POST", "/api/v1/backups"}, {"POST", "/api/v1/update/apply"}, {"POST", "/api/v1/firewall/enable"}, {"DELETE", "/api/v1/backups/x"}} {
-		if w := f.bearer(c.m, c.p, sec, "{}"); w.Code != 401 && w.Code != 403 {
+		w := f.bearer(c.m, c.p, sec, "{}")
+		if w.Code != 401 && w.Code != 403 {
 			t.Errorf("%s %s with a read token: %d", c.m, c.p, w.Code)
+		}
+		if w.Code == 401 && !strings.Contains(body(w), "does not accept API tokens") {
+			t.Errorf("%s %s: the refusal does not say why: %s", c.m, c.p, body(w))
 		}
 	}
 	// A viewer's token cannot carry an operator scope's reach.

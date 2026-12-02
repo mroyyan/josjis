@@ -23,6 +23,11 @@
     st.appendChild(document.createTextNode('Configured'));
     r.appendChild(st);
     var act = J.el('span', 'u9k859r');
+    var dt = J.el('button', 'uk4dm40 envlink iconbtn', 'Details');
+    dt.type = 'button';
+    dt.setAttribute('aria-label', 'Details of ' + s.domain);
+    dt.addEventListener('click', function () { details(s); });
+    act.appendChild(dt);
     var envLink = J.el('a', 'uk4dm40 envlink', 'Env');
     envLink.href = '/sites/' + encodeURIComponent(s.domain) + '/env';
     envLink.setAttribute('aria-label', 'Environment variables of ' + s.domain);
@@ -50,8 +55,11 @@
       rs.addEventListener('click', function () {
         var c = window.prompt('Restart ' + s.domain + '. Enter the current code from your authenticator app:');
         if (!c) { return; }
-        J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/app/restart').then(function (r) {
-          window.alert(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'));
+        J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (a) {
+          if (a.status !== 200) { window.alert('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); return; }
+          return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/app/restart').then(function (r) {
+            window.alert(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'));
+          });
         });
       });
       act.appendChild(rs);
@@ -71,6 +79,54 @@
     act.appendChild(del);
     r.appendChild(act);
     return r;
+  }
+
+  // Details: what this site is and how it is set up, in words, with the
+  // places where it can be changed. Read-only.
+  function details(s) {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'jj-dialog';
+    dlg.setAttribute('aria-label', 'Details of ' + s.domain);
+    var web = server ? server.charAt(0).toUpperCase() + server.slice(1) : 'not chosen';
+    var kinds = { static: 'Static files', php: 'PHP', proxy: 'Proxy to a local port', app: 'Application', balance: 'Shares traffic between servers' };
+    var rows = [['Domain', s.domain], ['Type', kinds[s.kind] || s.kind], ['Web server', web]];
+    if (s.kind === 'proxy') { rows.push(['Forwards to', '127.0.0.1:' + s.port]); }
+    if (s.kind === 'app') { rows.push(['Runs', (s.runtime === 'node' ? 'Node.js' : 'Go') + (s.entry ? ' (' + s.entry + ')' : '') + ' on port ' + s.port]); }
+    if (s.kind === 'balance') {
+      var ups = (s.upstreams || []).map(function (u, i) { var w = s.weights && s.weights[i] > 1 ? ' (share ' + s.weights[i] + ')' : ''; return u + w; });
+      rows.push(['Servers', ups.join(', ')]);
+      rows.push(['Shares by', { round_robin: 'turns', least_conn: 'fewest active requests', failover: 'first server, others as backup' }[s.lb] || s.lb]);
+      rows.push(['Health check', s.health_path || '/']);
+    }
+    var https = server === 'caddy' ? 'Automatic. Caddy gets and renews the certificate once the domain points at this server.'
+      : s.tls ? 'On. The certificate renews itself.'
+      : 'Off. The site is served over HTTP only. Point the domain at this server, then use the HTTPS button on the list.';
+    rows.push(['HTTPS', https]);
+    if (s.kind === 'php') {
+      rows.push(['PHP isolation', s.isolation === 'service' ? 'its own PHP service' : s.isolation === 'pool' ? 'its own PHP pool' : 'shared pool']);
+      rows.push(['PHP functions', s.allow_exec ? 'program execution allowed' : 'program execution blocked']);
+      rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']);
+      rows.push(['Code', s.readonly_code ? 'read-only for the site' : 'writable by the site']);
+    }
+    if (s.egress) { rows.push(['Outgoing network', { smtp: 'mail and web only', strict: 'web only', off: 'unlimited' }[s.egress] || s.egress]); }
+    rows.push(['State', s.isolated ? 'Isolated: offline for maintenance' : 'Online']);
+    dlg.appendChild(J.el('h2', 'd jj-dtitle', s.domain));
+    var dl = J.el('dl', 'jj-dl');
+    rows.forEach(function (r) { dl.appendChild(J.el('dt', '', r[0])); dl.appendChild(J.el('dd', '', r[1])); });
+    dlg.appendChild(dl);
+    var foot = J.el('div', 'jj-dfoot');
+    [['Environment', '/sites/' + encodeURIComponent(s.domain) + '/env'], ['Deployments', '/sites/' + encodeURIComponent(s.domain) + '/deployments'], ['Protection', '/sites/' + encodeURIComponent(s.domain) + '/protect']].forEach(function (l) {
+      if (l[0] === 'Protection' && s.kind !== 'php' && s.kind !== 'app') { return; }
+      var a = J.el('a', 'uk4dm40 envlink', l[0]); a.href = l[1]; foot.appendChild(a);
+    });
+    var close = J.el('button', 'uk4dm40 envlink iconbtn', 'Close');
+    close.type = 'button';
+    close.addEventListener('click', function () { dlg.close(); });
+    foot.appendChild(close);
+    dlg.appendChild(foot);
+    dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
+    document.body.appendChild(dlg);
+    if (dlg.showModal) { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
   }
 
   function render(sites) {

@@ -2,6 +2,23 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.25.0] - 2026-12-02
+
+### Added
+- A layout for small screens: the sign-in page and every panel page now stack in one column below 860 px, with a menu that scrolls sideways. Before, the sign-in form was cut off on a phone.
+- Loading and error states on every page: a thin bar while a request takes longer than a moment, and a notice when the panel cannot be reached, is busy (429) or fails (5xx).
+- A Details button for each website: its type, web server, address or servers, HTTPS state, isolation, network limits and where to change them.
+- A Settings button for installed MariaDB, PostgreSQL and Redis in the Components page: what this server's size recommends, whether it is in place, and a button to apply it.
+- Design for deploying a build from CI and for per-branch previews ([docs/artifact-deploy-design.md](docs/artifact-deploy-design.md); not built).
+
+### Fixed
+- A route that does not accept API tokens now says so when called with one, instead of "not signed in".
+- Restarting an app from the Websites page asked for an authenticator code but did not use it; it now confirms with the code first.
+
+### Verified
+- The installer, the update check, the update and the rollback were run against the real GitHub release: install v0.23.0 with `install.sh`, update to v0.24.0 from the panel, roll back.
+- Release files from this version carry a build provenance attestation (the repository is public now).
+
 ## [0.24.0] - 2026-12-02
 
 ### Added
