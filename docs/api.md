@@ -176,3 +176,15 @@ curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TO
 - Approval lifetime for sensitive actions (for example 10 minutes).
 - Whether `panelctl` connects over a local unix socket (authenticating by file permissions) or over HTTP like any other client.
 - Compatibility policy: how long old API versions remain supported.
+
+## Performance tab of a site
+
+See [site-performance.md](site-performance.md).
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/perf` | operator | **token** `sites:read`. php.ini settings, page cache, object cache and preset of a site, with the values each may take |
+| `POST /sites/{domain}/phpini` | admin | fresh 2FA. Any of `display_errors` (on, off), `error_reporting` (production, all), `max_input_vars` (1000 to 100000), `max_input_time` (10 to 600), `session_gc_maxlifetime` (300 to 604800), `date_timezone` (built-in list), `opcache_enable` (on, off); left out keeps the value, `"default"` or 0 resets it |
+| `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller; static sites: plain, spa |
+| `POST /sites/{domain}/cache`, `POST /sites/{domain}/cache/purge` | admin | fresh 2FA. `{"enabled":true,"ttl":600}` (60, 300, 600, 1800, 3600, 21600 or 86400 s); Nginx only |
+| `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site |
