@@ -149,8 +149,10 @@
       if (isAdmin()) {
         btn('Change', function () { monitorDialog(m); });
         btn('Delete', function () {
-          if (!window.confirm('Delete the monitor “' + m.name + '” and its history?')) { return; }
-          send('DELETE', '/api/v1/uptime/monitors/' + encodeURIComponent(m.id)).then(function (x) { if (done(x, 'Monitor deleted.')) { load(); } });
+          J.ask({ title: 'Delete the monitor “' + m.name + '”?', text: 'Its history (90 days of results) is deleted with it.', confirm: 'Delete monitor', danger: true }).then(function (ok) {
+            if (!ok) { return; }
+            send('DELETE', '/api/v1/uptime/monitors/' + encodeURIComponent(m.id)).then(function (x) { if (done(x, 'Monitor deleted.')) { load(); } });
+          });
         }, 'jj-danger');
       }
       r.appendChild(a);
@@ -236,8 +238,10 @@
         var e = el('button', 'envlink', 'Change'); e.type = 'button'; e.addEventListener('click', function () { incidentDialog(i); }); a.appendChild(e);
         var d = el('button', 'envlink jj-danger', 'Delete'); d.type = 'button';
         d.addEventListener('click', function () {
-          if (!window.confirm('Delete this note?')) { return; }
-          send('DELETE', '/api/v1/uptime/incidents/' + encodeURIComponent(i.id)).then(function (x) { if (done(x, 'Note deleted.')) { load(); } });
+          J.ask({ title: 'Delete this note?', text: 'It disappears from the status page too.', confirm: 'Delete note', danger: true }).then(function (ok) {
+            if (!ok) { return; }
+            send('DELETE', '/api/v1/uptime/incidents/' + encodeURIComponent(i.id)).then(function (x) { if (done(x, 'Note deleted.')) { load(); } });
+          });
         });
         a.appendChild(d); r.appendChild(a);
       }

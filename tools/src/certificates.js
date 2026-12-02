@@ -110,8 +110,10 @@
   }
 
   function clearToken() {
-    if (!window.confirm('Delete the Cloudflare token? Wildcard certificates cannot renew without it.')) { return; }
-    J.confirm2FA().then(function () {
+    J.ask({ title: 'Delete the Cloudflare token?', text: 'Wildcard certificates cannot renew without it.', confirm: 'Delete token', danger: true }).then(function (ok) {
+      if (!ok) { throw new Error('Cancelled.'); }
+      return J.confirm2FA();
+    }).then(function () {
       return J.withCode(function () { return send('DELETE', '/api/v1/dns/cloudflare'); });
     }).then(function (x) {
       if (x.status !== 200) { throw new Error(x.data.error || 'Could not delete the token.'); }

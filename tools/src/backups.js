@@ -142,8 +142,10 @@
             .catch(function (e) { msg.textContent = e.message; test.disabled = false; });
         });
         rm.addEventListener('click', function () {
-          rm.disabled = true;
-          J.confirm2FA().then(function () {
+          J.ask({ title: 'Disconnect the remote storage?', text: 'Backups stop being copied there. The ones already stored are kept.', confirm: 'Disconnect', danger: true }).then(function (ok) {
+            if (!ok) { return; }
+            rm.disabled = true;
+            return J.confirm2FA().then(function () {
             return J.withCode(function () {
               return fetch('/api/v1/backups/remote', { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } })
                 .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
@@ -152,6 +154,7 @@
             if (r.status !== 200) { throw new Error(r.data.error || 'Could not remove.'); }
             remote = { configured: false }; close(); J.toast('Remote storage removed.'); load();
           }).catch(function (e) { rm.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+          });
         });
       }
       body.appendChild(acts);

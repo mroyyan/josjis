@@ -971,6 +971,7 @@ html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-side-shade { display: none; }
 .jj-hnav { display: none !important; }
 html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
+html[data-jj-side] body > div > header > .jj-hgh ~ .jj-srvwrap { margin-left: 0; }
 @media (min-width: 861px) {
   html[data-jj-side], html[data-jj-side] body { background: #08080A; }
   /* The page is one large rounded panel to the right of the menu. */
@@ -1017,6 +1018,22 @@ html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 ::-webkit-scrollbar-thumb:hover { background: #55555E; background-clip: content-box; border: 2px solid transparent; }
 ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
 dialog.jj-dialog { scrollbar-gutter: stable; }
+
+/* Confirmation dialog (J.ask). */
+.jj-confirm .jj-dtitle { margin-bottom: 8px; }
+.jj-confirm-list { margin: 10px 0 0; padding-left: 20px; color: #C9C9CE; font: 500 14px/1.5 'DM Sans', system-ui, sans-serif; }
+.jj-confirm-type { display: block; margin-top: 18px; color: #D8D8DC; font: 500 14px 'DM Sans', system-ui, sans-serif; }
+.jj-confirm-type strong { font-family: 'DM Mono', monospace; color: #F4F2EC; background: #26262B; padding: 1px 6px; border-radius: 6px; }
+.jj-confirm .field { margin-top: 8px; }
+.jj-confirm .jj-ask-row .fm-btn { flex: 1 1 0; }
+.fm-btn.jj-confirm-go { background: #FF8A7A; border-color: #FF8A7A; color: #1A0B09; font-weight: 700; }
+.fm-btn.jj-confirm-go:hover:not(:disabled) { background: #FFA091; border-color: #FFA091; }
+.fm-btn.jj-confirm-go:disabled { opacity: .4; cursor: not-allowed; }
+
+/* The GitHub link in the header. */
+.jj-hgh { flex: 0 0 auto; width: 52px; height: 52px; margin-left: auto; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; color: #A8A8B0; text-decoration: none; }
+.jj-hgh:hover { background: #1E1E22; color: #F4F2EC; }
+.jj-hgh:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
 
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }

@@ -35,9 +35,7 @@
   }
 
   function copy(text) {
-    var done = function () { J.toast('Copied.'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this:', text); }); }
-    else { window.prompt('Copy this:', text); }
+    J.copyText(text).then(function (ok) { if (ok) { J.toast('Copied.'); } else { J.toast('Copying is blocked by the browser. Select the text and copy it by hand.', true); } });
   }
 
   function valueRow(parent, label, value, secret) {

@@ -171,8 +171,10 @@
   }
 
   function updateCore() {
-    if (!window.confirm('Update WordPress core now? Your content is kept.' + (snapOn() ? ' The site is backed up first.' : ' Backing up first is switched off.'))) { return; }
-    J.confirm2FA().then(snapshot).then(function () {
+    J.ask({ title: 'Update WordPress core?', text: 'Your content is kept.' + (snapOn() ? ' The site is backed up first.' : ' Backing up first is switched off.'), confirm: 'Update now', danger: !snapOn() }).then(function (ok) {
+      if (!ok) { throw new Error('Cancelled.'); }
+      return J.confirm2FA();
+    }).then(snapshot).then(function () {
       working('Updating WordPress…');
       return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(domain) + '/wordpress/update', {}); });
     }).then(function (r) {
@@ -419,9 +421,11 @@
       var go = btn('Back up and push', 'fm-btn fm-primary jj-addgo', start);
       body.appendChild(go);
       function start() {
-        if (!window.confirm('Replace ' + (scope.value === 'both' ? 'the files and the database' : 'the ' + scope.value) + ' of ' + live + ' with ' + domain + '?')) { return; }
-        go.disabled = true; scope.disabled = true; msg.textContent = '';
-        J.confirm2FA().then(function () {
+        J.ask({ title: 'Replace ' + live + '?', text: 'The ' + (scope.value === 'both' ? 'files and the database' : scope.value) + ' of ' + live + ' are replaced with those of ' + domain + '. A backup of ' + live + ' is taken first and kept.', confirm: 'Back up and push', danger: true, type: live }).then(function (ok) {
+          if (!ok) { throw new Error('Cancelled.'); }
+          go.disabled = true; scope.disabled = true; msg.textContent = '';
+          return J.confirm2FA();
+        }).then(function () {
           go.textContent = 'Backing up ' + live + ' and pushing…';
           return J.withCode(function () {
             return J.post(base + '/wp/push', { scope: scope.value, uploads: up.checked && scope.value !== 'database', skip_users: users.checked && scope.value !== 'files' });

@@ -130,8 +130,9 @@ window.JJSite = (function () {
   }
 
   function confirmRemove(s) {
-    if (!window.confirm('Remove ' + s.domain + ' from the web server? Its files are kept.')) { return; }
-    remove(s);
+    J.ask({ title: 'Remove ' + s.domain + '?', text: 'The site stops answering on this server and its web server settings and certificate are removed. Its files and databases are kept.', confirm: 'Remove site', danger: true, type: s.domain }).then(function (ok) {
+      if (ok) { remove(s); }
+    });
   }
 
   function remove(s) {
@@ -141,15 +142,15 @@ window.JJSite = (function () {
         headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
       }).then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
     }).then(function (r) {
-      if (r.status !== 200) { window.alert(r.data.error || 'Could not remove the website.'); return; }
+      if (r.status !== 200) { J.toast(r.data.error || 'Could not remove the website.', true); return; }
       J.go('/sites');
-    }).catch(function (e) { if (e.message !== 'Cancelled.') { window.alert(e.message); } });
+    }).catch(function (e) { if (e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
 
   function restartApp(s) {
     J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/app/restart'); }).then(function (r) {
-      window.alert(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'));
-    }).catch(function (e) { if (e.message !== 'Cancelled.') { window.alert(e.message); } });
+      J.toast(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'), r.status !== 200);
+    }).catch(function (e) { if (e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
 
   return { editHosts: editHosts, enableTLS: enableTLS, installWordPress: installWordPress, restartApp: restartApp, confirmRemove: confirmRemove };

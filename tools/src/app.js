@@ -39,8 +39,17 @@
             $('ip-text').textContent = 'Copied';
             setTimeout(function () { ipBtn.classList.remove('copied'); $('ip-text').textContent = j.ip; }, 1400);
           };
-          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(j.ip).then(done, function () { window.prompt('Copy this address:', j.ip); }); }
-          else { window.prompt('Copy this address:', j.ip); }
+          var legacy = function () {
+            var ta = document.createElement('textarea');
+            ta.value = j.ip; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) { done(); }
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(j.ip).then(done, legacy); }
+          else { legacy(); }
         });
       } else { ipBtn.hidden = true; }
     }

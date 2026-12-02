@@ -117,6 +117,23 @@
     while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
     hnav.className += ' jj-hnav';
   }
+  // A link to the project on GitHub, in the header, to the right of the menu button's row.
+  var GH = 'M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.72 0 0 .84-.28 2.75 1.05A9.4 9.4 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.03 10.03 0 0 0 22 12.25C22 6.58 17.52 2 12 2z';
+  if (hnav && hnav.parentNode) {
+    var gh = el('a', 'jj-hgh');
+    gh.href = 'https://github.com/mroyyan/josjis';
+    gh.target = '_blank';
+    gh.rel = 'noopener noreferrer';
+    gh.title = 'Josjis on GitHub';
+    gh.setAttribute('aria-label', 'Josjis on GitHub (opens in a new tab)');
+    var ns = 'http://www.w3.org/2000/svg';
+    var gs = document.createElementNS(ns, 'svg');
+    gs.setAttribute('viewBox', '0 0 24 24'); gs.setAttribute('width', '24'); gs.setAttribute('height', '24'); gs.setAttribute('aria-hidden', 'true');
+    var gp = document.createElementNS(ns, 'path');
+    gp.setAttribute('d', GH); gp.setAttribute('fill', 'currentColor');
+    gs.appendChild(gp); gh.appendChild(gs);
+    hnav.parentNode.insertBefore(gh, hnav.nextSibling);
+  }
   var btn = el('button', 'jj-side-btn');
   btn.type = 'button';
   btn.id = 'jj-side-btn';

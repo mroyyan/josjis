@@ -37,18 +37,20 @@
         if (r2.status !== 200) { throw new Error(r2.data.error || 'Could not reveal the value.'); }
         val.textContent = r2.data.value;
         setTimeout(function () { val.textContent = '••••••••'; }, 15000);
-      }).catch(function (e) { window.alert(e.message); });
+      }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
     });
     var del = J.el('button', 'u1rx2uyq', 'Delete');
     del.type = 'button';
     del.addEventListener('click', function () {
-      if (!window.confirm('Delete ' + v.name + '?')) { return; }
-      var c = ask('Enter your authenticator code:');
-      if (!c) { return; }
-      withCode(c, function () { return request('DELETE', base + '/' + encodeURIComponent(v.name)); }).then(function (r2) {
-        if (r2.status !== 200) { throw new Error(r2.data.error || 'Could not delete.'); }
-        load();
-      }).catch(function (e) { window.alert(e.message); });
+      J.ask({ title: 'Delete ' + v.name + '?', text: 'The variable is removed from this site’s environment. The site may stop working if it needs it.', confirm: 'Delete variable', danger: true }).then(function (ok) {
+        if (!ok) { return; }
+        var c = ask('Enter your authenticator code:');
+        if (!c) { return; }
+        withCode(c, function () { return request('DELETE', base + '/' + encodeURIComponent(v.name)); }).then(function (r2) {
+          if (r2.status !== 200) { throw new Error(r2.data.error || 'Could not delete.'); }
+          load();
+        }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
+      });
     });
     act.appendChild(del); act.appendChild(rev);
     r.appendChild(act);

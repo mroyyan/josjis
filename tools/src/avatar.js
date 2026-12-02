@@ -138,7 +138,26 @@
     so.className = 'jj-menu-item';
     so.setAttribute('role', 'menuitem');
     so.textContent = 'Sign out';
-    so.addEventListener('click', function () { window.JJHdr.forget(); out.click(); });
+    // Signing out asks first; nothing is forgotten or sent until it is confirmed.
+    function confirmSignOut() {
+      close(false);
+      var dlg = document.createElement('dialog');
+      dlg.className = 'jj-dialog jj-ask';
+      var h = document.createElement('h2'); h.className = 'd jj-dtitle'; h.textContent = 'Sign out?';
+      var p = document.createElement('p'); p.className = 'jj-dtext'; p.textContent = 'You will need your password and an authenticator code to sign in again.';
+      var row = document.createElement('div'); row.className = 'jj-ask-row';
+      var no = document.createElement('button'); no.type = 'button'; no.className = 'fm-btn'; no.textContent = 'Cancel';
+      var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'fm-btn fm-primary'; yes.textContent = 'Sign out';
+      no.addEventListener('click', function () { dlg.close(); });
+      yes.addEventListener('click', function () { yes.disabled = true; window.JJHdr.forget(); out.click(); });
+      dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
+      row.appendChild(no); row.appendChild(yes);
+      [h, p, row].forEach(function (x) { dlg.appendChild(x); });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      no.focus();
+    }
+    so.addEventListener('click', confirmSignOut);
     menu.appendChild(who); menu.appendChild(acc); menu.appendChild(so);
 
     function close(focus) {

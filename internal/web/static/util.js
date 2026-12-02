@@ -524,6 +524,65 @@ window.JJ = (function () {
     return g;
   }
 
+  // Copies text without a browser dialog: the clipboard API, or a hidden text field when it is not allowed.
+  function copyText(text) {
+    function legacy() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.pointerEvents = 'none';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacy(); });
+    }
+    return Promise.resolve(legacy());
+  }
+
+  // A confirmation like the others. o: { title, text, details: [lines], confirm: 'Delete', cancel: 'Cancel',
+  // danger: bool, type: 'text the person must type first' }. Resolves true when confirmed, false when not.
+  function ask(o) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var dlg = document.createElement('dialog');
+      dlg.className = 'jj-dialog jj-ask jj-confirm' + (o.danger ? ' jj-confirm-danger' : '');
+      dlg.appendChild(el('h2', 'd jj-dtitle', o.title || 'Are you sure?'));
+      if (o.text) { dlg.appendChild(el('p', 'jj-dtext', o.text)); }
+      if (o.details && o.details.length) {
+        var ul = el('ul', 'jj-confirm-list');
+        o.details.forEach(function (d) { ul.appendChild(el('li', '', d)); });
+        dlg.appendChild(ul);
+      }
+      var input = null;
+      if (o.type) {
+        var lab = el('label', 'jj-confirm-type');
+        lab.appendChild(document.createTextNode('To go on, type '));
+        lab.appendChild(el('strong', '', o.type));
+        input = el('input', 'field');
+        input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false; input.autocapitalize = 'none';
+        input.setAttribute('aria-label', 'Type ' + o.type + ' to confirm');
+        dlg.appendChild(lab); dlg.appendChild(input);
+      }
+      var row = el('div', 'jj-ask-row');
+      var no = el('button', 'fm-btn', o.cancel || 'Cancel'); no.type = 'button';
+      var yes = el('button', 'fm-btn ' + (o.danger ? 'jj-confirm-go' : 'fm-primary'), o.confirm || 'Confirm'); yes.type = 'button';
+      if (input) { yes.disabled = true; input.addEventListener('input', function () { yes.disabled = input.value.trim() !== o.type; }); }
+      function finish(v) { if (done) { return; } done = true; if (dlg.open) { dlg.close(); } resolve(v); }
+      no.addEventListener('click', function () { finish(false); });
+      yes.addEventListener('click', function () { if (!yes.disabled) { finish(true); } });
+      if (input) { input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !yes.disabled) { e.preventDefault(); finish(true); } }); }
+      dlg.addEventListener('cancel', function () { done = done || false; });
+      dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } finish(false); });
+      row.appendChild(no); row.appendChild(yes);
+      dlg.appendChild(row);
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      (input || no).focus();
+    });
+  }
+
   // A dialog like the others: a title, a close button, and what build() puts in the body.
   function modal(title, build, cls) {
     var dlg = document.createElement('dialog');
@@ -542,5 +601,5 @@ window.JJ = (function () {
     return dlg;
   }
 
-  return { card: card, copy: copy, reveal: reveal, tile: tile, tiles: tiles, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
+  return { card: card, copy: copy, reveal: reveal, tile: tile, tiles: tiles, ask: ask, copyText: copyText, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
 })();

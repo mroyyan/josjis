@@ -448,7 +448,11 @@
       var sc = J.card('Sessions');
       signAll = el('button', 'fm-btn fm-small', 'Sign out all others');
       signAll.type = 'button'; signAll.hidden = true;
-      signAll.addEventListener('click', function () { send('POST', '/api/v1/account/sessions/revoke-others').then(loadSessions); });
+      signAll.addEventListener('click', function () {
+        J.ask({ title: 'Sign out all other sessions?', text: 'Every other browser and device that is signed in to this account is signed out. This session stays.', confirm: 'Sign them out', danger: true }).then(function (ok) {
+          if (ok) { send('POST', '/api/v1/account/sessions/revoke-others').then(loadSessions); }
+        });
+      });
       sc.querySelector('.jj-card-head').appendChild(signAll);
       sessHost = el('div', 'jj-wplist');
       sc.appendChild(sessHost);

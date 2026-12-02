@@ -245,7 +245,10 @@
     function go(confirmLast) {
       call('/api/v1/server/ssh-keys/remove', { fingerprint: k.fingerprint, confirm_last: confirmLast }).then(function () { J.toast('Key removed.'); loadKeys(); }, fail);
     }
-    if (count > 1) { go(false); return; }
+    if (count > 1) {
+      J.ask({ title: 'Remove this SSH key?', text: 'Whoever uses the key ' + (k.comment ? '(' + k.comment + ') ' : '') + 'can no longer sign in to this server with it.', confirm: 'Remove key', danger: true }).then(function (ok) { if (ok) { go(false); } });
+      return;
+    }
     J.modal('Remove the last key?', function (b, close) {
       b.appendChild(el('p', 'jj-dtext', 'Without it, nobody can sign in to this account with a key. Make sure you can still reach the server another way (a password, the provider’s console) before you go on.'));
       var yes = el('button', 'fm-btn fm-danger jj-addgo', 'Remove the last key'); yes.type = 'button';

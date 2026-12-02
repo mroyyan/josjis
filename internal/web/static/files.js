@@ -141,9 +141,11 @@
   }
 
   function go(path) {
-    if (editing && !leaveEditor()) { return; }
-    cwd = path;
-    load();
+    leaveEditor().then(function (ok) {
+      if (!ok) { return; }
+      cwd = path;
+      load();
+    });
   }
 
   // ---- List -------------------------------------------------------------------
@@ -464,7 +466,10 @@
 
   // ---- Editor (replaces the list) --------------------------------------------
   function dirty() { return editing && document.getElementById('fm-text') && document.getElementById('fm-text').value !== editing.original; }
-  function leaveEditor() { return !dirty() || window.confirm('Discard the changes you have not saved?'); }
+  function leaveEditor() {
+    if (!editing || !dirty()) { return Promise.resolve(true); }
+    return J.ask({ title: 'Discard your changes?', text: 'What you changed in this file and did not save is lost.', confirm: 'Discard changes', danger: true });
+  }
 
   function showEditor(path, text, create) {
     editing = { path: path, create: create, original: text };
@@ -488,7 +493,7 @@
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save.click(); }
       if (e.key === 'Tab') { e.preventDefault(); var s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); tally(); }
     });
-    close.addEventListener('click', function () { if (leaveEditor()) { editing = null; load(); } });
+    close.addEventListener('click', function () { leaveEditor().then(function (ok) { if (ok) { editing = null; load(); } }); });
     save.addEventListener('click', function () {
       if (new Blob([ta.value]).size > MAX) { say('The text is larger than 256 KB.', true); return; }
       call('/files/write', { path: editing.path, content: ta.value, overwrite: !editing.create }).then(function () {

@@ -60,7 +60,7 @@
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not roll back.'); }
       line('Rolled back to ' + id);
       return loadReleases();
-    }).catch(function (e) { window.alert(e.message); });
+    }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
 
   document.getElementById('deploy-open').addEventListener('click', function () {
@@ -86,7 +86,7 @@
       var out = document.getElementById('key-out');
       out.textContent = r.data.public_key + '\nAdd this as a read-only deploy key in your repository settings.';
       out.hidden = false;
-    }).catch(function (e) { window.alert(e.message); });
+    }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   });
 
   // Automatic deployment from a GitHub or GitLab push.
@@ -94,34 +94,46 @@
   var hookBtn = J.el('button', keyBtn.className, 'Auto-deploy');
   hookBtn.type = 'button';
   keyBtn.parentNode.insertBefore(hookBtn, keyBtn.nextSibling);
+  function setHook(v) {
+    var body = v === 'off' ? null : {
+      provider: v, repo: document.getElementById('repo').value.trim(),
+      ref: document.getElementById('ref').value.trim(), dir: document.getElementById('dir').value.trim()
+    };
+    return withCode('ok', function () {
+      return body ? J.post(base + '/webhook', body) : fetch(base + '/webhook', {
+        method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
+      }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
+    }).then(function (r) {
+      if (r.status !== 200) { throw new Error(r.data.error || 'Could not change auto-deploy.'); }
+      var out = document.getElementById('key-out');
+      if (body) {
+        out.textContent = 'Payload URL: https://<your-public-address>' + r.data.path + '\nSecret: ' + r.data.secret +
+          '\nContent type: application/json (GitHub). Event: push only. The secret is shown once.';
+      } else { out.textContent = 'Auto-deploy is off.'; }
+      out.hidden = false;
+    }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
+  }
   hookBtn.addEventListener('click', function () {
     J.get(base + '/webhook').then(function (st) {
       var on = st && st.enabled;
-      var msg = on
-        ? 'Auto-deploy is ON (' + st.provider + ', ' + st.ref + '). Type "off" to turn it off, or "github" / "gitlab" to set it up again with the repository, branch and folder from the Deploy form.'
-        : 'Set up auto-deploy with the repository, branch and folder from the Deploy form. Type "github" or "gitlab":';
-      var v = (window.prompt(msg) || '').trim().toLowerCase();
-      if (!v) { return; }
-      var body = v === 'off' ? null : {
-        provider: v, repo: document.getElementById('repo').value.trim(),
-        ref: document.getElementById('ref').value.trim(), dir: document.getElementById('dir').value.trim()
-      };
-      var c = 'ok';
-      if (!c) { return; }
-      return withCode(c.trim(), function () {
-        return body ? J.post(base + '/webhook', body) : fetch(base + '/webhook', {
-          method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
-        }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
-      }).then(function (r) {
-        if (r.status !== 200) { throw new Error(r.data.error || 'Could not change auto-deploy.'); }
-        var out = document.getElementById('key-out');
-        if (body) {
-          out.textContent = 'Payload URL: https://<your-public-address>' + r.data.path + '\nSecret: ' + r.data.secret +
-            '\nContent type: application/json (GitHub). Event: push only. The secret is shown once.';
-        } else { out.textContent = 'Auto-deploy is off.'; }
-        out.hidden = false;
+      J.modal('Auto-deploy', function (body, close) {
+        body.appendChild(J.el('p', 'jj-dtext', on
+          ? 'Auto-deploy is on (' + st.provider + ', ' + st.ref + '). Set it up again with the repository, branch and folder from the Deploy form, or turn it off.'
+          : 'Deploy by itself when you push. It uses the repository, branch and folder from the Deploy form.'));
+        var row = J.el('div', 'jj-ask-row');
+        [['GitHub', 'github', 'fm-btn fm-primary'], ['GitLab', 'gitlab', 'fm-btn fm-primary']].forEach(function (p) {
+          var b = J.el('button', p[2], p[0]); b.type = 'button';
+          b.addEventListener('click', function () { close(); setHook(p[1]); });
+          row.appendChild(b);
+        });
+        if (on) {
+          var off = J.el('button', 'fm-btn jj-confirm-go', 'Turn off'); off.type = 'button';
+          off.addEventListener('click', function () { close(); setHook('off'); });
+          row.appendChild(off);
+        }
+        body.appendChild(row);
       });
-    }).catch(function (e) { window.alert(e.message); });
+    }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   });
 
   function poll(id) {

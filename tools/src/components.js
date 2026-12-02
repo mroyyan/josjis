@@ -122,7 +122,9 @@
         if (busy || working) { return; }
         var verb = x.installed ? 'remove' : 'install';
         msg.textContent = '';
-        J.confirm2FA().then(function () {
+        (x.installed
+          ? J.ask({ title: 'Remove the ' + x.label + ' extension?', text: 'Sites and plugins that use it can stop working until it is installed again.', confirm: 'Remove extension', danger: true })
+          : Promise.resolve(true)).then(function (ok) { if (!ok) { throw new Error('Cancelled.'); } return J.confirm2FA(); }).then(function () {
           busy = true; msg.textContent = (verb === 'install' ? 'Installing ' : 'Removing ') + x.label + '…';
           Array.prototype.forEach.call(list.querySelectorAll('button'), function (b) { b.disabled = true; });
           return J.withCode(function () { return J.post('/api/v1/php/' + ver + '/extensions/' + x.id + '/' + verb); });
@@ -144,13 +146,13 @@
   }
 
   function confirmRemove(c) {
-    J.modal('Remove ' + c.name + '?', function (body, close) {
-      body.appendChild(el('p', 'jj-dtext', 'The package is removed. Its configuration and data are kept, so installing it again brings everything back.'));
-      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Remove ' + c.name);
-      go.type = 'button';
-      go.addEventListener('click', function () { close(); run(c, 'remove'); });
-      body.appendChild(go);
-    });
+    // A web server or a database takes the sites that use it down: the name must be typed.
+    var big = c.kind === 'webserver' || c.kind === 'database';
+    J.ask({
+      title: 'Remove ' + c.name + '?',
+      text: 'The package is removed. Its configuration and data are kept, so installing it again brings everything back.' + (big ? ' Sites that use it stop working until then.' : ''),
+      confirm: 'Remove ' + c.name, danger: true, type: big ? c.name : undefined
+    }).then(function (ok) { if (ok) { run(c, 'remove'); } });
   }
 
   // Settings: what this server's size recommends for a database, whether it is in
