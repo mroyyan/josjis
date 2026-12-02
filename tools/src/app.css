@@ -951,7 +951,7 @@ html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-side-bars, .jj-side-bars::before, .jj-side-bars::after { display: block; width: 16px; height: 2px; border-radius: 2px; background: #F4F2EC; content: ''; position: relative; }
 .jj-side-bars::before { position: absolute; top: -5px; left: 0; }
 .jj-side-bars::after { position: absolute; top: 5px; left: 0; }
-.jj-side { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: var(--jj-w, 264px); box-sizing: border-box; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.jj-side { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; background: #08080A; width: var(--jj-w, 264px); box-sizing: border-box; padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .jj-side-brand { display: flex; align-items: center; gap: 12px; padding: 0 12px 6px; min-height: 48px; text-decoration: none; color: #F4F2EC; }
 .jj-side-logo { flex: 0 0 auto; }
 .jj-side-brandtext { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
@@ -970,11 +970,11 @@ html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-hnav { display: none !important; }
 html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 @media (min-width: 861px) {
-  html[data-jj-side] body { background: #08080A; }
+  html[data-jj-side], html[data-jj-side] body { background: #08080A; }
   /* The page is one large rounded panel to the right of the menu. */
   html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { box-sizing: border-box; width: auto; max-width: none; min-height: calc(100vh - 20px); margin: 10px 10px 10px var(--jj-w); padding: 22px 40px 56px; border: 1px solid #202026; border-radius: 32px; background: #131317; }
   html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
-  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { box-sizing: content-box; height: 48px !important; margin: -22px -40px 0; padding: 12px 40px 10px; border-radius: 32px 32px 0 0; gap: 12px; }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { box-sizing: content-box; height: 48px !important; margin: -22px -40px 0; padding: 12px 40px 10px; border-radius: 32px 32px 0 0; gap: 12px; background: rgba(19, 19, 23, .92); }
   html[data-jj-side] body > div > header > .u1c1kudc { display: none; }
   html[data-jj-side="folded"] .jj-side { padding-left: 14px; padding-right: 14px; }
   html[data-jj-side="folded"] .jj-side-brandtext, html[data-jj-side="folded"] .jj-side-label, html[data-jj-side="folded"] .jj-side-title { display: none; }
