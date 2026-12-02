@@ -117,8 +117,33 @@ const (
 	siteFilePfx = "josjis-"
 )
 
+// certPaths are the files of a site's Let's Encrypt certificate.
 func certPaths(domain string) (full, key string) {
 	return "/etc/letsencrypt/live/" + domain + "/fullchain.pem", "/etc/letsencrypt/live/" + domain + "/privkey.pem"
+}
+
+// customCertPaths are the files of a certificate uploaded for a site.
+func customCertPaths(domain string) (full, key string) {
+	return customCertDir + "/" + domain + "/fullchain.pem", customCertDir + "/" + domain + "/privkey.pem"
+}
+
+// certFiles are the files the web server is given for a site: an uploaded
+// certificate when there is one, Let's Encrypt's otherwise.
+func (s Site) certFiles() (full, key string) {
+	if s.CertSource == "custom" {
+		return customCertPaths(s.Domain)
+	}
+	return certPaths(s.Domain)
+}
+
+// caddyTLS is the tls line of a Caddy site block. Caddy gets its own
+// certificates unless one was uploaded.
+func caddyTLS(s Site) string {
+	if s.CertSource != "custom" {
+		return ""
+	}
+	full, key := customCertPaths(s.Domain)
+	return "\ttls " + full + " " + key + "\n"
 }
 
 // applyFiles writes one file per site into dir, removes files of sites that
@@ -260,7 +285,7 @@ func RenderNginxSite(s Site) string {
 		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 %s://%s$request_uri;\n\t}\n}\n", strings.Join(rnames.plain, " "), acme, scheme, s.Domain)
 	}
 	if s.TLS {
-		full, key := certPaths(s.Domain)
+		full, key := s.certFiles()
 		fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot %s;\n\t}\n\tlocation / {\n\t\treturn 301 https://$host$request_uri;\n\t}\n}\n", strings.Join(names, " "), acme)
 		if len(rnames.tls) > 0 {
 			fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n\treturn 301 https://%s$request_uri;\n}\n", strings.Join(rnames.tls, " "), full, key, s.Domain)
@@ -405,7 +430,7 @@ func RenderApacheSite(s Site) string {
 		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s%s\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ %s://%s%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", rnames.plain[0], alias(rnames.plain[1:]), acmeBlock, scheme, s.Domain)
 	}
 	if s.TLS {
-		full, key := certPaths(s.Domain)
+		full, key := s.certFiles()
 		fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s%s\tRewriteEngine On\n\tRewriteCond %%{REQUEST_URI} !^/\\.well-known/acme-challenge/\n\tRewriteRule ^ https://%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", s.Domain, alias(names[1:]), acmeBlock)
 		if len(rnames.tls) > 0 {
 			fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n%s\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n\tRewriteEngine On\n\tRewriteRule ^ https://%s%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", rnames.tls[0], alias(rnames.tls[1:]), full, key, s.Domain)

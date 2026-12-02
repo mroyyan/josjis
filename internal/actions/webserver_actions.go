@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"strings"
 	"time"
 
 	"josjis/internal/validate"
@@ -98,6 +99,9 @@ type tlsParams struct {
 	Domain string `json:"domain"`
 	Email  string `json:"email"`
 	Agree  bool   `json:"agree"`
+	// Method is "http" (the default: a file under /.well-known on port 80) or
+	// "dns-cloudflare" (a DNS record through Cloudflare, which also gets *.domain).
+	Method string `json:"method"`
 }
 
 func tlsTarget(raw json.RawMessage) string {
@@ -127,6 +131,9 @@ var TLSIssue = &Def{
 		if !p.Agree {
 			return nil, invalid("you must accept the Let's Encrypt subscriber agreement")
 		}
+		if p.Method != "" && p.Method != "http" && p.Method != "dns-cloudflare" {
+			return nil, invalid("the method must be http or dns-cloudflare")
+		}
 		ws, err := activeServer(ctx, env)
 		if err != nil {
 			return nil, err
@@ -134,8 +141,17 @@ var TLSIssue = &Def{
 		if ws.ID() == "caddy" {
 			return nil, invalid("Caddy gets and renews certificates by itself")
 		}
-		if _, ok := installedPackages(ctx, env)["certbot"]; !ok {
+		pkgs := installedPackages(ctx, env)
+		if _, ok := pkgs["certbot"]; !ok {
 			return nil, invalid("install certbot from Components first")
+		}
+		if p.Method == "dns-cloudflare" {
+			if _, ok := pkgs[cfPackage]; !ok {
+				return nil, invalid("install Certbot DNS for Cloudflare from Components first")
+			}
+			if !env.Files.Exists(cfCredPath) {
+				return nil, invalid("save a Cloudflare API token on the Certificates page first")
+			}
 		}
 		sitesMu.Lock()
 		defer sitesMu.Unlock()
@@ -159,26 +175,42 @@ var TLSIssue = &Def{
 		// The challenge is answered over plain HTTP, so the site must already be live.
 		// One certificate covers the domain, its aliases and its redirect hosts. Asking again
 		// with more names extends it.
+		reload := serviceUnits[map[string]string{"nginx": "nginx", "apache": "apache"}[ws.ID()]]
+		names := list[idx].certHosts()
 		args := []string{"--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=300", certbotBin, "certonly", "--webroot", "-w", acme}
-		for _, h := range list[idx].certHosts() {
+		for _, h := range names {
 			args = append(args, "-d", h)
 		}
 		args = append(args, "--cert-name", p.Domain, "--expand", "--non-interactive", "--agree-tos",
-			"-m", p.Email, "--no-eff-email", "--deploy-hook", "/usr/bin/systemctl reload "+serviceUnits[map[string]string{"nginx": "nginx", "apache": "apache"}[ws.ID()]])
+			"-m", p.Email, "--no-eff-email", "--deploy-hook", "/usr/bin/systemctl reload "+reload)
+		failMsg := "the certificate could not be issued; check that the domain and every alias point at this server and port 80 is open"
+		if p.Method == "dns-cloudflare" {
+			names = dnsCertNames(list[idx])
+			args = certbotDNSArgs(list[idx], p.Email, reload)
+			failMsg = "the certificate could not be issued; check that the Cloudflare token may edit DNS of every zone involved (Zone: DNS: Edit) and that the names are in Cloudflare"
+		}
 		if _, err := env.Run.Run(ctx, systemdRun, args...); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the certificate could not be issued; check that the domain and every alias point at this server and port 80 is open"}
+			return nil, &Error{Code: CodeFailed, Message: failMsg}
 		}
 		full, _ := certPaths(p.Domain)
 		if !env.Files.Exists(full) {
 			return nil, &Error{Code: CodeFailed, Message: "the certificate was not found after issuing"}
 		}
+		old := list[idx]
 		list[idx].TLS = true
-		list[idx].CertNames = list[idx].certHosts()
+		list[idx].CertNames = names
+		// Getting a Let's Encrypt certificate also switches away from an uploaded one.
+		list[idx].CertSource = ""
 		if err := ws.Apply(ctx, env, list); err != nil {
+			list[idx] = old
+			_ = ws.Apply(ctx, env, list)
 			return nil, err
 		}
 		if err := saveSites(env, list); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
+		}
+		if old.CertSource == "custom" {
+			_ = env.Files.RemoveAll(customCertDir + "/" + p.Domain)
 		}
 		return map[string]string{"domain": p.Domain, "result": "https enabled"}, nil
 	},
@@ -228,14 +260,33 @@ var SiteHosts = &Def{
 				return nil, invalid("%s is already used by %s", h, owner)
 			}
 		}
-		// A name that was dropped no longer needs to be in the certificate list.
+		// A name that was dropped no longer needs to be in the certificate list;
+		// wildcards stay, they cover names that may be added later.
 		var kept []string
 		for _, n := range next.CertNames {
-			if n == next.Domain || contains(next.Aliases, n) || contains(next.Redirects, n) {
+			if n == next.Domain || contains(next.Aliases, n) || contains(next.Redirects, n) || strings.HasPrefix(n, "*.") {
 				kept = append(kept, n)
 			}
 		}
 		next.CertNames = kept
+		// An uploaded certificate cannot be renewed with more names: every name must be in it already.
+		if next.CertSource == "custom" {
+			full, _ := customCertPaths(next.Domain)
+			b, err := readCertFile(env, full)
+			if err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the uploaded certificate could not be read"}
+			}
+			chain, err := parseCertChain(b)
+			if err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the uploaded certificate could not be read"}
+			}
+			for _, h := range next.certHosts() {
+				if chain[0].VerifyHostname(h) != nil {
+					return nil, invalid("the uploaded certificate does not cover %s; upload one that does, or switch the site back to Let's Encrypt", h)
+				}
+			}
+			next.CertNames = certNamesFor(next, chain[0])
+		}
 		ws, err := activeServer(ctx, env)
 		if err != nil {
 			return nil, err
@@ -252,7 +303,7 @@ var SiteHosts = &Def{
 		var uncovered []string
 		if next.TLS && ws.ID() != "caddy" {
 			for _, h := range next.certHosts() {
-				if !contains(next.CertNames, h) {
+				if !next.covered(h) {
 					uncovered = append(uncovered, h)
 				}
 			}

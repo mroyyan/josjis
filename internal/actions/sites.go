@@ -78,6 +78,9 @@ type Site struct {
 	// CertNames are the names the Let's Encrypt certificate of a site on Nginx
 	// or Apache covers; other names are sent to the main domain until it is renewed.
 	CertNames []string `json:"cert_names,omitempty"`
+	// CertSource is where the certificate comes from: "" for Let's Encrypt (or
+	// Caddy's own on Caddy), "custom" for one uploaded to /etc/josjis-certs.
+	CertSource string `json:"cert_source,omitempty"`
 }
 
 const maxHosts = 10
@@ -131,8 +134,21 @@ func contains(list []string, v string) bool {
 }
 
 // covered says whether a host name has a certificate (always true without HTTPS,
-// and on Caddy, which gets certificates by itself).
-func (s Site) covered(h string) bool { return !s.TLS || contains(s.CertNames, h) }
+// and on Caddy, which gets certificates by itself). A wildcard name in the
+// certificate covers one label under it.
+func (s Site) covered(h string) bool { return !s.TLS || certCovers(s.CertNames, h) }
+
+// certCovers says whether a list of certificate names covers host h, the way a
+// browser checks it: exactly, or by a wildcard for the leftmost label only.
+func certCovers(names []string, h string) bool {
+	if contains(names, h) {
+		return true
+	}
+	if i := strings.IndexByte(h, '.'); i > 0 && strings.Contains(h[i+1:], ".") {
+		return contains(names, "*"+h[i:])
+	}
+	return false
+}
 
 // certHosts are the names a certificate for this site should cover.
 func (s Site) certHosts() []string {
@@ -160,6 +176,9 @@ func (s Site) validate() error {
 	}
 	if err := s.validateHosts(); err != nil {
 		return err
+	}
+	if s.CertSource != "" && s.CertSource != "custom" {
+		return invalid("unknown certificate source")
 	}
 	if s.PHPVersion != "" {
 		if s.Kind != "php" {
@@ -332,6 +351,7 @@ func RenderCaddyfile(sites []Site) string {
 	b.WriteString(managedHeader)
 	for _, s := range list {
 		fmt.Fprintf(&b, "\n%s {\n", strings.Join(append([]string{s.Domain}, s.Aliases...), ", "))
+		b.WriteString(caddyTLS(s))
 		if s.Isolated {
 			b.WriteString("\trespond \"This site is offline for maintenance.\" 503\n}\n")
 			caddyRedirects(&b, s)
@@ -361,7 +381,7 @@ func RenderCaddyfile(sites []Site) string {
 
 func caddyRedirects(b *strings.Builder, s Site) {
 	if len(s.Redirects) > 0 {
-		fmt.Fprintf(b, "\n%s {\n\tredir https://%s{uri} permanent\n}\n", strings.Join(s.Redirects, ", "), s.Domain)
+		fmt.Fprintf(b, "\n%s {\n%s\tredir https://%s{uri} permanent\n}\n", strings.Join(s.Redirects, ", "), caddyTLS(s), s.Domain)
 	}
 }
 
