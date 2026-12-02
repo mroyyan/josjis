@@ -215,7 +215,8 @@ See [site-performance.md](site-performance.md).
 | `POST /sites/{domain}/phpini` | admin | fresh 2FA. Any of `display_errors` (on, off), `error_reporting` (production, all), `max_input_vars` (1000 to 100000), `max_input_time` (10 to 600), `session_gc_maxlifetime` (300 to 604800), `date_timezone` (built-in list), `opcache_enable` (on, off); left out keeps the value, `"default"` or 0 resets it |
 | `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller; static sites: plain, spa |
 | `POST /sites/{domain}/cache`, `POST /sites/{domain}/cache/purge` | admin | fresh 2FA. `{"enabled":true,"ttl":600}` (60, 300, 600, 1800, 3600, 21600 or 86400 s); Nginx only |
-| `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site |
+| `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site, with a Redis user and password of its own |
+| `POST /redis/secure` | admin | fresh 2FA; runs as a job. `{}`: locks the server's Redis down (ACL file, no anonymous access) and gives every site with the object cache on its own login |
 ## Processes, one-click apps and scheduled scans (feature E)
 
 These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (through `extraRoutes`). Details in [apps-and-processes.md](apps-and-processes.md).

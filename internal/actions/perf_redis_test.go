@@ -22,6 +22,11 @@ func redisEnv(t *testing.T) (*Env, *memFS, *wpmRunner, string) {
 	if err := os.WriteFile(src, []byte(fakeDropin), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// The agent writes the Redis login into wp-config.php through the site's handle.
+	if err := os.WriteFile(filepath.Join(pub, "wp-config.php"), []byte("<?php\ndefine('DB_NAME', 'x');\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	withFakeRedis(e, fs, &r.calls)
 	return e, fs, r, pub
 }
 

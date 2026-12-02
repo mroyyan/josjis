@@ -17,11 +17,10 @@ import (
 // The object cache of a WordPress site in Redis, through the redis-cache
 // plugin from wordpress.org. All sites share the one Redis of the server,
 // which listens on localhost only (the distribution's default; Josjis never
-// changes its bind address). Each site gets its own key prefix and a database
-// number derived from its domain, so their keys do not mix. That is not a
-// security boundary: Redis has no per-site password here, so any site's code
-// could read another's cache. Do not turn it on for sites that must not trust
-// each other.
+// changes its bind address). Each site gets its own key prefix, a database
+// number derived from its domain, and its own Redis user and password (see
+// redis_acl.go): that user can only touch keys with its prefix, and a site
+// without the object cache cannot log in to Redis at all.
 
 const (
 	redisPlugin     = "redis-cache"
@@ -83,20 +82,26 @@ var WPRedis = &Def{
 				return nil, invalid("install Redis from Components first")
 			}
 		}
-		if _, err := wpCurrent(ctx, env, p.Domain); err != nil {
+		s, err := wpCurrent(ctx, env, p.Domain)
+		if err != nil {
 			return nil, err
 		}
 		if p.Enabled {
-			if err := redisEnable(ctx, env, p.Domain); err != nil {
-				redisDisable(ctx, env, p.Domain)
+			// Redis is locked down first (and the sites that had the cache
+			// before logins existed get theirs), then this site gets its user.
+			if _, _, err := redisSecureAll(ctx, env); err != nil {
+				return nil, err
+			}
+			if err := redisEnable(ctx, env, s); err != nil {
+				redisDisable(ctx, env, s)
 				return nil, err
 			}
 		} else {
-			redisDisable(ctx, env, p.Domain)
+			redisDisable(ctx, env, s)
 		}
 		if _, err := changeSite(ctx, env, p.Domain, false, func(s *Site) error { s.RedisCache = p.Enabled; return nil }, nil); err != nil {
 			if p.Enabled {
-				redisDisable(ctx, env, p.Domain)
+				redisDisable(ctx, env, s)
 			}
 			return nil, err
 		}
@@ -104,7 +109,8 @@ var WPRedis = &Def{
 	},
 }
 
-func redisEnable(ctx context.Context, env *Env, domain string) error {
+func redisEnable(ctx context.Context, env *Env, s Site) error {
+	domain := s.Domain
 	root, err := env.siteFiles().OpenRoot(webRoot + "/" + domain + "/public")
 	if err != nil {
 		return &Error{Code: CodeFailed, Message: "the site folder could not be opened"}
@@ -124,6 +130,21 @@ func redisEnable(ctx context.Context, env *Env, domain string) error {
 			return wpFail("wp-config.php could not be changed", out)
 		}
 	}
+	// The login: a new user and password, written by the agent itself, so the
+	// password is never on a command line.
+	redisMu.Lock()
+	st, err := loadRedisState(env)
+	var pass string
+	if err == nil {
+		pass, err = redisGrantLocked(ctx, env, &st, domain)
+	}
+	redisMu.Unlock()
+	if err != nil {
+		return err
+	}
+	if err := writeRedisAuth(ctx, env, s, redisUser(domain), pass); err != nil {
+		return err
+	}
 	src, _, err := root.Read(redisDropinSrc, 1<<20)
 	if err != nil || !strings.Contains(string(src), redisDropinMark) {
 		return &Error{Code: CodeFailed, Message: "the Redis plugin's drop-in was not found"}
@@ -134,9 +155,11 @@ func redisEnable(ctx context.Context, env *Env, domain string) error {
 	return nil
 }
 
-// redisDisable undoes redisEnable as far as it got. Each step may find nothing
-// to do, so failures are ignored.
-func redisDisable(ctx context.Context, env *Env, domain string) {
+// redisDisable undoes redisEnable as far as it got: the drop-in, the login and
+// the other constants, the plugin, then the site's Redis user and its keys.
+// Each step may find nothing to do, so failures are ignored.
+func redisDisable(ctx context.Context, env *Env, s Site) {
+	domain := s.Domain
 	if root, err := env.siteFiles().OpenRoot(webRoot + "/" + domain + "/public"); err == nil {
 		if cur, _, err := root.Read(redisDropin, 1<<20); err == nil && strings.Contains(string(cur), redisDropinMark) {
 			_ = root.Remove(redisDropin, false)
@@ -146,10 +169,19 @@ func redisDisable(ctx context.Context, env *Env, domain string) {
 	for _, c := range redisConstants {
 		_, _ = runWPCLI(ctx, env, domain, "", false, "config", "delete", c, "--type=constant")
 	}
+	_ = writeRedisAuth(ctx, env, s, "", "")
 	_, _ = runWPCLI(ctx, env, domain, "", false, "plugin", "deactivate", redisPlugin)
+	if !env.Files.Exists(redisStatePath) {
+		return
+	}
+	redisMu.Lock()
+	defer redisMu.Unlock()
+	if st, err := loadRedisState(env); err == nil {
+		_ = redisRevokeLocked(ctx, env, &st, domain, 10)
+	}
 }
 
 func init() {
 	RegisterDefs(WPRedis)
-	permissionDocs["wp.redis"] = permissionInfo{EffectChange, "Turns the Redis object cache of a WordPress site on or off: installs the redis-cache plugin from wordpress.org, sets its wp-config.php constants (local Redis, a prefix of its own) and its drop-in, or removes them."}
+	permissionDocs["wp.redis"] = permissionInfo{EffectChange, "Turns the Redis object cache of a WordPress site on or off: installs the redis-cache plugin from wordpress.org, sets its wp-config.php constants (local Redis, a prefix of its own, its own Redis user and password limited to that prefix) and its drop-in, locking Redis down first if needed; or removes them, its Redis user and its keys."}
 }

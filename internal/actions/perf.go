@@ -500,7 +500,7 @@ var SitePerf = &Def{
 			"php_ini": s.PHPIni, "timezones": phpTimezones,
 			"page_cache": s.PageCache, "cache_ttl": s.cacheTTL(), "cache_ttls": cacheTTLs,
 			"cache_available": s.Kind == "php" && server == "nginx", "cache_used": cacheUsed,
-			"redis_cache": s.RedisCache, "redis_installed": redis, "wordpress": wordpress,
+			"redis_cache": s.RedisCache, "redis_installed": redis, "redis_access": redisStatus(env), "wordpress": wordpress,
 			"readonly_code": env.Files.Exists(webRoot + "/" + s.Domain + "/public/" + readOnlyMarker),
 		}, nil
 	},

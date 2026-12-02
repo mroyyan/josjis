@@ -61,6 +61,11 @@ func tuneTargets(ctx context.Context, env *Env) ([]tuneTarget, tuning.Server) {
 	out = append(out, withCurrent(env, tuneTarget{Component: "postgresql", Path: path, Profile: profile, Desired: pgText, Installed: pgOK && path != ""}))
 
 	redisText, _ := tuning.Redis(srv)
+	if env.Files.Exists(redisACLFile) {
+		// Redis is locked down: its command line must keep the ACL file, or
+		// a restart would open it to every site again.
+		redisText = withRedisACL(redisText)
+	}
 	_, redisOK := have["redis-server"]
 	out = append(out, withCurrent(env, tuneTarget{Component: "redis", Path: redisDropIn, Profile: profile, Desired: redisText, Installed: redisOK}))
 	return out, srv

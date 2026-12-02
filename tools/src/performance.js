@@ -195,8 +195,22 @@
       return c;
     }
     if (d.readonly_code) { c.appendChild(el('div', 'jj-empty', 'The code of this site is read-only. Make it writable in Protection to change this.')); return c; }
-    var x = pickRow('Redis object cache', 'Installs the Redis Object Cache plugin from wordpress.org and points it at this server’s Redis, with a key prefix of its own. All sites on this server share one Redis without a password: a hostile site could write into the cache of another and take it over. Turn it on only when every site here is yours and trusted.', [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], d.redis_cache ? 'on' : 'off');
+    var x = pickRow('Redis object cache', 'Installs the Redis Object Cache plugin from wordpress.org and points it at this server’s Redis with a key prefix and a Redis user of its own: a random password in wp-config.php, and access to this site’s keys only. Sites without the object cache cannot log in to Redis at all. Sites still share Redis’s memory and CPU.', [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], d.redis_cache ? 'on' : 'off');
     c.appendChild(x.row);
+    if (d.redis_access === 'open') {
+      var w = el('div', 'jj-empty', 'Redis on this server still accepts connections without a login (installed before logins existed). Turning the cache on locks it down; so does this button. Redis restarts once, and applications that used it without a login lose access. ');
+      var sb = el('button', 'fm-btn', 'Lock Redis down');
+      sb.type = 'button';
+      sb.addEventListener('click', function () {
+        working(sb, 'Working…', function () {
+          return secured('/api/v1/redis/secure', {}).then(function (r) {
+            return r.job ? pollJob(r.job) : r;
+          }).then(function () { J.toast('Redis is locked down.'); return load(); });
+        });
+      });
+      w.appendChild(sb);
+      c.appendChild(w);
+    }
     var ab = applyBar('This can take a minute: the plugin is downloaded.', 'Apply', function (btn) {
       working(btn, 'Working…', function () {
         return secured(base + '/redis', { enabled: x.pick.value() === 'on' }).then(function (r) {
