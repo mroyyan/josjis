@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -67,38 +69,76 @@ func markSent(env *Env, name string) {
 	saveSent(env, m)
 }
 
-// remoteUnitArgs runs "josjis remote-<mode>" in a throwaway sandbox: no
-// privileges, nothing visible but its own config and the one backup file, and
-// the network as the only way out.
-func remoteUnitArgs(mode string, file string, name string) []string {
-	a := []string{"--quiet", "--pipe", "--wait", "--collect",
-		"--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=",
+// remoteUnitArgs runs "josjis remote-<mode>" in a throwaway sandbox that is not
+// root: a dynamic user with no privileges, no filesystem to speak of, and the
+// network as its only way out (not to link-local addresses, where cloud
+// providers keep their metadata). Its settings come as a systemd credential
+// that only it can read, and the backup arrives on its standard input, opened
+// by systemd, so it never needs to see /var/backups at all.
+func remoteUnitArgs(unit, mode, file, name string, size int64) []string {
+	a := []string{"--quiet", "--wait", "--collect", "--unit=" + unit,
+		"--property=DynamicUser=yes", "--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=",
 		"--property=ProtectSystem=strict", "--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=PrivateDevices=yes",
-		"--property=LockPersonality=yes", "--property=RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
+		"--property=ProtectKernelTunables=yes", "--property=ProtectKernelModules=yes", "--property=ProtectKernelLogs=yes", "--property=ProtectControlGroups=yes",
+		"--property=ProtectProc=invisible", "--property=ProcSubset=pid",
+		"--property=RestrictNamespaces=yes", "--property=LockPersonality=yes", "--property=RestrictSUIDSGID=yes",
+		"--property=RestrictAddressFamilies=AF_INET AF_INET6",
+		"--property=SystemCallFilter=@system-service", "--property=SystemCallFilter=~@privileged @resources",
+		"--property=IPAddressDeny=169.254.0.0/16 fe80::/10 224.0.0.0/4 ff00::/8",
 		"--property=MemoryMax=256M", "--property=TasksMax=32", "--property=TimeoutStartSec=3400",
-		"--property=TemporaryFileSystem=/var/lib/josjis-agent:ro",
-		"--property=BindReadOnlyPaths=" + remotePath,
-		"--property=InaccessiblePaths=-/var/lib/josjis -/etc/ssh -/etc/letsencrypt",
+		"--property=LoadCredential=cfg:" + remotePath,
+		"--property=InaccessiblePaths=-/var/lib/josjis -/var/lib/josjis-agent -/var/backups -/etc/letsencrypt -/etc/ssh -/var/www",
 	}
 	if file != "" {
-		a = append(a, "--property=TemporaryFileSystem=/var/backups:ro", "--property=BindReadOnlyPaths="+file)
+		a = append(a, "--property=StandardInput=file:"+file)
 	}
-	a = append(a, binPath, "remote-"+mode, "--config", remotePath)
+	a = append(a, binPath, "remote-"+mode, "--credential", "cfg")
 	if file != "" {
-		a = append(a, "--file", file)
+		a = append(a, "--stdin", "--size", fmt.Sprint(size))
 	}
 	return append(a, "--name", name)
+}
+
+func remoteUnitName() string {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return "josjis-remote-" + hex.EncodeToString(b[:])
+}
+
+// runRemote starts the sandboxed unit and, if it fails, reads the reason from its journal.
+func runRemote(ctx context.Context, env *Env, mode, file, name string, size int64) error {
+	unit := remoteUnitName()
+	if sout, err := env.Run.Run(ctx, systemdRun, remoteUnitArgs(unit, mode, file, name, size)...); err != nil {
+		out, _ := env.Run.Run(ctx, "/usr/bin/journalctl", "--no-pager", "--output=cat", "--lines=6", "--unit="+unit+".service")
+		if msg := remoteError(out); msg != "the upload failed" {
+			return fmt.Errorf("%s", msg)
+		}
+		if lines := strings.Split(strings.TrimSpace(string(sout)), "\n"); len(lines) > 0 && lines[len(lines)-1] != "" {
+			l := lines[len(lines)-1]
+			if len(l) > 120 {
+				l = l[:120]
+			}
+			return fmt.Errorf("the upload could not be started: %s", l)
+		}
+		return fmt.Errorf("the upload failed")
+	}
+	return nil
 }
 
 // remoteError keeps the last line a sandboxed upload printed, which is the reason.
 func remoteError(out []byte) string {
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	last := strings.TrimPrefix(strings.TrimSpace(lines[len(lines)-1]), "error: ")
-	if len(last) > 200 {
-		last = last[:200]
+	last := ""
+	for _, l := range lines { // the line the program printed, not systemd's own bookkeeping
+		if strings.HasPrefix(strings.TrimSpace(l), "error: ") {
+			last = strings.TrimPrefix(strings.TrimSpace(l), "error: ")
+		}
 	}
 	if last == "" {
 		return "the upload failed"
+	}
+	if len(last) > 200 {
+		last = last[:200]
 	}
 	return last
 }
@@ -116,9 +156,9 @@ func pushBackup(ctx context.Context, env *Env, name string) error {
 	if !env.Files.Exists(file) {
 		return fmt.Errorf("no such backup")
 	}
-	out, err := env.Run.Run(ctx, systemdRun, remoteUnitArgs("put", file, name)...)
-	if err != nil {
-		return fmt.Errorf("%s", remoteError(out))
+	size, _ := env.Files.Size(file)
+	if err := runRemote(ctx, env, "put", file, name, size); err != nil {
+		return err
 	}
 	markSent(env, name)
 	return nil
@@ -217,9 +257,8 @@ var RemoteTest = &Def{
 			return nil, invalid("set up remote storage first")
 		}
 		name := fmt.Sprintf("josjis-test-%d.txt", time.Now().Unix())
-		out, err := env.Run.Run(ctx, systemdRun, remoteUnitArgs("test", "", name)...)
-		if err != nil {
-			return nil, &Error{Code: CodeFailed, Message: remoteError(out)}
+		if err := runRemote(ctx, env, "test", "", name, 0); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: err.Error()}
 		}
 		return map[string]string{"result": "ok"}, nil
 	},

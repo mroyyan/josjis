@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -18,13 +19,18 @@ import (
 // sandbox, so the secret key is never on a command line.
 func runRemote(mode string, args []string) error {
 	fs := flag.NewFlagSet("remote-"+mode, flag.ContinueOnError)
-	cfgPath := fs.String("config", "", "the remote storage settings (JSON)")
-	file := fs.String("file", "", "the backup file to copy")
+	cred := fs.String("credential", "", "the systemd credential that holds the remote storage settings (JSON)")
+	fromStdin := fs.Bool("stdin", false, "the backup arrives on standard input")
+	size := fs.Int64("size", 0, "its size in bytes")
 	name := fs.String("name", "", "the name it gets in the storage")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
-	raw, err := os.ReadFile(*cfgPath)
+	dir := os.Getenv("CREDENTIALS_DIRECTORY")
+	if dir == "" || *cred == "" || strings.ContainsAny(*cred, "/.") {
+		return errors.New("the remote storage settings were not given")
+	}
+	raw, err := os.ReadFile(dir + "/" + *cred)
 	if err != nil {
 		return errors.New("the remote storage settings could not be read")
 	}
@@ -40,16 +46,10 @@ func runRemote(mode string, args []string) error {
 	cl := s3.New()
 	switch mode {
 	case "put":
-		f, err := os.Open(*file)
-		if err != nil {
-			return errors.New("the backup file could not be read")
+		if !*fromStdin || *size <= 0 {
+			return usageError("give --stdin and --size")
 		}
-		defer f.Close()
-		fi, err := f.Stat()
-		if err != nil || !fi.Mode().IsRegular() {
-			return errors.New("the backup file could not be read")
-		}
-		return scrub(cl.Put(ctx, cfg, *name, f, fi.Size()), cfg)
+		return scrub(cl.Put(ctx, cfg, *name, io.LimitReader(os.Stdin, *size), *size), cfg)
 	case "test":
 		body := "Josjis test file. It is deleted again at once.\n"
 		if err := cl.Put(ctx, cfg, *name, strings.NewReader(body), int64(len(body))); err != nil {

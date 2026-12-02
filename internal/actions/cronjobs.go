@@ -64,9 +64,12 @@ type CronJob struct {
 }
 
 var (
-	cronMu      sync.Mutex
-	jobIDRe     = regexp.MustCompile(`^[0-9a-f]{8}$`)
-	jobNameRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$`)
+	cronMu    sync.Mutex
+	jobIDRe   = regexp.MustCompile(`^[0-9a-f]{8}$`)
+	jobNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$`)
+	// The script goes into a unit file as a word of the command. Only plain path
+	// characters are allowed: a space, ;, + or % there would start another command.
+	jobScriptRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}\.php$`)
 	jobArgRe    = regexp.MustCompile(`^[A-Za-z0-9._:=,@/+-]{1,100}$`)
 	weekdays    = map[string]bool{"Mon": true, "Tue": true, "Wed": true, "Thu": true, "Fri": true, "Sat": true, "Sun": true}
 	minuteSteps = map[int]bool{1: true, 2: true, 5: true, 10: true, 15: true, 30: true}
@@ -129,8 +132,8 @@ func (j CronJob) validate() error {
 		if j.Preset != "" {
 			return invalid("a PHP task has a script, not a preset")
 		}
-		if validate.RelPath(j.Script) != nil || !strings.HasSuffix(j.Script, ".php") || strings.HasPrefix(j.Script, ".") || strings.Contains(j.Script, "/.") {
-			return invalid("the script must be a .php file inside the site, for example cron/daily.php")
+		if validate.RelPath(j.Script) != nil || !jobScriptRe.MatchString(j.Script) || strings.HasPrefix(j.Script, ".") || strings.Contains(j.Script, "/.") || strings.Contains(j.Script, "//") {
+			return invalid("the script must be a .php file inside the site, named with letters, digits and . _ - / only, for example cron/daily.php")
 		}
 		for _, d := range phpNoExecDirs {
 			if j.Script == d || strings.HasPrefix(j.Script, d+"/") {

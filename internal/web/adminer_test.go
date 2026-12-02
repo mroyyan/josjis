@@ -115,7 +115,11 @@ func TestAdminerSessionIsSignedInByThePanelAndServedInASandbox(t *testing.T) {
 		t.Fatalf("page: %d %s", page.Code, body(page))
 	}
 	h := page.Header()
-	if csp := h.Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox allow-scripts allow-forms") || strings.Contains(csp, "allow-same-origin") || strings.Contains(csp, "allow-top-navigation") || strings.Contains(csp, "allow-popups") {
+	csps := h.Values("Content-Security-Policy")
+	if len(csps) != 2 || csps[0] != "script-src 'nonce-x'" {
+		t.Errorf("Adminer's own policy must stay and ours be added: %q", csps)
+	}
+	if csp := strings.Join(csps, ";"); !strings.Contains(csp, "sandbox allow-scripts allow-forms") || strings.Contains(csp, "allow-same-origin") || strings.Contains(csp, "allow-top-navigation") || strings.Contains(csp, "allow-popups") {
 		t.Errorf("CSP %q", csp)
 	}
 	if h.Get("Cross-Origin-Resource-Policy") != "cross-origin" {
@@ -228,4 +232,39 @@ var _ = url.Values{}
 
 func jsonDecode(r io.Reader, v any) error {
 	return json.NewDecoder(r).Decode(v)
+}
+
+func TestAdminerLinkDiesWithThePanelSessionAndExpiredLinksDoNotBlockNewOnes(t *testing.T) {
+	f := setup(t, false)
+	up := newFakeAdminer(t, "KEY-secret")
+	f.agent.replies = map[string]string{"db.adminer.start": startReply(up.port())}
+	admin := f.browser()
+	admin.signIn("owner")
+	w := admin.do("POST", "/api/v1/databases/mariadb/shop/adminer", "")
+	var res struct{ URL string }
+	_ = jsonUnmarshal(body(w), &res)
+	if p := f.browser().do("GET", res.URL, nil); p.Code != 200 {
+		t.Fatalf("while the session lives: %d", p.Code)
+	}
+	// Signing out ends the address everywhere, whoever holds it.
+	if out := admin.do("POST", "/api/v1/auth/logout", ""); out.Code != 200 {
+		t.Fatalf("logout: %d", out.Code)
+	}
+	if p := f.browser().do("GET", res.URL, nil); p.Code != 410 {
+		t.Errorf("after sign-out: %d", p.Code)
+	}
+	if !strings.Contains(f.agentCalls(), "db.adminer.stop") {
+		t.Error("the session was not stopped at the agent")
+	}
+	// Links that ran out do not count against the limit.
+	f.s.adminer.mu.Lock()
+	for i := 0; i < maxAdminerLinks; i++ {
+		f.s.adminer.m[fmt.Sprintf("expired%d", i)] = &adminerLink{expires: time.Now().Add(-time.Minute)}
+	}
+	f.s.adminer.mu.Unlock()
+	admin2 := f.browser()
+	admin2.signIn("owner")
+	if w := admin2.do("POST", "/api/v1/databases/mariadb/shop/adminer", ""); w.Code != 200 {
+		t.Errorf("expired links blocked a new session: %d %s", w.Code, body(w))
+	}
 }

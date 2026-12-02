@@ -12,10 +12,6 @@ import (
 
 const fakeAdminer = "<?php // pretend this is adminer"
 
-func init() {
-	// Every other test that touches Adminer uses the stand-in file.
-}
-
 // adminerRunner records calls, answers dpkg and is-active, and takes SQL on stdin.
 type adminerRunner struct {
 	sqlRunner
@@ -51,10 +47,6 @@ func adminerEnv(t *testing.T, engine string) (*Env, *memFS, *adminerRunner) {
 	e := env(&fakeRunner{})
 	e.Run, e.Files = r, fs
 	withOS(e, "trixie")
-	adminerMu.Lock()
-	fs.files[adminerState] = nil
-	delete(fs.files, adminerState)
-	adminerMu.Unlock()
 	return e, fs, r
 }
 

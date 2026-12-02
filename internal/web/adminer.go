@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"josjis/internal/wire"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -38,6 +39,7 @@ type adminerLink struct {
 	client  *http.Client
 	expires time.Time
 	user    string
+	session string // the panel session that opened it; the link dies with it
 }
 
 type adminerLinks struct {
@@ -58,6 +60,19 @@ func (a *adminerLinks) add(tok string, l *adminerLink) {
 		}
 	}
 	a.m[tok] = l
+}
+
+// live counts the links that have not run out, forgetting the ones that have.
+func (a *adminerLinks) live() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now()
+	for k, v := range a.m {
+		if now.After(v.expires) {
+			delete(a.m, k)
+		}
+	}
+	return len(a.m)
 }
 
 func (a *adminerLinks) get(tok string) (*adminerLink, bool) {
@@ -173,10 +188,7 @@ func (s *Server) handleAdminerStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the database browser opens for this server's own databases only; choose this server first")
 		return
 	}
-	s.adminer.mu.Lock()
-	open := len(s.adminer.m)
-	s.adminer.mu.Unlock()
-	if open >= maxAdminerLinks {
+	if s.adminer.live() >= maxAdminerLinks {
 		writeError(w, http.StatusTooManyRequests, "too many database sessions are open")
 		return
 	}
@@ -211,9 +223,19 @@ func (s *Server) handleAdminerStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.adminer.add(tok, &adminerLink{id: st.ID, port: st.Port, key: st.Key, client: cl, expires: time.Unix(st.Expires, 0), user: userFrom(r).Username})
+	s.adminer.add(tok, &adminerLink{id: st.ID, port: st.Port, key: st.Key, client: cl, expires: time.Unix(st.Expires, 0), user: userFrom(r).Username, session: sessionFrom(r).ID})
 	s.audit(r.Context(), userFrom(r).Username, "db.adminer.open", engine+"/"+name, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{"url": adminerPrefix + tok + "/" + landing, "token": tok, "expires": st.Expires})
+}
+
+// endAdminerLink forgets a link and has the agent stop its session.
+func (s *Server) endAdminerLink(tok string, l *adminerLink) {
+	s.adminer.drop(tok)
+	if s.cfg.Agent != nil { // sessions are opened for this server's own databases only
+		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+		defer cancel()
+		_, _ = s.cfg.Agent.Do(ctx, "db.adminer.stop", map[string]string{"id": l.id}, wire.Actor{User: l.user, Role: "admin"}, 0)
+	}
 }
 
 // handleAdminerClose ends a session.
@@ -234,13 +256,15 @@ func (s *Server) handleAdminerClose(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"result": "closed"})
 }
 
+const adminerSandboxCSP = "sandbox allow-scripts allow-forms allow-modals allow-downloads; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
+
 var hopHeaders = map[string]bool{"Connection": true, "Keep-Alive": true, "Proxy-Authenticate": true, "Proxy-Authorization": true, "Te": true, "Trailer": true, "Transfer-Encoding": true, "Upgrade": true}
 
 // handleAdminerProxy passes a request on to the session's Adminer.
 func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 	tok := r.PathValue("token")
 	h := w.Header()
-	h.Set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-modals allow-downloads; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'")
+	h.Del("Content-Security-Policy") // the panel's own policy is for the panel's pages, not Adminer's
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -254,6 +278,14 @@ func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 	var l *adminerLink
 	if adminerTokenRe.MatchString(tok) {
 		l, _ = s.adminer.get(tok)
+	}
+	// The address is only good while the panel session that opened it is: signing out,
+	// revoking the session or removing the user ends it too.
+	if l != nil {
+		if row, err := s.cfg.DB.SessionByID(r.Context(), l.session); err != nil || s.cfg.DB.Now().Unix() >= row.ExpiresAt {
+			s.endAdminerLink(tok, l)
+			l = nil
+		}
 	}
 	if l == nil {
 		http.Error(w, "This database session has ended. Open it again from the Databases page.", http.StatusGone)
@@ -297,7 +329,7 @@ func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 	for k, vv := range res.Header {
-		if hopHeaders[k] || k == "Set-Cookie" || k == "Content-Security-Policy" || k == "Content-Length" || k == "Strict-Transport-Security" || strings.HasPrefix(k, "X-Frame") {
+		if hopHeaders[k] || k == "Set-Cookie" || k == "Content-Length" || k == "Strict-Transport-Security" || k == "Referrer-Policy" || k == "Cross-Origin-Resource-Policy" || strings.HasPrefix(k, "X-Frame") {
 			continue
 		}
 		for _, v := range vv {
@@ -310,7 +342,9 @@ func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 	if cl := res.Header.Get("Content-Length"); cl != "" {
 		h.Set("Content-Length", cl)
 	}
-	h.Set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-modals allow-downloads; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'")
+	// Adminer's own policy (scripts only with its nonce) stays; this one is added, and the
+	// browser enforces both. It gives the page no origin and nowhere to send data but here.
+	h.Add("Content-Security-Policy", adminerSandboxCSP)
 	w.WriteHeader(res.StatusCode)
 	_, _ = io.Copy(w, res.Body)
 }

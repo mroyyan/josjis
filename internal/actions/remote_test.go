@@ -86,14 +86,19 @@ func TestPushRunsInASandboxWithoutTheSecretOnTheCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := r.calls[len(r.calls)-1]
-	for _, want := range []string{"--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=", "--property=ProtectSystem=strict", "--property=RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
-		"--property=BindReadOnlyPaths=" + backupDir + "/" + name, "--property=TemporaryFileSystem=/var/lib/josjis-agent:ro", binPath + " remote-put --config " + remotePath + " --file " + backupDir + "/" + name + " --name " + name} {
+	for _, want := range []string{"--property=DynamicUser=yes", "--property=NoNewPrivileges=yes", "--property=CapabilityBoundingSet=", "--property=ProtectSystem=strict",
+		"--property=RestrictAddressFamilies=AF_INET AF_INET6 ", "--property=IPAddressDeny=169.254.0.0/16 fe80::/10 224.0.0.0/4 ff00::/8", "--property=SystemCallFilter=@system-service",
+		"--property=LoadCredential=cfg:" + remotePath, "--property=StandardInput=file:" + backupDir + "/" + name,
+		binPath + " remote-put --credential cfg --stdin --size 1 --name " + name} {
 		if !strings.Contains(call, want) {
 			t.Errorf("missing %q in\n%s", want, call)
 		}
 	}
 	if strings.Contains(call, "s3cr3t") || strings.Contains(call, "AKIA") {
 		t.Fatal("credentials on the command line")
+	}
+	if strings.Contains(call, "AF_UNIX") || strings.Contains(call, "BindReadOnlyPaths") || strings.Contains(call, "User=root") {
+		t.Errorf("the uploader must not be root or see the backup folder:\n%s", call)
 	}
 	if !loadSent(e)[name] {
 		t.Error("the upload was not recorded")
@@ -113,7 +118,10 @@ func TestPushRunsInASandboxWithoutTheSecretOnTheCommandLine(t *testing.T) {
 	_, _ = RemoteSet.Run(ctx, e2, []byte(remoteGood))
 	fs2.files[backupDir+"/"+name] = []byte("x")
 	e2.Run = runnerFunc(func(ctx context.Context, bin string, args ...string) ([]byte, error) {
-		return []byte("some noise\nerror: the storage answered 403 (AccessDenied)\n"), errors.New("exit 1")
+		if bin == "/usr/bin/journalctl" {
+			return []byte("Starting unit\nerror: the storage answered 403 (AccessDenied)\nFailed with result exit-code\n"), nil
+		}
+		return nil, errors.New("exit 1")
 	})
 	_, err := RemotePush.Run(ctx, e2, []byte(`{"file":"`+name+`"}`))
 	if err == nil || !strings.Contains(err.Error(), "the storage answered 403 (AccessDenied)") || strings.Contains(err.Error(), "error:") {
