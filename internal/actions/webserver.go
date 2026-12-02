@@ -412,7 +412,6 @@ func RenderApacheSite(s Site) string {
 			b.WriteString("\tErrorDocument 503 \"This site is offline for maintenance.\"\n\tRewriteEngine On\n\tRewriteRule ^ - [R=503,L]\n")
 			return
 		}
-		b.WriteString(apacheAccess(s))
 		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {
@@ -425,6 +424,10 @@ func RenderApacheSite(s Site) string {
 		default:
 			b.WriteString(apacheStaticBody(s))
 		}
+		// Written after the body: Apache merges <Location> sections in the order they
+		// appear, and a preset's <Location "/index.php"> (Require all granted) would
+		// otherwise replace the password and address rules for that URL.
+		b.WriteString(apacheAccess(s))
 	}
 	scheme := "http"
 	if s.TLS {

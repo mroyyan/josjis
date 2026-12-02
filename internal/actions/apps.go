@@ -5,6 +5,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"regexp"
 	"sort"
@@ -321,6 +322,14 @@ var AppInstall = &Def{
 			}
 			return nil, &Error{Code: CodeFailed, Message: msg}
 		}
+		// From here root works on the tree, and the site user's processes (a worker, a
+		// PHP-FPM process, a cron task) may still be running and could swap a folder for a
+		// link under root's feet. So the tree is first taken away from the site user with
+		// tools that walk it by file descriptor, and only handed back at the end.
+		if err := lockTree(ctx, env, stage); err != nil {
+			undo()
+			return nil, &Error{Code: CodeFailed, Message: "the files could not be secured during the setup"}
+		}
 		// The web installer must never be reachable, even if the app's own
 		// clean-up did not remove it.
 		_ = env.Files.RemoveAll(stage + "/installation")
@@ -329,11 +338,15 @@ var AppInstall = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the configuration could not be finished, so everything was undone"}
 		}
 		// Secrets readable by the site only; everything else by the web server too.
-		if err := env.Files.ChownTreeMode(stage, uid, webGID, 0o750, 0o640); err != nil {
+		if env.Files.Chmod(stage+"/"+app.Marker, 0o600) != nil {
+			undo()
+			return nil, &Error{Code: CodeFailed, Message: "the configuration could not be protected"}
+		}
+		if err := handTree(ctx, env, stage, uid, webGID); err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the files could not be handed to the site user"}
 		}
-		if env.Files.Chown(stage+"/"+app.Marker, uid, ugid) != nil || env.Files.Chmod(stage+"/"+app.Marker, 0o600) != nil {
+		if err := rootTool(ctx, env, "/usr/bin/chown", "-h", fmt.Sprintf("%d:%d", uid, ugid), "--", stage+"/"+app.Marker); err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the configuration could not be protected"}
 		}
@@ -377,4 +390,31 @@ func init() {
 	RegisterDefs(AppInstall, AppCatalog)
 	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app (Joomla) into an empty PHP site: a pinned release checked against its SHA-512, a new database, and the app's own installer run as the site's user with the admin account chosen in the panel."}
 	permissionDocs["oneclick.list"] = permissionInfo{EffectRead, "Lists the one-click apps and the release of each that the panel installs."}
+}
+
+// rootTool runs one fixed program as root in a throwaway unit. GNU chown and
+// chmod walk a tree by file descriptor and never follow a link they meet, which
+// a walk by path in this program cannot promise.
+func rootTool(ctx context.Context, env *Env, bin string, args ...string) error {
+	argv := append([]string{"--quiet", "--pipe", "--wait", "--collect", "--property=PrivateTmp=yes", bin}, args...)
+	_, err := env.Run.Run(ctx, systemdRun, argv...)
+	return err
+}
+
+// lockTree makes a tree root's own: owner root, no access for anyone else.
+func lockTree(ctx context.Context, env *Env, dir string) error {
+	if err := rootTool(ctx, env, "/usr/bin/chown", "-R", "-h", "root:root", "--", dir); err != nil {
+		return err
+	}
+	return rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,g=,o=", "--", dir)
+}
+
+// handTree normalizes the modes of a root-owned tree (owner everything, the web
+// server's group read-only, nobody else anything) and gives it to the site user
+// and the web server's group. Modes are set first, while the tree is still root's.
+func handTree(ctx context.Context, env *Env, dir string, uid, gid int) error {
+	if err := rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,g=rX,o=", "--", dir); err != nil {
+		return err
+	}
+	return rootTool(ctx, env, "/usr/bin/chown", "-R", "-h", fmt.Sprintf("%d:%d", uid, gid), "--", dir)
 }

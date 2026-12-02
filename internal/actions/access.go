@@ -327,6 +327,16 @@ func (s Site) accessActive() *SiteAccess {
 // everything below it. Only '.' needs escaping in the allowed characters.
 func pathRegex(p string) string { return "^" + strings.ReplaceAll(p, ".", `\.`) + "(/|$)" }
 
+// sitePathRegex is pathRegex for a site: on a PHP site a front controller also
+// answers /index.php/<path> (the framework routes by PATH_INFO), so that form
+// of the address is covered too.
+func sitePathRegex(s Site, p string) string {
+	if s.Kind == "php" {
+		return `^(/index\.php)?` + strings.ReplaceAll(p, ".", `\.`) + "(/|$)"
+	}
+	return pathRegex(p)
+}
+
 func hostRegex(h string) string { return strings.ReplaceAll(h, ".", `\.`) }
 
 func badBotsRegex() string { return "(" + strings.Join(badBots, "|") + ")" }
@@ -394,7 +404,7 @@ func nginxAccessHTTP(s Site) string {
 			fmt.Fprintf(&b, "\tdefault %s;\n}\n", in)
 			return
 		}
-		fmt.Fprintf(&b, "\t~%s %s;\n\tdefault %s;\n}\n", pathRegex(path), in, out)
+		fmt.Fprintf(&b, "\t~%s %s;\n\tdefault %s;\n}\n", sitePathRegex(s, path), in, out)
 	}
 	if a.Auth != nil {
 		scopeMap("auth", a.Auth.Path, `"`+accessRealm+`"`, "off")
@@ -501,7 +511,7 @@ func apacheAccess(s Site) string {
 		if path == "" {
 			return `^/(?!\.well-known/acme-challenge/)`
 		}
-		return pathRegex(path)
+		return sitePathRegex(s, path)
 	}
 	if a.Auth != nil {
 		fmt.Fprintf(&b, "\t<LocationMatch \"%s\">\n\t\tAuthMerging And\n\t\tAuthType Basic\n\t\tAuthName \"%s\"\n\t\tAuthBasicProvider file\n\t\tAuthUserFile %s\n\t\tRequire valid-user\n\t</LocationMatch>\n", scope(a.Auth.Path), accessRealm, authFile(apacheAuthDir, s.Domain))
@@ -530,6 +540,9 @@ func caddyAccess(s Site) string {
 	pathLine := func(p string) string {
 		if p == "" {
 			return ""
+		}
+		if s.Kind == "php" { // a front controller also answers /index.php/<path>
+			return fmt.Sprintf("\t\tpath %s %s/* /index.php%s /index.php%s/*\n", p, p, p, p)
 		}
 		return fmt.Sprintf("\t\tpath %s %s/*\n", p, p)
 	}

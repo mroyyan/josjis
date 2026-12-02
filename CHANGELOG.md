@@ -16,6 +16,10 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 - **Scheduled malware scans** per site (daily or weekly, ClamAV or the built-in scanner) with `scan.found` and `scan.failed` alerts.
 - **Team access.** An administrator can limit a viewer or operator to chosen sites, and an API token can be limited to sites when it is made. Limited users and tokens reach only their sites and their own account; every other attempt is refused and audited. Each website has an Activity tab listing who did what on it.
 
+### Security
+- Found by a review of this release's own code, before it shipped: on Apache the Laravel and front-controller presets replaced password and address rules for `/index.php` (the access sections now come after the preset's); path rules (password or address, on one path) did not cover the same path under `/index.php/` on a PHP site (they do now, on all three web servers); the page cache of a Laravel or front-controller site now skips any request that has a cookie, and every site's skip list also matches the decoded path (`/%61dmin`); the one-click installer no longer walks a tree the site user can change by path as root (it takes the tree from the user with fd-based `chown`/`chmod`, works on it, and hands it back); a removed site is forgotten by user limits and scan schedules, so a new site with the same name does not inherit them.
+- The Redis object cache's documentation and UI now say plainly that all sites share one Redis without a password: a hostile site on the same server can write into another site's cache and take it over. Use it only on servers where every site is trusted; per-site Redis credentials are not built yet.
+
 ### Changed
 - Basic authentication hashes use bcrypt cost 9 (the web server checks them on every request; cost 12 took about 330 ms of CPU each on a small server).
 - A single self-signed certificate is accepted as a site's own certificate (a CA certificate in first place of a longer chain is still refused).

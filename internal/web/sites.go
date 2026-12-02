@@ -1,6 +1,10 @@
 package web
 
-import "net/http"
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+)
 
 func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 	res, ok := s.callAgent(w, r, "site.list", nil)
@@ -74,6 +78,36 @@ func (s *Server) handleSiteRemove(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Nothing the panel kept about the site may pass to a new site that gets the same name.
+	s.forgetSite(r.Context(), r.PathValue("domain"))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
+}
+
+// forgetSite removes a deleted site from what the panel keeps by site name: the
+// sites users are limited to, and the schedule and results of its malware scans.
+// (An API token's list is fixed when it is made and cannot change; a token limited
+// to a site that no longer exists reaches nothing until the name is used again.)
+func (s *Server) forgetSite(ctx context.Context, domain string) {
+	if all, err := s.cfg.DB.AllUserSites(ctx); err == nil {
+		for id, list := range all {
+			keep := make([]string, 0, len(list))
+			for _, d := range list {
+				if d != domain {
+					keep = append(keep, d)
+				}
+			}
+			if len(keep) != len(list) {
+				_ = s.cfg.DB.SetUserSites(ctx, id, keep, true)
+			}
+		}
+	}
+	for _, key := range []string{scanScheduleKey, scanResultsKey} {
+		m := map[string]json.RawMessage{}
+		s.loadScanMap(ctx, key, &m)
+		if _, ok := m[domain]; ok {
+			delete(m, domain)
+			_ = s.saveScanMap(ctx, key, m)
+		}
+	}
 }

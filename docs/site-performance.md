@@ -53,7 +53,7 @@ For WordPress sites when the Redis component is installed. Turning it on, as the
 
 Turning it off removes the drop-in (only if it is the Redis one), the constants and deactivates the plugin. A failure part way undoes what was done. It is refused while the site's code is read-only.
 
-All sites share the server's one Redis, which listens on localhost only (the distribution's default; Josjis never changes it). The prefix and database number keep the sites' keys apart, but they are **not a security boundary**: Redis has no per-site password here, so the code of one site could read another site's cache. Use it for sites that trust each other.
+All sites share the server's one Redis, which listens on localhost only (the distribution's default; Josjis never changes it). The prefix and database number keep the sites' keys apart, but they are **not a security boundary**: Redis has no per-site password here, so the code of one site can read AND WRITE another site's cache. WordPress unserializes what it reads from the object cache, so a site that can write into another site's cache can take that site over (PHP object injection). Turn the object cache on only for sites that fully trust each other, or when the server runs one WordPress site; per-site Redis credentials are on the list of things to build.
 
 API: `POST /api/v1/sites/{domain}/redis` `{"enabled":true}` (runs as a job).
 

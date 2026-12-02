@@ -215,7 +215,13 @@ func RenderNginxCacheZones(sites []Site) string {
 	// Logged-in WordPress users, commenters, password-protected posts and carts.
 	b.WriteString("map $http_cookie $jjcache_skip_cookie {\n\tdefault 0;\n\t\"~*(wordpress_logged_in_|wordpress_sec_|wp-postpass_|comment_author_|woocommerce_items_in_cart|woocommerce_cart_hash|wp_woocommerce_session_|wordpress_no_cache)\" 1;\n}\n")
 	// Admin, login and API paths, and query strings that look like them.
-	b.WriteString("map $request_uri $jjcache_skip_uri {\n\tdefault 0;\n\t\"~*(/wp-admin|/wp-login\\.php|/xmlrpc\\.php|/wp-json/|/wp-cron\\.php|/admin|/login|/logout|/register|/cart|/checkout|/my-account|/feed)\" 1;\n\t\"~*[?&](preview|login|logout|admin|action|nonce|_wpnonce|token|key|redirect_to|add-to-cart|wc-ajax|nocache)=\" 1;\n}\n")
+	// Apps that are not WordPress sign in with cookies of their own, which are not known
+	// here: a site on the Laravel or front-controller preset skips the cache for any request that has a cookie.
+	b.WriteString("map $http_cookie $jjcache_skip_anycookie {\n\tdefault 1;\n\t\"\" 0;\n}\n")
+	b.WriteString("map $request_uri $jjcache_skip_uri_raw {\n\tdefault 0;\n\t\"~*(/wp-admin|/wp-login\\.php|/xmlrpc\\.php|/wp-json/|/wp-cron\\.php|/admin|/login|/logout|/register|/cart|/checkout|/my-account|/feed)\" 1;\n\t\"~*[?&](preview|login|logout|admin|action|nonce|_wpnonce|token|key|redirect_to|add-to-cart|wc-ajax|nocache)=\" 1;\n}\n")
+	// The same paths, matched against the decoded and normalized $uri, so /%61dmin cannot slip past.
+	b.WriteString("map $uri $jjcache_skip_uri_dec {\n\tdefault 0;\n\t\"~*(/wp-admin|/wp-login\\.php|/xmlrpc\\.php|/wp-json/|/wp-cron\\.php|/admin|/login|/logout|/register|/cart|/checkout|/my-account|/feed)\" 1;\n}\n")
+	b.WriteString("map \"$jjcache_skip_uri_raw$jjcache_skip_uri_dec\" $jjcache_skip_uri {\n\tdefault 1;\n\t\"00\" 0;\n}\n")
 	// A request with credentials is never answered from or stored in the cache.
 	b.WriteString("map $http_authorization $jjcache_skip_auth {\n\tdefault 1;\n\t\"\" 0;\n}\n")
 	b.WriteString("map $upstream_cache_status $jjcache_status {\n\tdefault MISS;\n\t\"\" \"\";\n\tHIT HIT;\n\tSTALE HIT;\n\tUPDATING HIT;\n\tREVALIDATED HIT;\n\tBYPASS BYPASS;\n}\n")
@@ -244,8 +250,12 @@ func nginxCacheLocation(s Site) string {
 	b.WriteString("\t\tfastcgi_cache_key $scheme$request_method$host$request_uri;\n")
 	fmt.Fprintf(&b, "\t\tfastcgi_cache_valid 200 301 302 %ds;\n", s.cacheTTL())
 	b.WriteString("\t\tfastcgi_cache_use_stale error timeout updating http_500 http_503;\n\t\tfastcgi_cache_background_update on;\n\t\tfastcgi_cache_lock on;\n")
-	b.WriteString("\t\tfastcgi_cache_bypass $jjcache_skip_method $jjcache_skip_cookie $jjcache_skip_uri $jjcache_skip_auth;\n")
-	b.WriteString("\t\tfastcgi_no_cache $jjcache_skip_method $jjcache_skip_cookie $jjcache_skip_uri $jjcache_skip_auth;\n")
+	cookie := "$jjcache_skip_cookie"
+	if s.frontController() {
+		cookie = "$jjcache_skip_anycookie"
+	}
+	fmt.Fprintf(&b, "\t\tfastcgi_cache_bypass $jjcache_skip_method %s $jjcache_skip_uri $jjcache_skip_auth;\n", cookie)
+	fmt.Fprintf(&b, "\t\tfastcgi_no_cache $jjcache_skip_method %s $jjcache_skip_uri $jjcache_skip_auth;\n", cookie)
 	return b.String()
 }
 
