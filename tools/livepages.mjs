@@ -663,6 +663,7 @@ const nav2 = (h) => h;
 // ---- First-run setup -----------------------------------------------------
 {
   let h = screen('Setup');
+  h = h.replace('Every config change is shown as a diff before it is applied.', 'MariaDB, PostgreSQL and Redis are tuned to fit this server when they are installed.');
   h = must(h, /<nav class="([^"]*)" aria-label="Setup steps">[\s\S]*?<\/nav>/,
     '<nav class="$1" aria-label="Setup steps"><span class="u172j2rp">1  Choose</span><span class="u1v8y42p">2  Install</span></nav>');
   h = must(h, /<span class="m ([^"]*)">127\.0\.0\.1:8888 · via SSH tunnel<\/span>/, '<a class="m $1 backlink" href="/">‹ Dashboard</a>');

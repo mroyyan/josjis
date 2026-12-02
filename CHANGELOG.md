@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.9] - 2026-12-02
+
+### Fixed
+- Setup: the "Tuning profile" card is as tall as its content instead of stretching down the column with an empty space under its button.
+- Setup: the card claimed that every config change is shown as a diff before it is applied. That is not true; it now says which components are tuned to the server.
+
 ## [0.26.8] - 2026-12-02
 
 ### Changed
