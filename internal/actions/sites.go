@@ -81,12 +81,17 @@ type Site struct {
 	// CertSource is where the certificate comes from: "" for Let's Encrypt (or
 	// Caddy's own on Caddy), "custom" for one uploaded to /etc/josjis-certs.
 	CertSource string `json:"cert_source,omitempty"`
+	// Access is the site's access control and hardening (access.go).
+	Access *SiteAccess `json:"access,omitempty"`
 }
 
 const maxHosts = 10
 
 // validateHosts checks the aliases and redirect hosts of one site.
 func (s Site) validateHosts() error {
+	if err := s.validateAccessHosts(); err != nil {
+		return err
+	}
 	if len(s.Aliases)+len(s.Redirects) == 0 {
 		return nil
 	}
@@ -179,6 +184,9 @@ func (s Site) validate() error {
 	}
 	if s.CertSource != "" && s.CertSource != "custom" {
 		return invalid("unknown certificate source")
+	}
+	if err := s.validateAccess(); err != nil {
+		return err
 	}
 	if s.PHPVersion != "" {
 		if s.Kind != "php" {
@@ -358,6 +366,7 @@ func RenderCaddyfile(sites []Site) string {
 			continue
 		}
 		b.WriteString("\tencode zstd gzip\n")
+		b.WriteString(caddyAccess(s))
 		fmt.Fprintf(&b, "\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 3\n\t\t}\n\t}\n", accessLogPath("caddy", s.Domain))
 		switch s.Kind {
 		case "proxy", "app":
@@ -466,6 +475,10 @@ var SiteList = &Def{
 		}
 		if s == nil {
 			s = []Site{}
+		}
+		// Password hashes never leave the agent.
+		for i := range s {
+			s[i] = s[i].redacted()
 		}
 		server := ""
 		if ws, err := activeServer(ctx, env); err == nil {

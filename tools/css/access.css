@@ -1,0 +1,9 @@
+/* Access tab of a website */
+.jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
+.jj-access .jj-wphead { grid-column: 1 / -1; }
+.jj-aclist { display: flex; flex-direction: column; }
+.jj-acuser { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #26262B; }
+.jj-acuser strong { font: 600 14px 'DM Mono', monospace; overflow-wrap: anywhere; }
+.jj-access .jj-frow[hidden], .jj-access .jj-act[hidden] { display: none; }
+.jj-access .jj-textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 860px) { .jj-acuser { flex-wrap: wrap; } }

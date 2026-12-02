@@ -197,3 +197,11 @@ A limited user or token gets 403 for every route outside its sites except its ow
 | `POST /sites/{domain}/certificate/letsencrypt` | admin | fresh 2FA. Back from an uploaded certificate to Let's Encrypt (Nginx, Apache: needs an existing one) or Caddy's own; deletes the uploaded key |
 | `PUT /dns/cloudflare`, `DELETE /dns/cloudflare` | admin | fresh 2FA. `{"token":"..."}` saves a Cloudflare API token (Zone: DNS: Edit) for wildcard certificates; it is never shown again. Delete answers `wildcard_sites` that can no longer renew |
 | `POST /sites/{domain}/tls` with `"method":"dns-cloudflare"` | admin | fresh 2FA; a job. A wildcard certificate for `domain` and `*.domain` (plus names the wildcard does not cover) through Cloudflare DNS. Needs the `certbot-dns-cloudflare` component and a saved token. `"method":"http"` (or none) is the usual HTTP validation |
+## Access control per site
+
+<!-- Section added by the access feature; see docs/access.md. -->
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/access` | viewer | **token** `sites:read`. The access rules of a site: protected path and user names (never passwords or hashes), address rule, rate limit, scanners, headers, canonical host, hotlink; also `rate_limit_available`, the fixed lists and whether the canonical redirect is active |
+| `PUT /sites/{domain}/access` | admin | fresh 2FA. Replaces the whole policy: `{"auth":{"path":"/wp-admin","users":[{"name":"alice","password":"..."},{"name":"bob"}]},"ip":{"path":"","mode":"allow","list":["203.0.113.0/24"]},"rate_limit":10,"block_bots":true,"hsts":"1y","hsts_subdomains":false,"frame_options":"SAMEORIGIN","nosniff":true,"referrer_policy":"strict-origin-when-cross-origin","csp":"relaxed","canonical":"www","hotlink":true}`. A password only for a user that is new or changes it; `auth` or `ip` null (or an empty list) turns them off. `rate_limit` is Nginx only; `hsts` needs HTTPS on Nginx and Apache. Answers like the GET plus `needs_certificate` |
