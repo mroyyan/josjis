@@ -5668,6 +5668,256 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/uptime": {
+      "get": {
+        "operationId": "get_uptime",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "operator",
+        "x-token-scope": "sites:read"
+      }
+    },
+    "/api/v1/uptime/incidents": {
+      "post": {
+        "operationId": "post_uptime_incidents",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/uptime/incidents/{id}": {
+      "delete": {
+        "operationId": "delete_uptime_incidents_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "operationId": "put_uptime_incidents_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/uptime/monitors": {
+      "post": {
+        "operationId": "post_uptime_monitors",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/uptime/monitors/{id}": {
+      "delete": {
+        "operationId": "delete_uptime_monitors_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "operationId": "put_uptime_monitors_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/uptime/monitors/{id}/check": {
+      "post": {
+        "operationId": "post_uptime_monitors_id_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "operator"
+      }
+    },
+    "/api/v1/uptime/page": {
+      "put": {
+        "operationId": "put_uptime_page",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/user-sites": {
       "get": {
         "operationId": "get_user_sites",
