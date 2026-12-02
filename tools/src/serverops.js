@@ -273,11 +273,60 @@
     }, function (e) { keyBtn.disabled = false; if (e.message !== 'Cancelled.') { keyMsg.textContent = e.message; } });
   });
 
+  // ---- Auto-heal ---------------------------------------------------------------------
+  var heal = J.card('Auto-heal', 'Restart a service that stopped');
+  var healNote = el('p', 'jj-fhint', 'Off for every service until you turn it on. Once a minute the panel checks the services you turned on; one that is stopped or failed is restarted, at most 3 times in 15 minutes with a growing pause. Then it stops and sends the service.heal_failed alert. It never edits configuration, and every attempt is written to the audit log. A service you stop on purpose will be started again while its rule is on: turn the rule off first.');
+  var healMsg = el('div', 'jj-dmsg'); healMsg.setAttribute('role', 'alert');
+  var healList = el('div', 'jj-wplist jj-sh-pkgs');
+  var healRows = [];
+  [healNote, healList, healMsg].forEach(function (x) { heal.appendChild(x); });
+  function healSave(rows, who, on) {
+    var m = {};
+    rows.forEach(function (r) { if (r.enabled) { m[r.service] = true; } });
+    if (on) { m[who] = true; } else { delete m[who]; }
+    return fetch('/api/v1/autoheal', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify({ services: m }) })
+      .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+  }
+  function loadHeal() {
+    return J.get('/api/v1/autoheal').then(function (j) {
+      if (!j) { return; }
+      healList.textContent = '';
+      if (j.error) { healMsg.textContent = j.error === 403 ? 'Only operators and administrators can see this.' : 'Auto-heal could not be read. Is the agent running?'; return; }
+      healRows = j.services.filter(function (r) { return r.installed; });
+      if (!healRows.length) { healList.appendChild(el('div', 'jj-fhint', 'No service that auto-heal covers is installed.')); return; }
+      healRows.forEach(function (r) {
+        var line = el('div', 'jj-sh-pkg');
+        var n = el('div', 'jj-compname2');
+        n.appendChild(el('strong', '', r.service));
+        var sub = r.enabled ? 'On.' : 'Off.';
+        if (r.enabled && r.gave_up) { sub = 'On, but it gave up after ' + j.max_attempts + ' restarts; the service is still down.'; }
+        else if (r.enabled && r.down) { sub = 'On. Down now; restart attempts so far: ' + r.attempts + '.'; }
+        else if (r.enabled && r.last_result) { sub = 'On. Last restart attempt ' + (r.last_result === 'ok' ? 'went through' : 'failed') + '.'; }
+        n.appendChild(el('small', '', sub));
+        line.appendChild(n);
+        var b = el('button', 'fm-btn' + (r.enabled ? '' : ' fm-primary'), r.enabled ? 'Turn off' : 'Turn on'); b.type = 'button';
+        b.disabled = role !== 'admin';
+        b.addEventListener('click', function () {
+          b.disabled = true; healMsg.textContent = '';
+          healSave(healRows, r.service, !r.enabled).then(function (x) {
+            if (x.status !== 200) { healMsg.textContent = (x.data && x.data.error) || 'Could not save.'; b.disabled = false; return; }
+            J.toast('Auto-heal for ' + r.service + (r.enabled ? ' is off.' : ' is on.'));
+            loadHeal();
+          });
+        });
+        line.appendChild(b);
+        healList.appendChild(line);
+      });
+      if (role !== 'admin') { healMsg.textContent = 'Only administrators can change this.'; }
+    });
+  }
+
   box.appendChild(upd);
   box.appendChild(duo);
+  box.appendChild(heal);
   box.appendChild(keys);
   J.get('/api/v1/me').then(function (me) {
     role = me && me.user ? me.user.role : '';
-    loadUpdates(); loadAuto(); loadSystem(); loadKeys();
+    loadUpdates(); loadAuto(); loadSystem(); loadKeys(); loadHeal();
   });
 })();
