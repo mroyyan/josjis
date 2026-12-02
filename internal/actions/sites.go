@@ -338,6 +338,7 @@ func RenderCaddyfile(sites []Site) string {
 			continue
 		}
 		b.WriteString("\tencode zstd gzip\n")
+		fmt.Fprintf(&b, "\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 3\n\t\t}\n\t}\n", accessLogPath("caddy", s.Domain))
 		switch s.Kind {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\treverse_proxy 127.0.0.1:%d\n", s.Port)

@@ -266,11 +266,13 @@ func RenderNginxSite(s Site) string {
 			fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n\treturn 301 https://%s$request_uri;\n}\n", strings.Join(rnames.tls, " "), full, key, s.Domain)
 		}
 		fmt.Fprintf(&b, "server {\n\tlisten 443 ssl;\n\tlisten [::]:443 ssl;\n\thttp2 on;\n\tserver_name %s;\n\tssl_certificate %s;\n\tssl_certificate_key %s;\n\tssl_protocols TLSv1.2 TLSv1.3;\n", strings.Join(names, " "), full, key)
+		b.WriteString(nginxLogs(s))
 		body()
 		b.WriteString("}\n")
 		return b.String()
 	}
 	fmt.Fprintf(&b, "server {\n\tlisten 80;\n\tlisten [::]:80;\n\tserver_name %s;\n", strings.Join(names, " "))
+	b.WriteString(nginxLogs(s))
 	body()
 	b.WriteString("}\n")
 	return b.String()
@@ -409,11 +411,13 @@ func RenderApacheSite(s Site) string {
 			fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n%s\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n\tRewriteEngine On\n\tRewriteRule ^ https://%s%%{REQUEST_URI} [R=301,L]\n</VirtualHost>\n", rnames.tls[0], alias(rnames.tls[1:]), full, key, s.Domain)
 		}
 		fmt.Fprintf(&b, "<VirtualHost *:443>\n\tServerName %s\n%s\tSSLEngine on\n\tSSLCertificateFile %s\n\tSSLCertificateKeyFile %s\n\tSSLProtocol -all +TLSv1.2 +TLSv1.3\n", s.Domain, alias(names[1:]), full, key)
+		b.WriteString(apacheLogs(s))
 		inner()
 		b.WriteString("</VirtualHost>\n")
 		return b.String()
 	}
 	fmt.Fprintf(&b, "<VirtualHost *:80>\n\tServerName %s\n%s", s.Domain, alias(names[1:]))
+	b.WriteString(apacheLogs(s))
 	inner()
 	b.WriteString("</VirtualHost>\n")
 	return b.String()
@@ -429,4 +433,34 @@ func nginxPHPTimeout(s Site) string {
 		return fmt.Sprintf("\t\tfastcgi_read_timeout %ds;\n", s.PHPTime+5)
 	}
 	return ""
+}
+
+// Per-site log files, so each site's traffic can be told apart. The names are
+// derived from the validated domain only.
+func accessLogPath(server, domain string) string {
+	switch server {
+	case "nginx":
+		return "/var/log/nginx/josjis-" + domain + ".access.log"
+	case "apache":
+		return "/var/log/apache2/josjis-" + domain + ".access.log"
+	}
+	return "/var/log/caddy/" + domain + ".access.log"
+}
+
+func errorLogPath(server, domain string) string {
+	switch server {
+	case "nginx":
+		return "/var/log/nginx/josjis-" + domain + ".error.log"
+	case "apache":
+		return "/var/log/apache2/josjis-" + domain + ".error.log"
+	}
+	return ""
+}
+
+func nginxLogs(s Site) string {
+	return "\taccess_log " + accessLogPath("nginx", s.Domain) + ";\n\terror_log " + errorLogPath("nginx", s.Domain) + ";\n"
+}
+
+func apacheLogs(s Site) string {
+	return "\tCustomLog " + accessLogPath("apache", s.Domain) + " combined\n\tErrorLog " + errorLogPath("apache", s.Domain) + "\n"
 }

@@ -182,8 +182,8 @@ const nav2 = (h) => h;
     </section>`);
   h = must(h, /<section class="u1y61jt9">[\s\S]*?<\/section>/,
     `<section class="u1y61jt9">
-      <div class="u1nfeoow"><div class="d u1sp4o11">Requests · 24h</div></div>
-      <div class="u1qazhe3">Appears once a web server is installed.</div>
+      <div class="u1nfeoow"><div class="d u1sp4o11">Requests · 24h</div><div class="jj-reqtotal" id="req-total"></div></div>
+      <div class="u1qazhe3" id="req-body">Appears once a web server is installed.</div>
     </section>`);
   h = must(h, /<a class="u19vvfns" href="PanelAddSite\.html">[\s\S]*?<\/a>/,
     `<div class="u19vvfns jj-cta2">

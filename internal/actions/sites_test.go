@@ -214,6 +214,12 @@ func TestCaddyfileIsRenderedFromValidatedFieldsOnly(t *testing.T) {
 	want := managedHeader + `
 a.example.com {
 	encode zstd gzip
+	log {
+		output file /var/log/caddy/a.example.com.access.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+	}
 	@dotfile {
 		path_regexp (^|/)\.
 		not path /.well-known/*
@@ -225,6 +231,12 @@ a.example.com {
 
 b.example.com {
 	encode zstd gzip
+	log {
+		output file /var/log/caddy/b.example.com.access.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+	}
 	reverse_proxy 127.0.0.1:3000
 }
 `

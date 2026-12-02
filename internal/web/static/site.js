@@ -93,8 +93,110 @@
     danger.appendChild(actionRow('Remove this site', 'Takes it off the web server. Its files are kept.', 'Remove site', function () { Ops.confirmRemove(s); }, true));
     right.appendChild(danger);
 
-    box.appendChild(left);
+    var leftCol = J.el('div', 'jj-col');
+    leftCol.appendChild(left);
+    if (s.kind !== 'balance') { leftCol.appendChild(trafficCard(s)); leftCol.appendChild(logsCard(s)); }
+    box.appendChild(leftCol);
     box.appendChild(right);
+  }
+
+  // ---- Traffic and logs of the site, from its web server's log ----------------
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function bytes(n) {
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
+  }
+  function chart(j) {
+    var W = 480, H = 110, n = j.buckets.length, max = Math.max.apply(null, j.buckets.map(function (b) { return b.n; }).concat([1]));
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'jj-reqchart'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Requests per hour');
+    var bw = W / n, gap = n > 48 ? 0.5 : 1.5;
+    j.buckets.forEach(function (b, i) {
+      if (b.t < j.from) { return; }
+      var h = Math.max(b.n ? 3 : 0, (b.n / max) * (H - 6));
+      var r = document.createElementNS(SVGNS, 'rect');
+      r.setAttribute('x', (i * bw + gap).toFixed(1)); r.setAttribute('y', (H - h).toFixed(1));
+      r.setAttribute('width', Math.max(1, bw - 2 * gap).toFixed(1)); r.setAttribute('height', h.toFixed(1)); r.setAttribute('rx', n > 48 ? '1' : '3');
+      r.setAttribute('class', b.e ? 'jj-reqbar err' : 'jj-reqbar');
+      var tt = document.createElementNS(SVGNS, 'title');
+      tt.textContent = new Date(b.t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ': ' + b.n + ' requests' + (b.e ? ', ' + b.e + ' errors' : '');
+      r.appendChild(tt); svg.appendChild(r);
+    });
+    return svg;
+  }
+  function list(title, rows) {
+    var c = J.el('div', 'jj-toplist');
+    c.appendChild(J.el('div', 'jj-toptitle', title));
+    if (!rows.length) { c.appendChild(J.el('div', 'jj-fhint', 'Nothing yet.')); }
+    rows.slice(0, 6).forEach(function (r) {
+      var row = J.el('div', 'jj-toprow');
+      row.appendChild(J.el('span', 'jj-topkey', r.key || '(none)'));
+      row.appendChild(J.el('span', 'jj-topn', r.n.toLocaleString()));
+      c.appendChild(row);
+    });
+    return c;
+  }
+
+  function trafficCard(s) {
+    var c = card('Traffic');
+    var tabs = J.el('div', 'jj-permfilters jj-trafficperiod');
+    var body = J.el('div', 'jj-trafficbody');
+    var hours = 24;
+    function draw() {
+      body.textContent = '';
+      body.appendChild(J.el('div', 'jj-fhint', 'Loading…'));
+      J.get('/api/v1/sites/' + encodeURIComponent(s.domain) + '/stats?hours=' + hours).then(function (j) {
+        body.textContent = '';
+        if (!j || j.error) { body.appendChild(J.el('div', 'jj-empty', 'Could not read the traffic.')); return; }
+        if (!j.recorded) { body.appendChild(J.el('div', 'jj-empty', 'No requests recorded yet. They appear here once the site has had visitors.')); return; }
+        var nums = J.el('div', 'jj-trafficnums');
+        [['Requests', j.total.toLocaleString()], ['Errors (5xx)', String(j.status['5xx'])], ['Not found etc. (4xx)', String(j.status['4xx'])], ['Data sent', bytes(j.bytes)]].forEach(function (x) {
+          var n = J.el('div', 'jj-trafficnum'); n.appendChild(J.el('div', 'jj-trafficval', x[1])); n.appendChild(J.el('div', 'jj-fhint', x[0])); nums.appendChild(n);
+        });
+        body.appendChild(nums);
+        body.appendChild(chart(j));
+        if (j.from > j.buckets[0].t) { body.appendChild(J.el('div', 'jj-reqnote', 'Counted from ' + new Date(j.from * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ': the log is longer than what is read.')); }
+        var lists = J.el('div', 'jj-toplists');
+        lists.appendChild(list('Busiest pages', j.top_paths || []));
+        lists.appendChild(list('Most requests from', j.top_ips || []));
+        body.appendChild(lists);
+      });
+    }
+    [[24, 'Last 24 hours'], [168, 'Last 7 days']].forEach(function (p) {
+      var b = J.el('button', 'jj-permfilter' + (p[0] === hours ? ' on' : ''), p[1]); b.type = 'button';
+      b.addEventListener('click', function () { hours = p[0]; Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('on', x === b); }); draw(); });
+      tabs.appendChild(b);
+    });
+    c.appendChild(tabs); c.appendChild(body);
+    draw();
+    return c;
+  }
+
+  function logsCard(s) {
+    var c = card('Recent requests');
+    var tabs = J.el('div', 'jj-permfilters jj-trafficperiod');
+    var pre = J.el('pre', 'jj-logbox jj-sitelog', 'Loading…');
+    var kind = 'access';
+    function draw() {
+      J.get('/api/v1/sites/' + encodeURIComponent(s.domain) + '/logs?kind=' + kind + '&lines=100').then(function (j) {
+        if (!j || j.error) { pre.textContent = 'Could not read the log.'; return; }
+        if (j.available === false) { pre.textContent = 'This web server keeps no separate error log for a site.'; return; }
+        pre.textContent = (j.lines || []).join('\n') || 'Nothing has been logged yet.';
+        pre.scrollTop = pre.scrollHeight;
+      });
+    }
+    [['access', 'Requests'], ['error', 'Errors']].forEach(function (p) {
+      var b = J.el('button', 'jj-permfilter' + (p[0] === kind ? ' on' : ''), p[1]); b.type = 'button';
+      b.addEventListener('click', function () { kind = p[0]; Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('on', x === b); }); draw(); });
+      tabs.appendChild(b);
+    });
+    var refresh = J.el('button', 'fm-btn fm-small', 'Refresh'); refresh.type = 'button'; refresh.addEventListener('click', draw);
+    var bar = J.el('div', 'jj-logbar'); bar.appendChild(tabs); bar.appendChild(refresh);
+    c.appendChild(bar); c.appendChild(pre);
+    draw();
+    return c;
   }
 
   function reload() { load(); }

@@ -2752,6 +2752,44 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/sites/{domain}/logs": {
+      "get": {
+        "operationId": "get_sites_domain_logs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "operator",
+        "x-token-scope": "sites:read"
+      }
+    },
     "/api/v1/sites/{domain}/options": {
       "post": {
         "operationId": "post_sites_domain_options",
@@ -2878,6 +2916,44 @@
           }
         ],
         "x-minimum-role": "operator"
+      }
+    },
+    "/api/v1/sites/{domain}/stats": {
+      "get": {
+        "operationId": "get_sites_domain_stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "operator",
+        "x-token-scope": "sites:read"
       }
     },
     "/api/v1/sites/{domain}/tasks": {
@@ -3658,6 +3734,34 @@
           }
         ],
         "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/traffic": {
+      "get": {
+        "operationId": "get_traffic",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "system:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "viewer",
+        "x-token-scope": "system:read"
       }
     },
     "/api/v1/transfers": {

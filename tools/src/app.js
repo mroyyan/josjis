@@ -165,6 +165,43 @@
     $('lastbk-sub').textContent = 'Encrypted · ' + bytes(list[0].size || 0);
   });
 
+  // ---- Requests in the last 24 hours, from the sites' access logs --------------
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function reqChart(j) {
+    var body = $('req-body');
+    if (!body) { return; }
+    if (!j || !j.recorded) {
+      body.textContent = j && j.recorded === false ? 'No requests recorded yet. They show up here once a site has had visitors.' : 'Appears once a web server is installed.';
+      return;
+    }
+    $('req-total').textContent = j.total.toLocaleString() + ' requests' + (j.status && j.status['5xx'] ? ' · ' + j.status['5xx'] + ' errors' : '');
+    body.textContent = '';
+    var W = 480, H = 120, n = j.buckets.length, max = Math.max.apply(null, j.buckets.map(function (b) { return b.n; }).concat([1]));
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'jj-reqchart'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Requests per hour over the last 24 hours');
+    var bw = W / n;
+    j.buckets.forEach(function (b, i) {
+      if (b.t < j.from) { return; }
+      var h = Math.max(b.n ? 3 : 0, (b.n / max) * (H - 6));
+      var r = document.createElementNS(SVGNS, 'rect');
+      r.setAttribute('x', (i * bw + 1.5).toFixed(1)); r.setAttribute('y', (H - h).toFixed(1));
+      r.setAttribute('width', Math.max(1, bw - 3).toFixed(1)); r.setAttribute('height', h.toFixed(1)); r.setAttribute('rx', '3');
+      r.setAttribute('class', b.e ? 'jj-reqbar err' : 'jj-reqbar');
+      var tt = document.createElementNS(SVGNS, 'title');
+      tt.textContent = new Date(b.t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ': ' + b.n + ' requests' + (b.e ? ', ' + b.e + ' errors' : '');
+      r.appendChild(tt);
+      svg.appendChild(r);
+    });
+    body.appendChild(svg);
+    if (j.from > j.buckets[0].t) {
+      var note = document.createElement('div'); note.className = 'jj-reqnote';
+      note.textContent = 'Counted from ' + new Date(j.from * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ': the log is longer than what is read.';
+      body.appendChild(note);
+    }
+  }
+  api('/api/v1/traffic').then(reqChart);
+
   // util.js binds sign-out on the pages that have it; the dashboard does it only when it is alone.
   if (!window.JJ) $('logout').addEventListener('click', function () {
     fetch('/api/v1/auth/logout', {

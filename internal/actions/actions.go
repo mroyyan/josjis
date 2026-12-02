@@ -90,6 +90,8 @@ type Env struct {
 	Now        func() time.Time
 	// Sites opens a site's folder for the file manager; nil means the real file system.
 	Sites SiteFiles
+	// Logs reads the end of a site's web server log; nil means the real files.
+	Logs LogReader
 }
 
 // ProcReader reads small system files such as /proc/meminfo.
@@ -145,7 +147,7 @@ func (r *Registry) Names() []string {
 
 // Default is the registry used by the real agent.
 func Default() *Registry {
-	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel, WebServerStatus, WebServerSet, TLSIssue, SiteOptions, SiteCodeMode, WordPressUpdate, WordPressVerify, WordPressPlugins, SiteScan, SiteIsolate, SiteUnisolate, WordPressRotate, BackupRestore, PermissionsList, HardeningCheck, UpdateCheck, UpdateApply, UpdateRollback, SiteWPCron, DeployAutoSet, DeployAuto, DeployAutoStatus, FMList, FMRead, FMWrite, FMUpload, FMMkdir, FMDelete, FMRename, DockerList, DockerRun, DockerOp, DockerLogs, CrowdSecStatus, VIPStatus, VIPSet, TransferPack, TransferRead, TransferWrite, TransferDiscard, TransferImport, PgReplPrimary, PgReplReplica, PgReplStatus, PgReplPromote, PgReplDisable, FMCopy, FMChmod, FMZip, FMExtract, FMDownload, DBPassword, DockerImages, WPRead, WPChange, WPLogin, WPClone, WPSnapshot, RepoSuryEnable, RepoSuryDisable, PHPExtList, PHPExtInstall, PHPExtRemove, RemoteGet, RemoteSet, RemoteClear, RemoteTest, RemotePush, SiteHosts, CronSave, CronDelete, CronRun, CronList, CronLog)
+	return NewRegistry(SystemInfo, ServiceStatus, ServiceRestart, ComponentList, ComponentInstall, ComponentRemove, SiteList, SiteAdd, SiteRemove, DBList, DBCreate, DBDrop, EnvApply, DeployKey, DeployRun, DeployList, DeployRollback, TunePlan, TuneApply, WordPressInstall, AppStatus, AppRestart, AppLogs, BackupCreate, BackupList, BackupVerify, BackupDelete, BackupKey, FirewallStatus, FirewallAdd, FirewallRemove, FirewallEnable, FirewallDisable, FirewallConfirm, FirewallCancel, WebServerStatus, WebServerSet, TLSIssue, SiteOptions, SiteCodeMode, WordPressUpdate, WordPressVerify, WordPressPlugins, SiteScan, SiteIsolate, SiteUnisolate, WordPressRotate, BackupRestore, PermissionsList, HardeningCheck, UpdateCheck, UpdateApply, UpdateRollback, SiteWPCron, DeployAutoSet, DeployAuto, DeployAutoStatus, FMList, FMRead, FMWrite, FMUpload, FMMkdir, FMDelete, FMRename, DockerList, DockerRun, DockerOp, DockerLogs, CrowdSecStatus, VIPStatus, VIPSet, TransferPack, TransferRead, TransferWrite, TransferDiscard, TransferImport, PgReplPrimary, PgReplReplica, PgReplStatus, PgReplPromote, PgReplDisable, FMCopy, FMChmod, FMZip, FMExtract, FMDownload, DBPassword, DockerImages, WPRead, WPChange, WPLogin, WPClone, WPSnapshot, RepoSuryEnable, RepoSuryDisable, PHPExtList, PHPExtInstall, PHPExtRemove, RemoteGet, RemoteSet, RemoteClear, RemoteTest, RemotePush, SiteHosts, CronSave, CronDelete, CronRun, CronList, CronLog, SiteStats, SiteLogs, TrafficSummary)
 }
 
 // Decode parses params strictly: unknown fields, trailing data and oversized

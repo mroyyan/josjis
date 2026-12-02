@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -129,4 +130,55 @@ func (s *Server) taskCall(action string) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write(res)
 	}
+}
+
+// ---- Traffic and logs ------------------------------------------------------
+
+func intQuery(r *http.Request, key string) (int, bool) {
+	v := r.URL.Query().Get(key)
+	if v == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(v)
+	return n, err == nil
+}
+
+func (s *Server) handleSiteStats(w http.ResponseWriter, r *http.Request) {
+	hours, ok := intQuery(r, "hours")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "hours must be a number")
+		return
+	}
+	res, ok := s.callAgent(w, r, "site.stats", map[string]any{"domain": r.PathValue("domain"), "hours": hours})
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+func (s *Server) handleSiteLogs(w http.ResponseWriter, r *http.Request) {
+	lines, ok := intQuery(r, "lines")
+	if !ok {
+		writeError(w, http.StatusBadRequest, "lines must be a number")
+		return
+	}
+	res, ok := s.callAgent(w, r, "site.logs", map[string]any{"domain": r.PathValue("domain"), "kind": r.URL.Query().Get("kind"), "lines": lines})
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+func (s *Server) handleTraffic(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgent(w, r, "traffic.summary", nil)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
 }
