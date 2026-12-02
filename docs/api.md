@@ -176,3 +176,20 @@ curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TO
 - Approval lifetime for sensitive actions (for example 10 minutes).
 - Whether `panelctl` connects over a local unix socket (authenticating by file permissions) or over HTTP like any other client.
 - Compatibility policy: how long old API versions remain supported.
+
+## Processes, one-click apps and scheduled scans (feature E)
+
+These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (through `extraRoutes`). Details in [apps-and-processes.md](apps-and-processes.md).
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/processes` | operator | **token** `sites:read`. The site's processes with `state`, `sub`, `uptime` (seconds), `restarts`, `at_boot`; also `runtime` and `max` |
+| `POST /sites/{domain}/processes` | admin | fresh 2FA. `{"id":"","name","script","args":[],"memory":256,"enabled":true}`; `id` empty creates, up to ten per site. `script` is a file of the site for its runtime (empty for a Go app); `memory` 64, 128, 256, 512 or 1024 |
+| `POST /sites/{domain}/processes/{id}/{start,stop,restart}`, `DELETE /sites/{domain}/processes/{id}` | admin | delete needs fresh 2FA |
+| `GET /sites/{domain}/processes/{id}/log?lines=` | admin | the last 1 to 500 lines (default 100) of its journal, at most 32 KB |
+| `GET /apps` | viewer | **token** `sites:read`. The one-click apps and their pinned versions |
+| `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` into an empty PHP site on PHP 8.3+ |
+| `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
+| `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
+
+Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`.

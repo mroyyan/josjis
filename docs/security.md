@@ -102,3 +102,13 @@ The aim is to limit what a hacked site can reach, so that one compromised WordPr
 After a hack, the order is: back up the site, take it offline (its code stops, its network is cut, nothing is deleted), restore a clean backup or update, change the database password and keys, change the WordPress administrator passwords, and bring it back.
 
 Limits. A flaw in the kernel can break out of every one of these walls; for very valuable sites use a separate server. The built-in scanner knows common signs only. Whether a plugin is known to be vulnerable is not checked, because that needs a paid vulnerability feed; only whether it is outdated or missing from wordpress.org.
+
+## Processes, Python apps, one-click apps and scheduled scans (feature E)
+
+**Processes.** A process is a script of the site (or the Go app itself) with plain-word arguments, never a command line: the interpreter comes from the site, the script path is limited to letters, digits and `. _ - /` (it becomes a word of a unit file, where a space, `;`, `+`, `%` or `$` would change the command), and the arguments use the characters of scheduled tasks. It runs as the site's own user with the sandbox of the site's tasks or app service, a memory limit, a task limit, restart on failure with a cap, and `SocketBindDeny=any`, so it cannot listen on any address. It stops when the site is isolated and goes when the site goes. Its log is for administrators, like app logs.
+
+**Python apps.** The entry is `module:callable`, identifier characters and dots only, and Gunicorn binds 127.0.0.1 on the site's port. No virtualenv and no `pip`: nothing is downloaded from PyPI.
+
+**One-click apps.** Joomla 6.2.2 only, from one pinned URL (https, also on redirects) whose SHA-512 is in the program; it was checked against the SHA-256 Joomla publishes for the release. It is downloaded by an unprivileged sandbox, hashed while being read back (it is never trusted for its size or name), unpacked with no network and with links removed, and installed in a folder the web server does not serve, by Joomla's own command-line installer as the site's user, with the passwords on standard input. The web installer is removed before the files are made public, so no visitor can ever reach it. Nextcloud and Drupal are not offered yet (see [apps-and-processes.md](apps-and-processes.md)).
+
+**Scheduled scans.** The panel calls the existing `site.scan` as the `scheduler` operator, one site at a time, so ClamAV keeps its sandbox (no network, 2 GB cap) and its memory check. Results keep at most twenty file names. The `scan.found` alert quotes up to five file names, which an attacker can choose; they are text in a JSON field of the webhook message, nothing else.
