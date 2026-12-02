@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"regexp"
 	"sort"
@@ -502,7 +503,7 @@ func ensureSFTPUser(ctx context.Context, env *Env, user string, siteUID, siteGID
 		return false, &Error{Code: CodeFailed, Message: "the SFTP user could not be created"}
 	}
 	if uid, gid, err := lookupUser(env, user); err != nil || uid != siteUID || gid != webGID {
-		_ = sftpRun(ctx, env, userdelBin, "--force", "--", user)
+		_ = sftpRun(ctx, env, userdelBin, "--", user)
 		return false, &Error{Code: CodeFailed, Message: "the SFTP user could not be created"}
 	}
 	return true, nil
@@ -577,6 +578,30 @@ func dropSFTPMount(ctx context.Context, env *Env, user string) []string {
 	return notes
 }
 
+// restartSFTPMounts mounts a site's folder again for its accounts. A bind mount
+// follows the folder it was made from: when /var/www/<domain> itself is
+// swapped for another folder (a restore), the mounts keep showing the old one
+// until they are restarted. Suspended accounts have no mount to restart.
+func restartSFTPMounts(ctx context.Context, env *Env, domain string) {
+	if !lockSFTP(ctx) {
+		slog.Warn("sftp mounts not restarted: another SFTP change is running", "domain", domain)
+		return
+	}
+	defer unlockSFTP()
+	st, err := loadSFTP(env)
+	if err != nil {
+		return
+	}
+	for _, a := range st.Accounts {
+		if a.Domain != domain || a.Suspended || !sftpUserRe.MatchString(a.User) {
+			continue
+		}
+		if _, err := env.Run.Run(ctx, systemctl, "restart", "--", sftpMountUnit(a.User)); err != nil {
+			slog.Warn("sftp mount not restarted", "user", a.User, "err", err)
+		}
+	}
+}
+
 func writeSFTPKeys(env *Env, a sftpAccount) error {
 	text, err := renderSFTPKeys(a)
 	if err != nil {
@@ -633,7 +658,7 @@ func createSFTP(ctx context.Context, env *Env, st sftpState, a sftpAccount) ([]s
 		return nil, err
 	}
 	if made {
-		undo = append(undo, func() { _ = sftpRun(ctx, env, userdelBin, "--force", "--", a.User) })
+		undo = append(undo, func() { _ = sftpRun(ctx, env, userdelBin, "--", a.User) })
 	}
 	fail := func(msg string) ([]string, error) {
 		rollback()
@@ -691,7 +716,7 @@ func deleteSFTP(ctx context.Context, env *Env, st sftpState, i int) (sftpState, 
 	}
 	notes := append(warn, dropSFTPMount(ctx, env, a.User)...)
 	if uerr == nil {
-		if err := sftpRun(ctx, env, userdelBin, "--force", "--", a.User); err != nil {
+		if err := sftpRun(ctx, env, userdelBin, "--", a.User); err != nil {
 			notes = append(notes, "the system user "+a.User+" could not be removed; remove it with userdel")
 		}
 	}
@@ -729,6 +754,11 @@ func removeSFTP(ctx context.Context, env *Env, domain string) {
 			// anyway (its keys are gone), but its folder must not stay mounted.
 			_ = env.Files.Remove(sftpKeyFile(st.Accounts[i].User))
 			_ = dropSFTPMount(ctx, env, st.Accounts[i].User)
+			// The entry goes anyway: a site created again with this domain must
+			// not inherit accounts whose keys, sessions and mount are gone. The
+			// next change of sshd's file is written from the shorter list.
+			st = st.without(i)
+			_ = saveSFTP(env, st)
 		}
 	}
 }

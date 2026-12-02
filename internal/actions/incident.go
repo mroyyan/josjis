@@ -464,6 +464,8 @@ func restoreSiteTree(ctx context.Context, env *Env, pr PipeRunner, s Site, r io.
 		_ = env.Files.Rename(quarantine, live)
 		return "", &Error{Code: CodeFailed, Message: "the backup could not be put in place; the current files were kept"}
 	}
+	// The folder was swapped: SFTP bind mounts still show the old one.
+	restartSFTPMounts(ctx, env, domain)
 	if err := applyCodeMode(ctx, env, s, s.ReadOnlyCode); err != nil {
 		return "", err
 	}

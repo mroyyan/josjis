@@ -703,7 +703,7 @@ func TestSFTPDeleteRemovesEverythingButTheSiteFiles(t *testing.T) {
 	if l := leftovers(fs, f, ua); len(l) != 0 {
 		t.Errorf("left %v", l)
 	}
-	if !f.has(pkillBin+" --signal KILL --euid 990 --full ^sshd(-session)?: "+ua+"([@ ]|$)") || !f.has("systemctl disable --now -- "+sftpMountUnit(ua)) || !f.has(userdelBin+" --force -- "+ua) {
+	if !f.has(pkillBin+" --signal KILL --euid 990 --full ^sshd(-session)?: "+ua+"([@ ]|$)") || !f.has("systemctl disable --now -- "+sftpMountUnit(ua)) || !f.has(userdelBin+" -- "+ua) {
 		t.Errorf("calls:\n%s", strings.Join(f.calls, "\n"))
 	}
 	if strings.Contains(string(fs.files[sftpConfPath]), ua) || !strings.Contains(string(fs.files[sftpConfPath]), ub) {
