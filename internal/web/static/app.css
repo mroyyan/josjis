@@ -958,7 +958,11 @@ html[data-jj-side] body > div > header nav { display: none; }
 .jj-side-link[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
 .jj-side-shade { display: none; }
 @media (min-width: 861px) {
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { margin-left: 236px; }
+  /* Menu and page are one block, centred together: the page leaves room on its left for the menu. */
+  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { max-width: 1640px; padding-left: 268px; }
+  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin-left: -268px; padding-left: 28px; }
+  html[data-jj-side="open"] .jj-side { left: calc(max(0px, (100vw - 1640px) / 2) + 28px); }
+  html[data-jj-side] body > div > header > nav + button { margin-left: auto; }
   html[data-jj-side="folded"] .jj-side { display: none; }
 }
 @media (max-width: 860px) {
