@@ -47,13 +47,13 @@ func redisDB(domain string) int {
 // argument is a constant or derived from the validated domain.
 func redisSetCommands(domain string) [][]string {
 	return [][]string{
-		{"config", "set", "WP_REDIS_HOST", "127.0.0.1", "--type=constant"},
-		{"config", "set", "WP_REDIS_PORT", "6379", "--raw", "--type=constant"},
-		{"config", "set", "WP_REDIS_DATABASE", strconv.Itoa(redisDB(domain)), "--raw", "--type=constant"},
-		{"config", "set", "WP_REDIS_PREFIX", redisPrefix(domain), "--type=constant"},
-		{"config", "set", "WP_REDIS_TIMEOUT", "1", "--raw", "--type=constant"},
-		{"config", "set", "WP_REDIS_READ_TIMEOUT", "1", "--raw", "--type=constant"},
-		{"config", "set", "WP_CACHE_KEY_SALT", redisPrefix(domain), "--type=constant"},
+		{"config", "set", "WP_REDIS_HOST", "127.0.0.1", "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_REDIS_PORT", "6379", "--raw", "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_REDIS_DATABASE", strconv.Itoa(redisDB(domain)), "--raw", "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_REDIS_PREFIX", redisPrefix(domain), "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_REDIS_TIMEOUT", "1", "--raw", "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_REDIS_READ_TIMEOUT", "1", "--raw", "--type=constant", "--anchor=<?php", "--placement=after"},
+		{"config", "set", "WP_CACHE_KEY_SALT", redisPrefix(domain), "--type=constant", "--anchor=<?php", "--placement=after"},
 	}
 }
 

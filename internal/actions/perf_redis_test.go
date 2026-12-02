@@ -49,7 +49,7 @@ func TestRedisPrefixAndDatabaseAreDerivedFromTheDomain(t *testing.T) {
 		seen[p] = true
 	}
 	for _, c := range redisSetCommands("blog.example.com") {
-		if c[0] != "config" || c[1] != "set" || c[len(c)-1] != "--type=constant" {
+		if c[0] != "config" || c[1] != "set" || c[len(c)-3] != "--type=constant" || c[len(c)-2] != "--anchor=<?php" || c[len(c)-1] != "--placement=after" {
 			t.Errorf("%v", c)
 		}
 		if c[2] == "WP_REDIS_HOST" && c[3] != "127.0.0.1" {
