@@ -4,7 +4,7 @@
   var J = window.JJ;
   var box = document.getElementById('st');
   if (!box) { return; }
-  var SCOPES = ['system:read', 'services:read', 'services:write', 'components:read', 'sites:read', 'deployments:read', 'databases:read', 'backups:read', 'firewall:read', 'security:read', 'update:read'];
+  var SCOPES = ['system:read', 'services:read', 'services:write', 'components:read', 'sites:read', 'deployments:read', 'databases:read', 'backups:read', 'firewall:read', 'security:read', 'update:read', 'metrics:read'];
   var countTile = null, listHost = null;
   function el(tag, cls, text) { return J.el(tag, cls, text); }
   function fail(e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } }
@@ -85,6 +85,7 @@
   var scopeHost = el('div', 'scopes');
   var scopePick = J.select(scopeHost, { options: SCOPES.map(function (s) { return { value: s, label: s }; }), multiple: true, placeholder: 'Select scopes', label: 'Scopes' });
   field('Scopes', scopeHost);
+  form.lastChild.appendChild(el('div', 'jj-fhint', 'metrics:read is for a Prometheus scraper: it cannot be combined with another scope or a site limit.'));
   // Team access: a token can be limited to some sites when it is made; the
   // limit can never be changed later.
   var siteHost = el('div', 'scopes'), sitePick = null;

@@ -237,6 +237,7 @@ func (s *Server) sampleOnce(ctx context.Context, sm *sampler) bool {
 	for _, e := range sm.alerts.step(m, s.loadAlerts(ctx), cores) {
 		s.notifier.Notify(e.event, e.subject, e.text)
 	}
+	s.alertSnap.set(sm.alerts)
 	return true
 }
 

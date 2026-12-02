@@ -21,6 +21,7 @@ type ctxKey int
 const (
 	keySession ctxKey = iota
 	keyUser
+	keyViaToken
 )
 
 const maxBody = 8 * 1024

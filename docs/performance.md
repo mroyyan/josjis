@@ -64,7 +64,7 @@ So: **512 MB is the practical minimum for WordPress with MariaDB.** A 256 MB ser
 
 **Data**
 - SQLite in WAL mode with a small cache. No extra database server.
-- Metrics are read directly from `/proc` and kept in a small ring buffer. No Prometheus or metrics agent.
+- Metrics are read directly from `/proc` and kept in a small ring buffer. No metrics agent (an optional Prometheus endpoint reads the same numbers).
 - Metrics sampling is slow (for example every 60 seconds) when nobody has the UI open, and faster (every 2 to 5 seconds) only while the dashboard page is open.
 - Logs and history have size and age limits, and are rotated automatically.
 

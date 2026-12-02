@@ -110,6 +110,8 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Operating system updates from the panel: list, apply, unattended-upgrades on or off, reboot reminder.
 - [x] Swap, time zone and host name from the panel.
 - [x] SSH keys of the server's login user (list, add, remove). Not built: SFTP accounts per site (design in docs/sftp-design.md).
+- [x] Prometheus endpoint with a dedicated read-only `metrics:read` token, off by default ([prometheus.md](prometheus.md)).
+- [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (not a Josjis component) and healing on other servers.
 
 ### E. Apps
 - [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.

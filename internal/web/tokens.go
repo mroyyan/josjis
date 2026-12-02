@@ -33,6 +33,10 @@ var tokenScopes = map[string]store.Role{
 	"firewall:read":    store.RoleViewer,
 	"security:read":    store.RoleOperator,
 	"update:read":      store.RoleOperator,
+
+	// metrics:read is for a Prometheus scraper and nothing else: it reaches only
+	// GET /api/v1/metrics/prometheus and cannot be mixed with another scope.
+	scopeMetricsRead: store.RoleViewer,
 }
 
 const (
@@ -130,6 +134,7 @@ func (s *Server) api(min store.Role, scope string, next http.Handler) http.Handl
 		ctx := context.WithValue(r.Context(), keyUser, &eff)
 		// A token has no browser session: no CSRF token and never a recent second factor.
 		ctx = context.WithValue(ctx, keySession, &session.Session{UserID: user.ID, Kind: session.KindFull})
+		ctx = context.WithValue(ctx, keyViaToken, true)
 		s.scopeServe(w, r.WithContext(ctx), user, rec, next)
 	})
 }
@@ -212,6 +217,10 @@ func (s *Server) handleTokenCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	seen := map[string]bool{}
 	for _, sc := range req.Scopes {
+		if sc == scopeMetricsRead && (len(req.Scopes) != 1 || req.Sites != nil) {
+			writeError(w, http.StatusBadRequest, "a metrics:read token is for scraping only: it takes no other scope and no site limit")
+			return
+		}
 		need, ok := tokenScopes[sc]
 		if !ok || seen[sc] {
 			writeError(w, http.StatusBadRequest, "unknown or repeated scope")

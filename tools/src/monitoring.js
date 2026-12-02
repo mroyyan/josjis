@@ -224,8 +224,36 @@
   var al = alertCard();
   box.appendChild(al.card);
 
+  // ---- Prometheus --------------------------------------------------------------------
+  function promCard() {
+    var c = J.card('Prometheus', 'Scrape these numbers with your own Prometheus');
+    c.appendChild(el('p', 'jj-fhint', 'Off until you turn it on. A scraper sends GET /api/v1/metrics/prometheus with an API token that has only the metrics:read scope (create one on the Tokens page); that token can do nothing else, and a signed-in browser cannot open the address. It reports CPU load, memory, disk, network totals, the number of sites, days left on each certificate, firing alerts and whether each service is up.'));
+    var state = el('div', 'jj-sh-state', 'Loading…');
+    var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert');
+    var acts = el('div', 'jj-sh-acts');
+    var btn = el('button', 'fm-btn fm-primary', '…'); btn.type = 'button'; btn.disabled = true;
+    var tok = el('a', 'fm-btn', 'API tokens'); tok.href = '/tokens';
+    acts.appendChild(btn); acts.appendChild(tok);
+    [state, msg, acts].forEach(function (x) { c.appendChild(x); });
+    var on = false;
+    function show(v) { on = v; state.textContent = on ? 'On.' : 'Off.'; btn.textContent = on ? 'Turn off' : 'Turn on'; btn.disabled = role !== 'admin'; if (role !== 'admin') { msg.textContent = 'Only administrators can change this.'; } }
+    btn.addEventListener('click', function () {
+      btn.disabled = true; msg.textContent = '';
+      fetch('/api/v1/metrics/prometheus/settings', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify({ enabled: !on }) })
+        .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); })
+        .then(function (r) {
+          if (r.status !== 200) { msg.textContent = (r.data && r.data.error) || 'Could not save.'; btn.disabled = false; return; }
+          show(r.data.enabled); J.toast(r.data.enabled ? 'Prometheus endpoint is on.' : 'Prometheus endpoint is off.');
+        });
+    });
+    return { card: c, load: function () { J.get('/api/v1/metrics/prometheus/settings').then(function (j) { if (j && !j.error) { show(!!j.enabled); } else { state.textContent = 'Only administrators can see this.'; } }); } };
+  }
+  var pr = promCard();
+  box.appendChild(pr.card);
+
   Promise.all([J.get('/api/v1/me'), J.get('/api/v1/metrics/alerts')]).then(function (a) {
     role = a[0] && a[0].user ? a[0].user.role : '';
+    pr.load();
     if (a[1] && !a[1].error) { alerts = a[1]; al.fill(); if (data) { drawAll(); } }
   });
   load();

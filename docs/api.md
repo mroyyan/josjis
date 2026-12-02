@@ -62,7 +62,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /account`, `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
 | `GET /audit?limit=N&before=SEQ` | admin | newest first; `next` in the answer is the `before` for the following page |
 
-Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`. The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.
+Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`, and `metrics:read` (for a Prometheus scraper only: it takes no other scope and no site limit, and reaches only `GET /metrics/prometheus`; see [prometheus.md](prometheus.md)). The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.
 
 `josjis export` and `josjis apply` ([iac.md](iac.md)) add no routes: they read `GET /sites`, `/sites/{domain}/tasks`, `/sites/{domain}/processes` and `/backups/schedule`, and change things only through the routes above, one call at a time.
 
@@ -238,7 +238,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 
-Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`.
+Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal).
 ## Server health and operations
 
 Routes of the Monitoring (`/monitoring`) and Server (`/server`) pages, under `/api/v1`.
@@ -247,6 +247,9 @@ Routes of the Monitoring (`/monitoring`) and Server (`/server`) pages, under `/a
 |---|---|---|
 | `GET /metrics?hours=1..336` | viewer | **token** `system:read`. One sample a minute kept 14 days, averaged into at most 300 points: `cpu`, `mem`, `disk` in tenths of a percent (CPU is load against all cores), `load` in hundredths, `rx`/`tx` in bytes per second (-1 unknown), `t` the start of each bucket, `step` its length in seconds |
 | `GET /metrics/alerts`, `POST /metrics/alerts` | viewer, admin | **token** `system:read` for the read. `{"cpu_percent":90,"cpu_minutes":10,"mem_percent":90,"disk_percent":0}`; 0 turns an alert off. Sends `metric.cpu`, `metric.memory`, `metric.disk` |
+| `GET /metrics/prometheus` | viewer | **token** `metrics:read` only: a browser session or any other token is refused. Prometheus text format 0.0.4; 404 until an administrator turns it on. See [prometheus.md](prometheus.md) |
+| `GET /metrics/prometheus/settings`, `PUT /metrics/prometheus/settings` | admin | session only. `{"enabled":true}` |
+| `GET /autoheal`, `PUT /autoheal` | operator, admin | session only. Per-service auto-heal rules: `{"services":{"nginx":true}}`. See [autoheal.md](autoheal.md) |
 | `GET /os/updates`, `POST /os/updates/check` | operator | **token** `update:read` for the read. Upgradable packages (`name`, `current`, `version`, `security`), `reboot_required`; check refreshes the package lists first and runs as a job |
 | `POST /os/updates/apply` | admin | fresh 2FA; runs as a job. `{"security_only":true}` or all updates. Never reboots |
 | `GET /os/unattended`, `POST /os/unattended` | operator, admin | **token** `update:read` for the read; the change needs a fresh 2FA and runs as a job. `{"enabled":true}` installs unattended-upgrades if needed and writes `20auto-upgrades` |
