@@ -149,10 +149,15 @@ func caddyTLS(s Site) string {
 // applyFiles writes one file per site into dir, removes files of sites that
 // are gone, runs check, and reloads. If the check or the reload fails, every
 // file is put back as it was.
-func applyFiles(ctx context.Context, env *Env, dir, ext, service, label string, sites []Site, render func(Site) string, check func() error) error {
+func applyFiles(ctx context.Context, env *Env, dir, ext, service, label string, sites []Site, render func(Site) string, extra map[string]string, check func() error) error {
 	want := map[string]string{}
 	for _, s := range sites {
 		want[siteFilePfx+s.Domain+ext] = render(s)
+	}
+	// Files that are not one site's (Nginx's http-level cache zones); their
+	// names have no dot before the extension, so no domain can clash.
+	for n, text := range extra {
+		want[n] = text
 	}
 	names, _ := env.Files.ReadDir(dir)
 	old := map[string][]byte{}
@@ -225,7 +230,11 @@ func (nginxServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 	if err != nil {
 		return err
 	}
-	if err := applyFiles(ctx, env, nginxDir, ".conf", serviceUnits["nginx"], "Nginx", sites, RenderNginxSite, check); err != nil {
+	extra := map[string]string{}
+	if z := RenderNginxCacheZones(sites); z != "" {
+		extra[cacheZonesFile] = z
+	}
+	if err := applyFiles(ctx, env, nginxDir, ".conf", serviceUnits["nginx"], "Nginx", sites, RenderNginxSite, extra, check); err != nil {
 		restore()
 		return err
 	}
@@ -271,18 +280,9 @@ func RenderNginxSite(s Site) string {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\tlocation / {\n\t\tproxy_pass http://127.0.0.1:%d;\n\t\tproxy_set_header Host $host;\n\t\tproxy_set_header X-Real-IP $remote_addr;\n\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\t\tproxy_set_header X-Forwarded-Proto $scheme;\n\t}\n", s.Port)
 		case "php":
-			fmt.Fprintf(&b, "\troot %s/public;\n\tindex index.php index.html;\n", root)
-			// nginx refuses bodies over 1 MB and gives up on a slow PHP after 60 s unless told otherwise.
-			if s.PHPUpload > 0 {
-				fmt.Fprintf(&b, "\tclient_max_body_size %dm;\n", s.PHPUpload+1)
-			}
-			for _, d := range phpNoExecDirs {
-				fmt.Fprintf(&b, "\tlocation ~* ^/%s/.*\\.(php|phtml|phar)$ {\n\t\tdeny all;\n\t}\n", d)
-			}
-			b.WriteString("\tlocation / {\n\t\ttry_files $uri $uri/ /index.php?$args;\n\t}\n")
-			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n%s\t}\n", phpSocket(s), nginxPHPTimeout(s))
+			b.WriteString(nginxPHPBody(s)) // perf.go: preset and page cache
 		default:
-			fmt.Fprintf(&b, "\troot %s/current;\n\tindex index.html index.htm;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n", root)
+			b.WriteString(nginxStaticBody(s))
 		}
 	}
 	scheme := "http"
@@ -377,7 +377,7 @@ func (apacheServer) Apply(ctx context.Context, env *Env, sites []Site) error {
 	if err != nil {
 		return err
 	}
-	if err := applyFiles(ctx, env, apacheDir, ".conf", serviceUnits["apache"], "Apache", sites, RenderApacheSite, check); err != nil {
+	if err := applyFiles(ctx, env, apacheDir, ".conf", serviceUnits["apache"], "Apache", sites, RenderApacheSite, nil, check); err != nil {
 		restore()
 		return err
 	}
@@ -421,16 +421,9 @@ func RenderApacheSite(s Site) string {
 		case "proxy", "app":
 			fmt.Fprintf(&b, "\tProxyPreserveHost On\n\tProxyPass /.well-known/acme-challenge/ !\n\tProxyPass / http://127.0.0.1:%d/\n\tProxyPassReverse / http://127.0.0.1:%d/\n", s.Port, s.Port)
 		case "php":
-			dir := root + "/public"
-			fmt.Fprintf(&b, "\tDocumentRoot %s\n\tDirectoryIndex index.php index.html\n", dir)
-			fmt.Fprintf(&b, "\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t\tFallbackResource /index.php\n\t</Directory>\n", dir)
-			for _, d := range phpNoExecDirs {
-				fmt.Fprintf(&b, "\t<LocationMatch \"^/%s/.*\\.(php|phtml|phar)$\">\n\t\tRequire all denied\n\t</LocationMatch>\n", d)
-			}
-			fmt.Fprintf(&b, "\t<FilesMatch \"\\.php$\">\n\t\tSetHandler \"proxy:unix:%s|fcgi://localhost\"\n\t</FilesMatch>\n", phpSocket(s))
+			b.WriteString(apachePHPBody(s)) // perf.go: preset
 		default:
-			dir := root + "/current"
-			fmt.Fprintf(&b, "\tDocumentRoot %s\n\t<Directory %s>\n\t\tOptions -Indexes +SymLinksIfOwnerMatch\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n", dir, dir)
+			b.WriteString(apacheStaticBody(s))
 		}
 	}
 	scheme := "http"

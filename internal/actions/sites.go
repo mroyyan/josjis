@@ -83,6 +83,13 @@ type Site struct {
 	CertSource string `json:"cert_source,omitempty"`
 	// Access is the site's access control and hardening (access.go).
 	Access *SiteAccess `json:"access,omitempty"`
+	// The Performance tab (perf.go): php.ini settings from a closed list, the
+	// Nginx page cache, the WordPress object cache in Redis, and the app preset.
+	PHPIni     PHPIni `json:"php_ini,omitzero"`
+	PageCache  bool   `json:"page_cache,omitempty"`
+	CacheTTL   int    `json:"cache_ttl,omitempty"`
+	RedisCache bool   `json:"redis_cache,omitempty"`
+	Preset     string `json:"preset,omitempty"`
 }
 
 const maxHosts = 10
@@ -186,6 +193,9 @@ func (s Site) validate() error {
 		return invalid("unknown certificate source")
 	}
 	if err := s.validateAccess(); err != nil {
+		return err
+	}
+	if err := s.validatePerf(); err != nil {
 		return err
 	}
 	if s.PHPVersion != "" {
@@ -377,10 +387,10 @@ func RenderCaddyfile(sites []Site) string {
 			// PHP never runs from uploads, caches or temp folders, and dotfiles are never served.
 			fmt.Fprintf(&b, "\t@noexec path_regexp ^/(%s)/.*\\.(php|phtml|phar)$\n\trespond @noexec 403\n", strings.Join(phpNoExecDirs, "|"))
 			b.WriteString(caddyDotfileRule)
-			fmt.Fprintf(&b, "\troot * %s/%s/public\n\tphp_fastcgi unix/%s\n\tfile_server\n", webRoot, s.Domain, phpSocket(s))
+			b.WriteString(caddyPHPBody(s)) // perf.go: preset
 		default:
 			b.WriteString(caddyDotfileRule)
-			fmt.Fprintf(&b, "\troot * %s/%s/current\n\tfile_server\n", webRoot, s.Domain)
+			b.WriteString(caddyStaticBody(s))
 		}
 		b.WriteString("}\n")
 		caddyRedirects(&b, s)

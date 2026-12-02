@@ -205,3 +205,14 @@ A limited user or token gets 403 for every route outside its sites except its ow
 |---|---|---|
 | `GET /sites/{domain}/access` | viewer | **token** `sites:read`. The access rules of a site: protected path and user names (never passwords or hashes), address rule, rate limit, scanners, headers, canonical host, hotlink; also `rate_limit_available`, the fixed lists and whether the canonical redirect is active |
 | `PUT /sites/{domain}/access` | admin | fresh 2FA. Replaces the whole policy: `{"auth":{"path":"/wp-admin","users":[{"name":"alice","password":"..."},{"name":"bob"}]},"ip":{"path":"","mode":"allow","list":["203.0.113.0/24"]},"rate_limit":10,"block_bots":true,"hsts":"1y","hsts_subdomains":false,"frame_options":"SAMEORIGIN","nosniff":true,"referrer_policy":"strict-origin-when-cross-origin","csp":"relaxed","canonical":"www","hotlink":true}`. A password only for a user that is new or changes it; `auth` or `ip` null (or an empty list) turns them off. `rate_limit` is Nginx only; `hsts` needs HTTPS on Nginx and Apache. Answers like the GET plus `needs_certificate` |
+## Performance tab of a site
+
+See [site-performance.md](site-performance.md).
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/perf` | operator | **token** `sites:read`. php.ini settings, page cache, object cache and preset of a site, with the values each may take |
+| `POST /sites/{domain}/phpini` | admin | fresh 2FA. Any of `display_errors` (on, off), `error_reporting` (production, all), `max_input_vars` (1000 to 100000), `max_input_time` (10 to 600), `session_gc_maxlifetime` (300 to 604800), `date_timezone` (built-in list), `opcache_enable` (on, off); left out keeps the value, `"default"` or 0 resets it |
+| `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller; static sites: plain, spa |
+| `POST /sites/{domain}/cache`, `POST /sites/{domain}/cache/purge` | admin | fresh 2FA. `{"enabled":true,"ttl":600}` (60, 300, 600, 1800, 3600, 21600 or 86400 s); Nginx only |
+| `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site |

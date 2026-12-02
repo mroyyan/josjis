@@ -18,6 +18,10 @@ RuntimeDirectory=josjis
 RuntimeDirectoryMode=0750
 StateDirectory=josjis-agent
 StateDirectoryMode=0700
+# The Nginx page cache of each site lives in a folder below this one, owned by
+# the web server's user; systemd creates it and makes it writable here.
+CacheDirectory=nginx/josjis
+CacheDirectoryMode=0755
 UMask=0077
 
 # Sandbox
