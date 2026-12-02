@@ -9,8 +9,14 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 - **SFTP accounts per site.** SFTP-only logins with public keys, chrooted to the site's folder, sharing the site user's rights, with no shell. `sshd -t` runs before and after the change and a bad change is undone.
 - **Staging push to live** for WordPress: link a staging site to its live site, then push files, database or both. An encrypted backup comes first, maintenance mode covers the swap, the live wp-config.php, uploads, users and Redis drop-in are kept, and the live site is put back if any step fails.
 - **Request filter per site** (a card on the Access tab): fixed rule groups (path traversal, scanner paths, request methods, oversized requests, opt-in SQL injection, XSS and WordPress) in block, log or off mode on Nginx, Apache and Caddy. Certificate renewals are never touched.
+- **Uptime monitoring and a public status page** (new /uptime page). HTTP(S) or TCP checks of one of this server's sites or a public host name every 1 to 60 minutes, 90 days of daily results, `monitor.down` and `monitor.up` alerts, and an optional public `/status` page (off by default, published through a reverse proxy). Checks refuse every non-public address after DNS resolution and again when the connection opens.
+- **Passkeys (WebAuthn).** Up to five per user, as a replacement for the authenticator code after the password, or optional sign-in with a passkey alone. Built in, no new dependency; origin and relying party come from configuration (`--public-origin`), challenges are single use, and failed attempts count towards the account lock.
+- **Prometheus endpoint** (`/api/v1/metrics/prometheus`), off by default, served only to tokens with the new read-only `metrics:read` scope.
+- **Auto-heal** (Server page): per service, off by default; a stopped web server, PHP-FPM, database, Redis or CrowdSec is restarted through the existing action, at most 3 times in 15 minutes, then `service.heal_failed`.
+- **`josjis export` and `josjis apply`**: describe sites and settings in one `josjis.json` (no secrets), dry run by default, deletes only with `--prune --yes` and only what the file lists as managed. A token never writes; every change is a step for the owner.
 
 ### Fixed
+- The Request filter card was hidden on the Access tab.
 - Installing a second web server left the panel unable to remove or switch sites; the choice is now remembered.
 - Enabling the Redis object cache failed on a wp-config.php without the usual comment anchor.
 - WP-CLI commands failed on sites with the Redis object cache on, because the sandbox had no loopback network.

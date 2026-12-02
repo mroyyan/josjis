@@ -1,0 +1,24 @@
+.pg-PanelSitesDark{margin:0;background:#0E0E10}
+:where(.pg-PanelSitesDark) button{font-family:inherit}
+:where(.pg-PanelSitesDark) .d{font-family:'Bricolage Grotesque',sans-serif}
+:where(.pg-PanelSitesDark) .m{font-family:'DM Mono',monospace}
+.u1lgc5me{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.u1nbmbbb{display:flex;flex-direction:column;gap:6px}
+.u150ijaj{display:flex;align-items:center;gap:20px;height:60px}
+.u1c1kudc{display:flex;flex-direction:column;gap:3px}
+.u1oozovc{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65}
+.uet4i4{height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:#111;background:#CFFF4A}
+.u305g2u{margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1}
+.u1wru7wy{width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden}
+.u4oc498{margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22}
+.u1mii5ma{height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:#F4F2EC;background:transparent}
+.u10mh9ei{height:52px;padding:0 22px;border-radius:999px;border:2px solid #4A4A52;background:#1E1E22;color:#F4F2EC;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:10px}
+.u1kdw91j{width:10px;height:10px;border-radius:50%;background:#CFFF4A}
+.uymi396{width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center}
+.uurj05q{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;margin-bottom:10px}
+.umm2ujz{display:flex;gap:8px}
+.uq77zq7{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;align-self:flex-start}
+.ucad0bd{color:#CFFF4A}
+.u2mdajo{width:42px;height:42px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center}
+.u12v1gap{flex:1;height:56px;border-radius:18px;background:#0E0E10;color:#111;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+.u1orljfw{height:60px;border-radius:999px;background:#CFFF4A;color:#111;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 28px;text-decoration:none;box-sizing:border-box}
