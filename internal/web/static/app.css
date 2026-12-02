@@ -958,11 +958,12 @@ html[data-jj-side] body > div > header nav { display: none; }
 .jj-side-link[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
 .jj-side-shade { display: none; }
 @media (min-width: 861px) {
-  /* Menu and page are one block, centred together: the page leaves room on its left for the menu. */
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { max-width: 1640px; padding-left: 268px; }
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin-left: -268px; padding-left: 28px; }
-  html[data-jj-side="open"] .jj-side { left: calc(max(0px, (100vw - 1640px) / 2) + 28px); }
-  html[data-jj-side] body > div > header > nav + button { margin-left: auto; }
+  /* The menu stays at the left edge of the screen; the page is centred in the room that is left, at a normal reading width. */
+  html[data-jj-side="open"] { --jj-gut: max(0px, calc((100vw - 304px - 1280px) / 2)); }
+  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { max-width: none; margin: 0; padding-left: 264px; padding-right: 40px; }
+  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin-left: -264px; padding-left: 28px; padding-right: calc(40px + var(--jj-gut)); }
+  html[data-jj-side] body > div > header > .jj-srvwrap, html[data-jj-side] body > div > header > nav + button { margin-left: auto; }
   html[data-jj-side="folded"] .jj-side { display: none; }
 }
 @media (max-width: 860px) {
