@@ -39,7 +39,7 @@ func (s *Server) handleNotifyGet(w http.ResponseWriter, r *http.Request) {
 	// The address itself can contain a secret token, so only the host is ever shown.
 	writeJSON(w, http.StatusOK, map[string]any{
 		"configured": raw != "", "host": host,
-		"events": []string{"job.failed", "backup.failed", "site.isolated", "account.locked", "disk.high"},
+		"events": []string{"job.failed", "backup.failed", "site.isolated", "account.locked", "disk.high", "cert.expiring"},
 	})
 }
 
@@ -101,6 +101,7 @@ func (s *Server) handleNotifyTest(w http.ResponseWriter, r *http.Request) {
 // Monitor watches things nobody is looking at and raises an alert: for now a
 // nearly full disk. It returns when ctx ends.
 func (s *Server) Monitor(ctx context.Context) {
+	go s.certMonitor(ctx)
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	check := func() {

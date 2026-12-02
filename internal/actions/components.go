@@ -43,6 +43,7 @@ type Component struct {
 
 var catalog = []Component{
 	{ID: "certbot", Name: "Certbot", Desc: "Free HTTPS certificates from Let's Encrypt, for Nginx and Apache", Kind: KindTool, RAMMB: 0, Packages: []string{"certbot"}},
+	{ID: "certbot-dns-cloudflare", Name: "Certbot DNS for Cloudflare", Desc: "Lets certbot prove a domain through Cloudflare DNS, for wildcard certificates (*.example.com); needs a Cloudflare API token", Kind: KindTool, RAMMB: 0, Packages: []string{"python3-certbot-dns-cloudflare"}},
 	{ID: "clamav", Name: "ClamAV", Desc: "Malware scanner; needs about 1.2 GB of free memory", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
 	{ID: "nftables", Name: "nftables", Desc: "The firewall the panel manages, and the network limits for sites", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
 	{ID: "docker", Name: "Docker", Desc: "Runs containers with fixed limits", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},

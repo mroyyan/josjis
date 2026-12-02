@@ -188,3 +188,12 @@ curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TO
 | `GET /me` | | has `sites` only for a limited user |
 
 A limited user or token gets 403 for every route outside its sites except its own account, `/me`, `/settings` and `/openapi.json`; see [threat-model.md](threat-model.md#team-access-and-per-site-activity-feature-f).
+## Certificates (added by the certificates feature)
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /certificates` | operator | **token** `sites:read`. Every site's certificate: `source` (letsencrypt, custom, caddy), `status` (ok, expiring under 21 days, expired, missing, unreadable, managed, none), `names`, `uncovered`, `issuer`, `key_type`, `not_before`, `not_after`, `days_left`, `chain`, `wildcard`; and `cloudflare` (`configured`, `plugin`). Never a private key |
+| `POST /sites/{domain}/certificate` | admin | fresh 2FA, session only. `{"cert":"PEM chain","key":"PEM key"}`: installs a certificate of your own (up to five certificates, site's own first; unencrypted RSA 2048 to 8192, ECDSA P-256/384/521 or Ed25519 key in PKCS #8, PKCS #1 or SEC 1). It must match the key, be valid now and cover the domain and every alias and redirect name. The key is never returned |
+| `POST /sites/{domain}/certificate/letsencrypt` | admin | fresh 2FA. Back from an uploaded certificate to Let's Encrypt (Nginx, Apache: needs an existing one) or Caddy's own; deletes the uploaded key |
+| `PUT /dns/cloudflare`, `DELETE /dns/cloudflare` | admin | fresh 2FA. `{"token":"..."}` saves a Cloudflare API token (Zone: DNS: Edit) for wildcard certificates; it is never shown again. Delete answers `wildcard_sites` that can no longer renew |
+| `POST /sites/{domain}/tls` with `"method":"dns-cloudflare"` | admin | fresh 2FA; a job. A wildcard certificate for `domain` and `*.domain` (plus names the wildcard does not cover) through Cloudflare DNS. Needs the `certbot-dns-cloudflare` component and a saved token. `"method":"http"` (or none) is the usual HTTP validation |

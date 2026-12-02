@@ -5,10 +5,26 @@ window.JJSite = (function () {
 
   function names(s) { return [s.domain].concat(s.aliases || [], s.redirects || []); }
 
-  // HTTPS from Let's Encrypt for the domain and every alias and redirect name.
+  // HTTPS from Let's Encrypt for the domain and every alias and redirect name,
+  // proved over HTTP, or a wildcard certificate proved through Cloudflare DNS.
   function enableTLS(s, done) {
     J.modal('Turn on HTTPS', function (body, close) {
-      body.appendChild(J.el('p', 'jj-dtext', 'A free certificate from Let\u2019s Encrypt for ' + names(s).join(', ') + '. Every one of these names must already point at this server, with port 80 open.'));
+      var how = J.el('p', 'jj-dtext');
+      body.appendChild(how);
+      var method = 'http';
+      var pick = J.el('div', 'jj-tlsmethod'); pick.setAttribute('role', 'radiogroup');
+      [['http', 'HTTP validation (names must point at this server, port 80 open)'], ['dns-cloudflare', 'Wildcard through Cloudflare DNS (*.' + s.domain + ')']].forEach(function (o) {
+        var l = J.el('label', 'jj-wpcheck'); var i = document.createElement('input'); i.type = 'radio'; i.name = 'jj-tlsm'; i.value = o[0]; i.checked = o[0] === method;
+        i.addEventListener('change', function () { if (i.checked) { method = o[0]; explain(); } });
+        l.appendChild(i); l.appendChild(J.el('span', '', o[1])); pick.appendChild(l);
+      });
+      body.appendChild(pick);
+      function explain() {
+        how.textContent = method === 'http'
+          ? 'A free certificate from Let\u2019s Encrypt for ' + names(s).join(', ') + '. Every one of these names must already point at this server, with port 80 open.'
+          : 'A free Let\u2019s Encrypt certificate for ' + s.domain + ' and *.' + s.domain + ' (and any other name of the site), proved with a DNS record that certbot makes in Cloudflare. Needs the Certbot DNS for Cloudflare component and a token saved on the Certificates page.';
+      }
+      explain();
       var email = J.el('input', 'field'); email.type = 'email'; email.placeholder = 'you@example.com'; email.autocomplete = 'email';
       var r = J.el('div', 'jj-frow'); r.appendChild(J.el('label', 'jj-flabel', 'Contact email (expiry notices go here)')); r.appendChild(email); body.appendChild(r);
       var agree = J.el('label', 'jj-wpcheck'); var ai = document.createElement('input'); ai.type = 'checkbox';
@@ -23,7 +39,7 @@ window.JJSite = (function () {
         if (!ai.checked) { msg.textContent = 'Accept the agreement to continue.'; return; }
         go.disabled = true; msg.textContent = 'Getting the certificate…';
         J.confirm2FA().then(function () {
-          return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.value.trim(), agree: true }); });
+          return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.value.trim(), agree: true, method: method }); });
         }).then(function (x) {
           if (x.status !== 202) { throw new Error(x.data.error || 'Could not start.'); }
           return pollJob(x.data.job);

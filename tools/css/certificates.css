@@ -1,0 +1,25 @@
+/* Certificates page (tools/src/certificates.js) and the HTTPS method choice in the site dialog. */
+.jj-certlist { margin-top: 14px; }
+.jj-certrow { display: grid; grid-template-columns: minmax(0, 1fr) 130px 140px auto; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #26262B; }
+.jj-certlist .jj-certrow:first-child { border-top: 0; }
+.jj-certname { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jj-certdomain { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; text-decoration: none; overflow-wrap: anywhere; }
+.jj-certdomain:hover { text-decoration: underline; }
+.jj-certname small, .jj-certexp small { color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; overflow-wrap: anywhere; }
+.jj-certname .jj-certnames { font-family: 'DM Mono', monospace; font-size: 12px; }
+.jj-certname .jj-certwarn { color: #FFC76A; }
+.jj-certexp { display: flex; flex-direction: column; gap: 2px; }
+.jj-certexp strong { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; }
+.jj-certacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.jj-certacts .envlink { height: 38px; padding: 0 16px; }
+.jj-certacts .jj-danger { border-color: #7A2E27; color: #FF8A7A; }
+.jj-certcf { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.jj-chkpill.jj-chk-bad { background: rgba(255, 138, 122, .16); color: #FF8A7A; }
+.jj-certfile { margin-top: 8px; color: #9A9AA2; font: 500 13px 'DM Sans', system-ui, sans-serif; max-width: 100%; }
+.jj-certarea { min-height: 120px; }
+.jj-tlsmethod { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+@media (max-width: 860px) {
+  .jj-certrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .jj-certrow .jj-certexp { grid-column: 1; }
+  .jj-certrow .jj-certacts { grid-column: 1 / -1; justify-content: flex-start; }
+}

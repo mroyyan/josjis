@@ -75,10 +75,17 @@
       add(actionRow('Domain names', 'Other names for this site: aliases that show it, and names that redirect to it (www to the bare domain, an old domain to the new one).', 'Edit names', function () { Ops.editHosts(s, reload); }));
     }
     if (server && server !== 'caddy' && s.tls) {
-      var missing = [s.domain].concat(s.aliases || [], s.redirects || []).filter(function (h) { return (s.cert_names || []).indexOf(h) < 0; });
+      var cn = s.cert_names || [];
+      var missing = [s.domain].concat(s.aliases || [], s.redirects || []).filter(function (h) {
+        var i = h.indexOf('.');
+        return cn.indexOf(h) < 0 && !(i > 0 && h.indexOf('.', i + 1) > 0 && cn.indexOf('*' + h.slice(i)) >= 0);
+      });
       if (missing.length) {
         add(actionRow('HTTPS', 'The certificate does not cover ' + missing.join(', ') + ' yet. Until it is renewed with all names they redirect to ' + s.domain + '.', 'Renew certificate', function () { Ops.enableTLS(s, reload); }));
       }
+    }
+    if (server && (s.tls || server === 'caddy')) {
+      add(actionRow('Certificate', s.cert_source === 'custom' ? 'An uploaded certificate. Replace it before it expires, or go back to automatic ones.' : 'See when it expires, or use a certificate of your own.', 'Certificates', function () { J.go('/certificates'); }));
     }
     if (s.kind === 'php') {
       add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));
