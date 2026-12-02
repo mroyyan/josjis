@@ -11,7 +11,7 @@ import (
 
 // featureRouteFiles are the files of this feature that add routes through
 // extraRoutes; the route audit of server.go does not read them, so this does.
-var featureRouteFiles = []string{"procs.go", "scans.go", "apps.go"}
+var featureRouteFiles = []string{"procs.go", "scans.go", "apps.go", "sftp.go"}
 
 func featureRoutes(t *testing.T) []route {
 	t.Helper()
