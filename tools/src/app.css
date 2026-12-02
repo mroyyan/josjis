@@ -1048,3 +1048,17 @@ dialog.jj-dbmodal[open] { display: flex; flex-direction: column; }
 .jj-dbmodal .jj-dactions .jj-dmsg:empty { display: none; }
 dialog.jj-dialog { scrollbar-gutter: auto; }
 .jj-dbmodal .jj-dactions:not(:has(> :not(.jj-dmsg:empty))) { display: none; }
+
+/* Phones: one slim top bar, tabs in one scrolling row, tiles two across. */
+@media (max-width: 560px) {
+  html[data-jj-side] body > div > header > .u1c1kudc { display: none; }
+  html[data-jj-side] body > div > header { flex-wrap: nowrap !important; gap: 8px !important; }
+  .jj-sitetabs { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; border-radius: 999px !important; scrollbar-width: none; }
+  .jj-sitetabs::-webkit-scrollbar { display: none; }
+  .jj-sitetabs > * { flex: 0 0 auto; white-space: nowrap; }
+  .jj-tilesm { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
+  .jj-tilesm .jj-tile { min-height: 120px; padding: 14px 16px; border-radius: 24px; }
+  .jj-tilesm .jj-tn { font-size: 32px; }
+  .jj-tilesm .jj-tn.jj-tnsmall { font-size: 22px; }
+  .jj-tilesm .jj-tile .jj-ts { font-size: 12px; padding-top: 4px; }
+}
