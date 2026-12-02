@@ -102,3 +102,9 @@ The aim is to limit what a hacked site can reach, so that one compromised WordPr
 After a hack, the order is: back up the site, take it offline (its code stops, its network is cut, nothing is deleted), restore a clean backup or update, change the database password and keys, change the WordPress administrator passwords, and bring it back.
 
 Limits. A flaw in the kernel can break out of every one of these walls; for very valuable sites use a separate server. The built-in scanner knows common signs only. Whether a plugin is known to be vulnerable is not checked, because that needs a paid vulnerability feed; only whether it is outdated or missing from wordpress.org.
+
+## Access control per site
+
+<!-- Section added by the access feature; details in access.md. -->
+
+The Access tab of a site writes password protection, address rules, a rate limit, a scanner block, security headers, a canonical host and hotlink protection into the web server's configuration. No value is free text: paths are limited to `/` plus letters, digits and `. _ ~ - /` (no `..`, no part starting with a dot, no `//`), user names to `a-z 0-9 . _ -`, addresses are parsed with `net/netip` and written in canonical form, and everything else is chosen from fixed lists (the CSP is one of three presets). Passwords are hashed with bcrypt by the agent; only hashes are stored, they never leave the agent (the site list and the Access read show user names only), and the password files of Nginx and Apache are readable by root and the web server's group only. A password is never in an error, a log line, the audit target or a command line. The certificate challenge path is exempt from every rule. Where a password and an address rule both apply, both are required. A configuration the web server rejects is undone, password files included.

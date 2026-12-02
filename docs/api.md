@@ -176,3 +176,12 @@ curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TO
 - Approval lifetime for sensitive actions (for example 10 minutes).
 - Whether `panelctl` connects over a local unix socket (authenticating by file permissions) or over HTTP like any other client.
 - Compatibility policy: how long old API versions remain supported.
+
+## Access control per site
+
+<!-- Section added by the access feature; see docs/access.md. -->
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/access` | viewer | **token** `sites:read`. The access rules of a site: protected path and user names (never passwords or hashes), address rule, rate limit, scanners, headers, canonical host, hotlink; also `rate_limit_available`, the fixed lists and whether the canonical redirect is active |
+| `PUT /sites/{domain}/access` | admin | fresh 2FA. Replaces the whole policy: `{"auth":{"path":"/wp-admin","users":[{"name":"alice","password":"..."},{"name":"bob"}]},"ip":{"path":"","mode":"allow","list":["203.0.113.0/24"]},"rate_limit":10,"block_bots":true,"hsts":"1y","hsts_subdomains":false,"frame_options":"SAMEORIGIN","nosniff":true,"referrer_policy":"strict-origin-when-cross-origin","csp":"relaxed","canonical":"www","hotlink":true}`. A password only for a user that is new or changes it; `auth` or `ip` null (or an empty list) turns them off. `rate_limit` is Nginx only; `hsts` needs HTTPS on Nginx and Apache. Answers like the GET plus `needs_certificate` |
