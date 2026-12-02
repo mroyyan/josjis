@@ -49,6 +49,30 @@ Chosen from fixed values: HSTS (off, 6 months, 1 year, with `includeSubDomains` 
 
 Images (png, jpg, jpeg, gif, webp, avif, svg, bmp, ico) requested with a Referer that is not the site's domain or one of its aliases get 403. Requests without a Referer are allowed (direct visits, privacy tools).
 
+## Request filter
+
+A card on the Access tab refuses requests that look like attacks with 403, before the password, the address rules and the page cache. It is a small list of rules built into Josjis, not a web application firewall: you switch groups on or off and pick a mode; no pattern is ever typed. The full rule list and how it is written for each web server are in [waf-design.md](waf-design.md).
+
+| Group | On by default | What it refuses |
+|---|---|---|
+| Path traversal | yes | `../` and its encoded forms, overlong UTF-8, `%00` |
+| Scanner paths | yes | `/.env`, `/.git` and other secret dotfiles, `wp-config.php` copies, `/phpmyadmin` and similar, `/vendor/phpunit`, and on PHP sites `debug.log`, backups and archives (`.sql .zip .tar.gz .bak ~` ...) and project files at the top of the site |
+| Request methods (PHP and static sites) | yes, except the Laravel and front-controller presets | anything but GET, HEAD, POST, OPTIONS. WordPress keeps working (it sends PUT and DELETE as POST); an API that needs PUT/PATCH/DELETE or WebDAV must leave it off |
+| Oversized requests | yes | addresses over 4096 bytes, more than 256 query parameters |
+| SQL injection | no (heuristic) | typical injection in the query string: UNION SELECT with a value, `information_schema`, `sleep(5)`, `' or 1=1` ... A search for those exact phrases is refused too |
+| Cross-site scripting | no (heuristic) | `<script`, `<iframe`, `<svg`, `javascript:`, `onerror=` after a space or quote, `document.cookie` in the query string |
+| WordPress (PHP sites) | no | `/?author=1` user enumeration on the home page, the REST users list without a login cookie, direct requests to `wp-includes`/`wp-admin/includes` files WordPress says to block, plugin and theme readme files, `/readme.html`, `/license.txt`, `/xmlrpc.php` (Jetpack and the mobile apps need it) |
+
+Modes:
+
+- **Block**: matching requests get 403. Matches are also written to `/var/log/nginx/josjis-<domain>.filter.log` or `/var/log/apache2/josjis-<domain>.filter.log`, with the rule that matched.
+- **Log only** (Nginx and Apache): matches are written to that log and the requests go through. Turn it on for a few days before blocking.
+- **Off**.
+
+On Caddy only off and block exist (Caddy cannot log a match without changing the request), and Caddy checks a site's password before the filter: a filtered request without the password gets 401, with it 403. Caddy has no page cache.
+
+The certificate challenge path is never filtered, an offline site gets no filter, and a change the web server rejects is undone. POST bodies and headers other than the cookie are not inspected.
+
 ## An offline site
 
 A site taken offline after an incident keeps its rules but none are written while it is offline; they come back with it.

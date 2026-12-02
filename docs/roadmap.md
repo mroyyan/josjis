@@ -117,7 +117,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [ ] Staging in one click for any PHP site with a push back to live. Not built: design in docs/staging-design.md.
 - [x] Malware scan on a schedule, with an alert.
-- [ ] A WAF preset (a small set of rules in front of PHP). Not built: design in docs/waf-design.md.
+- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is still not offered (why: same file).
 
 ### F. Team and automation
 - [x] Users with access to chosen sites only.
