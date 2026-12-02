@@ -77,7 +77,7 @@ func New(cfg Config) *Server {
 		cfg.Log = slog.New(slog.NewTextHandler(discard{}, nil))
 	}
 	if cfg.Issuer == "" {
-		cfg.Issuer = "JosJis"
+		cfg.Issuer = "Josjis"
 	}
 	s := &Server{
 		cfg:       cfg,

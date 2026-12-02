@@ -1,166 +1,296 @@
+// Servers: the ones this panel manages, how to add one, a floating address, and copying a site.
 (function () {
   'use strict';
   var J = window.JJ;
-  var msg = document.getElementById('msg');
-  function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
-  function reauth() { return J.confirm2FA(); }
-  function btn(label, fn) { var b = J.el('button', 'udnaj25', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  var box = document.getElementById('sv');
+  if (!box) { return; }
+  var data = null, vip = null, copyBusy = '';
+  var tilesHost = null, listHost = null, vipHost = null, copyHost = null;
+  function el(tag, cls, text) { return J.el(tag, cls, text); }
+  function fail(e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } }
+  function field(body, label, node, hint) {
+    var r = el('div', 'jj-frow');
+    r.appendChild(el('label', 'jj-flabel', label));
+    r.appendChild(node);
+    if (hint) { r.appendChild(el('div', 'jj-fhint', hint)); }
+    body.appendChild(r);
+    return node;
+  }
+  function input(ph) { var i = el('input', 'field'); i.placeholder = ph; i.autocomplete = 'off'; i.spellcheck = false; return i; }
 
+  // ---- Servers ---------------------------------------------------------------
   function select(name) {
-    return J.post('/api/v1/servers/select', { name: name }).then(function (r) {
+    J.post('/api/v1/servers/select', { name: name }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not switch.'); }
       J.go('/');
-    }).catch(function (e) { say(e.message, true); });
+    }).catch(fail);
   }
 
-  function row(name, sub, active, extra) {
-    var r = J.el('div', 'frow');
-    r.appendChild(J.el('span', 'fn', name));
-    r.appendChild(J.el('span', 'fm', sub));
-    if (active) { r.appendChild(J.el('span', 'u1w93lvc', 'Managing now')); }
-    else { r.appendChild(btn('Manage', function () { select(name === 'This server' ? 'local' : name); })); }
-    if (extra) { r.appendChild(extra); }
+  function removeServer(s) {
+    J.modal('Remove ' + s.name + '?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', s.name + ' is no longer managed from this panel. Its sites keep running.'));
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Remove server');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        go.disabled = true;
+        J.confirm2FA().then(function () {
+          return fetch('/api/v1/servers/' + encodeURIComponent(s.name), { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } });
+        }).then(function (r) { if (!r.ok) { throw new Error('Could not remove it.'); } close(); J.toast('Removed.'); return load(); })
+          .catch(function (e) { go.disabled = false; fail(e); });
+      });
+      body.appendChild(go);
+    });
+  }
+
+  function addServer() {
+    J.modal('Add a server', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Run josjis relay-info on the other server to get its fingerprint, and authorize this panel’s fingerprint there first.'));
+      var name = field(body, 'Name', input('web2')); name.maxLength = 31;
+      var addr = field(body, 'Address', input('10.0.0.3:7443'));
+      var fp = field(body, 'Server fingerprint', input('From josjis relay-info there'));
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Add server');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!name.value.trim() || !addr.value.trim() || !fp.value.trim()) { msg.textContent = 'Fill in all three.'; return; }
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () {
+          go.textContent = 'Connecting…';
+          return J.post('/api/v1/servers', { name: name.value.trim(), addr: addr.value.trim(), fingerprint: fp.value.trim() });
+        }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not add the server.'); }
+          close(); J.toast('Added. Use Manage to switch to it.'); return load();
+        }).catch(function (e) { go.disabled = false; go.textContent = 'Add server'; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+      setTimeout(function () { name.focus(); }, 0);
+    });
+  }
+
+  function row(name, addr, active, server) {
+    var r = el('div', 'jj-svrow');
+    var n = el('div', 'jj-compname2');
+    n.appendChild(el('strong', '', name));
+    n.appendChild(el('small', '', server ? addr : 'The one this panel runs on'));
+    r.appendChild(n);
+    r.appendChild(el('span', 'jj-svaddr', server ? addr : 'local'));
+    var st = el('div', 'jj-compstatus');
+    st.appendChild(el('span', 'jj-dstate jj-dstate-' + (active ? 'on' : 'off'), active ? 'Managing now' : 'Not selected'));
+    r.appendChild(st);
+    var acts = el('div', 'jj-compacts');
+    if (!active) {
+      var m = el('button', 'fm-btn fm-small fm-primary', 'Manage');
+      m.type = 'button';
+      m.addEventListener('click', function () { select(server ? name : 'local'); });
+      acts.appendChild(m);
+    }
+    if (server) {
+      var rm = el('button', 'fm-btn fm-small', 'Remove');
+      rm.type = 'button';
+      rm.addEventListener('click', function () { removeServer(server); });
+      acts.appendChild(rm);
+    }
+    r.appendChild(acts);
     return r;
+  }
+
+  function drawTiles() {
+    tilesHost.textContent = '';
+    var fpText = data.panel_fingerprint || '';
+    var fp = J.tile('lime', 'This panel’s fingerprint', null, 'Authorize it on the other server first, then add that server here.');
+    fp.classList.add('jj-tilewide');
+    // The fingerprint in groups of eight, so it can be read and compared.
+    var code = el('div', 'jj-fpbox');
+    (fpText ? fpText.match(/.{1,8}/g) : ['not available']).forEach(function (g) { code.appendChild(el('span', '', g)); });
+    fp.insertBefore(code, fp.querySelector('.jj-ts'));
+    if (fpText) {
+      var btns = el('div', 'jj-tilebtns jj-fpbtns');
+      var c1 = el('button', 'jj-tilebtn', 'Copy fingerprint');
+      c1.type = 'button'; c1.addEventListener('click', function () { J.copy(fpText, c1); });
+      var c2 = el('button', 'jj-tilebtn alt', 'Copy authorize command');
+      c2.type = 'button';
+      c2.addEventListener('click', function () { J.copy('sudo -u josjis josjis relay-authorize ' + fpText + ' main-panel', c2); });
+      btns.appendChild(c1); btns.appendChild(c2);
+      fp.insertBefore(btns, fp.querySelector('.jj-ts'));
+    }
+    tilesHost.appendChild(fp);
+    var count = data.servers.length + 1;
+    tilesHost.appendChild(J.tile('purple', 'Servers', count, count === 1 ? 'this one only' : 'under this panel'));
+    var sel = data.selected === 'local' ? 'This server' : data.selected;
+    var cur = J.tile('yellow', 'Managing', sel, 'Everything on the other pages is about this server.');
+    cur.querySelector('.jj-tn').classList.add('jj-tnsmall');
+    tilesHost.appendChild(cur);
+  }
+
+  function drawList() {
+    listHost.textContent = '';
+    var items = [{ name: 'This server', local: true }].concat(data.servers.map(function (s) { return s; }));
+    J.paginate(listHost, items, function (s) {
+      return s.local ? row('This server', '', data.selected === 'local', null) : row(s.name, s.addr, data.selected === s.name, s);
+    }, { size: 8 });
+    if (!data.enabled) { listHost.appendChild(el('div', 'jj-empty', 'Managing other servers is not available in this panel.')); }
+  }
+
+  // ---- Floating address ------------------------------------------------------
+  function drawVip() {
+    vipHost.textContent = '';
+    var c = vipHost;
+    var st = el('p', 'jj-dtext', !vip ? 'Loading…' : vip.error ? (vip.error === 403 ? 'Only administrators can change this.' : 'Could not read the state.')
+      : !vip.installed ? 'Keepalived is not installed: install it from Components first.'
+      : vip.configured ? 'On: ' + vip.address + ' on ' + vip.interface + ' as ' + vip.role + '. ' + (vip.holds_address ? 'This server holds the address now.' : 'The other server holds the address now.')
+      : 'Off.');
+    c.appendChild(st);
+    var acts = el('div', 'jj-wptools jj-hooktools');
+    if (vip && !vip.error && vip.installed) {
+      var set = el('button', 'fm-btn fm-small fm-primary', vip.configured ? 'Change' : 'Set up…');
+      set.type = 'button'; set.addEventListener('click', vipDialog);
+      acts.appendChild(set);
+      if (vip.configured) {
+        var off = el('button', 'fm-btn fm-small', 'Turn off');
+        off.type = 'button';
+        off.addEventListener('click', function () { sendVip({ enabled: false }).then(function () { J.toast('Turned off.'); }).catch(fail); });
+        acts.appendChild(off);
+      }
+    } else if (vip && vip.installed === false) {
+      var a = el('a', 'fm-btn fm-small fm-primary', 'Open Components'); a.href = '/components'; acts.appendChild(a);
+    }
+    c.appendChild(acts);
+  }
+  function sendVip(body) {
+    return J.confirm2FA().then(function () { return J.post('/api/v1/vip', body); }).then(function (r) {
+      if (r.status !== 200) { throw new Error(r.data.error || 'It did not work.'); }
+      return loadVip();
+    });
+  }
+  function vipDialog() {
+    J.modal('Floating address', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Two servers share one address. The primary holds it; if its web server stops, the secondary takes it over within seconds. Do this on both servers with the same address, router id and secret, one as primary and one as secondary.'));
+      var names = Object.keys((vip && vip.interfaces) || {});
+      var ifHost = el('div', 'scopes');
+      field(body, 'Network interface', ifHost);
+      var ifPick = J.select(ifHost, { options: names.map(function (n) { return { value: n, label: n + ' (' + vip.interfaces[n].join(', ') + ')' }; }), value: vip.interface || names[0] || '', label: 'Network interface' });
+      var addr = field(body, 'Floating address', input('10.0.0.100/24'));
+      var rid = field(body, 'Router id', input('1 to 255, the same on both')); rid.inputMode = 'numeric';
+      var roleHost = el('div', 'scopes');
+      field(body, 'Role', roleHost);
+      var role = J.select(roleHost, { options: [{ value: 'primary', label: 'Primary (holds the address)' }, { value: 'secondary', label: 'Secondary (takes over)' }], value: vip.role || 'primary', label: 'Role' });
+      var secret = input('8 letters or digits, the same on both'); secret.maxLength = 8;
+      field(body, 'Shared secret', secret);
+      var gen = el('button', 'fm-btn fm-small', 'Generate a secret');
+      gen.type = 'button';
+      gen.addEventListener('click', function () {
+        var a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', b = new Uint8Array(8);
+        crypto.getRandomValues(b);
+        for (var i = 0; i < 8; i++) { out += a[b[i] % a.length]; }
+        secret.value = out;
+      });
+      secret.parentNode.appendChild(gen);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Turn on');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        go.disabled = true; msg.textContent = '';
+        sendVip({ enabled: true, interface: ifPick.value(), address: addr.value.trim(), router_id: parseInt(rid.value, 10) || 0, role: role.value(), secret: secret.value.trim() })
+          .then(function () { close(); J.toast('Turned on.'); })
+          .catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+  function loadVip() { return J.get('/api/v1/vip').then(function (j) { vip = j || { error: true }; drawVip(); }); }
+
+  // ---- Copy a site -----------------------------------------------------------
+  function drawCopy() {
+    copyHost.textContent = '';
+    copyHost.appendChild(el('p', 'jj-dtext', 'Copies a site’s files and, for WordPress, its database to another server. The copy is built from scratch there: it never replaces a site that already exists, and the original stays where it is.'));
+    if (copyBusy) { copyHost.appendChild(el('div', 'jj-wptask', copyBusy)); }
+    var acts = el('div', 'jj-wptools jj-hooktools');
+    var b = el('button', 'fm-btn fm-small fm-primary', 'Copy a site…');
+    b.type = 'button'; b.disabled = !!copyBusy;
+    b.addEventListener('click', copyDialog);
+    acts.appendChild(b);
+    copyHost.appendChild(acts);
+  }
+  function copyDialog() {
+    J.modal('Copy a site', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'PHP and static sites. Install the same components (web server, PHP, MariaDB) on the target first.'));
+      var opts = [{ value: 'local', label: 'This server' }].concat(data.servers.map(function (s) { return { value: s.name, label: s.name }; }));
+      var fromHost = el('div', 'scopes'), toHost = el('div', 'scopes');
+      field(body, 'From', fromHost);
+      field(body, 'To', toHost);
+      var from = J.select(fromHost, { options: opts, value: 'local', label: 'From' });
+      var to = J.select(toHost, { options: opts, value: opts.length > 1 ? opts[1].value : 'local', label: 'To' });
+      var dom = field(body, 'Site', input('blog.example.com')); dom.autocapitalize = 'none';
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Copy the site');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!dom.value.trim()) { msg.textContent = 'Type the site to copy.'; return; }
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () { return J.post('/api/v1/transfers', { from: from.value(), to: to.value(), domain: dom.value.trim() }); }).then(function (r) {
+          if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
+          close();
+          copyBusy = 'Copying ' + dom.value.trim() + '…'; drawCopy();
+          pollCopy(r.data.job, dom.value.trim());
+        }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+  function pollCopy(id, domain) {
+    J.get('/api/v1/jobs/' + id).then(function (j) {
+      if (j && j.state === 'running') { setTimeout(function () { pollCopy(id, domain); }, 2500); return; }
+      copyBusy = ''; drawCopy();
+      if (j && j.state === 'ok') {
+        J.modal('The copy is ready', function (body) { body.appendChild(el('p', 'jj-dtext', domain + ' is on the other server. Point its DNS there when you are ready.')); });
+      } else {
+        J.modal('The copy did not finish', function (body) { body.appendChild(el('p', 'jj-dtext', (j && j.error) || 'The copy did not finish.')); });
+      }
+    });
+  }
+
+  // ---- Page ------------------------------------------------------------------
+  function build() {
+    box.textContent = '';
+    tilesHost = el('div', 'jj-tiles4 jj-tiles-servers');
+    box.appendChild(tilesHost);
+    var list = J.card('Servers you manage');
+    var add = el('button', 'fm-btn fm-small fm-primary', 'Add server');
+    add.type = 'button'; add.addEventListener('click', addServer);
+    list.querySelector('.jj-card-head').appendChild(add);
+    var hd = el('div', 'jj-svrow jj-thead');
+    ['Server', 'Address', 'Status', ''].forEach(function (x) { hd.appendChild(el('span', 'jj-tcell', x)); });
+    list.appendChild(hd);
+    listHost = el('div', 'jj-wplist');
+    list.appendChild(listHost);
+    box.appendChild(list);
+    var duo = el('div', 'jj-stduo jj-svduo');
+    var vc = J.card('Floating address', 'Keeps the entry server reachable');
+    vipHost = el('div', 'jj-svbody'); vc.appendChild(vipHost);
+    var cc = J.card('Copy a site to another server');
+    copyHost = el('div', 'jj-svbody'); cc.appendChild(copyHost);
+    duo.appendChild(vc); duo.appendChild(cc);
+    box.appendChild(duo);
+    drawTiles(); drawList(); drawVip(); drawCopy();
+  }
+
+  function skeleton() {
+    box.textContent = '';
+    var tiles = el('div', 'jj-tiles4 jj-tiles-servers');
+    var a = J.tile('lime', 'This panel’s fingerprint', null, ''); a.classList.add('jj-tilewide');
+    tiles.appendChild(a); tiles.appendChild(J.tile('purple', 'Servers', '–', '')); tiles.appendChild(J.tile('yellow', 'Managing', '–', ''));
+    box.appendChild(tiles);
   }
 
   function load() {
     return J.get('/api/v1/servers').then(function (j) {
-      var list = document.getElementById('list');
       if (!j) { return; }
-      list.textContent = '';
-      if (j.error) { list.appendChild(J.el('div', 'u1qazhe3', 'Could not load.')); return; }
-      document.getElementById('pfp').textContent = j.panel_fingerprint || 'not available';
-      list.appendChild(row('This server', 'the one this panel runs on', j.selected === 'local'));
-      j.servers.forEach(function (s) {
-        var rm = btn('Remove', function () {
-          if (!window.confirm('Remove ' + s.name + ' from this panel? Its sites keep running.')) { return; }
-          reauth().then(function () {
-            return fetch('/api/v1/servers/' + encodeURIComponent(s.name), { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } });
-          }).then(function (r) { if (!r.ok) { throw new Error('Could not remove it.'); } load(); }).catch(function (e) { say(e.message, true); });
-        });
-        list.appendChild(row(s.name, s.addr, j.selected === s.name, rm));
-      });
-      if (!j.enabled) { list.appendChild(J.el('div', 'u1qazhe3', 'Managing other servers is not available in this panel.')); }
+      if (j.error) { box.textContent = ''; box.appendChild(el('div', 'jj-empty', 'Could not load the servers.')); return; }
+      data = j;
+      if (!listHost || !listHost.isConnected) { build(); loadVip(); } else { drawTiles(); drawList(); }
     });
   }
 
-  document.getElementById('add').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var go = document.getElementById('go');
-    go.disabled = true; say('Connecting…');
-    reauth().then(function () {
-      return J.post('/api/v1/servers', {
-        name: document.getElementById('sname').value.trim(), addr: document.getElementById('saddr').value.trim(),
-        fingerprint: document.getElementById('sfp').value.trim()
-      });
-    }).then(function (r) {
-      if (r.status !== 200) { throw new Error(r.data.error || 'Could not add the server.'); }
-      document.getElementById('add').reset();
-      say('Added. Press Manage to switch to it.');
-      return load();
-    }).catch(function (err) { say(err.message, true); }).then(function () { go.disabled = false; });
-  });
-
-  // Entry-server failover: a floating address two servers share.
-  function floating() {
-    var list = document.getElementById('list');
-    var box = J.el('div', 'infrow');
-    box.appendChild(J.el('div', 't', 'Floating address (keep the entry server reachable)'));
-    box.appendChild(J.el('div', 'd', 'Two servers share one address. The primary holds it; if its web server stops, the secondary takes it over within seconds. Do this on both servers with the same address, router id and secret, one as primary and one as secondary. Needs Keepalived from Components, and both servers on one network.'));
-    var st = J.el('div', 'd', '');
-    box.appendChild(st);
-    var form = J.el('div', 'tform');
-    var ifaceHost = J.el('div', 'scopes');
-    var addr = J.el('input', 'field'); addr.placeholder = 'Floating address, e.g. 10.0.0.100/24'; addr.autocomplete = 'off';
-    var rid = J.el('input', 'field'); rid.placeholder = 'Router id 1-255 (same on both)'; rid.inputMode = 'numeric';
-    var roleHost = J.el('div', 'scopes');
-    var secret = J.el('input', 'field'); secret.placeholder = 'Shared secret, 8 letters or digits (same on both)'; secret.autocomplete = 'off'; secret.maxLength = 8;
-    var code = J.el('input', 'field'); code.placeholder = 'Authenticator code'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
-    var msg2 = J.el('div', 'u1qazhe3', '');
-    var gen = J.el('button', 'ua7n98 submit', 'Generate a secret'); gen.type = 'button';
-    gen.addEventListener('click', function () {
-      var a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', b = new Uint8Array(8);
-      crypto.getRandomValues(b);
-      for (var i = 0; i < 8; i++) { out += a[b[i] % a.length]; }
-      secret.value = out;
-    });
-    var apply = J.el('button', 'ua7n98 submit', 'Turn on'); apply.type = 'button';
-    var off = J.el('button', 'ua7n98 submit', 'Turn off'); off.type = 'button';
-    var ifacePick = null, rolePick = J.select(roleHost, { options: [{ value: 'primary', label: 'Primary (holds the address)' }, { value: 'secondary', label: 'Secondary (takes over)' }], value: 'primary', label: 'Role' });
-    [ifaceHost, addr, rid, roleHost, secret, gen, code, msg2, apply, off].forEach(function (e) { form.appendChild(e); });
-    box.appendChild(form);
-    list.parentNode.appendChild(box);
-
-    function say2(t, bad) { msg2.textContent = t || ''; msg2.classList.toggle('err', !!(t && bad)); }
-    function refresh() {
-      return J.get('/api/v1/vip').then(function (j) {
-        if (!j || j.error) { st.textContent = j && j.error === 403 ? 'Only administrators can change this.' : ''; return; }
-        var names = Object.keys(j.interfaces || {});
-        ifaceHost.textContent = '';
-        ifacePick = J.select(ifaceHost, { options: names.map(function (n) { return { value: n, label: n + ' (' + j.interfaces[n].join(', ') + ')' }; }), value: j.interface || names[0] || '', label: 'Network interface' });
-        st.textContent = !j.installed ? 'Keepalived is not installed: install it from Components first.'
-          : j.configured ? 'On: ' + j.address + ' on ' + j.interface + ' as ' + j.role + '. Service ' + j.service + (j.holds_address ? '; this server holds the address now.' : '; the other server holds the address now.')
-          : 'Off.';
-      });
-    }
-    function send(body) {
-      J.confirm2FA().then(function () {
-        return J.post('/api/v1/vip', body);
-      }).then(function (r) {
-        if (r.status !== 200) { throw new Error(r.data.error || 'It did not work.'); }
-        code.value = ''; say2(body.enabled ? 'Turned on.' : 'Turned off.'); return refresh();
-      }).catch(function (e) { say2(e.message, true); });
-    }
-    apply.addEventListener('click', function () {
-      say2('');
-      send({ enabled: true, interface: ifacePick ? ifacePick.value() : '', address: addr.value.trim(), router_id: parseInt(rid.value, 10) || 0, role: rolePick.value(), secret: secret.value.trim() });
-    });
-    off.addEventListener('click', function () { say2(''); send({ enabled: false }); });
-    refresh();
-  }
-
-  // Copy a site to another server.
-  function copySite() {
-    var list = document.getElementById('list');
-    var box = J.el('div', 'infrow');
-    box.appendChild(J.el('div', 't', 'Copy a site to another server'));
-    box.appendChild(J.el('div', 'd', 'Copies the site\'s files and, for WordPress, its database. The copy is built from scratch on the target: it never replaces a site that already exists there, and the original stays where it is. PHP and static sites; install the same components (web server, PHP, MariaDB) on the target first.'));
-    var form = J.el('div', 'tform');
-    var fromHost = J.el('div', 'scopes'), toHost = J.el('div', 'scopes');
-    var dom = J.el('input', 'field'); dom.placeholder = 'Site, e.g. blog.example.com'; dom.autocomplete = 'off'; dom.spellcheck = false;
-    var code = J.el('input', 'field'); code.placeholder = 'Authenticator code'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code';
-    var msg3 = J.el('div', 'u1qazhe3', '');
-    var go = J.el('button', 'ua7n98 submit', 'Copy the site'); go.type = 'button';
-    [fromHost, toHost, dom, code, msg3, go].forEach(function (e) { form.appendChild(e); });
-    box.appendChild(form);
-    list.parentNode.appendChild(box);
-    var fromPick = null, toPick = null;
-    function say3(t, bad) { msg3.textContent = t || ''; msg3.classList.toggle('err', !!(t && bad)); }
-    J.get('/api/v1/servers').then(function (j) {
-      if (!j || j.error) { return; }
-      var opts = [{ value: 'local', label: 'This server' }].concat(j.servers.map(function (s) { return { value: s.name, label: s.name }; }));
-      fromPick = J.select(fromHost, { options: opts, value: 'local', label: 'From' });
-      toPick = J.select(toHost, { options: opts, value: opts.length > 1 ? opts[1].value : 'local', label: 'To' });
-    });
-    function poll(id) {
-      J.get('/api/v1/jobs/' + id).then(function (j) {
-        if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2500); return; }
-        go.disabled = false;
-        say3(j && j.state === 'ok' ? 'Done. Point the site\'s DNS at the new server when you are ready.' : ((j && j.error) || 'The copy did not finish.'), !(j && j.state === 'ok'));
-      });
-    }
-    go.addEventListener('click', function () {
-      say3(''); go.disabled = true;
-      J.confirm2FA().then(function () {
-        return J.post('/api/v1/transfers', { from: fromPick ? fromPick.value() : 'local', to: toPick ? toPick.value() : 'local', domain: dom.value.trim() });
-      }).then(function (r) {
-        if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
-        code.value = ''; say3('Copying…'); poll(r.data.job);
-      }).catch(function (e) { say3(e.message, true); go.disabled = false; });
-    });
-  }
-
+  skeleton();
   load();
-  floating();
-  copySite();
 })();

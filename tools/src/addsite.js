@@ -76,7 +76,7 @@
     form.appendChild(upsRow);
 
     var lbHost = el('div', 'scopes');
-    var lbPick = J.select(lbHost, { options: [{ value: 'round_robin', label: 'Take turns' }, { value: 'least_conn', label: 'Least busy' }, { value: 'failover', label: 'First server, the others only if it is down' }], value: 'round_robin', label: 'Balancing' });
+    var lbPick = J.select(lbHost, { options: [{ value: 'round_robin', label: 'Take turns' }, { value: 'least_conn', label: 'Least busy' }, { value: 'failover', label: 'First server, others as backup' }], value: 'round_robin', label: 'Balancing' });
     var lbRow = row('How to share traffic', lbHost);
     form.appendChild(lbRow);
 

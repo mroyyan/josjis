@@ -4,19 +4,76 @@
   'use strict';
   var out = document.getElementById('logout');
   if (!out || !out.parentNode) { return; }
-  // The server name is where you pick which server to manage (the Servers page).
-  // util.js wires it on most pages; the dashboard has no util.js, so do it here.
+  // The server name is a menu: pick which server to manage, or open the Servers page.
   var hostPill = document.getElementById('host');
   hostPill = hostPill && hostPill.parentNode && hostPill.parentNode.tagName === 'BUTTON' ? hostPill.parentNode : null;
-  if (hostPill && !window.JJ) {
+  var csrfToken = '';
+  function setupServerMenu() {
+    if (!hostPill) { return; }
     hostPill.removeAttribute('tabindex');
-    var bindHost = function () { hostPill.addEventListener('click', function () { if (window.JJRouter) { window.JJRouter.go('/servers'); } else { window.location.assign('/servers'); } }); };
-    if (window.JJRouter) { window.JJRouter.untracked(bindHost); } else { bindHost(); }
+    hostPill.removeAttribute('title');
+    hostPill.setAttribute('aria-label', 'Managing this server. Choose a server.');
+    hostPill.setAttribute('aria-haspopup', 'menu');
+    hostPill.setAttribute('aria-expanded', 'false');
+    var wrap = document.createElement('div');
+    wrap.className = 'jj-who jj-srvwrap';
+    hostPill.parentNode.insertBefore(wrap, hostPill);
+    wrap.appendChild(hostPill);
+    var menu = document.createElement('div');
+    menu.className = 'jj-menu jj-srvmenu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    wrap.appendChild(menu);
+    var loaded = 0;
+    function item(text, cls) { var b = document.createElement('button'); b.type = 'button'; b.className = 'jj-menu-item' + (cls ? ' ' + cls : ''); b.setAttribute('role', 'menuitem'); b.textContent = text; return b; }
+    function radio(text, on) { var b = item(text, 'jj-srvradio' + (on ? ' on' : '')); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', on ? 'true' : 'false'); return b; }
+    function choose(name) {
+      fetch('/api/v1/servers/select', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken, 'X-Requested-With': 'josjis' },
+        body: JSON.stringify({ name: name })
+      }).then(function (r) {
+        if (!r.ok) { return; }
+        loaded = 0;
+        if (window.JJHdr) { window.JJHdr.save({ host: '' }); }
+        if (window.JJRouter) { window.JJRouter.go('/'); } else { window.location.assign('/'); }
+      });
+    }
+    function fill(j) {
+      menu.textContent = '';
+      var head = document.createElement('div');
+      head.className = 'jj-menu-who';
+      var nm = document.createElement('div'); nm.className = 'jj-menu-name'; nm.textContent = 'Managing';
+      head.appendChild(nm);
+      menu.appendChild(head);
+      var all = [{ name: 'local', label: 'This server' }].concat(((j && j.servers) || []).map(function (s) { return { name: s.name, label: s.name }; }));
+      all.forEach(function (s) {
+        var b = radio(s.label, j && j.selected === s.name);
+        b.addEventListener('click', function () { close(false); if (!(j && j.selected === s.name)) { choose(s.name); } });
+        menu.appendChild(b);
+      });
+      var sep = document.createElement('div'); sep.className = 'jj-menu-sep'; menu.appendChild(sep);
+      var all2 = document.createElement('a');
+      all2.className = 'jj-menu-item'; all2.href = '/servers'; all2.setAttribute('role', 'menuitem'); all2.textContent = 'Manage servers…';
+      all2.addEventListener('click', function () { close(false); });
+      menu.appendChild(all2);
+    }
+    function close(focus) { menu.hidden = true; hostPill.setAttribute('aria-expanded', 'false'); if (focus) { hostPill.focus(); } }
+    function open() {
+      menu.hidden = false;
+      hostPill.setAttribute('aria-expanded', 'true');
+      if (Date.now() - loaded > 20000) {
+        if (!menu.firstChild) { var l = document.createElement('div'); l.className = 'jj-menu-who'; l.textContent = 'Loading…'; menu.appendChild(l); }
+        fetch('/api/v1/servers', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && !j.error) { loaded = Date.now(); fill(j); } else { fill(null); }
+        });
+      }
+    }
+    hostPill.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) { open(); } else { close(true); } });
+    document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) { close(false); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { close(true); } });
   }
-  if (hostPill) {
-    hostPill.title = 'The server you are managing. Click to switch servers.';
-    hostPill.setAttribute('aria-label', 'Managing this server. Switch servers.');
-  }
+  setupServerMenu();
 
   var KEY = 'jj-hdr';
   function load() { try { return JSON.parse(window.sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } }
@@ -116,6 +173,7 @@
   // First paint: the account from the last page. Then check it with the server.
   if (cached.user) { render(cached.user); }
   fetch('/api/v1/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (j && j.csrf) { csrfToken = j.csrf; }
     var u = j && j.user;
     if (!u || !u.username) { return; }
     save({ user: u });

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Notifications</title>
+<title>Josjis · Notifications</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/notifications.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,43 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <a class="u2mi4wy" href="/settings">General</a>
-        
-          <a class="u2mi4wy" href="/tokens">API tokens</a>
-        
-          <a class="u2mi4wy" href="/account">Account</a>
-        <a class="u2mi4wy" href="/updates">Updates</a>
-        <span class="u7fg5i4">Notifications</span>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Hear about<br><span class="ucad0bd">problems.</span></h1>
-      <section class="u175dqjs" id="ver-box">
-        <div class="u1ji4um5">WEBHOOK</div>
-        <div class="m uev965u secret" id="hookhost">Not set</div>
-        <div class="u186lz61">The address is stored encrypted and is never shown again.</div>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">WEBHOOK ADDRESS</div>
-        <form id="hook" class="tform" novalidate>
-          <input class="field" id="url" type="password" autocomplete="off" spellcheck="false" placeholder="https://hooks.example.com/..." required>
-          <input class="field" id="ncode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="save">Save webhook</button>
-          <button class="ua7n98 submit" type="button" id="test">Send a test message</button>
-          <button class="ua7n98 submit" type="button" id="clear">Remove webhook</button>
-        </form>
-      </section>
-    </div>
-
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">What you will be told</div>
-      <div id="events"></div>
-    </section>
-  </div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Settings.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Settings"><a class="jj-sitetab" href="/settings">General</a><a class="jj-sitetab" href="/tokens">API tokens</a><a class="jj-sitetab" href="/account">Account</a><a class="jj-sitetab" href="/updates">Updates</a><a class="jj-sitetab on" aria-current="page" href="/notifications">Notifications</a></nav></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="st"></div>
 </div>
 
 <script src="/static/util.js"></script>

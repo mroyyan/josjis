@@ -360,9 +360,7 @@ window.JJ = (function () {
 
   var hostBtn = document.getElementById('host');
   if (hostBtn && hostBtn.parentNode && hostBtn.parentNode.tagName === 'BUTTON') {
-    hostBtn.parentNode.removeAttribute('tabindex');
-    hostBtn.parentNode.title = 'The server you are managing. Click to switch servers.';
-    hostBtn.parentNode.addEventListener('click', function () { go('/servers'); });
+    hostBtn.parentNode.removeAttribute('tabindex'); // the header's script opens the server menu
   }
   var out = document.getElementById('logout');
   if (out) {
@@ -409,6 +407,35 @@ window.JJ = (function () {
     details.appendChild(summary);
     details.appendChild(pop);
     host.appendChild(details);
+    // The list is placed against the screen, not inside whatever holds the field, so a
+    // dialog that scrolls never cuts it off. It opens upward when there is no room below.
+    function place() {
+      var r = summary.getBoundingClientRect();
+      var below = window.innerHeight - r.bottom - 14, above = r.top - 14;
+      pop.style.setProperty('position', 'fixed');
+      pop.style.setProperty('right', 'auto');
+      pop.style.setProperty('left', Math.round(r.left) + 'px');
+      pop.style.setProperty('width', Math.round(r.width) + 'px');
+      pop.style.setProperty('max-height', 'none');
+      var want = pop.scrollHeight + 4;
+      var up = want > below && above > below;
+      var room = Math.max(120, up ? above : below);
+      pop.style.setProperty('max-height', Math.min(want, room) + 'px');
+      pop.style.setProperty('overflow-y', 'auto');
+      var h = Math.min(want, room);
+      pop.style.setProperty('top', Math.round(up ? r.top - h - 6 : r.bottom + 6) + 'px');
+    }
+    function closeOnScroll(e) { if (details.open && e.target !== pop && !pop.contains(e.target)) { details.open = false; } }
+    details.addEventListener('toggle', function () {
+      if (details.open) {
+        place();
+        window.addEventListener('scroll', closeOnScroll, true);
+        window.addEventListener('resize', place);
+      } else {
+        window.removeEventListener('scroll', closeOnScroll, true);
+        window.removeEventListener('resize', place);
+      }
+    });
     document.addEventListener('click', function (e) { if (!details.contains(e.target)) { details.open = false; } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && details.open) { details.open = false; summary.focus(); } });
     refresh();
@@ -420,5 +447,60 @@ window.JJ = (function () {
   }
 
   if (window.JJRouter) { window.JJRouter.track(true); }
-  return { select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
+  // A card with a title and, at the right, a short hint.
+  function card(title, hint) {
+    var c = el('section', 'jj-card');
+    var h = el('div', 'jj-card-head');
+    h.appendChild(el('h2', 'd jj-card-title', title));
+    if (hint) { h.appendChild(el('span', 'jj-card-hint', hint)); }
+    c.appendChild(h);
+    return c;
+  }
+  // Copies text and says so on the button.
+  function copy(text, btn) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { var o = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = o; }, 1500); }, function () {});
+    }
+  }
+  // A dialog that shows something once and lets it be copied (a token, a password, codes).
+  function reveal(title, text, lines) {
+    return modal(title, function (body) {
+      body.appendChild(el('p', 'jj-dtext', text));
+      var pre = el('pre', 'jj-logbox jj-revealbox', lines);
+      body.appendChild(pre);
+      var b = el('button', 'fm-btn fm-primary jj-addgo', 'Copy');
+      b.type = 'button';
+      b.addEventListener('click', function () { copy(lines, b); });
+      body.appendChild(b);
+    });
+  }
+
+  // A coloured tile of the kind the Logs page has: a small label, a big figure, a line of text.
+  function tile(color, label, value, sub) {
+    var t = el('section', 'jj-tile jj-t-' + color);
+    t.appendChild(el('div', 'jj-tl', label));
+    if (value !== undefined && value !== null) { t.appendChild(el('div', 'd jj-tn', String(value))); }
+    if (sub) { t.appendChild(el('div', 'jj-ts', sub)); }
+    return t;
+  }
+
+  // A dialog like the others: a title, a close button, and what build() puts in the body.
+  function modal(title, build, cls) {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'jj-dialog jj-ask jj-dbmodal ' + (cls || '');
+    var body = el('div');
+    body.appendChild(el('h2', 'd jj-dtitle', title));
+    var x = el('button', 'jj-dclose');
+    x.type = 'button'; x.setAttribute('aria-label', 'Close');
+    x.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.addEventListener('click', function () { dlg.close(); });
+    build(body, function () { dlg.close(); });
+    dlg.appendChild(x); dlg.appendChild(body);
+    dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    return dlg;
+  }
+
+  return { card: card, copy: copy, reveal: reveal, tile: tile, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
 })();

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Agent permissions</title>
+<title>Josjis · Agent permissions</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/permissions.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelPermissionsDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,30 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="u1axtysv">
-    <h1 class="d u305g2u">What the<br>agent can do.</h1>
-    <div class="uurj05q">
-      
-        <a class="u2mi4wy" href="/security">Firewall</a>
-      
-        <a class="u2mi4wy" href="/security/hardening">Hardening</a>
-      
-        <a class="u7fg5i4" href="/security/permissions">Agent permissions</a>
-      
-    </div>
-    <div class="u2qvnm8">
-      <div class="utap4hp"><div class="d u1qdceo2" id="n-actions">–</div><div class="ux78ok4">allowed actions</div></div>
-      <div class="u1xab07e"><div class="d u1ktr783">0</div><div class="ux78ok4">free-form shell commands</div></div>
-    </div>
-  </div>
-
-  <section class="uql69ik">
-    <div class="u128843r">
-      <span class="ue1ce9j">ACTION</span><span class="ucubw4e">WHAT IT DOES</span><span class="u21y21v">MIN. ROLE</span><span class="u1wnwmt3">NEEDS 2FA</span><span class="u16maps3">EFFECT</span>
-    </div>
-    
-      <div id="perms"></div>
-  </section>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Security.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Security"><a class="jj-sitetab" href="/security">Firewall</a><a class="jj-sitetab" href="/security/hardening">Hardening</a><a class="jj-sitetab on" aria-current="page" href="/security/permissions">Agent permissions</a></nav></div>
+  <div class="jj-ov jj-sec" id="sec"></div>
 </div>
 
 <script src="/static/util.js"></script>

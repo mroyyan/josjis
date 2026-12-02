@@ -5,7 +5,9 @@
   var entries = [];
   var filter = 'all';
 
-  function level(e) { return e.result === 'ok' ? ['INFO', 'u1uzlzdr'] : ['WARN', 'uigk287']; }
+  // Only a refused or failed step is a warning; a step that was just started is not.
+  function bad(e) { return e.result === 'denied' || e.result === 'failed'; }
+  function level(e) { return bad(e) ? ['WARN', 'uigk287'] : ['INFO', 'u1uzlzdr']; }
 
   function line(e) {
     var d = new Date(e.ts * 1000);
@@ -21,11 +23,11 @@
 
   function render() {
     rows.textContent = '';
-    var shown = entries.filter(function (e) { return filter === 'all' || e.result !== 'ok'; });
+    var shown = entries.filter(function (e) { return filter === 'all' || bad(e); });
     if (!shown.length) { rows.appendChild(J.el('div', 'u1gzxc7w', 'Nothing to show.')); }
     shown.forEach(function (e) { rows.appendChild(line(e)); });
     document.getElementById('n-all').textContent = String(entries.length);
-    document.getElementById('n-denied').textContent = String(entries.filter(function (e) { return e.result !== 'ok'; }).length);
+    document.getElementById('n-denied').textContent = String(entries.filter(bad).length);
     var counts = {};
     entries.forEach(function (e) { if (e.ip) { counts[e.ip] = (counts[e.ip] || 0) + 1; } });
     var ips = document.getElementById('ips');
@@ -39,7 +41,7 @@
   }
 
   function load() {
-    J.get('/api/v1/audit').then(function (j) {
+    J.get('/api/v1/audit?limit=500').then(function (j) {
       if (!j) { return; }
       if (j.error) {
         rows.textContent = '';

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Hardening</title>
+<title>Josjis · Hardening</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/hardening.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelChecklistDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,36 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="uq1hwb9">
-      <div class="uq77zq7">
-        
-          <a class="u2mi4wy" href="/security">Firewall</a>
-        
-          <a class="u7fg5i4" href="/security/hardening">Hardening</a>
-        
-          <a class="u2mi4wy" href="/security/permissions">Agent permissions</a>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Hardening<br><span class="ucad0bd">check.</span></h1>
-      <section class="u1ujuy6f">
-        <div class="u1ji4um5">SERVER SCORE</div>
-        <div class="d u14kl7b" id="score">–</div>
-        <div class="u1bm5ia6" id="score-note"></div>
-      </section>
-      <section class="u1c09ioo">
-        <div class="u1siyic0">LAST CHECKED</div>
-        <div class="d ui86h7f" id="checked">–</div>
-        <button class="u1clzozv" type="button" id="rerun">Run again</button>
-      </section>
-    </div>
-
-    <section class="u7wyx2b">
-      <div class="d u9e2dpl">Checks</div>
-      
-        <div id="checks"></div>
-    </section>
-  </div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Security.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Security"><a class="jj-sitetab" href="/security">Firewall</a><a class="jj-sitetab on" aria-current="page" href="/security/hardening">Hardening</a><a class="jj-sitetab" href="/security/permissions">Agent permissions</a></nav></div>
+  <div class="jj-ov jj-sec" id="sec"></div>
 </div>
 
 <script src="/static/util.js"></script>

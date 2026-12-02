@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · API tokens</title>
+<title>Josjis · API tokens</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/tokens.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,57 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <a class="u2mi4wy" href="/settings">General</a>
-        
-          <span class="u7fg5i4">API tokens</span>
-        
-          <a class="u2mi4wy" href="/account">Account</a>
-        <a class="u2mi4wy" href="/updates">Updates</a>
-        <a class="u2mi4wy" href="/notifications">Notifications</a>
-        
-      </div>
-      <h1 class="d u1rvl4u6">API<br><span class="ucad0bd">tokens.</span></h1>
-      <section class="u175dqjs" id="new-token" hidden>
-        <div class="u1ji4um5">NEW TOKEN · COPY IT NOW</div>
-        <div class="m uev965u" id="token-out"></div>
-        <div class="u186lz61">This secret is shown once. Only its hash is stored.</div>
-        <button class="umt1izg" type="button" id="copy">Copy token</button>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">TOKEN RULES</div>
-        
-          <div class="u1w8o2yo"><span class="u2q447x"></span>Scopes can never exceed the role of the person who created the token.</div>
-        
-          <div class="u1w8o2yo"><span class="u2q447x"></span>Tokens expire after 90 days unless you choose a shorter time.</div>
-        
-          <div class="u1w8o2yo"><span class="u2q447x"></span>Tokens cannot run administrator or second-factor actions.</div>
-        
-          <div class="u1w8o2yo"><span class="u2q447x"></span>Every change made with a token is written to the audit log.</div>
-        
-        <form id="create" class="tform" novalidate>
-          <input class="field" id="tname" name="name" placeholder="Token name" maxlength="40" autocomplete="off" required>
-          <div id="scopes" class="scopes"></div>
-          <div id="days" class="scopes"></div>
-          <input class="field" id="tcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Create new token</button>
-        </form>
-      </section>
-    </div>
-
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">Active tokens</div>
-      <div class="u128843r">
-        <span class="uebbzyi">NAME</span><span class="ucxdzhn">SCOPES</span><span class="u1yxcnfo">EXPIRES</span><span class="u1na110w">OWNER</span><span class="u8v9sj2">LAST USED</span><span class="u1xzzchv"></span>
-      </div>
-      
-        <div id="tokens"></div>
-    </section>
-  </div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Settings.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Settings"><a class="jj-sitetab" href="/settings">General</a><a class="jj-sitetab on" aria-current="page" href="/tokens">API tokens</a><a class="jj-sitetab" href="/account">Account</a><a class="jj-sitetab" href="/updates">Updates</a><a class="jj-sitetab" href="/notifications">Notifications</a></nav></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="st"></div>
 </div>
 
 <script src="/static/util.js"></script>

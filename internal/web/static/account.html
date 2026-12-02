@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Account</title>
+<title>Josjis · Account</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/account.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,45 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <a class="u2mi4wy" href="/settings">General</a>
-        
-          <a class="u2mi4wy" href="/tokens">API tokens</a>
-        
-          <span class="u7fg5i4">Account</span>
-        <a class="u2mi4wy" href="/updates">Updates</a>
-        <a class="u2mi4wy" href="/notifications">Notifications</a>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Your<br><span class="ucad0bd">account.</span></h1>
-      <section class="u175dqjs" id="new-token" hidden>
-        <div class="u1ji4um5">SHOWN ONCE · SAVE IT NOW</div>
-        <div class="m uev965u secret" id="token-out"></div>
-        <div class="u186lz61">Only hashes are stored, so this cannot be shown again.</div>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">CHANGE PASSWORD</div>
-        <form id="pw" class="tform" novalidate>
-          <input class="field" id="cur" type="password" autocomplete="current-password" placeholder="Current password" required>
-          <input class="field" id="new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)" required>
-          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Change password</button>
-          <input class="field" id="rcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (for new recovery codes)">
-          <button class="ua7n98 submit" type="button" id="regen">New recovery codes</button>
-        </form>
-      </section>
-    </div>
-
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">Sessions</div>
-      <div id="sessions"></div>
-      <div class="d uj1upkj" id="users-head" hidden>Users</div>
-      <div id="users" hidden></div>
-    </section>
-  </div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Settings.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Settings"><a class="jj-sitetab" href="/settings">General</a><a class="jj-sitetab" href="/tokens">API tokens</a><a class="jj-sitetab on" aria-current="page" href="/account">Account</a><a class="jj-sitetab" href="/updates">Updates</a><a class="jj-sitetab" href="/notifications">Notifications</a></nav></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="st"></div>
 </div>
 
 <script src="/static/util.js"></script>

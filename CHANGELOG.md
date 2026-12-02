@@ -2,6 +2,26 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.28.0] - 2026-12-02
+
+### Added
+- Servers: the server name in the header is a menu with a radio list of the servers you manage; picking one switches to it at once, and "Manage servers…" opens the Servers page. On that page the fingerprint is shown in groups of eight with "Copy fingerprint" and "Copy authorize command", servers are a table, and adding a server, the floating address and copying a site are dialogs.
+- Backups: a tile row (back up now, how many, how big, the recovery key) above a table with a filter, paging, Verify, and a menu with Restore and Delete. A single website can be backed up, not only all of them or a database.
+- Security: Firewall, Hardening and Agent permissions as three tiled pages. The firewall's change that waits to be kept is a tile with its countdown; adding a rule is a dialog; the hardening score is a tile; the 93 agent actions can be searched and filtered.
+- Settings: General, API tokens, Account, Updates and Notifications share one frame (tabs next to the title) and tiles. A new token, new recovery codes and the sign-in details of a new user are shown once in a dialog with a Copy button; users are managed from a menu.
+- The logo (design/logo.svg, 237 bytes) sits before the name in the header.
+- Components: one list with a header row, search, a filter, paging, a memory bar, and a description for every component.
+
+### Changed
+- The name is written Josjis wherever a person reads it (the header, page titles, the name an authenticator app shows, the webhook test message). Configuration files keep their "Managed by JosJis" marker, which the agent uses to recognise them.
+- The header stays at the top while a page scrolls, on screens wider than 860 px.
+- Logs: the terminal fits the screen and scrolls inside, and loads the newest 500 events. "Denied" now counts only refused or failed steps (it counted every step that had started), and a step that has only started is INFO, not WARN.
+- Docs: several PHP versions are on the roadmap, with the open question about third-party repositories in decisions.md.
+
+### Fixed
+- A dropdown in a scrolling dialog was cut off at the dialog's edge. The list is placed against the screen now and opens upward when there is no room below.
+- The loading bar could stretch into a column the height of the page.
+
 ## [0.27.0] - 2026-12-02
 
 ### Added

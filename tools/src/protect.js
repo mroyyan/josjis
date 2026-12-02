@@ -8,7 +8,7 @@
   if (!m || !box) { return; }
   var site = decodeURIComponent(m[1]);
   var base = '/api/v1/sites/' + encodeURIComponent(site);
-  document.title = 'JosJis · ' + site;
+  document.title = 'Josjis · ' + site;
   var X_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   function el(tag, cls, text) { return J.el(tag, cls, text); }
 
@@ -25,7 +25,7 @@
     },
     code: {
       title: 'WordPress code',
-      help: 'Writable lets WordPress install and update plugins itself. Read-only makes the code belong to root, so a hacked plugin cannot rewrite code or plant a webshell; updates then go through JosJis.',
+      help: 'Writable lets WordPress install and update plugins itself. Read-only makes the code belong to root, so a hacked plugin cannot rewrite code or plant a webshell; updates then go through Josjis.',
       options: [{ value: 'writable', label: 'Writable' }, { value: 'readonly', label: 'Read-only' }]
     },
     cron: {

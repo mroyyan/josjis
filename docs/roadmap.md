@@ -32,7 +32,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] PostgreSQL driver, with tuning profile
 - [x] Firewall driver (optional) and private network (optional)
 - [x] Wizard shows estimated RAM cost per component
-- [x] Component settings (database tuning) in the Components page. Version selection at install is not planned: each supported distribution packages one version of PHP, Go and Node.js, and other versions would need repositories from outside the distribution ([decisions.md](decisions.md))
+- [x] Component settings (database tuning) in the Components page. Version selection at install is not built: each supported distribution packages one version of PHP, Go and Node.js. Several PHP versions are on the roadmap below, and need a decision about repositories from outside the distribution ([decisions.md](decisions.md))
 - [x] Testing on 256 MB and 512 MB VMs (512 MB runs WordPress; 256 MB does not, see [performance.md](performance.md))
 - [x] Add website, automatic SSL
 - [x] Deploy from Git: deploy key, build log, releases, rollback
@@ -56,6 +56,7 @@ Goal: deploy a Go application from Git, safely.
 ## Phase 4: Extras
 
 - [x] PHP-FPM
+- [ ] Several PHP versions side by side, with a version chosen per site. Open: whether to offer the third-party repositories that package them (sury.org for Debian, the ondrej PPA for Ubuntu) as a separate, explicit step with a pinned signing key, or to offer only what the distribution packages. The agent assumes one PHP version today (`phpVersion()` in `internal/actions/php.go`), so pools, WP-CLI and the WP-Cron timer would all move to the site's version ([decisions.md](decisions.md))
 - [x] Redis
 - [x] Apache
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))

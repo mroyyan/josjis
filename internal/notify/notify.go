@@ -181,7 +181,7 @@ func (n *Notifier) post(ctx context.Context, event, text string) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "JosJis")
+	req.Header.Set("User-Agent", "Josjis")
 	resp, err := n.client.Do(req)
 	if err != nil {
 		return errors.New("the webhook could not be reached")
@@ -198,7 +198,7 @@ func (n *Notifier) post(ctx context.Context, event, text string) error {
 func (n *Notifier) Test(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	return n.post(ctx, "test", "JosJis test message. Notifications are working.")
+	return n.post(ctx, "test", "Josjis test message. Notifications are working.")
 }
 
 // Notify sends a message in the background. The same event and subject is sent

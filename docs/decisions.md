@@ -57,3 +57,7 @@ GNU AGPL-3.0. It is OSI-approved open source, allows commercial hosting of apps 
 ### 8. Name
 
 The project name is decided: **JosJis** (JosJis Server Panel). The SSH vault app on page 1 of the design is named JosJis Vault.
+
+### 9. Several PHP versions
+
+Debian 13 packages only PHP 8.4, so side-by-side versions (8.1, 8.2, 8.3, 8.5) need a repository from outside the distribution: sury.org on Debian, the ondrej PPA on Ubuntu. That breaks the rule that components come only from the distribution (see Decided), because those packages are installed as root and signed by a third party. Options: (a) only what the distribution packages, with a version chosen per site; (b) an explicit "enable the PHP versions repository" step that explains the risk, asks for a fresh code and pins the signing key's fingerprint in the program. Undecided; on the [roadmap](roadmap.md).

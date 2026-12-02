@@ -143,7 +143,7 @@ const nav2 = (h) => h;
   h = must(h, /(<button class="u1jei1q5[\s\S]*?<\/button>)\s*<\/section>/, '$1\n  </form>');
   h = h.replace('<input class="d u1yf00cf code-box" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 1"',
     '<input class="d u1yf00cf code-box" id="c1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 1"');
-  fs.writeFileSync(path.join(DST, 'login.html'), shell(h, 'JosJis · Sign in', 'login.js'));
+  fs.writeFileSync(path.join(DST, 'login.html'), shell(h, 'Josjis · Sign in', 'login.js'));
 }
 
 // ---- Dashboard -----------------------------------------------------------
@@ -188,94 +188,8 @@ const nav2 = (h) => h;
       </div>`);
   h = must(h, /<div><div class="d ui86h7f">Today, 03:00<\/div><div class="u1qazhe3">Encrypted · 2\.4 GB<\/div><\/div>/,
     '<div><div class="d ui86h7f">None yet</div></div>');
-  fs.writeFileSync(path.join(DST, 'index.html'), shell(h, 'JosJis · Server Panel', 'app.js'));
+  fs.writeFileSync(path.join(DST, 'index.html'), shell(h, 'Josjis · Server Panel', 'app.js'));
 }
-
-// ---- Logs ----------------------------------------------------------------
-{
-  let h = nav(screen('Logs'));
-  h = must(h, /<div class="u1n4jbrn">[\s\S]*?<\/div>\s*<\/div>\s*<div class="ul7e0yt">/,
-    '<div class="u1n4jbrn"><span class="u1kd5vx6">Panel audit</span></div>\n  </div>\n  <div class="ul7e0yt">');
-  h = must(h, /<button class="uqjpc7y">All<\/button>\s*<button class="u10caeml">Warnings<\/button>\s*<button class="u10caeml">Errors<\/button>/,
-    '<button class="uqjpc7y" type="button" data-filter="all">All</button>\n          <button class="u10caeml" type="button" data-filter="denied">Denied</button>');
-  h = must(h, /<span class="u1a0gljm"><span class="u1kdw91j"><\/span>Live<\/span>/,
-    '<button class="u10caeml" type="button" id="refresh">Refresh</button>');
-  h = must(h, /<div class="m u1nq9gm">[\s\S]*?<\/div>\s*<\/section>\s*<aside/,
-    '<div class="m u1nq9gm" id="rows" role="log"></div>\n    </section>\n    <aside');
-  h = h.replace('ERRORS TODAY</div>\n        <div class="d u16pwzgy">12</div>', 'DENIED</div>\n        <div class="d u16pwzgy" id="n-denied">–</div>');
-  h = h.replace('WARNINGS</div>\n        <div class="d u16pwzgy">38</div>', 'ENTRIES</div>\n        <div class="d u16pwzgy" id="n-all">–</div>');
-  h = must(h, /(<div class="d u6iwzvg">Top IPs<\/div>)[\s\S]*?(<\/section>\s*<\/aside>)/, '$1\n        <div id="ips"></div>\n      $2');
-  fs.writeFileSync(path.join(DST, 'logs.html'), shell(h, 'JosJis · Logs', 'util.js,logs.js'));
-}
-
-// ---- Settings ------------------------------------------------------------
-{
-  let h = nav(screen('Settings'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
-  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/g, '<a class="$1" href="/account">Account</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">General<\/a>/, '<span class="uum52i2">General</span>');
-  h = must(h, /<div class="d u19j1utx">8888<\/div>/, '<div class="d u19j1utx" id="port">–</div>');
-  h = must(h, /<div class="d uympujk">Valid<br>62 days<\/div>/, '<div class="d uympujk" id="https">–</div>');
-  h = must(h, /\s*<button class="u1bcfyd9">Invite user<\/button>/, '');
-  h = must(h, /<div class="uxo8dfj">[\s\S]*?<\/section>/, '<div id="users"></div>\n      </section>');
-  h = must(h, /<div class="uadn6j6">[\s\S]*?<\/section>/, '<div id="recent"></div>\n      </section>');
-  fs.writeFileSync(path.join(DST, 'settings.html'), shell(h, 'JosJis · Settings', 'util.js,settings.js'));
-}
-
-// ---- Components ----------------------------------------------------------
-{
-  let h = nav(screen('Components'));
-  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
-    '<span class="umi4u2l">Distribution packages</span>\n      <span class="u1b29gzr" id="ram">–</span>');
-  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">Available</div>');
-  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
-  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
-    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
-  fs.writeFileSync(path.join(DST, 'components.html'), shell(h, 'JosJis · Components', 'util.js,components.js'));
-}
-
-// ---- Backups -------------------------------------------------------------
-{
-  let h = nav(screen('Components'));
-  // The Components screen is the model; the Backups tab is the active one here.
-  h = h.replace('class="uet4i4" href="/components"', 'class="u1f364pg" href="/components"').replace('class="u1f364pg" href="/backups"', 'class="uet4i4" href="/backups"');
-  h = must(h, /<h1 class="d u305g2u">Components\.<\/h1>/, '<h1 class="d u305g2u">Backups.</h1>');
-  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
-    '<span class="umi4u2l">Encrypted · XChaCha20-Poly1305</span>\n      <span class="u1b29gzr" id="count">–</span>');
-  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">Backups</div>');
-  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
-  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
-    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
-  fs.writeFileSync(path.join(DST, 'backups.html'), shell(h, 'JosJis · Backups', 'util.js,backups.js'));
-}
-
-// ---- Security (firewall) -------------------------------------------------
-{
-  let h = nav(screen('Security'));
-  h = must(h, /<a class="([^"]*)" href="PanelSecurity\.html">Firewall<\/a>/, '<span class="$1">Firewall</span>');
-  h = h.replace(/href="PanelChecklist\.html"/, 'href="/security/hardening"');
-  h = h.replace(/href="PanelPermissions\.html"/, 'href="/security/permissions"');
-  h = must(h, /<div class="d ([^"]*)">Active<\/div>/, '<div class="d $1" id="fw-state">–</div>');
-  h = must(h, /<div class="([^"]*)">Default deny · \d+ rules<\/div>/, '<div class="$1" id="fw-sub"></div>');
-  h = must(h, /CROWDSEC BANS<\/div>\s*<div class="d ([^"]*)">47<\/div>/, 'PENDING CHANGE</div>\n          <div class="d $1" id="pend">None</div>');
-  h = must(h, /<div class="d ([^"]*)">2222<\/div>/, '<div class="d $1" id="ssh">–</div>');
-  h = must(h, /<button class="([^"]*)">Add rule<\/button>/, '<button class="$1" type="button" id="add-open">Add rule</button>');
-  h = must(h, /<div class="[^"]*">\s*<span class="m [^"]*">2222<\/span>[\s\S]*?<\/section>\s*<section class="[^"]*">\s*<div class="[^"]*">\s*<div class="d [^"]*">Recent SSH attempts<\/div>[\s\S]*?<\/section>/,
-    `<form class="fwform" id="add" novalidate hidden>
-          <div id="proto" class="fwproto"></div>
-          <input class="field" id="port" inputmode="numeric" placeholder="Port" autocomplete="off" required>
-          <input class="field" id="source" placeholder="From (empty = anywhere), e.g. 203.0.113.0/24" autocomplete="off" spellcheck="false">
-          <input class="field" id="label" placeholder="Label, e.g. HTTPS" maxlength="40" autocomplete="off" required>
-          <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <button class="field submit go" type="submit" id="go">Allow</button>
-        </form>
-        <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-        <div id="banner" class="fwbanner" hidden></div>
-        <div id="rules"></div>
-      </section>`);
-  fs.writeFileSync(path.join(DST, 'security.html'), shell(h, 'JosJis · Security', 'util.js,firewall.js'));
-}
-
 
 // ---- Sites ---------------------------------------------------------------
 {
@@ -290,134 +204,7 @@ const nav2 = (h) => h;
   h = must(h, /AUTO-RENEW \(LET'S ENCRYPT\)/, 'HTTPS CERTIFICATES');
   h = must(h, /(HTTPS CERTIFICATES<\/div>\s*<div class="d u14gvfhl")>[^<]*<\/div>/, '$1 id="n-https">–</div>');
   h = must(h, /<div class="u17z4wwy">[\s\S]*?<\/section>/, '<div id="sites"></div>\n  </section>');
-  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'JosJis · Websites', 'util.js,sites.js,wpinstall.js,addsite.js'));
-}
-
-
-// ---- API tokens ----------------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">API tokens</span>');
-  h = h.replace(/<a class="(ugrwx59)" href="[^"]*">Approvals<\/a>/, '<a class="$1" href="/account">Account</a>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u" id="token-out"></div>');
-  h = must(h, /<button class="umt1izg">Copy token<\/button>/, '<button class="umt1izg" type="button" id="copy">Copy token</button>');
-  h = must(h, /Sensitive actions become approval requests that need your 2FA\./, 'Tokens cannot run administrator or second-factor actions.');
-  h = must(h, /Every call is written to the audit log with the token name and IP\./, 'Every change made with a token is written to the audit log.');
-  h = must(h, /<button class="ua7n98">Create new token<\/button>/, `<form id="create" class="tform" novalidate>
-          <input class="field" id="tname" name="name" placeholder="Token name" maxlength="40" autocomplete="off" required>
-          <div id="scopes" class="scopes"></div>
-          <div id="days" class="scopes"></div>
-          <input class="field" id="tcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Create new token</button>
-        </form>`);
-  h = must(h, />IP LIMIT</, '>OWNER<');
-  h = must(h, /<div class="unv2gwg">[\s\S]*?<\/section>/, '<div id="tokens"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'tokens.html'), shell(h, 'JosJis · API tokens', 'util.js,tokens.js'));
-}
-
-
-// ---- Account -------------------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="uum52i2">Account</span>');
-  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Your<br><span class="$1">account.</span>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="new-token" hidden>');
-  h = must(h, /NEW TOKEN · COPY IT NOW/, 'SHOWN ONCE · SAVE IT NOW');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="token-out"></div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Only hashes are stored, so this cannot be shown again.');
-  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
-  h = must(h, />TOKEN RULES</, '>CHANGE PASSWORD<');
-  h = must(h, /(>CHANGE PASSWORD<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
-        <form id="pw" class="tform" novalidate>
-          <input class="field" id="cur" type="password" autocomplete="current-password" placeholder="Current password" required>
-          <input class="field" id="new" type="password" autocomplete="new-password" placeholder="New password (12+ characters)" required>
-          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Change password</button>
-          <input class="field" id="rcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (for new recovery codes)">
-          <button class="ua7n98 submit" type="button" id="regen">New recovery codes</button>
-        </form>`);
-  h = must(h, />Active tokens</, '>Sessions<');
-  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="sessions"></div>\n      <div class="d uj1upkj" id="users-head" hidden>Users</div>\n      <div id="users" hidden></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'account.html'), shell(h, 'JosJis · Account', 'util.js,account.js'));
-}
-
-
-// ---- Security (hardening checklist, agent permissions) -------------------
-{
-  const tabs = (h) => h.replace(/href="PanelSecurity\.html"/, 'href="/security"').replace(/href="PanelChecklist\.html"/, 'href="/security/hardening"').replace(/href="PanelPermissions\.html"/, 'href="/security/permissions"');
-  let h = tabs(nav(screen('Checklist')));
-  h = must(h, /<div class="d u14kl7b">82<\/div>/, '<div class="d u14kl7b" id="score">–</div>');
-  h = must(h, /<div class="u1bm5ia6">[^<]*<\/div>/, '<div class="u1bm5ia6" id="score-note"></div>');
-  h = must(h, /<div class="d ui86h7f">[^<]*<\/div>/, '<div class="d ui86h7f" id="checked">–</div>');
-  h = must(h, /<button class="u1clzozv">Run again<\/button>/, '<button class="u1clzozv" type="button" id="rerun">Run again</button>');
-  h = must(h, /<div class="u14z0054">[\s\S]*?<\/section>/, '<div id="checks"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'hardening.html'), shell(h, 'JosJis · Hardening', 'util.js,hardening.js'));
-
-  h = tabs(nav(screen('Permissions')));
-  h = must(h, /<div class="d u1qdceo2">\d+<\/div>/, '<div class="d u1qdceo2" id="n-actions">–</div>');
-  h = must(h, /USED, 30 D/, 'EFFECT');
-  h = must(h, /<div class="u6jl1mm">[\s\S]*?<\/section>/, '<div id="perms"></div>\n  </section>');
-  fs.writeFileSync(path.join(DST, 'permissions.html'), shell(h, 'JosJis · Agent permissions', 'util.js,permissions.js'));
-}
-
-
-// ---- Updates -------------------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<a class="ugrwx59" href="/account">Account</a>');
-  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Stay<br><span class="$1">current.</span>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
-  h = must(h, /NEW TOKEN · COPY IT NOW/, 'INSTALLED VERSION');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="cur">–</div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, '<span id="latest">Not checked yet.</span>');
-  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
-  h = must(h, />TOKEN RULES</, '>UPDATE<');
-  h = must(h, /(>UPDATE<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
-        <div class="tform">
-          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="button" id="check">Check for updates</button>
-          <input class="field" id="ucode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (to install or roll back)">
-          <button class="ua7n98 submit" type="button" id="install" hidden>Install update</button>
-          <button class="ua7n98 submit" type="button" id="rollback" hidden>Roll back to the previous version</button>
-        </div>`);
-  h = must(h, />Active tokens</, '>How updates stay safe<');
-  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="steps"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'updates.html'), shell(h, 'JosJis · Updates', 'util.js,updates.js'));
-}
-
-
-// ---- Notifications -------------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<a class="ugrwx59" href="/settings">General</a>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<a class="ugrwx59" href="/tokens">API tokens</a>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<a class="ugrwx59" href="/account">Account</a>');
-  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Hear about<br><span class="$1">problems.</span>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
-  h = must(h, /NEW TOKEN · COPY IT NOW/, 'WEBHOOK');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="hookhost">Not set</div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'The address is stored encrypted and is never shown again.');
-  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
-  h = must(h, />TOKEN RULES</, '>WEBHOOK ADDRESS<');
-  h = must(h, /(>WEBHOOK ADDRESS<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
-        <form id="hook" class="tform" novalidate>
-          <input class="field" id="url" type="password" autocomplete="off" spellcheck="false" placeholder="https://hooks.example.com/..." required>
-          <input class="field" id="ncode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="save">Save webhook</button>
-          <button class="ua7n98 submit" type="button" id="test">Send a test message</button>
-          <button class="ua7n98 submit" type="button" id="clear">Remove webhook</button>
-        </form>`);
-  h = must(h, />Active tokens</, '>What you will be told<');
-  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="events"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'notifications.html'), shell(h, 'JosJis · Notifications', 'util.js,notifications.js'));
+  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'Josjis · Websites', 'util.js,sites.js,wpinstall.js,addsite.js'));
 }
 
 
@@ -453,7 +240,7 @@ const nav2 = (h) => h;
         <div class="dbrow"><button class="ua7n98 submit" type="button" id="esave">Save</button><button class="ua7n98 submit" type="button" id="eclose">Close</button></div>
       </div>
     </section>`);
-  fs.writeFileSync(path.join(DST, 'files.html'), shell(h, 'JosJis · Site files', 'util.js,files.js'));
+  fs.writeFileSync(path.join(DST, 'files.html'), shell(h, 'Josjis · Site files', 'util.js,files.js'));
 }
 
 
@@ -489,37 +276,8 @@ const nav2 = (h) => h;
         <pre class="etext elog" id="logtext"></pre>
       </div>
     </section>`);
-  fs.writeFileSync(path.join(DST, 'docker.html'), shell(h, 'JosJis · Docker', 'util.js,docker.js'));
+  fs.writeFileSync(path.join(DST, 'docker.html'), shell(h, 'Josjis · Docker', 'util.js,docker.js'));
 }
-
-
-// ---- Servers -------------------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<span class="ugrwx59"></span>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">Servers</span>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59"></span>');
-  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Many<br><span class="$1">servers.</span>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
-  h = must(h, /NEW TOKEN · COPY IT NOW/, 'THIS PANEL\'S FINGERPRINT');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="pfp">–</div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Authorize it on the other server: sudo -u josjis josjis relay-authorize FINGERPRINT main-panel');
-  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
-  h = must(h, />TOKEN RULES</, '>ADD A SERVER<');
-  h = must(h, /(>ADD A SERVER<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
-        <form id="add" class="tform" novalidate>
-          <input class="field" id="sname" placeholder="Name, e.g. web2" maxlength="31" autocomplete="off" spellcheck="false" required>
-          <input class="field" id="saddr" placeholder="Address, e.g. 10.0.0.3:7443" autocomplete="off" spellcheck="false" required>
-          <input class="field" id="sfp" placeholder="Server fingerprint (from josjis relay-info there)" autocomplete="off" spellcheck="false" required>
-          <input class="field" id="scode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Add server</button>
-        </form>`);
-  h = must(h, />Active tokens</, '>Servers you manage<');
-  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="list"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'servers.html'), shell(h, 'JosJis · Servers', 'util.js,servers.js'));
-}
-
 
 
 // ---- Databases -----------------------------------------------------------
@@ -540,7 +298,7 @@ const nav2 = (h) => h;
   <section class="u14fbvm1">`);
   h = must(h, />LAST BACKUP</, '>CREATED<');
   h = must(h, /<div class="uhe3d3w">[\s\S]*?<\/section>/, '<div id="dbs"></div>\n  </section>');
-  fs.writeFileSync(path.join(DST, 'databases.html'), shell(h, 'JosJis · Databases', 'util.js,databases.js'));
+  fs.writeFileSync(path.join(DST, 'databases.html'), shell(h, 'Josjis · Databases', 'util.js,databases.js'));
 }
 
 // ---- Environment variables (per site) ------------------------------------
@@ -558,7 +316,7 @@ const nav2 = (h) => h;
     '<form class="$1" id="add" novalidate>$2<input class="$3" id="code" aria-label="Authenticator code" inputmode="numeric" autocomplete="one-time-code" placeholder="2FA code"><button class="$4 submit" type="submit" id="go">Add</button></form>\n      <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>');
   h = h.replace(/<input class="(m [^"]*)" aria-label="Variable name" placeholder="NAME">/, '<input class="$1" id="vname" aria-label="Variable name" placeholder="NAME" autocomplete="off" spellcheck="false" required>');
   h = h.replace(/<input class="(m [^"]*)" aria-label="Variable value" placeholder="value \(write-only\)">/, '<input class="$1" id="vvalue" aria-label="Variable value" placeholder="value (write-only)" autocomplete="off" spellcheck="false" required>');
-  fs.writeFileSync(path.join(DST, 'env.html'), shell(h, 'JosJis · Environment', 'util.js,env.js'));
+  fs.writeFileSync(path.join(DST, 'env.html'), shell(h, 'Josjis · Environment', 'util.js,env.js'));
 }
 
 // ---- Deployments (per site) ----------------------------------------------
@@ -588,7 +346,7 @@ const nav2 = (h) => h;
   h = must(h, /<div class="u1ji4um5">BUILDING<\/div>\s*<div class="(d [^"]*)">[^<]*<\/div>\s*<div class="([^"]*)">[^<]*<\/div>\s*<div class="[^"]*"><div class="[^"]*"><\/div><\/div>/,
     '<div class="u1ji4um5">LIVE NOW</div>\n        <div class="$1" id="live">–</div>\n        <div class="$2" id="live-sub"></div>');
   h = must(h, /(<div class="d [^"]*">Releases<\/div>)\s*<div class="[^"]*">[\s\S]*?<\/section>/, '$1\n        <div id="releases"></div>\n      </section>');
-  fs.writeFileSync(path.join(DST, 'deployments.html'), shell(h, 'JosJis · Deployments', 'util.js,deployments.js'));
+  fs.writeFileSync(path.join(DST, 'deployments.html'), shell(h, 'Josjis · Deployments', 'util.js,deployments.js'));
 }
 
 
@@ -607,8 +365,25 @@ const nav2 = (h) => h;
   h = must(h, /<div class="d uympujk">Small<\/div>/, '<div class="d uympujk" id="profile">–</div>');
   h = must(h, /<a class="u170w5qn" href="[^"]*">[^<]*<\/a>\s*/, '<div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>\n        ');
   h = must(h, /<a class="uf9wvk8" href="[^"]*">Continue\s*([\s\S]*?)<\/a>/, '<button class="uf9wvk8 submit" type="button" id="install">Install selected\n          $1</button>');
-  fs.writeFileSync(path.join(DST, 'setup.html'), shell(h, 'JosJis · Setup', 'util.js,setup.js'));
+  fs.writeFileSync(path.join(DST, 'setup.html'), shell(h, 'Josjis · Setup', 'util.js,setup.js'));
 }
+// ---- Logs ----------------------------------------------------------------
+{
+  let h = nav(screen('Logs'));
+  h = must(h, /<div class="u1n4jbrn">[\s\S]*?<\/div>\s*<\/div>\s*<div class="ul7e0yt">/,
+    '</div>\n  <div class="ul7e0yt">');
+  h = must(h, /<button class="uqjpc7y">All<\/button>\s*<button class="u10caeml">Warnings<\/button>\s*<button class="u10caeml">Errors<\/button>/,
+    '<button class="uqjpc7y" type="button" data-filter="all">All</button>\n          <button class="u10caeml" type="button" data-filter="denied">Denied</button>');
+  h = must(h, /<span class="u1a0gljm"><span class="u1kdw91j"><\/span>Live<\/span>/,
+    '<button class="u10caeml" type="button" id="refresh">Refresh</button>');
+  h = must(h, /<div class="m u1nq9gm">[\s\S]*?<\/div>\s*<\/section>\s*<aside/,
+    '<div class="m u1nq9gm" id="rows" role="log"></div>\n    </section>\n    <aside');
+  h = h.replace('ERRORS TODAY</div>\n        <div class="d u16pwzgy">12</div>', 'DENIED</div>\n        <div class="d u16pwzgy" id="n-denied">–</div>');
+  h = h.replace('WARNINGS</div>\n        <div class="d u16pwzgy">38</div>', 'ENTRIES</div>\n        <div class="d u16pwzgy" id="n-all">–</div>');
+  h = must(h, /(<div class="d u6iwzvg">Top IPs<\/div>)[\s\S]*?(<\/section>\s*<\/aside>)/, '$1\n        <div id="ips"></div>\n      $2');
+  fs.writeFileSync(path.join(DST, 'logs.html'), shell(h, 'Josjis · Logs', 'util.js,logs.js'));
+}
+
 // ---- Per-page stylesheets ------------------------------------------------
 // ui.css holds the rules of every design screen. Each page only gets the rules
 // whose classes it actually uses (in its HTML and its scripts).
@@ -662,7 +437,7 @@ console.log('livepages: ok');
 // Built from the websites page: same header, the content replaced.
 {
   let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
-  h = h.replace(/<title>[^<]*<\/title>/, '<title>JosJis · Website</title>');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Website</title>');
   h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, '$1\n\n  <div class="jj-ov" id="overview"></div>\n</div>\n\n$2');
   h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>');
   fs.writeFileSync(path.join(DST, 'site.html'), h);
@@ -671,7 +446,7 @@ console.log('livepages: ok');
 // ---- Docker: a list of containers and a button, built on the websites page's frame ----
 {
   let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
-  h = h.replace(/<title>[^<]*<\/title>/, '<title>JosJis · Docker</title>');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Docker</title>');
   h = h.replace(/(<a class="[^"]*" href="\/sites">Sites<\/a>)/, '$1');
   // Docker is the lit tab of the menu.
   h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/docker">/, '<a class="uet4i4" href="/docker">');
@@ -697,10 +472,118 @@ $2`);
   fs.writeFileSync(path.join(DST, 'docker.html'), h);
 }
 
+// ---- Security: firewall, hardening and agent permissions ---------------------------
+{
+  const PAGES = [
+    ['security.html', '/security', 'Firewall', 'firewall.js', 'Josjis · Security'],
+    ['hardening.html', '/security/hardening', 'Hardening', 'hardening.js', 'Josjis · Hardening'],
+    ['permissions.html', '/security/permissions', 'Agent permissions', 'permissions.js', 'Josjis · Agent permissions']
+  ];
+  for (const [file, route, , script, title] of PAGES) {
+    let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+    h = h.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    // Security is the lit tab of the menu.
+    h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/security">/, '<a class="uet4i4" href="/security">');
+    const tabs = PAGES.map(([, r, label]) => `<a class="jj-sitetab${r === route ? ' on' : ''}"${r === route ? ' aria-current="page"' : ''} href="${r}">${label}</a>`).join('');
+    h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="jj-pagehead"><h1 class="d u305g2u">Security.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Security">${tabs}</nav></div>
+  <div class="jj-ov jj-sec" id="sec"></div>
+</div>
+
+$2`);
+    h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', `<script src="/static/${script}"></script>`);
+    fs.writeFileSync(path.join(DST, file), h);
+  }
+}
+
+// ---- Components ------------------------------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Components</title>');
+  h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/components">/, '<a class="uet4i4" href="/components">');
+  h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="jj-pagehead"><h1 class="d u305g2u">Components.</h1></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="comp"></div>
+</div>
+
+$2`);
+  h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/components.js"></script>');
+  fs.writeFileSync(path.join(DST, 'components.html'), h);
+}
+
+// ---- Backups ---------------------------------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Backups</title>');
+  h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/backups">/, '<a class="uet4i4" href="/backups">');
+  h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="jj-pagehead"><h1 class="d u305g2u">Backups.</h1></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="bk"></div>
+</div>
+
+$2`);
+  h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/backups.js"></script>');
+  fs.writeFileSync(path.join(DST, 'backups.html'), h);
+}
+
+// ---- Settings: general, tokens, account, updates, notifications ------------------------
+{
+  const PAGES = [
+    ['settings.html', '/settings', 'General', 'settings.js', 'Josjis · Settings'],
+    ['tokens.html', '/tokens', 'API tokens', 'tokens.js', 'Josjis · API tokens'],
+    ['account.html', '/account', 'Account', 'account.js', 'Josjis · Account'],
+    ['updates.html', '/updates', 'Updates', 'updates.js', 'Josjis · Updates'],
+    ['notifications.html', '/notifications', 'Notifications', 'notifications.js', 'Josjis · Notifications']
+  ];
+  for (const [file, route, , script, title] of PAGES) {
+    let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+    h = h.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/settings">/, '<a class="uet4i4" href="/settings">');
+    const tabs = PAGES.map(([, r, label]) => `<a class="jj-sitetab${r === route ? ' on' : ''}"${r === route ? ' aria-current="page"' : ''} href="${r}">${label}</a>`).join('');
+    h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="jj-pagehead"><h1 class="d u305g2u">Settings.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Settings">${tabs}</nav></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="st"></div>
+</div>
+
+$2`);
+    h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', `<script src="/static/${script}"></script>`);
+    fs.writeFileSync(path.join(DST, file), h);
+  }
+}
+
+// ---- Servers -----------------------------------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Servers</title>');
+  h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="jj-pagehead"><h1 class="d u305g2u">Servers.</h1></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="sv"></div>
+</div>
+
+$2`);
+  h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/servers.js"></script>');
+  fs.writeFileSync(path.join(DST, 'servers.html'), h);
+}
+
 // ---- Protection page of one website ------------------------------------------------
 {
   let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
-  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · Protection</title>');
+  h = h.replace('<title>Josjis · Website</title>', '<title>Josjis · Protection</title>');
   h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="jj-ov jj-prot" id="prot"></div>');
   h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/protect.js"></script>');
   fs.writeFileSync(path.join(DST, 'protect.html'), h);
@@ -709,7 +592,7 @@ $2`);
 // ---- WordPress page of one website -----------------------------------------------
 {
   let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
-  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · WordPress</title>');
+  h = h.replace('<title>Josjis · Website</title>', '<title>Josjis · WordPress</title>');
   h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="jj-ov jj-wp" id="wp"></div>');
   h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/wordpress.js"></script>');
   fs.writeFileSync(path.join(DST, 'wordpress.html'), h);
@@ -718,12 +601,13 @@ $2`);
 // ---- File manager of one website ----------------------------------------------
 {
   let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
-  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · Site files</title>');
+  h = h.replace('<title>Josjis · Website</title>', '<title>Josjis · Site files</title>');
   h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="fm" id="fm"></div>');
   h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/files.js"></script>');
   fs.writeFileSync(path.join(DST, 'files.html'), h);
 }
 
+fs.copyFileSync('design/logo.svg', path.join(DST, 'logo.svg'));
 // ---- Things every page needs, in place before the scripts run ---------------------
 // Anything that appears after the page has loaded pushes the rest around, so
 // the fonts are preloaded and the account menu and the website bar get their
@@ -739,6 +623,12 @@ for (const f of fs.readdirSync(DST)) {
   }
   // Files belong to a website (its Files tab); there is no separate Files entry in the menu.
   h = h.replace(/\s*<a class="[^"]*" href="\/files">Files<\/a>/, '');
+  // The logo sits before the name in the header.
+  if (!h.includes('jj-logo')) {
+    h = h.replace(/<span class="d u1lgc5me">JosJis<\/span>/, '<span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">JosJis</span>');
+  }
+  // The name is written Josjis everywhere a person reads it.
+  h = h.replace(/JosJis/g, 'Josjis');
   if (f === 'index.html' && !h.includes('id="ip"')) {
     h = h.replace('<span class="u1o4o49j" id="uptime">', '<button type="button" class="u1o4o49j jj-ipchip" id="ip" title="This server\'s address. Click to copy."><span id="ip-text">IP …</span><svg class="jj-copyicon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>\n      <span class="u1o4o49j" id="uptime">');
   }

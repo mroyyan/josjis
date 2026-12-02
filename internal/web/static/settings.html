@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Settings</title>
+<title>Josjis · Settings</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/settings.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
 <!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelSettingsDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
   <header class="u150ijaj">
     <div class="u1c1kudc">
-      <span class="d u1lgc5me">JosJis</span>
+      <span class="d u1lgc5me"><img class="jj-logo" src="/static/logo.svg" alt="" width="40" height="25">Josjis</span>
       <span class="u1oozovc" id="ver">Server Panel</span>
     </div>
     <nav class="u4oc498">
@@ -50,52 +50,8 @@
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="uq1hwb9">
-      <div class="uq77zq7">
-        
-          <span class="u7fg5i4">General</span>
-        
-          <a class="u2mi4wy" href="/tokens">API tokens</a>
-        
-          <a class="u2mi4wy" href="/account">Account</a>
-        <a class="u2mi4wy" href="/updates">Updates</a>
-        <a class="u2mi4wy" href="/notifications">Notifications</a>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Panel<br><span class="ucad0bd">settings.</span></h1>
-      <section class="uw67yfp">
-        <div class="u1ji4um5">TWO-FACTOR AUTH</div>
-        <div class="d u19j1utx">Required</div>
-        <div class="uc5cz4b">All users sign in with an authenticator app.</div>
-      </section>
-      <div class="ul7e0yt">
-        <section class="usn9ibq">
-          <div class="u1siyic0">PANEL PORT</div>
-          <div class="d u19j1utx" id="port">–</div>
-        </section>
-        <section class="ux2riou">
-          <div class="u1siyic0">HTTPS</div>
-          <div class="d uympujk" id="https">–</div>
-        </section>
-      </div>
-    </div>
-
-    <div class="u18p3o6">
-      <section class="u1fkcurb">
-        <div class="u1oa84rd">
-          <div class="d u1sp4o11">Users and access</div>
-        </div>
-        
-          <div id="users"></div>
-      </section>
-      <section class="u3adedg">
-        <div class="u1oa84rd"><div class="d u1sp4o11">Audit log</div><span class="u1cgaq5y">Every action is recorded</span></div>
-        
-          <div id="recent"></div>
-      </section>
-    </div>
-  </div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Settings.</h1><nav class="jj-sitetabs jj-sectabs" aria-label="Settings"><a class="jj-sitetab on" aria-current="page" href="/settings">General</a><a class="jj-sitetab" href="/tokens">API tokens</a><a class="jj-sitetab" href="/account">Account</a><a class="jj-sitetab" href="/updates">Updates</a><a class="jj-sitetab" href="/notifications">Notifications</a></nav></div>
+  <div class="jj-ov jj-sec jj-comp-page" id="st"></div>
 </div>
 
 <script src="/static/util.js"></script>

@@ -7,7 +7,7 @@
   var box = document.getElementById('overview');
   if (!m || !box) { return; }
   var domain = decodeURIComponent(m[1]);
-  document.title = 'JosJis · ' + domain;
+  document.title = 'Josjis · ' + domain;
 
   function card(title, hint) {
     var c = J.el('section', 'jj-card');

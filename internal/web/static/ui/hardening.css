@@ -1,16 +1,13 @@
-.pg-PanelChecklistDark{margin:0;background:#0E0E10}
-:where(.pg-PanelChecklistDark) button{font-family:inherit}
-:where(.pg-PanelChecklistDark) .d{font-family:'Bricolage Grotesque',sans-serif}
-:where(.pg-PanelChecklistDark) .m{font-family:'DM Mono',monospace}
+.pg-PanelSitesDark{margin:0;background:#0E0E10}
+:where(.pg-PanelSitesDark) button{font-family:inherit}
+:where(.pg-PanelSitesDark) .d{font-family:'Bricolage Grotesque',sans-serif}
+:where(.pg-PanelSitesDark) .m{font-family:'DM Mono',monospace}
 .u1lgc5me{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1}
-.u1siyic0{font-size:12px;font-weight:700;letter-spacing:.06em}
 .u150ijaj{display:flex;align-items:center;gap:20px;height:60px}
 .u1c1kudc{display:flex;flex-direction:column;gap:3px}
 .u1oozovc{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65}
 .uet4i4{height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:#111;background:#CFFF4A}
-.ul7e0yt{display:flex;gap:20px;flex:1;min-height:0}
-.u157t3k7{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#CFFF4A;color:#111}
-.u11g8t7p{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#FFB38A;color:#111}
+.u305g2u{margin:0;font-size:76px;line-height:.95;font-weight:800;letter-spacing:-.045em;flex:1}
 .u1wru7wy{width:1440px;height:900px;box-sizing:border-box;padding:28px;display:flex;flex-direction:column;gap:20px;background:#0E0E10;color:#F4F2EC;font-family:'DM Sans',system-ui,sans-serif;overflow:hidden}
 .u4oc498{margin:0 auto;display:flex;gap:4px;padding:6px;border-radius:999px;background:#1E1E22}
 .u1mii5ma{height:44px;padding:0 18px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:#F4F2EC;background:transparent}
@@ -18,25 +15,4 @@
 .u1kdw91j{width:10px;height:10px;border-radius:50%;background:#CFFF4A}
 .uymi396{width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center}
 .uurj05q{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;margin-bottom:10px}
-.u2mi4wy{height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:#F4F2EC;background:transparent}
-.u7fg5i4{height:36px;padding:0 16px;display:flex;align-items:center;border-radius:999px;text-decoration:none;font-size:13px;font-weight:700;color:#111;background:#CFFF4A}
-.uq1hwb9{width:430px;flex:none;display:flex;flex-direction:column;gap:20px}
-.u1rvl4u6{margin:0;font-size:64px;line-height:.95;font-weight:800;letter-spacing:-.045em}
-.u1ji4um5{font-size:13px;font-weight:700;letter-spacing:.06em}
-.u14kl7b{margin-top:auto;font-size:170px;font-weight:800;line-height:.8;letter-spacing:-.07em}
-.u1bm5ia6{margin-top:20px;font-size:15px;line-height:1.5}
-.ui86h7f{font-size:28px;font-weight:800;letter-spacing:-.04em;line-height:1}
-.u1clzozv{margin-top:6px;align-self:flex-start;height:44px;padding:0 20px;border-radius:999px;border:1.5px solid #555;background:transparent;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
-.u9e2dpl{font-size:24px;font-weight:800;letter-spacing:-.03em;margin-bottom:4px}
-.u7m9h1x{width:30px;height:30px;flex:none;border-radius:50%;background:#CFFF4A;display:flex;align-items:center;justify-content:center}
-.u1vcuwtj{flex:1;min-width:0}
-.ur0wsim{font-size:15px;font-weight:700}
-.uqbdqsn{width:30px;height:30px;flex:none;border-radius:50%;background:#FFB38A;display:flex;align-items:center;justify-content:center}
 .uq77zq7{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;align-self:flex-start}
-.ucad0bd{color:#CFFF4A}
-.u1ujuy6f{flex:1;position:relative;overflow:hidden;box-sizing:border-box;padding:28px;border-radius:40px;background:#CFFF4A;color:#111;display:flex;flex-direction:column}
-.u1c09ioo{box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#232327;border:1.5px solid #34343A;color:#fff;display:flex;flex-direction:column;gap:8px}
-.u7wyx2b{flex:1;min-width:0;box-sizing:border-box;padding:22px 28px;border-radius:36px;background:#1B1B1F;border:1.5px solid #2C2C32;display:flex;flex-direction:column;overflow:hidden}
-.uwyburk{display:flex;align-items:center;gap:14px;height:62px;border-top:1.5px solid #2C2C32}
-.u5aig9x{margin-top:2px;font-size:12px;color:#A8A8AE}
-.uz70www{margin-top:4px;font-size:13px;color:#A8A8AE}

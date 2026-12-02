@@ -1,138 +1,243 @@
+// Components: what can be installed on this server, what is, and what it costs in memory.
 (function () {
   'use strict';
   var J = window.JJ;
-  var list = document.getElementById('list');
-  var task = document.getElementById('task');
+  var box = document.getElementById('comp');
+  if (!box) { return; }
   var KIND = { webserver: 'Web server', runtime: 'Runtime', database: 'Database', tool: 'Tool' };
+  var GROUPS = [['webserver', 'Web servers'], ['runtime', 'Runtimes'], ['database', 'Databases'], ['tool', 'Tools']];
   var TUNABLE = { mariadb: 1, postgresql: 1, redis: 1 };
-  var busy = false;
+  var all = [], server = null, filter = 'all', query = '', working = null;
+  var gridHost = null, summaryHost = null;
+  function el(tag, cls, text) { return J.el(tag, cls, text); }
 
-  function render(components) {
-    list.textContent = '';
-    var ram = 0;
-    components.forEach(function (c) {
-      if (c.installed) { ram += c.ram_mb; }
-      var row = J.el('div', 'uxxsd35');
-      var who = J.el('div', 'udrcskk');
-      var nm = J.el('div', 'u1iedg5n', c.name);
-      if (c.desc) { nm.title = c.desc; }
-      who.appendChild(nm);
-      who.appendChild(J.el('div', 'uzsaurg', KIND[c.kind] + (c.version ? ' · ' + c.version : '')));
-      row.appendChild(who);
-      row.appendChild(J.el('span', 'm u1fncgnk', '~' + c.ram_mb + ' MB'));
-      row.appendChild(J.el('span', 'uzosdg4' + (c.installed ? '' : ' badge-off'), c.installed ? 'Installed' : 'Not installed'));
-      var b = J.el('button', 'ui9za5t', c.installed ? 'Remove' : 'Install');
-      b.type = 'button';
-      b.disabled = busy;
-      b.addEventListener('click', function () { start(c, c.installed ? 'remove' : 'install'); });
-      row.appendChild(b);
-      if (c.installed && TUNABLE[c.id]) {
-        var st = J.el('button', 'ui9za5t', 'Settings');
-        st.type = 'button';
-        st.addEventListener('click', function () { settings(c); });
-        row.appendChild(st);
-      }
-      list.appendChild(row);
+  // ---- Work ------------------------------------------------------------------
+  function pollJob(id) {
+    return new Promise(function (resolve, reject) {
+      (function tick() {
+        J.get('/api/v1/jobs/' + id).then(function (j) {
+          if (j && j.state === 'running') { setTimeout(tick, 2000); return; }
+          if (j && j.state === 'ok') { resolve(); } else { reject(new Error((j && j.error) || 'The task did not finish.')); }
+        });
+      })();
     });
-    document.getElementById('ram').textContent = '~' + ram + ' MB for installed components';
+  }
+
+  function run(c, verb, force) {
+    if (working) { J.toast('Wait for ' + working.name + ' to finish first.'); return; }
+    J.confirm2FA().then(function () {
+      working = { name: c.name, id: c.id, verb: verb };
+      drawGrid();
+      return J.withCode(function () { return J.post('/api/v1/components/' + encodeURIComponent(c.id) + '/' + verb, force ? { force: true } : undefined); });
+    }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the task.'); }
+      return pollJob(r.data.job);
+    }).then(function () {
+      working = null;
+      J.toast(c.name + (verb === 'install' ? ' is installed.' : ' is removed.'));
+      return load();
+    }).catch(function (e) {
+      working = null; drawGrid();
+      if (e.message === 'Cancelled.') { return; }
+      failure(c, verb, e.message);
+      load();
+    });
+  }
+
+  function failure(c, verb, msg) {
+    J.modal((verb === 'install' ? 'Could not install ' : 'Could not remove ') + c.name, function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', msg));
+      if (verb === 'install' && /^not enough memory/.test(msg)) {
+        var any = el('button', 'fm-btn jj-addgo fm-primary', 'Install anyway');
+        any.type = 'button';
+        any.addEventListener('click', function () { close(); run(c, verb, true); });
+        body.appendChild(any);
+      }
+    });
+  }
+
+  function confirmRemove(c) {
+    J.modal('Remove ' + c.name + '?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'The package is removed. Its configuration and data are kept, so installing it again brings everything back.'));
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Remove ' + c.name);
+      go.type = 'button';
+      go.addEventListener('click', function () { close(); run(c, 'remove'); });
+      body.appendChild(go);
+    });
+  }
+
+  // Settings: what this server's size recommends for a database, whether it is in
+  // place, and a button to apply it (it needs a fresh code, like every change).
+  function settings(c) {
+    J.get('/api/v1/tuning').then(function (t) {
+      var target = t && !t.error ? (t.targets || []).filter(function (x) { return x.component === c.id; })[0] : null;
+      J.modal(c.name + ' settings', function (body, close) {
+        if (!target) { body.appendChild(el('p', 'jj-dtext', t && t.error ? 'Could not read the recommended settings.' : 'No settings are managed for this component.')); return; }
+        body.appendChild(el('p', 'jj-dtext', 'Sized for this server: ' + t.ram_mb + ' MB of memory and ' + t.cpus + ' CPU' + (t.cpus === 1 ? '' : 's') + ' (profile: ' + t.profile + ').'));
+        var state = el('div', 'jj-compstate ' + (target.changed ? 'warn' : 'ok'), target.changed ? 'The recommended settings are not in place yet.' : 'The recommended settings are in place.');
+        body.appendChild(state);
+        var lines = (target.desired || '').split('\n').filter(function (l) { return l && l.charAt(0) !== '#'; });
+        body.appendChild(el('div', 'jj-compfile', target.path || ''));
+        body.appendChild(el('pre', 'jj-logbox', lines.join('\n') || '(nothing)'));
+        if (target.changed) {
+          var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+          var go = el('button', 'fm-btn fm-primary jj-addgo', 'Apply recommended');
+          go.type = 'button';
+          body.appendChild(el('p', 'jj-fhint', 'Applying restarts ' + c.name + ' for a moment.'));
+          go.addEventListener('click', function () {
+            go.disabled = true; msg.textContent = '';
+            J.withCode(function () { return J.post('/api/v1/tuning/' + encodeURIComponent(c.id) + '/apply'); }).then(function (a) {
+              if (a.status !== 200) { throw new Error(a.data.error || 'It could not be applied.'); }
+              close(); J.toast(c.name + ' now uses the recommended settings.');
+            }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+          });
+          body.appendChild(go);
+        }
+      });
+    });
+  }
+
+  // ---- Page ------------------------------------------------------------------
+  function summary() {
+    var installed = all.filter(function (c) { return c.installed; });
+    var ram = installed.reduce(function (n, c) { return n + c.ram_mb; }, 0);
+    summaryHost.textContent = '';
+    var top = el('div', 'jj-wptop');
+    var left = el('div', 'jj-wptitle');
+    left.appendChild(el('h2', 'd jj-wpname', installed.length + (installed.length === 1 ? ' component installed' : ' components installed')));
+    left.appendChild(el('div', 'jj-fwsub', 'Packages come from your distribution’s own repositories, checked by apt. Removing keeps configuration and data.'));
+    top.appendChild(left);
+    if (server && server.ram_mb) {
+      var mem = el('div', 'jj-compmem');
+      mem.appendChild(el('div', 'jj-compmemtext', '~' + ram + ' MB of ' + server.ram_mb + ' MB'));
+      var bar = el('div', 'jj-membar');
+      var fill = el('div', 'jj-memfill');
+      fill.style.setProperty('width', Math.min(100, Math.round(100 * ram / server.ram_mb)) + '%');
+      bar.appendChild(fill);
+      mem.appendChild(bar);
+      mem.appendChild(el('div', 'jj-compmemsub', 'memory the installed components use when running'));
+      top.appendChild(mem);
+    }
+    summaryHost.appendChild(top);
+  }
+
+  function matches(c) {
+    if (filter === 'installed' && !c.installed) { return false; }
+    if (filter === 'available' && c.installed) { return false; }
+    if (!query) { return true; }
+    return (c.name + ' ' + (c.desc || '') + ' ' + (KIND[c.kind] || '')).toLowerCase().indexOf(query) >= 0;
+  }
+
+  function rowFor(c) {
+    var isWorking = working && working.id === c.id;
+    var r = el('div', 'jj-comprow' + (isWorking ? ' busy' : ''));
+    var name = el('div', 'jj-compname2');
+    name.appendChild(el('strong', '', c.name));
+    name.appendChild(el('small', '', c.desc || (KIND[c.kind] || '')));
+    r.appendChild(name);
+    var kind = el('div', 'jj-compkind');
+    kind.appendChild(el('span', 'jj-wpchip', KIND[c.kind] || c.kind));
+    r.appendChild(kind);
+    var mem = el('div', 'jj-compmem2');
+    mem.appendChild(el('span', '', c.ram_mb ? '~' + c.ram_mb + ' MB' : '–'));
+    if (c.version) { mem.appendChild(el('small', 'jj-compver', c.version)); }
+    r.appendChild(mem);
+    var st = el('span', 'jj-dstate jj-dstate-' + (isWorking ? 'pull' : c.installed ? 'on' : 'off'),
+      isWorking ? (working.verb === 'install' ? 'Installing' : 'Removing') : c.installed ? 'Installed' : 'Not installed');
+    var sc = el('div', 'jj-compstatus');
+    sc.appendChild(st);
+    r.appendChild(sc);
+    var acts = el('div', 'jj-compacts');
+    if (c.installed && TUNABLE[c.id]) {
+      var s = el('button', 'fm-btn fm-small', 'Settings');
+      s.type = 'button';
+      s.addEventListener('click', function () { settings(c); });
+      acts.appendChild(s);
+    }
+    var b = el('button', 'fm-btn fm-small' + (c.installed ? '' : ' fm-primary'), c.installed ? 'Remove' : 'Install');
+    b.type = 'button'; b.disabled = !!working;
+    b.addEventListener('click', function () { if (c.installed) { confirmRemove(c); } else { run(c, 'install'); } });
+    acts.appendChild(b);
+    r.appendChild(acts);
+    return r;
+  }
+
+  function drawGrid() {
+    // Installed first, then web servers, runtimes, databases and tools.
+    var order = { webserver: 0, runtime: 1, database: 2, tool: 3 };
+    var items = all.filter(matches).sort(function (a, b) {
+      return (b.installed ? 1 : 0) - (a.installed ? 1 : 0) || (order[a.kind] - order[b.kind]) || a.name.localeCompare(b.name);
+    });
+    gridHost._jjFirst = Math.min(gridHost._jjFirst || 0, Math.max(0, items.length - 1));
+    gridHost.textContent = '';
+    if (!items.length) {
+      if (gridHost._jjPager) { gridHost._jjPager.hidden = true; }
+      gridHost.appendChild(el('div', 'jj-empty', 'Nothing matches.'));
+    } else {
+      J.paginate(gridHost, items, rowFor, { size: 10 });
+    }
+    if (summaryHost) { summary(); }
+  }
+
+  function toolbar() {
+    var bar = el('div', 'jj-permbar jj-comptools');
+    var search = el('input', 'field jj-permsearch');
+    search.type = 'search'; search.placeholder = 'Search components'; search.autocomplete = 'off'; search.spellcheck = false;
+    search.addEventListener('input', function () { query = search.value.trim().toLowerCase(); gridHost._jjFirst = 0; drawGrid(); });
+    bar.appendChild(search);
+    var tabs = el('div', 'jj-permfilters');
+    [['all', 'All'], ['installed', 'Installed'], ['available', 'Not installed']].forEach(function (f) {
+      var b = el('button', 'jj-permfilter' + (f[0] === filter ? ' on' : ''), f[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        filter = f[0];
+        Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('on', x === b); });
+        gridHost._jjFirst = 0;
+        drawGrid();
+      });
+      tabs.appendChild(b);
+    });
+    bar.appendChild(tabs);
+    return bar;
+  }
+
+  function build() {
+    box.textContent = '';
+    summaryHost = el('section', 'jj-card jj-wphead');
+    box.appendChild(summaryHost);
+    box.appendChild(toolbar());
+    var list = el('section', 'jj-card jj-complist');
+    var hd = el('div', 'jj-comprow jj-thead');
+    ['Component', 'Type', 'Memory', 'Status', ''].forEach(function (x) { hd.appendChild(el('span', 'jj-tcell', x)); });
+    list.appendChild(hd);
+    gridHost = el('div', 'jj-complistbody');
+    list.appendChild(gridHost);
+    box.appendChild(list);
+    drawGrid();
+  }
+
+  function skeleton() {
+    function line(w, h) { var d = el('div', 'jj-skel'); d.style.setProperty('width', w); d.style.setProperty('height', h || '16px'); return d; }
+    box.textContent = '';
+    var head = el('section', 'jj-card jj-wphead');
+    head.appendChild(line('280px', '34px')); head.appendChild(line('420px', '14px'));
+    box.appendChild(head);
+    var list = el('section', 'jj-card jj-complist');
+    for (var i = 0; i < 6; i++) { var r = el('div', 'jj-skelrow'); r.appendChild(line('45%')); r.appendChild(line('16%')); list.appendChild(r); }
+    box.appendChild(list);
   }
 
   function load() {
-    return J.get('/api/v1/components').then(function (j) {
+    return Promise.all([J.get('/api/v1/components'), J.get('/api/v1/tuning')]).then(function (a) {
+      var j = a[0];
       if (!j) { return; }
-      if (j.error) { panel('Components', ['Could not load components. Is the agent running?'], null); return; }
-      render(j.components);
+      if (j.error) { box.textContent = ''; box.appendChild(el('div', 'jj-empty', 'Could not load components. Is the agent running?')); return; }
+      all = j.components || [];
+      server = a[1] && !a[1].error ? a[1] : null;
+      if (!gridHost || !gridHost.isConnected) { build(); } else { drawGrid(); }
     });
   }
 
-  // The right-hand panel: a title, lines of text, and an optional footer.
-  function panel(title, lines, footer) {
-    task.textContent = '';
-    var head = J.el('div', 'uuemq1v');
-    var box = J.el('div', 'uckcaff');
-    box.appendChild(J.el('div', 'u1yk2lxh', 'TASK'));
-    box.appendChild(J.el('div', 'd u1rh9y8z', title));
-    head.appendChild(box);
-    task.appendChild(head);
-    var body = J.el('div', 'm u1f4p4bc');
-    lines.forEach(function (l) { body.appendChild(J.el('div', 'info', l)); });
-    task.appendChild(body);
-    if (footer) { task.appendChild(footer); }
-  }
-
-  function idle() {
-    panel('Nothing running', [
-      'Packages come from your distribution’s own repositories, verified by apt.',
-      'Installing and removing need a fresh code from your authenticator app.',
-      'Removing keeps configuration and data.'
-    ], null);
-  }
-
-  // Settings: what this server's size recommends for a database, whether it
-  // is in place, and a button to apply it (needs a fresh code, like every change).
-  function settings(c) {
-    J.get('/api/v1/tuning').then(function (t) {
-      if (!t || t.error) { panel(c.name + ' settings', ['Could not read the recommended settings.'], null); return; }
-      var target = (t.targets || []).filter(function (x) { return x.component === c.id; })[0];
-      if (!target) { panel(c.name + ' settings', ['No settings are managed for this component.'], null); return; }
-      var lines = [
-        'This server: ' + t.ram_mb + ' MB of memory, ' + t.cpus + ' CPU' + (t.cpus === 1 ? '' : 's') + ' (profile: ' + t.profile + ').',
-        target.changed ? 'The recommended settings are not in place yet.' : 'The recommended settings are in place.',
-        'File: ' + (target.path || '-')
-      ];
-      (target.desired || '').split('\n').forEach(function (l) { if (l && l.charAt(0) !== '#') { lines.push(l); } });
-      var foot = null;
-      if (target.changed) {
-        foot = J.el('div', 'u1cxzyxz');
-        foot.appendChild(J.el('span', 'uc0ikkh', 'Applying restarts ' + c.name + ' for a moment.'));
-        var go = J.el('button', 'ufhhxny', 'Apply recommended');
-        go.type = 'button';
-        foot.appendChild(go);
-        go.addEventListener('click', function () {
-          go.disabled = true;
-          J.withCode(function () { return J.post('/api/v1/tuning/' + encodeURIComponent(c.id) + '/apply'); }).then(function (a) {
-            if (a.status !== 200) { panel(c.name + ' settings', [a.data.error || 'It could not be applied.'], null); return; }
-            settings(c);
-          }).catch(function (e) { go.disabled = false; if (e.message !== 'Cancelled.') { panel(c.name + ' settings', [e.message].concat(lines), foot); } });
-        });
-      }
-      panel(c.name + ' settings', lines, foot);
-    });
-  }
-
-  function start(c, verb) { if (!busy) { run(c, verb); } }
-
-  function run(c, verb, force) {
-    J.post('/api/v1/components/' + encodeURIComponent(c.id) + '/' + verb, force ? { force: true } : undefined).then(function (r) {
-      if (r.status === 403 && r.data.code === 'reauth_required') { J.confirm2FA().then(function () { run(c, verb, force); }).catch(function (e) { if (e.message !== 'Cancelled.') { panel(c.name, [e.message], null); } }); return; }
-      if (r.status !== 202) { panel(c.name, [r.data.error || 'Could not start the task.'], null); return; }
-      busy = true;
-      panel((verb === 'install' ? 'Installing ' : 'Removing ') + c.name, ['Running. This can take a few minutes.'], null);
-      load();
-      poll(r.data.job, c, verb);
-    });
-  }
-
-  function poll(id, c, verb) {
-    J.get('/api/v1/jobs/' + id).then(function (j) {
-      if (j && j.state === 'running') { setTimeout(function () { poll(id, c, verb); }, 2000); return; }
-      busy = false;
-      var title = c.name + (verb === 'install' ? ' installed' : ' removed');
-      if (!j || j.state !== 'ok') { title = c.name + ' failed'; }
-      var msg = j && j.state === 'ok' ? 'Done.' : ((j && j.error) || 'The task did not finish.');
-      var foot = null;
-      if (verb === 'install' && j && j.state === 'failed' && /^not enough memory/.test(msg)) {
-        foot = J.el('div', 'ufhhxny');
-        var any = J.el('button', 'ufhhxny', 'Install anyway');
-        any.type = 'button';
-        any.addEventListener('click', function () { run(c, verb, true); });
-        foot.appendChild(any);
-      }
-      panel(title, [msg], foot);
-      load();
-    });
-  }
-
-  idle();
+  skeleton();
   load();
 })();
