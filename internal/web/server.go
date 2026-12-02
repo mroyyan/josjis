@@ -338,7 +338,7 @@ func (s *Server) Handler() http.Handler {
 		add(s, mux)
 	}
 
-	return s.recoverer(s.headers(s.hostCheck(mux)))
+	return s.recoverer(s.headers(s.hostCheck(s.pageGate(mux))))
 }
 
 // extraRoutes are routes that files of their own add in init(), so a feature

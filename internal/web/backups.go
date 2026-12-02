@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"josjis/internal/validate"
 )
 
 func (s *Server) handleBackupList(w http.ResponseWriter, r *http.Request) {
@@ -33,6 +35,10 @@ func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request) {
 	target := req.Scope
 	if req.Scope == "database" {
 		target = req.Engine + "/" + req.Name
+	}
+	// A site's backup is recorded under the site, so it shows in its activity.
+	if req.Scope == "site" && validate.Domain(req.Name) == nil {
+		target = "site/" + req.Name
 	}
 	s.startAgentJob(w, r, "backup.create", target, req, "", false, 35*time.Minute)
 }

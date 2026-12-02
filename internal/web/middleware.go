@@ -204,7 +204,7 @@ func (s *Server) authed(min store.Role, next http.Handler) http.Handler {
 		}
 		ctx := context.WithValue(r.Context(), keySession, sess)
 		ctx = context.WithValue(ctx, keyUser, user)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		s.scopeServe(w, r.WithContext(ctx), user, nil, next)
 	})
 }
 

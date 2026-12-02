@@ -28,11 +28,16 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			left = l
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"user":        map[string]string{"username": u.Username, "role": string(u.Role)},
 		"csrf":        sess.CSRF,
 		"reauth_left": left,
-	})
+	}
+	// Only a user limited to some sites gets the list (team access).
+	if lim := sitesFrom(r); lim != nil {
+		out["sites"] = lim.list()
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func actorOf(r *http.Request) wire.Actor {

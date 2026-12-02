@@ -130,7 +130,7 @@ func (s *Server) api(min store.Role, scope string, next http.Handler) http.Handl
 		ctx := context.WithValue(r.Context(), keyUser, &eff)
 		// A token has no browser session: no CSRF token and never a recent second factor.
 		ctx = context.WithValue(ctx, keySession, &session.Session{UserID: user.ID, Kind: session.KindFull})
-		next.ServeHTTP(w, r.WithContext(ctx))
+		s.scopeServe(w, r.WithContext(ctx), user, rec, next)
 	})
 }
 
@@ -154,10 +154,17 @@ type tokenView struct {
 	LastUsed int64    `json:"last_used"`
 	Expires  int64    `json:"expires"`
 	Active   bool     `json:"active"`
+	// Sites is the list a token is limited to; null means every site its scopes reach.
+	Sites []string `json:"sites"`
 }
 
 func (s *Server) handleTokenList(w http.ResponseWriter, r *http.Request) {
 	list, err := s.cfg.DB.ListTokens(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	limits, err := s.cfg.DB.AllTokenSites(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
@@ -170,7 +177,7 @@ func (s *Server) handleTokenList(w http.ResponseWriter, r *http.Request) {
 			sc = []string{}
 		}
 		out = append(out, tokenView{t.ID, t.Name, t.Prefix, t.Owner, sc, t.CreatedAt, t.LastUsed, t.ExpiresAt,
-			!t.Revoked && (t.ExpiresAt == 0 || t.ExpiresAt > now)})
+			!t.Revoked && (t.ExpiresAt == 0 || t.ExpiresAt > now), limits[t.ID]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tokens": out})
 }
@@ -179,6 +186,9 @@ type tokenRequest struct {
 	Name        string   `json:"name"`
 	Scopes      []string `json:"scopes"`
 	ExpiresDays int      `json:"expires_days"`
+	// Sites limits the token to these sites. It is set once, here, and never
+	// changes; left out, the token reaches every site its scopes reach.
+	Sites *[]string `json:"sites"`
 }
 
 func (s *Server) handleTokenCreate(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +223,27 @@ func (s *Server) handleTokenCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[sc] = true
 	}
+	var sites []string
+	if req.Sites != nil {
+		var ok bool
+		if sites, ok = cleanSites(*req.Sites); !ok || len(sites) == 0 {
+			writeError(w, http.StatusBadRequest, "sites must be 1 to 200 site names")
+			return
+		}
+	}
+	// A token never reaches more sites than the person who makes it.
+	if own := sitesFrom(r); own != nil {
+		if req.Sites == nil {
+			writeError(w, http.StatusForbidden, "a token cannot exceed your own sites")
+			return
+		}
+		for _, d := range sites {
+			if !own[d] {
+				writeError(w, http.StatusForbidden, "a token cannot exceed your own sites")
+				return
+			}
+		}
+	}
 	days := req.ExpiresDays
 	if days == 0 {
 		days = defaultTokenDays
@@ -231,12 +262,21 @@ func (s *Server) handleTokenCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exp := now.Add(time.Duration(days) * 24 * time.Hour).Unix()
-	id, err := s.cfg.DB.CreateToken(r.Context(), user.ID, req.Name, tok[:len(tokenPrefix)+4], hashToken(tok), req.Scopes, exp)
+	var id int64
+	if req.Sites != nil {
+		id, err = s.cfg.DB.CreateTokenForSites(r.Context(), user.ID, req.Name, tok[:len(tokenPrefix)+4], hashToken(tok), req.Scopes, exp, sites)
+	} else {
+		id, err = s.cfg.DB.CreateToken(r.Context(), user.ID, req.Name, tok[:len(tokenPrefix)+4], hashToken(tok), req.Scopes, exp)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.audit(r.Context(), user.Username, "token.create", req.Name, clientIP(r), "ok", strings.Join(req.Scopes, ","))
+	detail := strings.Join(req.Scopes, ",")
+	if req.Sites != nil {
+		detail += "; sites " + strings.Join(sites, ",")
+	}
+	s.audit(r.Context(), user.Username, "token.create", req.Name, clientIP(r), "ok", detail)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "token": tok, "prefix": tok[:len(tokenPrefix)+4], "expires": exp})
 }
