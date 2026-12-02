@@ -3,6 +3,7 @@ package actions
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPythonAppsRunGunicornOnLoopbackInTheAppSandbox(t *testing.T) {
@@ -51,6 +52,30 @@ func TestPythonEntryIsModuleColonCallableOnly(t *testing.T) {
 func TestPythonReleaseNeedsItsEntryModule(t *testing.T) {
 	if got := pythonModuleFiles("app.wsgi:application"); got[0] != "app/wsgi.py" || got[1] != "app/wsgi/__init__.py" {
 		t.Fatalf("%v", got)
+	}
+}
+
+func TestAPythonReleaseWithoutItsEntryModuleIsRefused(t *testing.T) {
+	e, fs, r := deployEnv(t)
+	fs.files[sitesPath] = []byte(`[{"domain":"py.example.com","kind":"app","port":3005,"runtime":"python","entry":"app.wsgi:application"}]`)
+	fs.links["/var/www/py.example.com/current"] = "releases/initial"
+	rel := "/var/www/py.example.com/releases/20261201-103002"
+	if _, err := run(DeployRun, e, `{"domain":"py.example.com","repo":"https://github.com/acme/py.git","ref":"main"}`); err == nil || !strings.Contains(err.Error(), "app/wsgi.py") {
+		t.Fatalf("a release without the module: %v", err)
+	}
+	if fs.links["/var/www/py.example.com/current"] != "releases/initial" {
+		t.Fatal("the live release changed")
+	}
+	// The package form app/wsgi/__init__.py is enough.
+	r.calls = nil
+	e.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 31, 0, 0, time.UTC) }
+	rel = "/var/www/py.example.com/releases/20261201-103100"
+	fs.files[rel+"/app/wsgi/__init__.py"] = []byte("application = None\n")
+	if _, err := run(DeployRun, e, `{"domain":"py.example.com","repo":"https://github.com/acme/py.git","ref":"main"}`); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(r.calls, "\n"), "restart -- josjis-app-") {
+		t.Error("the app was not restarted on the new release")
 	}
 }
 
