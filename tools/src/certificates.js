@@ -161,6 +161,18 @@
   function draw() {
     box.textContent = '';
     var list = data.certificates || [];
+    var cnt = function (f) { return list.filter(f).length; };
+    var soonN = cnt(function (c) { return c.status === 'expiring' || c.status === 'expired'; });
+    var plain = cnt(function (c) { return c.status === 'none'; });
+    var custom = cnt(function (c) { return c.source === 'custom'; });
+    var secured = list.length - plain;
+    var soonest = list.filter(function (c) { return c.not_after; }).reduce(function (a, c) { return a === null || c.days_left < a ? c.days_left : a; }, null);
+    box.appendChild(J.tiles([
+      { key: 'ok', color: soonN ? 'orange' : 'lime', label: 'With HTTPS', value: secured + ' / ' + list.length, sub: soonN ? soonN + ' need attention.' : 'Certificates are in order.' },
+      { key: 'soon', color: 'purple', label: 'Next to expire', value: soonest === null ? '–' : (soonest < 0 ? 'expired' : soonest + ' d'), sub: soonest === null ? 'No dated certificate yet.' : 'Days until the closest expiry.' },
+      { key: 'plain', color: 'yellow', label: 'HTTP only', value: plain, sub: plain ? 'Turn on HTTPS on the site page.' : 'Every site has HTTPS.' },
+      { key: 'custom', color: 'dark', label: 'Your own', value: custom, sub: custom ? 'Replace them before they expire.' : 'All are automatic.' }
+    ]));
     var soon = list.filter(function (c) { return c.status === 'expiring' || c.status === 'expired'; }).length;
     var card = J.card('Certificates', list.length ? (soon ? soon + ' need attention' : 'All fine') : '');
     if (!list.length) {

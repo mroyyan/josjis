@@ -146,6 +146,16 @@
     top.appendChild(add);
     head.appendChild(top);
     box.appendChild(head);
+    var runN = procs.filter(function (p) { return p.state === 'active' || p.state === 'activating'; }).length;
+    var failN = procs.filter(function (p) { return p.state === 'failed'; }).length;
+    var mem = procs.reduce(function (n, p) { return n + (p.memory || 0); }, 0);
+    var rst = procs.reduce(function (n, p) { return n + (p.restarts || 0); }, 0);
+    box.appendChild(J.tiles([
+      { key: 'run', color: failN ? 'orange' : 'lime', label: 'Running', value: runN + ' / ' + procs.length, sub: failN ? failN + (failN === 1 ? ' has failed.' : ' have failed.') : (procs.length ? 'All as expected.' : 'Nothing is set up.') },
+      { key: 'mem', color: 'purple', label: 'Memory limit', value: mem ? mem + ' MB' : '–', sub: 'Added up over all processes.' },
+      { key: 'rst', color: 'yellow', label: 'Restarts', value: rst, sub: 'Since the processes last started.' },
+      { key: 'slots', color: 'dark', label: 'Room left', value: Math.max(0, (max || 0) - procs.length), sub: 'Up to ' + (max || 0) + ' processes per site.' }
+    ]));
     var card = el('section', 'jj-card jj-complist');
     if (!procs.length) { card.appendChild(el('div', 'jj-empty', 'Nothing runs in the background. Add a process, for example a queue worker.')); }
     else {

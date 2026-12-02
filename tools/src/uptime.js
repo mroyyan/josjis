@@ -246,8 +246,25 @@
     return c;
   }
 
+  function tileRow() {
+    var ms = data.monitors || [];
+    var up = ms.filter(function (m) { return m.status === 'up'; }).length;
+    var down = ms.filter(function (m) { return m.status === 'down'; }).length;
+    var vals = ms.map(function (m) { return m.uptime; }).filter(function (v) { return v >= 0; });
+    var avg = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : -1;
+    var last = ms.reduce(function (a, m) { return Math.max(a, m.last_run || 0); }, 0);
+    var pub = ms.filter(function (m) { return m.public; }).length;
+    return J.tiles([
+      { key: 'up', color: down ? 'orange' : 'lime', label: 'Monitors up', value: ms.length ? up + ' / ' + ms.length : '0', sub: !ms.length ? 'Add a monitor to start.' : down ? down + (down === 1 ? ' is down.' : ' are down.') : 'Everything answers.' },
+      { key: 'avg', color: 'purple', label: 'Uptime, 90 days', value: avg < 0 ? '–' : (Math.round(avg * 10) / 10) + '%', sub: 'Average of all monitors.' },
+      { key: 'last', color: 'yellow', label: 'Last check', value: last ? new Date(last * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–', sub: last ? new Date(last * 1000).toLocaleDateString() : 'Nothing has run yet.' },
+      { key: 'page', color: 'dark', label: 'Status page', value: data.page && data.page.enabled ? 'On' : 'Off', sub: pub + (pub === 1 ? ' public monitor.' : ' public monitors.') }
+    ]);
+  }
+
   function draw() {
     box.textContent = '';
+    box.appendChild(tileRow());
     box.appendChild(monitorCard());
     box.appendChild(pageCard());
     box.appendChild(incidentCard());

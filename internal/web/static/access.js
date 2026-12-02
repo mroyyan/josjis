@@ -300,6 +300,13 @@
     top.appendChild(left);
     head.appendChild(top);
     box.appendChild(head);
+    var ac = cur.access || {};
+    box.appendChild(J.tiles([
+      { key: 'auth', color: ac.auth ? 'lime' : 'dark', label: 'Password', value: ac.auth ? 'On' : 'Off', sub: ac.auth ? (ac.auth.path ? 'Protects ' + ac.auth.path + '.' : 'Protects the whole site.') : 'Anyone can open the site.' },
+      { key: 'ip', color: 'purple', label: 'Addresses', value: ac.ip ? (ac.ip.mode === 'allow' ? 'Allow list' : 'Refuse list') : 'Open', sub: ac.ip ? 'Rules for visitor addresses.' : 'No address rules.' },
+      { key: 'bots', color: 'yellow', label: 'Known scanners', value: ac.block_bots ? 'Blocked' : 'Allowed', sub: ac.block_bots ? 'Attack tools are refused.' : 'Attack tools are not refused.' },
+      { key: 'tls', color: 'dark', label: 'HTTPS', value: cur.tls ? 'On' : 'Off', sub: cur.tls ? 'Visitors use an encrypted address.' : 'The site is served over HTTP only.' }
+    ]));
     box.appendChild(authCard());
     box.appendChild(ipCard());
     box.appendChild(trafficCard());

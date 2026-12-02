@@ -231,6 +231,13 @@
     }
     var left = el('div', 'jj-col'), right = el('div', 'jj-col');
     if (d.kind === 'php') {
+      var ini = Object.keys(d.php_ini || {}).filter(function (k) { return (d.php_ini || {})[k] !== undefined && (d.php_ini || {})[k] !== ''; }).length;
+      box.appendChild(J.tiles([
+        { key: 'cache', color: d.page_cache ? 'lime' : 'dark', label: 'Page cache', value: !d.cache_available ? 'N/A' : (d.page_cache ? 'On' : 'Off'), sub: !d.cache_available ? 'Nginx only.' : (d.page_cache ? 'Nginx answers without PHP.' : 'Every page runs PHP.') },
+        { key: 'redis', color: 'purple', label: 'Object cache', value: !d.redis_installed ? 'N/A' : (d.redis_cache ? 'On' : 'Off'), sub: !d.redis_installed ? 'Redis is not installed.' : (d.redis_access === 'open' ? 'Redis accepts anonymous clients.' : 'Redis, with a login of its own.') },
+        { key: 'ini', color: 'yellow', label: 'PHP settings', value: ini, sub: ini ? 'Changed from the default.' : 'All at their defaults.' },
+        { key: 'preset', color: 'dark', label: 'Request path', value: String(d.preset || 'plain'), sub: 'How requests reach the site.' }
+      ]));
       left.appendChild(iniCard(d));
       right.appendChild(cacheCard(d));
       right.appendChild(redisCard(d));

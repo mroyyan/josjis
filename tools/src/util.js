@@ -505,6 +505,25 @@ window.JJ = (function () {
     return t;
   }
 
+  // A row of coloured tiles for the top of a page. defs: [{ key, color, label, value, sub }];
+  // row.set(key, value, sub, color) changes one tile when the data arrives.
+  function tiles(defs) {
+    var g = el('div', 'jj-tiles4 jj-tilesm');
+    var refs = {};
+    defs.forEach(function (d) {
+      var t = tile(d.color, d.label, d.value == null ? '–' : d.value, d.sub || '');
+      refs[d.key] = t; g.appendChild(t);
+      var n0 = t.querySelector('.jj-tn'); if (n0 && n0.textContent.length > 8) { n0.classList.add('jj-tnsmall'); }
+    });
+    g.set = function (key, value, sub, color) {
+      var t = refs[key]; if (!t) { return; }
+      var n = t.querySelector('.jj-tn'); if (n) { n.textContent = String(value); n.classList.toggle('jj-tnsmall', n.textContent.length > 8); }
+      var s = t.querySelector('.jj-ts'); if (s && sub != null) { s.textContent = sub; }
+      if (color) { t.className = 'jj-tile jj-t-' + color; }
+    };
+    return g;
+  }
+
   // A dialog like the others: a title, a close button, and what build() puts in the body.
   function modal(title, build, cls) {
     var dlg = document.createElement('dialog');
@@ -523,5 +542,5 @@ window.JJ = (function () {
     return dlg;
   }
 
-  return { card: card, copy: copy, reveal: reveal, tile: tile, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
+  return { card: card, copy: copy, reveal: reveal, tile: tile, tiles: tiles, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
 })();

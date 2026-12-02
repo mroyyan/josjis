@@ -134,7 +134,24 @@
     current(ch);
   }
 
+  var tl = J.tiles([
+    { key: 'cpu', color: 'lime', label: 'CPU peak', value: '–', sub: '…' },
+    { key: 'mem', color: 'purple', label: 'Memory average', value: '–', sub: '…' },
+    { key: 'disk', color: 'yellow', label: 'Disk used', value: '–', sub: '…' },
+    { key: 'n', color: 'dark', label: 'Samples', value: '–', sub: 'One a minute, kept for 14 days.' }
+  ]);
+  function updateTiles() {
+    var pts = (data && data.points) || [];
+    var span = hours >= 24 ? (hours / 24 === 1 ? 'in the last 24 hours' : 'in the last ' + (hours / 24) + ' days') : 'in the last ' + hours + (hours === 1 ? ' hour' : ' hours');
+    function vals(k) { return pts.map(function (p) { return p[k]; }).filter(function (v) { return typeof v === 'number' && v >= 0; }); }
+    var cpu = vals('cpu'), mem = vals('mem'), disk = vals('disk');
+    tl.set('cpu', cpu.length ? pct(Math.max.apply(null, cpu)) : '–', 'Highest load ' + span + '.');
+    tl.set('mem', mem.length ? pct(mem.reduce(function (a, b) { return a + b; }, 0) / mem.length) : '–', 'Memory in use, on average ' + span + '.');
+    tl.set('disk', disk.length ? pct(disk[disk.length - 1]) : '–', 'Space used on / now.');
+    tl.set('n', pts.length, 'One a minute, kept for 14 days.');
+  }
   function drawAll() {
+    updateTiles();
     charts.forEach(draw);
     empty.hidden = !!(data && data.points.length);
   }
@@ -220,6 +237,7 @@
   box.appendChild(empty);
   var gridBox = el('div', 'jj-sh-charts');
   DEFS.forEach(function (d) { var ch = makeChart(d); charts.push(ch); gridBox.appendChild(ch.card); });
+  box.appendChild(tl);
   box.appendChild(gridBox);
   var al = alertCard();
   box.appendChild(al.card);

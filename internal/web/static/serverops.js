@@ -62,8 +62,17 @@
   autoRow.appendChild(autoText); autoRow.appendChild(autoBtn);
   [updState, reboot, updList, updActs, updNote, autoRow].forEach(function (x) { upd.appendChild(x); });
 
+  var tl = J.tiles([
+    { key: 'upd', color: 'lime', label: 'Updates', value: '–', sub: 'Reading the package lists…' },
+    { key: 'swap', color: 'purple', label: 'Swap', value: '–', sub: '…' },
+    { key: 'host', color: 'yellow', label: 'Host name', value: '–', sub: '…' },
+    { key: 'heal', color: 'dark', label: 'Auto-heal', value: '–', sub: '…' }
+  ]);
+  tl.querySelectorAll('.jj-tn')[2].classList.add('jj-tnsmall');
+
   function showUpdates(j) {
     var list = j.updates || [];
+    tl.set('upd', list.length, list.length ? j.security + ' for security.' + (j.reboot_required ? ' A restart is needed.' : '') : (j.reboot_required ? 'Up to date. A restart is needed.' : 'Everything is up to date.'), list.length && j.security ? 'orange' : 'lime');
     updState.textContent = list.length ? list.length + (list.length === 1 ? ' update' : ' updates') + ', ' + j.security + ' for security.' : 'Everything is up to date.';
     if (j.truncated) { updState.textContent += ' Only the first ones are listed.'; }
     reboot.hidden = !j.reboot_required;
@@ -168,12 +177,14 @@
       if (!j) { return; }
       if (j.error) { swapState.textContent = j.error === 403 ? 'Only operators and administrators can see this.' : 'Could not be read. Is the agent running?'; [swapBtn, hostBtn, tzBtn].forEach(function (b) { b.disabled = true; }); return; }
       hostIn.value = j.hostname || '';
+      tl.set('host', j.hostname || '–', (j.timezone || 'Time zone not set') + '.');
       tzIn.value = j.timezone || '';
       zones = j.timezones || [];
       tzList.textContent = '';
       zones.forEach(function (z) { var o = document.createElement('option'); o.value = z; tzList.appendChild(o); });
       var s = j.swap || { entries: [], foreign: [] };
       var total = (s.entries || []).reduce(function (a, e) { return a + e.size_kb; }, 0);
+      tl.set('swap', total ? mb(Math.round(total / 1024)) : 'None', total ? 'In use on this server.' : 'This server has no swap.');
       swapState.textContent = total ? 'In use: ' + (s.entries || []).map(function (e) { return e.name + ' (' + mb(Math.round(e.size_kb / 1024)) + ')'; }).join(', ') + '.' : 'This server has no swap.';
       swapSel.textContent = '';
       var opts = [[0, 'No swap file']].concat((j.swap_sizes || []).map(function (n) { return [n, mb(n)]; }));
@@ -293,6 +304,7 @@
       healList.textContent = '';
       if (j.error) { healMsg.textContent = j.error === 403 ? 'Only operators and administrators can see this.' : 'Auto-heal could not be read. Is the agent running?'; return; }
       healRows = j.services.filter(function (r) { return r.installed; });
+      (function () { var on = healRows.filter(function (r) { return r.enabled; }).length, bad = healRows.filter(function (r) { return r.enabled && (r.down || r.gave_up); }).length; tl.set('heal', on + ' / ' + healRows.length, bad ? bad + ' service(s) down now.' : (on ? 'Watching these services.' : 'Off for every service.'), bad ? 'orange' : 'dark'); })();
       if (!healRows.length) { healList.appendChild(el('div', 'jj-fhint', 'No service that auto-heal covers is installed.')); return; }
       healRows.forEach(function (r) {
         var line = el('div', 'jj-sh-pkg');
@@ -321,6 +333,7 @@
     });
   }
 
+  box.appendChild(tl);
   box.appendChild(upd);
   box.appendChild(duo);
   box.appendChild(heal);

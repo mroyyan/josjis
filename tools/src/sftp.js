@@ -176,6 +176,14 @@
     if (!info.ready && info.problem) { head.appendChild(el('div', 'jj-dmsg', info.problem)); }
     if (info.isolated) { head.appendChild(el('div', 'jj-dmsg', 'The site is isolated: its SFTP accounts cannot sign in until it is brought back.')); }
     box.appendChild(head);
+    var keysN = accs.reduce(function (n, a) { return n + ((a.keys || []).length); }, 0);
+    var susp = accs.filter(function (a) { return a.suspended; }).length;
+    box.appendChild(J.tiles([
+      { key: 'acc', color: 'lime', label: 'Accounts', value: accs.length + ' / ' + (info.max || 0), sub: accs.length ? 'Each one signs in with an SSH key.' : 'Nobody has access yet.' },
+      { key: 'keys', color: 'purple', label: 'SSH keys', value: keysN, sub: 'Public keys on all accounts.' },
+      { key: 'susp', color: susp ? 'orange' : 'yellow', label: 'Suspended', value: susp, sub: susp ? 'They cannot sign in now.' : 'Every account can sign in.' },
+      { key: 'port', color: 'dark', label: 'Server port', value: info.port || 22, sub: 'Files are under ' + (info.path || '/site/public') + '.' }
+    ]));
     var card = el('section', 'jj-card jj-complist');
     if (!accs.length) { card.appendChild(el('div', 'jj-empty', 'Nobody has SFTP access to this site. Add an account with the public key of the person who needs it.')); }
     else {

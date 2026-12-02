@@ -987,6 +987,13 @@ html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .jj-side { transition: none; } }
 
+/* A short row of coloured tiles at the top of a page (J.tiles). */
+.jj-tilesm .jj-tile { min-height: 148px; padding: 20px 24px; border-radius: 30px; }
+.jj-tilesm .jj-tn { font-size: 46px; }
+.jj-tilesm .jj-tn.jj-tnsmall { font-size: 34px; }
+.jj-tilesm .jj-tile .jj-ts { padding-top: 8px; }
+.jj-ov > .jj-tilesm, .jj-ov > .jj-col > .jj-tilesm { grid-column: 1 / -1; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }
