@@ -85,6 +85,7 @@ var SiteOptions = &Def{
 		}
 		if next.Kind == "php" && next.PHPVersion != old.PHPVersion {
 			refreshCronJobs(ctx, env, next) // the tasks follow the site's PHP version
+			refreshProcs(ctx, env, next)    // and so do its long-running processes
 		}
 		enforced, _ := applyEgress(ctx, env, list)
 		return map[string]any{"domain": p.Domain, "result": "updated", "egress_enforced": enforced}, nil

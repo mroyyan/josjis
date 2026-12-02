@@ -37,8 +37,12 @@ func (s Site) validateApp() error {
 		if s.Entry == "" || !entryRe.MatchString(s.Entry) || validate.RelPath(s.Entry) != nil || !(strings.HasSuffix(s.Entry, ".js") || strings.HasSuffix(s.Entry, ".mjs")) {
 			return invalid("the entry file must be a .js or .mjs file inside the release")
 		}
+	case "python":
+		if !pythonEntryRe.MatchString(s.Entry) || strings.Contains(s.Entry, "..") || strings.HasSuffix(strings.SplitN(s.Entry, ":", 2)[0], ".") {
+			return invalid("the entry must be module:callable, for example app.wsgi:application")
+		}
 	default:
-		return invalid("the runtime must be go or node")
+		return invalid("the runtime must be go, node or python")
 	}
 	return nil
 }
@@ -53,6 +57,9 @@ func renderUnit(s Site, srv tuning.Server) string {
 	if s.Runtime == "node" {
 		exec = nodeBin + " " + root + "/current/" + s.Entry
 		mdwe = "no" // V8 compiles code at run time
+	}
+	if s.Runtime == "python" {
+		exec = pythonExec(s)
 	}
 	var b strings.Builder
 	b.WriteString(unitMarker)

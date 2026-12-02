@@ -30,12 +30,6 @@ func init() {
 	})
 }
 
-func writeRaw(w http.ResponseWriter, res json.RawMessage) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write(res)
-}
-
 func (s *Server) handleCertList(w http.ResponseWriter, r *http.Request) {
 	if res, ok := s.callAgent(w, r, "cert.list", nil); ok {
 		writeRaw(w, res)

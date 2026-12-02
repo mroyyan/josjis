@@ -250,7 +250,17 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 			if p.Dir != "" {
 				root += "/" + p.Dir
 			}
-			if !env.Files.Exists(root + "/" + want) {
+			if site.Runtime == "python" {
+				want = pythonModuleFiles(site.Entry)[0]
+			}
+			found := env.Files.Exists(root + "/" + want)
+			if site.Runtime == "python" {
+				found = false
+				for _, f := range pythonModuleFiles(site.Entry) {
+					found = found || env.Files.Exists(root+"/"+f)
+				}
+			}
+			if !found {
 				cleanup()
 				return nil, invalid("the release has no %s", want)
 			}

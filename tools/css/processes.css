@@ -1,0 +1,6 @@
+/* Processes of a site, and the scheduled scan under its Protection page */
+.jj-ov.jj-procs { grid-template-columns: minmax(0, 1fr); }
+.jj-ov.jj-scansched { margin-top: 20px; }
+.jj-scanlast { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
+.jj-scanlast small { color: #9A9AA2; font: 500 12px 'DM Sans', system-ui, sans-serif; }
+.jj-scanfound { max-height: 240px; overflow: auto; }

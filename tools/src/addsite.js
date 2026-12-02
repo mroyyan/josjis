@@ -59,7 +59,7 @@
     form.appendChild(portRow);
 
     var runtimeHost = el('div', 'scopes');
-    var runtimePick = J.select(runtimeHost, { options: [{ value: 'go', label: 'Go (runs the file named app)' }, { value: 'node', label: 'Node.js' }], value: 'go', label: 'Runtime' });
+    var runtimePick = J.select(runtimeHost, { options: [{ value: 'go', label: 'Go (runs the file named app)' }, { value: 'node', label: 'Node.js' }, { value: 'python', label: 'Python (WSGI, with Gunicorn)' }], value: 'go', label: 'Runtime' });
     var runtimeRow = row('Runtime', runtimeHost);
     form.appendChild(runtimeRow);
     runtimeHost.addEventListener('change', refresh);
@@ -67,6 +67,7 @@
     var entry = el('input', 'field');
     entry.placeholder = 'server.js'; entry.autocomplete = 'off'; entry.spellcheck = false;
     var entryRow = row('Start file', entry, 'The file Node.js runs, for example server.js.');
+    var entryHint = entryRow.querySelector('.jj-fhint') || el('div', 'jj-fhint');
     form.appendChild(entryRow);
 
     var ups = el('textarea', 'field jj-textarea');
@@ -118,7 +119,11 @@
       });
       portRow.hidden = !(kind === 'proxy' || kind === 'app');
       runtimeRow.hidden = kind !== 'app';
-      entryRow.hidden = !(kind === 'app' && runtimePick.value() === 'node');
+      var rt = runtimePick.value();
+      entryRow.hidden = !(kind === 'app' && (rt === 'node' || rt === 'python'));
+      entryRow.querySelector('label').textContent = rt === 'python' ? 'WSGI app' : 'Start file';
+      entry.placeholder = rt === 'python' ? 'app.wsgi:application' : 'server.js';
+      entryHint.textContent = rt === 'python' ? 'module:callable, for example app.wsgi:application (app/wsgi.py, the name application). Install Python from Components first; packages come from the distribution only.' : 'The file Node.js runs, for example server.js.';
       upsRow.hidden = kind !== 'balance';
       lbRow.hidden = kind !== 'balance';
       verRow.hidden = !((kind === 'php' || kind === 'wordpress') && phpVers.length > 1);
@@ -145,7 +150,7 @@
       if (kind === 'proxy' || kind === 'app') { b.port = parseInt(port.value, 10) || 0; }
       if (kind === 'app') {
         b.runtime = runtimePick.value();
-        b.entry = runtimePick.value() === 'node' ? entry.value.trim() : '';
+        b.entry = runtimePick.value() === 'node' || runtimePick.value() === 'python' ? entry.value.trim() : '';
       }
       return b;
     }
