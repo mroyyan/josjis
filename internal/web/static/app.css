@@ -947,7 +947,7 @@ html[data-jj-side] { --jj-w: 264px; }
 html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-side-btn { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #1E1E22; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .jj-side-btn:hover { background: #26262B; }
-.jj-side-btn:focus-visible, .jj-side-link:focus-visible, .jj-hbell:focus-visible, .jj-side-brand:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
+.jj-side-btn:focus-visible, .jj-side-link:focus-visible, .jj-side-brand:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
 .jj-side-bars, .jj-side-bars::before, .jj-side-bars::after { display: block; width: 16px; height: 2px; border-radius: 2px; background: #F4F2EC; content: ''; position: relative; }
 .jj-side-bars::before { position: absolute; top: -5px; left: 0; }
 .jj-side-bars::after { position: absolute; top: 5px; left: 0; }
@@ -967,10 +967,8 @@ html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-side-link[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
 .jj-side-link[aria-current="page"] .jj-side-ico { color: #0E0E10; }
 .jj-side-shade { display: none; }
-.jj-hbell { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #1E1E22; color: #F4F2EC; }
-.jj-hbell:hover { background: #26262B; }
-.jj-hbell[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
-.jj-hnav { background: none !important; padding: 0 !important; overflow: visible !important; margin: 0 0 0 auto !important; }
+.jj-hnav { display: none !important; }
+html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 @media (min-width: 861px) {
   html[data-jj-side] body { background: #08080A; }
   /* The page is one large rounded panel to the right of the menu. */

@@ -12,7 +12,7 @@
     { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
     { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
     { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates'], ['Tokens', '/tokens']] },
-    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Settings', '/settings']] }
+    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Notifications', '/notifications'], ['Settings', '/settings']] }
   ];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -31,7 +31,6 @@
     '/notifications': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     '/servers': '<rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M12 9v3"/><path d="M6 15v-3h12v3"/>',
     '/settings': '<path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M4 18h8"/><path d="M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',
-    '/bell': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
     '/account': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
   };
   function icon(path) {
@@ -111,18 +110,11 @@
   document.body.appendChild(shade);
 
   var hdr = document.querySelector('body > div > header');
-  // The old menu of the header becomes one button: notifications.
+  // The old menu of the header goes: the whole menu is in the side menu.
   var hnav = hdr.querySelector('nav');
-  var bell = null;
   if (hnav && !hnav.hasAttribute('aria-label')) {
     while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
     hnav.className += ' jj-hnav';
-    bell = el('a', 'jj-hbell');
-    bell.href = '/notifications';
-    bell.title = 'Notifications';
-    bell.setAttribute('aria-label', 'Notifications');
-    bell.appendChild(icon('/bell'));
-    hnav.appendChild(bell);
   }
   var btn = el('button', 'jj-side-btn');
   btn.type = 'button';
@@ -148,7 +140,6 @@
     links.forEach(function (a) {
       if (a === best) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
     });
-    if (bell) { if (path === '/notifications') { bell.setAttribute('aria-current', 'page'); } else { bell.removeAttribute('aria-current'); } }
   }
   function closeDrawer() { root.removeAttribute('data-jj-drawer'); state(); }
 

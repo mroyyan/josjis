@@ -12,7 +12,7 @@
     { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
     { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
     { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates'], ['Tokens', '/tokens']] },
-    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Settings', '/settings']] }
+    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Notifications', '/notifications'], ['Settings', '/settings']] }
   ];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -111,18 +111,11 @@
   document.body.appendChild(shade);
 
   var hdr = document.querySelector('body > div > header');
-  // The old menu of the header becomes one button: notifications.
+  // The old menu of the header goes: the whole menu is in the side menu.
   var hnav = hdr.querySelector('nav');
-  var bell = null;
   if (hnav && !hnav.hasAttribute('aria-label')) {
     while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
     hnav.className += ' jj-hnav';
-    bell = el('a', 'jj-hbell');
-    bell.href = '/notifications';
-    bell.title = 'Notifications';
-    bell.setAttribute('aria-label', 'Notifications');
-    bell.appendChild(icon('/bell'));
-    hnav.appendChild(bell);
   }
   var btn = el('button', 'jj-side-btn');
   btn.type = 'button';
@@ -148,7 +141,6 @@
     links.forEach(function (a) {
       if (a === best) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
     });
-    if (bell) { if (path === '/notifications') { bell.setAttribute('aria-current', 'page'); } else { bell.removeAttribute('aria-current'); } }
   }
   function closeDrawer() { root.removeAttribute('data-jj-drawer'); state(); }
 
