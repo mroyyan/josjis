@@ -83,6 +83,8 @@ type Site struct {
 	CertSource string `json:"cert_source,omitempty"`
 	// Access is the site's access control and hardening (access.go).
 	Access *SiteAccess `json:"access,omitempty"`
+	// Filter is the site's request filter (filter.go); nil is off.
+	Filter *SiteFilter `json:"filter,omitempty"`
 	// The Performance tab (perf.go): php.ini settings from a closed list, the
 	// Nginx page cache, the WordPress object cache in Redis, and the app preset.
 	PHPIni     PHPIni `json:"php_ini,omitzero"`
@@ -193,6 +195,9 @@ func (s Site) validate() error {
 		return invalid("unknown certificate source")
 	}
 	if err := s.validateAccess(); err != nil {
+		return err
+	}
+	if err := s.validateFilter(); err != nil {
 		return err
 	}
 	if err := s.validatePerf(); err != nil {
@@ -376,6 +381,7 @@ func RenderCaddyfile(sites []Site) string {
 			continue
 		}
 		b.WriteString("\tencode zstd gzip\n")
+		b.WriteString(caddyFilter(s)) // filter.go
 		b.WriteString(caddyAccess(s))
 		fmt.Fprintf(&b, "\tlog {\n\t\toutput file %s {\n\t\t\troll_size 10MiB\n\t\t\troll_keep 3\n\t\t}\n\t}\n", accessLogPath("caddy", s.Domain))
 		switch s.Kind {
