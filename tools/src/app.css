@@ -278,11 +278,11 @@ body.pg-PanelSitesDark .u1yxcnfo { width: 110px; }
 .jj-dialog { width: min(92vw, 560px); max-height: 86vh; overflow: auto; border: 1.5px solid #3A3A40; border-radius: 28px; background: #1B1B1F; color: #F4F2EC; padding: 24px 26px; box-sizing: border-box; }
 .jj-dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .jj-dtitle { margin: 0 0 14px; font-size: 26px; word-break: break-all; }
-.jj-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font: 500 14px 'DM Sans', system-ui, sans-serif; }
+.jj-dl { display: grid; grid-template-columns: 110px 1fr; gap: 12px 16px; line-height: 1.45; margin: 0; font: 500 14px 'DM Sans', system-ui, sans-serif; }
 .jj-dl dt { color: #9A9AA2; }
 .jj-dl dd { margin: 0; color: #E6E6E6; overflow-wrap: anywhere; }
 .jj-dfoot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #2C2C32; }
-.jj-dfoot .envlink { height: 36px; }
+.jj-dfoot .envlink { height: 38px; padding: 0 18px !important; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; font-size: 13px; }
 .jj-dfoot .jj-danger { border-color: #7A2E27; color: #FF8A7A; margin-left: auto; }
 .jj-dfoot .jj-danger:hover { border-color: #FF8A7A; background: rgba(255, 138, 122, .1); }
 .jj-dfoot .jj-close { border-color: transparent; color: #8C8C94; }

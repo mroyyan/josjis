@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.17] - 2026-12-02
+
+### Fixed
+- Site dialog: the action pills had different padding (the links were tighter than the buttons), and the domain was shown twice. All pills share one size now, the labels have a fixed column, and the domain appears only as the title.
+
 ## [0.26.16] - 2026-12-02
 
 ### Changed

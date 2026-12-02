@@ -95,7 +95,7 @@
     dlg.setAttribute('aria-label', 'Details of ' + s.domain);
     var web = server ? server.charAt(0).toUpperCase() + server.slice(1) : 'not chosen';
     var kinds = { static: 'Static files', php: 'PHP', proxy: 'Proxy to a local port', app: 'Application', balance: 'Shares traffic between servers' };
-    var rows = [['Domain', s.domain], ['Type', kinds[s.kind] || s.kind], ['Web server', web]];
+    var rows = [['Type', kinds[s.kind] || s.kind], ['Web server', web]];
     if (s.kind === 'proxy') { rows.push(['Forwards to', '127.0.0.1:' + s.port]); }
     if (s.kind === 'app') { rows.push(['Runs', (s.runtime === 'node' ? 'Node.js' : 'Go') + (s.entry ? ' (' + s.entry + ')' : '') + ' on port ' + s.port]); }
     if (s.kind === 'balance') {
@@ -122,8 +122,9 @@
     dlg.appendChild(dl);
     var foot = J.el('div', 'jj-dfoot');
     actions(s).forEach(function (el) {
+      // The list's small round-button class (a fixed width) is not wanted here.
+      el.className = (el.className.replace('u1dypf0i', '').trim() + ' envlink' + (el.textContent === '×' ? ' jj-danger' : '')).replace(/\s+/g, ' ');
       if (el.tagName === 'BUTTON') {
-        el.className = (el.className.replace('u1dypf0i', '').trim() + ' envlink' + (el.textContent === '×' ? ' jj-danger' : '')).replace(/\s+/g, ' ');
         if (el.textContent === '×') { el.textContent = 'Remove site'; }
         // Close the dialog first so that a prompt or a second dialog is not hidden behind it.
         el.addEventListener('click', function () { dlg.close(); });
