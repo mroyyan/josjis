@@ -39,7 +39,7 @@ const DefaultURL = "http://127.0.0.1:8888"
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
 	"servers": true, "replication": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
-	"users": true, "api": true, "mcp": true,
+	"users": true, "api": true, "mcp": true, "export": true, "apply": true,
 }
 
 // Usage is the help text for the client commands.
@@ -61,6 +61,9 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
   josjis audit [-n 20]              the latest audit entries (administrators)
   josjis users                      the panel's accounts (administrators)
   josjis api METHOD PATH [JSON]     any API call; JSON may be - to read stdin
+  josjis export [--out josjis.json] the sites and settings as a JSON file, without secrets
+  josjis apply [--file josjis.json] show what the file would change; --dry-run=false does it
+                                    (--prune --yes also deletes what the file's "managed" list owns)
   josjis mcp [--allow-write]        an MCP server on stdin/stdout for AI assistants
 
 Sign-in: "josjis login" keeps a private session file (30 min idle, 12 h at most).
@@ -154,6 +157,10 @@ func Run(ctx context.Context, e Env, args []string) error {
 		return e.logout(rest)
 	case "mcp":
 		return e.mcp(ctx, rest)
+	case "export":
+		return e.export(ctx, rest)
+	case "apply":
+		return e.apply(ctx, rest)
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(e.Stderr)
