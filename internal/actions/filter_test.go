@@ -605,9 +605,14 @@ func filterHostile() []string {
 
 func TestFilterPatternsDoNotBacktrackBadly(t *testing.T) {
 	lines := filterHostile()
+	// Go's RE2 runs in linear time; this only guards against a slip. Under the race detector it is
+	// ten times slower or more, so the time limit means nothing there.
 	for _, g := range filterGroups {
 		for _, r := range g.Rules {
 			for _, c := range r.Conds {
+				if raceOn {
+					continue
+				}
 				re := filterRe(t, condPattern(Site{Kind: "php"}, c), c.Case)
 				start := time.Now()
 				for _, l := range lines {
@@ -1313,6 +1318,13 @@ func TestFilterRenderedFilesPassNginxCheck(t *testing.T) {
 		t.Skip("needs nginx")
 	}
 	dir := t.TempDir()
+	// The rendered sites include nginx's own fastcgi_params, which sits next to nginx.conf in a real install.
+	if err := os.WriteFile(dir+"/fastcgi_params", []byte("fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\nfastcgi_param QUERY_STRING $query_string;\nfastcgi_param REQUEST_METHOD $request_method;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir+"/cache", 0o755); err != nil {
+		t.Fatal(err)
+	}
 	var conf strings.Builder
 	fmt.Fprintf(&conf, "pid %s/nginx.pid;\nerror_log %s/error.log;\nevents {}\nhttp {\n", dir, dir)
 	h := mustHash(t)
