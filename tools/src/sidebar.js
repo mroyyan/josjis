@@ -7,12 +7,12 @@
   if (window.JJSidebar || !document.body || !document.querySelector('body > div > header')) { return; }
   window.JJSidebar = true;
 
+  // Only what the menu in the header does not already have.
   var GROUPS = [
-    { title: 'Main', items: [['Dashboard', '/'], ['Sites', '/sites'], ['Databases', '/databases'], ['Docker', '/docker']] },
-    { title: 'Operations', items: [['Backups', '/backups'], ['Logs', '/logs'], ['Components', '/components'], ['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
-    { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates'], ['Tokens', '/tokens']] },
+    { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
+    { title: 'Security', items: [['Certificates', '/certificates'], ['Tokens', '/tokens']] },
     { title: 'Server', items: [['Server', '/server'], ['Notifications', '/notifications'], ['Servers', '/servers']] },
-    { title: '', items: [['Settings', '/settings'], ['Account', '/account']] }
+    { title: '', items: [['Account', '/account']] }
   ];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -62,19 +62,6 @@
   aside.id = 'jj-side';
   aside.setAttribute('aria-label', 'Menu');
   var links = [];
-  var brand = el('div', 'jj-side-brand');
-  var logo = document.createElement('img');
-  logo.src = '/static/logo.svg'; logo.alt = ''; logo.width = 34; logo.height = 21; logo.className = 'jj-side-logo';
-  var bt = el('div', 'jj-side-brandtext');
-  bt.appendChild(el('span', 'jj-side-name', 'Josjis'));
-  var verEl = el('span', 'jj-side-ver', '');
-  bt.appendChild(verEl);
-  brand.appendChild(logo); brand.appendChild(bt);
-  aside.appendChild(brand);
-  function syncVer() { var v = document.getElementById('ver'); var m = v && /v\s*\d[\w.\-+]*/i.exec(v.textContent); verEl.textContent = m ? m[0].replace(/\s+/g, '') : 'Server panel'; }
-  syncVer();
-  var vnode = document.getElementById('ver');
-  if (vnode && window.MutationObserver) { new MutationObserver(syncVer).observe(vnode, { childList: true, characterData: true, subtree: true }); }
   var nav = el('nav', 'jj-side-nav');
   nav.setAttribute('aria-label', 'Menu');
   aside.appendChild(nav);
@@ -92,6 +79,12 @@
     });
     (g.title ? nav : aside).appendChild(sec);
   });
+  var fold = el('button', 'jj-side-fold');
+  fold.type = 'button';
+  fold.setAttribute('aria-label', 'Fold the menu');
+  fold.title = 'Fold the menu';
+  fold.appendChild(el('span', 'jj-side-foldic'));
+  aside.appendChild(fold);
   var shade = el('div', 'jj-side-shade');
   document.body.appendChild(aside);
   document.body.appendChild(shade);
@@ -125,7 +118,7 @@
   function closeDrawer() { root.removeAttribute('data-jj-drawer'); state(); }
 
   root.setAttribute('data-jj-side', stored() === 'folded' ? 'folded' : 'open');
-  btn.addEventListener('click', function () {
+  var toggle = function () {
     if (narrow()) {
       if (root.getAttribute('data-jj-drawer') === 'open') { root.removeAttribute('data-jj-drawer'); } else { root.setAttribute('data-jj-drawer', 'open'); }
     } else if (root.getAttribute('data-jj-side') === 'folded') {
@@ -134,7 +127,9 @@
       root.setAttribute('data-jj-side', 'folded'); store('folded');
     }
     state();
-  });
+  };
+  btn.addEventListener('click', toggle);
+  fold.addEventListener('click', toggle);
   shade.addEventListener('click', closeDrawer);
   aside.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('a')) { closeDrawer(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.getAttribute('data-jj-drawer') === 'open') { closeDrawer(); btn.focus(); } });
