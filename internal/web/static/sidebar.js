@@ -12,7 +12,7 @@
     { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
     { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
     { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates']] },
-    { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Settings', '/settings']] }
+    { title: 'Admin', items: [['System', '/server'], ['Remote servers', '/servers'], ['Settings', '/settings']] }
   ];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',

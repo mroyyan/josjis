@@ -5,7 +5,7 @@ export default async function ({ fs, path, DST }) {
   if (!fs.existsSync(file)) return;
   const PAGES = [
     ['monitoring.html', '/monitoring', 'Monitoring', 'monitoring.js', 'Josjis · Monitoring', 'mon'],
-    ['server.html', '/server', 'Server', 'serverops.js', 'Josjis · Server', 'srv']
+    ['server.html', '/server', 'System', 'serverops.js', 'Josjis · System', 'srv']
   ];
   for (const [out, , heading, script, title, id] of PAGES) {
     if (!fs.existsSync(path.join('tools/src', script))) continue;

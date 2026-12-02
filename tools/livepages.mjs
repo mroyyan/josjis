@@ -573,12 +573,12 @@ $2`);
 // ---- Servers -----------------------------------------------------------------------
 {
   let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
-  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Servers</title>');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>Josjis · Remote servers</title>');
   h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
 <script src="/static/router.js"></script>
 <script src="/static/avatar.js"></script>
 
-  <div class="jj-pagehead"><h1 class="d u305g2u">Servers.</h1></div>
+  <div class="jj-pagehead"><h1 class="d u305g2u">Remote servers.</h1></div>
   <div class="jj-ov jj-sec jj-comp-page" id="sv"></div>
 </div>
 
