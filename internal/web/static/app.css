@@ -989,6 +989,17 @@ dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
   .jj-certrow .jj-certacts { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
+/* Request filter card on the Access tab of a website */
+.jj-ov.jj-filter { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+.jj-filter .jj-filterlist[hidden], .jj-filter .fm-btn[hidden] { display: none; }
+.jj-filtergroup { align-items: flex-start; }
+.jj-filtertag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; border: 1px solid #5A4A1E; color: #F2C14E; font: 500 11px 'DM Sans', system-ui, sans-serif; vertical-align: middle; }
+.jj-filtertag.jj-filterdef { border-color: #3B4A1A; color: #CFFF4A; }
+.jj-filterrules { margin-top: 6px; color: #8C8C94; font: 400 13px 'DM Sans', system-ui, sans-serif; }
+.jj-filterrules summary { cursor: pointer; }
+.jj-filterrules ul { margin: 6px 0 0; padding-left: 18px; }
+.jj-filterrules li { margin: 2px 0; overflow-wrap: anywhere; }
+
 /* Performance tab of a website (tools/src/performance.js). */
 .jj-perfnote { margin: 4px 0 0; color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; }
 .jj-performance .jj-empty a { color: #CFFF4A; text-decoration: underline; text-underline-offset: 3px; }
