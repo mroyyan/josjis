@@ -45,6 +45,126 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/account/passkeys": {
+      "get": {
+        "operationId": "get_account_passkeys",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/account/passkeys/login": {
+      "post": {
+        "operationId": "post_account_passkeys_login",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/account/passkeys/register": {
+      "post": {
+        "operationId": "post_account_passkeys_register",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/account/passkeys/register/options": {
+      "post": {
+        "operationId": "post_account_passkeys_register_options",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/account/passkeys/{id}/delete": {
+      "post": {
+        "operationId": "post_account_passkeys_id_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/account/password": {
       "post": {
         "operationId": "post_account_password",
@@ -284,6 +404,74 @@
           }
         ],
         "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/auth/passkey": {
+      "post": {
+        "operationId": "post_auth_passkey",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/passkey/login": {
+      "post": {
+        "operationId": "post_auth_passkey_login",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/passkey/login/options": {
+      "post": {
+        "operationId": "post_auth_passkey_login_options",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/passkey/options": {
+      "post": {
+        "operationId": "post_auth_passkey_options",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": []
       }
     },
     "/api/v1/auth/reauth": {
