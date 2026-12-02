@@ -177,7 +177,7 @@ const nav2 = (h) => h;
     '<div class="u16w21p"></div>\n    </section>\n    <section class="ud810uh">');
   h = must(h, /<section class="u1tlep0l">[\s\S]*?<\/section>/,
     `<section class="u1tlep0l">
-      <div class="d uj1upkj">Services</div>
+      <div class="jj-svchead"><div class="d uj1upkj">Services</div><a class="jj-svcall" id="svc-all" href="/components" hidden>View all</a></div>
       <div class="ul2ch3r" id="services"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install \u2192</a></div>
     </section>`);
   h = must(h, /<section class="u1y61jt9">[\s\S]*?<\/section>/,

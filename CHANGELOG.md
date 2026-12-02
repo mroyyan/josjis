@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [Unreleased]
+
+### Changed
+- The dashboard's service list shows the first five installed services and a "View all" button that opens Components; the percent signs on the CPU and disk tiles have some room.
+
 ## [0.28.2] - 2026-12-02
 
 ### Security

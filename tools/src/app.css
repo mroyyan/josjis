@@ -881,3 +881,7 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 .jj-svcstate { opacity: .65; font-size: 13px; }
 #services { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; max-height: 260px; overflow-y: auto; padding-top: 6px; }
 #cpu-unit, #disk-unit { margin-left: 4px; }
+.jj-svchead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.jj-svcall { font-size: 13px; font-weight: 600; color: inherit; opacity: .7; text-decoration: none; padding: 4px 12px; border: 1.5px solid #2C2C32; border-radius: 999px; }
+.jj-svcall:hover { opacity: 1; }
+.jj-svcall[hidden] { display: none; }

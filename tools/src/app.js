@@ -108,7 +108,9 @@
     var cta = $('cta');
     if (cta) { cta.setAttribute('href', '/sites/new'); $('cta-text').textContent = ''; $('cta-text').appendChild(document.createTextNode('Add a')); $('cta-text').appendChild(document.createElement('br')); $('cta-text').appendChild(document.createTextNode('website')); }
     box.textContent = '';
-    list.forEach(function (c) {
+    var all = $('svc-all');
+    if (all) { all.hidden = false; }
+    list.slice(0, 5).forEach(function (c) {
       var row = document.createElement('div'); row.className = 'jj-svcrow';
       var dot = document.createElement('span'); dot.className = 'jj-svcdot';
       var name = document.createElement('span'); name.className = 'jj-svcname'; name.textContent = c.name;
