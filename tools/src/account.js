@@ -1,4 +1,4 @@
-// Account: your password and recovery codes, your sessions, and (for administrators) everyone's access.
+// Account: your password, passkeys and recovery codes, your sessions, and (for administrators) everyone's access.
 (function () {
   'use strict';
   var J = window.JJ;
@@ -74,6 +74,165 @@
     });
     b.appendChild(go); t.appendChild(b);
     return t;
+  }
+
+  // ---- Passkeys ------------------------------------------------------------------
+  // A passkey (security key, phone, laptop) can replace the authenticator code after
+  // the password. Adding or removing one needs a fresh code and the password; the
+  // keys themselves never leave the device, the panel keeps only public keys.
+  var pkHost = null, pkNote = null, pkLogin = null, pkAdd = null;
+  function toBuf(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) { s += '='; }
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
+    return out.buffer;
+  }
+  function fromBuf(buf) {
+    var b = new Uint8Array(buf), bin = '';
+    for (var i = 0; i < b.length; i++) { bin += String.fromCharCode(b[i]); }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function passkeysOK() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create); }
+
+  function passwordRow(body) {
+    var r = el('div', 'jj-frow'); r.appendChild(el('label', 'jj-flabel', 'Your password'));
+    var pw = el('input', 'field'); pw.type = 'password'; pw.autocomplete = 'current-password'; r.appendChild(pw); body.appendChild(r);
+    return pw;
+  }
+
+  function addPasskey() {
+    J.modal('Add a passkey', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Your device asks for its PIN, fingerprint or face. The key stays on the device; the panel keeps only the public part.'));
+      var r1 = el('div', 'jj-frow'); r1.appendChild(el('label', 'jj-flabel', 'Name'));
+      var name = el('input', 'field'); name.maxLength = 40; name.placeholder = 'Laptop, phone, security key'; name.autocomplete = 'off'; r1.appendChild(name); body.appendChild(r1);
+      var pw = passwordRow(body);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Add passkey');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!pw.value) { msg.textContent = 'Type your password.'; return; }
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () {
+          return send('POST', '/api/v1/account/passkeys/register/options', { password: pw.value, name: name.value });
+        }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not start.'); }
+          var o = r.data;
+          return navigator.credentials.create({ publicKey: {
+            rp: o.rp, user: { id: toBuf(o.user.id), name: o.user.name, displayName: o.user.displayName },
+            challenge: toBuf(o.challenge), pubKeyCredParams: o.pubKeyCredParams, timeout: o.timeout,
+            excludeCredentials: (o.excludeCredentials || []).map(function (c) { return { type: c.type, id: toBuf(c.id) }; }),
+            authenticatorSelection: o.authenticatorSelection, attestation: o.attestation
+          } });
+        }).then(function (cred) {
+          if (!cred) { throw new Error('Cancelled.'); }
+          var t = typeof cred.response.getTransports === 'function' ? cred.response.getTransports() : [];
+          return send('POST', '/api/v1/account/passkeys/register', {
+            client_data: fromBuf(cred.response.clientDataJSON), attestation: fromBuf(cred.response.attestationObject), transports: t
+          });
+        }).then(function (r) {
+          if (r.status !== 201) { throw new Error(r.data.error || 'Could not add the passkey.'); }
+          close(); J.toast('Passkey added.'); loadPasskeys();
+        }).catch(function (e) {
+          go.disabled = false;
+          var m = e && e.name === 'NotAllowedError' ? 'The request was cancelled or timed out.' : (e && e.message);
+          msg.textContent = m === 'Cancelled.' ? '' : (m || 'Could not add the passkey.');
+        });
+      });
+      body.appendChild(go);
+      setTimeout(function () { name.focus(); }, 0);
+    });
+  }
+
+  function removePasskey(p) {
+    J.modal('Remove “' + p.name + '”?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'It stops working at once. Your authenticator app and recovery codes still work.'));
+      var pw = passwordRow(body);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Remove passkey');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!pw.value) { msg.textContent = 'Type your password.'; return; }
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () { return send('POST', '/api/v1/account/passkeys/' + p.id + '/delete', { password: pw.value }); }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not remove the passkey.'); }
+          close(); loadPasskeys();
+        }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+
+  function setPasswordless(on) {
+    if (!on) {
+      send('POST', '/api/v1/account/passkeys/login', { enabled: false }).then(function (r) {
+        if (r.status !== 200) { throw new Error(r.data.error || 'Could not change the setting.'); }
+        loadPasskeys();
+      }).catch(fail);
+      return;
+    }
+    J.modal('Sign in with a passkey alone?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'On the sign-in page you can then choose a passkey without typing the password or a code. The PIN or fingerprint of your device counts as both. Only turn this on if your devices are protected by a PIN or biometrics.'));
+      var pw = passwordRow(body);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn fm-primary jj-addgo', 'Turn on');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!pw.value) { msg.textContent = 'Type your password.'; return; }
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () { return send('POST', '/api/v1/account/passkeys/login', { enabled: true, password: pw.value }); }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not change the setting.'); }
+          close(); loadPasskeys();
+        }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+
+  function passkeyRow(p) {
+    var r = el('div', 'jj-sessrow');
+    var n = el('div', 'jj-compname2');
+    n.appendChild(el('strong', 'jj-compver', p.name));
+    n.appendChild(el('small', '', 'Added ' + J.when(p.created) + ' · ' + (p.last_used ? 'used ' + ago(p.last_used) : 'not used yet') + (p.synced ? ' · synced between devices' : '') + (p.usable ? '' : ' · for another address')));
+    r.appendChild(n);
+    var act = el('div', 'jj-compacts');
+    var b = el('button', 'fm-btn fm-small', 'Remove');
+    b.type = 'button';
+    b.addEventListener('click', function () { removePasskey(p); });
+    act.appendChild(b); r.appendChild(act);
+    return r;
+  }
+
+  function loadPasskeys() {
+    return J.get('/api/v1/account/passkeys').then(function (j) {
+      if (!j || j.error) { return; }
+      pkAdd.disabled = !(passkeysOK() && j.available) || j.passkeys.length >= j.max;
+      pkNote.textContent = !passkeysOK() ? 'This browser cannot use passkeys here.' : (!j.available ? j.reason : '');
+      pkNote.hidden = !pkNote.textContent;
+      J.paginate(pkHost, j.passkeys, passkeyRow, { size: 5 });
+      pkLogin.textContent = '';
+      if (j.passkeys.length) {
+        pkLogin.appendChild(el('div', 'jj-fhint', j.login ? 'Passwordless sign-in is on: a passkey alone signs you in.' : 'Sign-in asks for your password, then a passkey or an authenticator code.'));
+        var b = el('button', 'fm-btn fm-small', j.login ? 'Turn off passwordless sign-in' : 'Turn on passwordless sign-in…');
+        b.type = 'button';
+        b.addEventListener('click', function () { setPasswordless(!j.login); });
+        pkLogin.appendChild(b);
+      } else {
+        pkLogin.appendChild(el('div', 'jj-fhint', 'No passkeys yet. After adding one you can use it instead of the authenticator code.'));
+      }
+    });
+  }
+
+  function passkeyCard() {
+    var c = J.card('Passkeys');
+    pkAdd = el('button', 'fm-btn fm-small', 'Add passkey');
+    pkAdd.type = 'button'; pkAdd.disabled = true;
+    pkAdd.addEventListener('click', addPasskey);
+    c.querySelector('.jj-card-head').appendChild(pkAdd);
+    pkNote = el('div', 'jj-fhint'); pkNote.hidden = true; c.appendChild(pkNote);
+    pkHost = el('div', 'jj-wplist'); c.appendChild(pkHost);
+    pkLogin = el('div', 'jj-pklogin'); c.appendChild(pkLogin);
+    return c;
   }
 
   // ---- Sessions ------------------------------------------------------------------
@@ -293,6 +452,7 @@
       sc.querySelector('.jj-card-head').appendChild(signAll);
       sessHost = el('div', 'jj-wplist');
       sc.appendChild(sessHost);
+      main.appendChild(passkeyCard());
       main.appendChild(sc);
       side.insertBefore(sessCount, side.children[1]);
       if (a.role === 'admin') {
@@ -307,7 +467,7 @@
     }
     bento.appendChild(side); bento.appendChild(main);
     box.appendChild(bento);
-    if (!forced) { loadSessions(); if (a.role === 'admin') { loadUsers(); sitesList(); } }
+    if (!forced) { loadSessions(); loadPasskeys(); if (a.role === 'admin') { loadUsers(); sitesList(); } }
   }
 
   J.get('/api/v1/account').then(function (a) { if (a && !a.error) { build(a); } });
