@@ -1035,6 +1035,20 @@ dialog.jj-dialog { scrollbar-gutter: stable; }
 .jj-hgh:hover { background: #1E1E22; color: #F4F2EC; }
 .jj-hgh:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
 
+/* Dialogs made by J.modal: fixed header and footer, scrolling middle. */
+dialog.jj-dbmodal { padding: 0; overflow: hidden; max-height: calc(100vh - 32px); }
+dialog.jj-dbmodal[open] { display: flex; flex-direction: column; }
+.jj-dbmodal .jj-dhead { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 26px 14px; }
+.jj-dbmodal .jj-dhead .jj-dtitle { margin: 0; min-width: 0; }
+.jj-dbmodal .jj-dhead .jj-dclose { position: static; flex: 0 0 auto; }
+.jj-dbmodal .jj-dscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 26px 18px; }
+.jj-dbmodal .jj-dactions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 26px 22px; border-top: 1px solid #2C2C32; }
+.jj-dbmodal .jj-dactions:empty { display: none; }
+.jj-dbmodal .jj-dactions .jj-addgo { margin: 0; }
+.jj-dbmodal .jj-dactions .jj-dmsg:empty { display: none; }
+dialog.jj-dialog { scrollbar-gutter: auto; }
+.jj-dbmodal .jj-dactions:not(:has(> :not(.jj-dmsg:empty))) { display: none; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }

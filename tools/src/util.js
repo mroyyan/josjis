@@ -587,14 +587,22 @@ window.JJ = (function () {
   function modal(title, build, cls) {
     var dlg = document.createElement('dialog');
     dlg.className = 'jj-dialog jj-ask jj-dbmodal ' + (cls || '');
-    var body = el('div');
-    body.appendChild(el('h2', 'd jj-dtitle', title));
+    // The title and the close button stay at the top, the buttons at the bottom; only the middle scrolls.
+    var head = el('div', 'jj-dhead');
+    head.appendChild(el('h2', 'd jj-dtitle', title));
     var x = el('button', 'jj-dclose');
     x.type = 'button'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     x.addEventListener('click', function () { dlg.close(); });
+    head.appendChild(x);
+    var body = el('div', 'jj-dscroll');
+    var foot = el('div', 'jj-dactions');
     build(body, function () { dlg.close(); });
-    dlg.appendChild(x); dlg.appendChild(body);
+    // What the builder put at the top level of the body as an action or a message goes to the fixed bottom.
+    Array.prototype.slice.call(body.children).forEach(function (n) {
+      if (n.classList.contains('jj-addgo') || n.classList.contains('jj-ask-row') || n.classList.contains('jj-dfoot') || n.classList.contains('jj-dmsg')) { foot.appendChild(n); }
+    });
+    dlg.appendChild(head); dlg.appendChild(body); dlg.appendChild(foot);
     dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
     document.body.appendChild(dlg);
     dlg.showModal();
