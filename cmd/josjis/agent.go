@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"syscall"
+	"time"
 
 	"josjis/internal/actions"
 	"josjis/internal/agent"
@@ -66,9 +68,26 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	env := &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}, Files: actions.DefaultFS(), Sites: actions.OSSiteFiles{}}
+	// Database browser sessions end on their own; this makes sure of it, also after a restart.
+	jctx, stopJanitor := context.WithCancel(context.Background())
+	defer stopJanitor()
+	go func() {
+		actions.AdminerJanitor(jctx, env)
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-jctx.Done():
+				return
+			case <-t.C:
+				actions.AdminerJanitor(jctx, env)
+			}
+		}
+	}()
 	srv := &agent.Server{
 		Registry:    actions.Default(),
-		Env:         &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}, Files: actions.DefaultFS(), Sites: actions.OSSiteFiles{}},
+		Env:         env,
 		Audit:       logFile,
 		AllowedUIDs: []uint32{uint32(uid)},
 		Log:         log,

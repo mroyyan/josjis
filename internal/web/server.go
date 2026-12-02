@@ -65,6 +65,7 @@ type Server struct {
 	dummyHash  string
 	static     fs.FS
 	cookieName string
+	adminer    adminerLinks
 	pendName   string
 	notifier   *notify.Notifier
 	hookLimit  *ratelimit.Limiter // webhook deliveries per client address
@@ -231,6 +232,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/sites/{domain}/stats", s.api(store.RoleOperator, "sites:read", http.HandlerFunc(s.handleSiteStats)))
 	mux.Handle("GET /api/v1/sites/{domain}/logs", s.api(store.RoleOperator, "sites:read", http.HandlerFunc(s.handleSiteLogs)))
 	mux.Handle("GET /api/v1/traffic", s.api(store.RoleViewer, "system:read", http.HandlerFunc(s.handleTraffic)))
+	mux.Handle("POST /api/v1/databases/{engine}/{name}/adminer", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAdminerStart)))
+	mux.Handle("POST /api/v1/adminer/{token}/close", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleAdminerClose)))
+	mux.HandleFunc("GET /adminer/{token}/{rest...}", s.handleAdminerProxy)
+	mux.HandleFunc("POST /adminer/{token}/{rest...}", s.handleAdminerProxy)
 	mux.Handle("POST /api/v1/sites/{domain}/hosts", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSiteHosts)))
 	mux.Handle("POST /api/v1/sites/{domain}/tls", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTLS)))
 	mux.Handle("GET /api/v1/users", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleUsers)))

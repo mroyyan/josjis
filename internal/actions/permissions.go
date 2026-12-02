@@ -44,6 +44,8 @@ var permissionDocs = map[string]permissionInfo{
 	"site.stats":        {EffectRead, "Counts a site's requests per hour and lists its busiest pages and visitors, from the end of its access log."},
 	"site.logs":         {EffectRead, "Shows the last lines of a site's access or error log."},
 	"traffic.summary":   {EffectRead, "Adds up the last 24 hours of requests of all sites, for the dashboard."},
+	"db.adminer.start":  {EffectChange, "Starts Adminer for one database for half an hour: a temporary database user that reaches only that database, a secret key, and a sandbox that can reach nothing but the local database server."},
+	"db.adminer.stop":   {EffectChange, "Ends an Adminer session: stops it and removes its temporary database user."},
 	"repo.sury.enable":  {EffectChange, "Adds the Sury package repository (third party, for several PHP versions) with its built-in signing key, at low priority."},
 	"repo.sury.disable": {EffectChange, "Removes the Sury package repository and its key."},
 	"component.install": {EffectChange, "Installs one package set from the distribution repositories, in a sandboxed unit."},

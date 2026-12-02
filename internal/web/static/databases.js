@@ -93,6 +93,35 @@
     }).catch(function (e) { J.toast(e.message, true); });
   }
 
+  // A half-hour session in Adminer, in a new tab. The tab opens once the code
+  // has been accepted and the session is ready, so it never sits blank.
+  function browse(d) {
+    J.modal('Browse ' + d.name, function (body, close) {
+      body.appendChild(J.el('p', 'jj-dtext', 'Opens Adminer in a new tab for this database only, for half an hour. It signs in with a temporary database user that is removed when the session ends, and it runs apart from the panel: nothing in it can reach your panel session.'));
+      var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Open Adminer'); go.type = 'button';
+      go.addEventListener('click', function () {
+        go.disabled = true; msg.textContent = '';
+        J.confirm2FA().then(function () {
+          msg.textContent = 'Starting…';
+          return J.withCode(function () { return J.post('/api/v1/databases/' + encodeURIComponent(d.engine) + '/' + encodeURIComponent(d.name) + '/adminer'); });
+        }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not start Adminer.'); }
+          close();
+          var tab = window.open(r.data.url, '_blank');
+          if (tab) { tab.opener = null; return; }
+          J.modal('Open Adminer', function (b2, close2) {
+            b2.appendChild(J.el('p', 'jj-dtext', 'Your browser blocked the new tab. The session is ready.'));
+            var a = J.el('a', 'fm-btn fm-primary jj-addgo', 'Open Adminer'); a.href = r.data.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.addEventListener('click', function () { setTimeout(close2, 0); });
+            b2.appendChild(a);
+          });
+        }).catch(function (e) { go.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      });
+      body.appendChild(go);
+    });
+  }
+
   function row(d) {
     var r = J.el('div', 'u142hgjw');
     r.appendChild(J.el('span', 'm uqzbafi', d.name));
@@ -114,6 +143,7 @@
       if (J.isMenuOpenIn(wrap)) { J.menu(wrap, []); document.body.click(); return; }
       J.menu(wrap, [
         { label: 'Connection details', run: function () { details(d); } },
+        { label: 'Browse data…', run: function () { browse(d); } },
         { label: 'Reset password…', run: function () { resetPassword(d); } },
         { label: 'Back up now', run: function () { backUp(d); } },
         null,
