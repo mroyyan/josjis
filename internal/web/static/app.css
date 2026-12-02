@@ -159,6 +159,10 @@ header > nav[aria-label="Setup steps"] > span { padding: 0 22px; height: 38px; d
 body.pg-PanelDashDark .umg1mws { align-self: flex-end; margin-bottom: 10px; gap: 8px; }
 body.pg-PanelDashDark .umg1mws > * { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #1B1B1F; color: #E6E6E6; border: 1.5px solid #2C2C32; font: 700 13px 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
 body.pg-PanelDashDark #load::before { content: ""; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: #CFFF4A; }
+/* The server pill is a switcher: it says so with a chevron. */
+header > button:has(> #host) { cursor: pointer; }
+header > button:has(> #host)::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 2px; border-right: 2px solid #BDBDBD; border-bottom: 2px solid #BDBDBD; transform: rotate(45deg); flex: none; }
+header > button:has(> #host):hover, header > button:has(> #host):focus-visible { border-color: #CFFF4A; outline: 0; }
 /* Who is signed in: a round avatar that opens a small menu below it. */
 .jj-who { position: relative; flex: none; }
 .jj-avatar { width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--jj-tint, #CFFF4A); color: #111; font: 800 20px 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif; padding: 0; cursor: pointer; box-sizing: border-box; border: 2px solid transparent; }

@@ -4,6 +4,18 @@
   'use strict';
   var out = document.getElementById('logout');
   if (!out || !out.parentNode) { return; }
+  // The server name is where you pick which server to manage (the Servers page).
+  // util.js wires it on most pages; the dashboard has no util.js, so do it here.
+  var hostPill = document.getElementById('host');
+  hostPill = hostPill && hostPill.parentNode && hostPill.parentNode.tagName === 'BUTTON' ? hostPill.parentNode : null;
+  if (hostPill && !window.JJ) {
+    hostPill.removeAttribute('tabindex');
+    hostPill.addEventListener('click', function () { window.location.assign('/servers'); });
+  }
+  if (hostPill) {
+    hostPill.title = 'The server you are managing. Click to switch servers.';
+    hostPill.setAttribute('aria-label', 'Managing this server. Switch servers.');
+  }
   fetch('/api/v1/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     var u = j && j.user;
     if (!u || !u.username || document.getElementById('jj-avatar')) { return; }

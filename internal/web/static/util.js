@@ -130,7 +130,7 @@ window.JJ = (function () {
   var hostBtn = document.getElementById('host');
   if (hostBtn && hostBtn.parentNode && hostBtn.parentNode.tagName === 'BUTTON') {
     hostBtn.parentNode.removeAttribute('tabindex');
-    hostBtn.parentNode.title = 'Choose which server to manage';
+    hostBtn.parentNode.title = 'The server you are managing. Click to switch servers.';
     hostBtn.parentNode.addEventListener('click', function () { window.location.assign('/servers'); });
   }
   var out = document.getElementById('logout');

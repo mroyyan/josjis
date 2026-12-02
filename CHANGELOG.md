@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.14] - 2026-12-02
+
+### Changed
+- Header: the server pill now looks and acts like what it is, the server switcher. It has a chevron and a tooltip ("The server you are managing. Click to switch servers."), and on the dashboard it works too (it did nothing there before).
+
 ## [0.26.13] - 2026-12-02
 
 ### Changed
