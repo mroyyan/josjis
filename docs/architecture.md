@@ -87,7 +87,7 @@ Only the panel and the agent are installed on the server. Every other component 
 | UI | Static HTML and CSS built from the designs (`make ui`), plain JavaScript calling the JSON API, embedded via `go:embed` | No framework or third-party script, no Node on the server, strict CSP without inline code |
 | Data | SQLite in WAL mode, pure-Go driver (`modernc.org/sqlite`) | No database server, no CGO, binary stays static |
 | Realtime | Server-Sent Events | Lighter than WebSocket, active only while a page is open |
-| Metrics | Read from `/proc`, small ring buffer | No Prometheus or metrics agent |
+| Metrics | Read from `/proc`, small ring buffer | No metrics agent; an optional token-only Prometheus endpoint ([prometheus.md](prometheus.md)) |
 | Auth | Argon2id, TOTP, sessions in SQLite | Covered by the Go standard library and `x/crypto` |
 | Installation | One script: download the binary, verify the signature, create systemd units | No extra packages |
 | Fonts and assets | Self-hosted, woff2 subsets, inline SVG | No CDN, works without internet |

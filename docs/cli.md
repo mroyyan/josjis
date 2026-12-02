@@ -38,4 +38,4 @@ The password and the code are never read from arguments, files or pipes: `josjis
 
 ## Token scopes for scripts
 
-`system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read` and `update:read`. Read scopes are enough for `status`, `sites`, `components`, `databases`, `backups`, `firewall`, `hardening` and `update check`; `services restart` needs `services:write`. `audit` and `users` are for administrators with a session.
+`system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read` and `update:read` (`metrics:read` exists too, for Prometheus scrapers only; the CLI does not use it). Read scopes are enough for `status`, `sites`, `components`, `databases`, `backups`, `firewall`, `hardening` and `update check`; `services restart` needs `services:write`. `audit` and `users` are for administrators with a session.
