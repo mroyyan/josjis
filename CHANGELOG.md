@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.13] - 2026-12-02
+
+### Changed
+- Header: the round avatar is a button that opens a small menu below it with the account's name and role, "Account" and "Sign out". The separate sign-out button is gone. Esc and a click outside close it, and the arrow keys move between the items.
+
 ## [0.26.12] - 2026-12-02
 
 ### Changed

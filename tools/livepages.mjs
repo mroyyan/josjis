@@ -725,3 +725,13 @@ for (const f of fs.readdirSync(DST).filter((x) => x.endsWith('.html'))) {
 }
 fs.rmSync(path.join(DST, 'ui', 'ui.css'));
 console.log('livepages: ok');
+
+// ---- Account menu on every page with a header -----------------------------
+for (const f of fs.readdirSync(DST)) {
+  if (!f.endsWith('.html')) continue;
+  const file = path.join(DST, f);
+  let h = fs.readFileSync(file, 'utf8');
+  if (!h.includes('id="logout"') || h.includes('/static/avatar.js')) continue;
+  h = h.replace('</body>', '<script src="/static/avatar.js"></script>\n</body>');
+  fs.writeFileSync(file, h);
+}

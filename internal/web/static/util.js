@@ -76,29 +76,9 @@ window.JJ = (function () {
 
   var ready = get('/api/v1/me').then(function (j) {
     if (j && j.csrf) { csrf = j.csrf; }
-    avatar(j);
   });
 
-  // Who is signed in: a round avatar with the initial, before the sign-out
-  // button, linking to the account page.
-  function avatar(j) {
-    var out = document.getElementById('logout');
-    var name = j && j.user && j.user.username || j && j.username;
-    if (!out || !name || document.getElementById('jj-avatar')) { return; }
-    var role = j.user && j.user.role || j.role || '';
-    var tints = ['#CFFF4A', '#B79CFF', '#FF9F6B', '#9ED8FF'];
-    var sum = 0;
-    for (var i = 0; i < name.length; i++) { sum += name.charCodeAt(i); }
-    var a = document.createElement('a');
-    a.id = 'jj-avatar';
-    a.className = 'jj-avatar';
-    a.href = '/account';
-    a.textContent = name.charAt(0).toUpperCase();
-    a.style.setProperty('--jj-tint', tints[sum % tints.length]);
-    a.title = name + (role ? ' · ' + role : '');
-    a.setAttribute('aria-label', 'Account of ' + name + (role ? ', ' + role : ''));
-    out.parentNode.insertBefore(a, out);
-  }
+
 
   function post(path, body) {
     begin();
