@@ -327,7 +327,7 @@ func filterSiteList(body []byte, lim siteLimit) ([]byte, error) {
 func (s *Server) pageGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || p == "/healthz" || p == "/login" ||
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || p == "/healthz" || p == "/login" || p == "/status" || p == "/status.json" ||
 			strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/static/") || strings.HasPrefix(p, "/adminer/") || strings.HasPrefix(p, "/hooks/") {
 			next.ServeHTTP(w, r)
 			return

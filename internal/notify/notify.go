@@ -37,7 +37,7 @@ const (
 )
 
 // cooldowns overrides DefaultCooldown for noisy events.
-var cooldowns = map[string]time.Duration{"disk.high": 24 * time.Hour, "test": 0}
+var cooldowns = map[string]time.Duration{"disk.high": 24 * time.Hour, "test": 0, "monitor.down": 5 * time.Minute, "monitor.up": 5 * time.Minute}
 
 var blocked = func() []netip.Prefix {
 	var out []netip.Prefix

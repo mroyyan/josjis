@@ -137,6 +137,8 @@ func runPanel(args []string) error {
 	go srv.Monitor(ctx)
 	// Scheduled malware scans of sites, set on each site's Protection page.
 	go srv.ScanScheduler(ctx)
+	// Uptime monitors and their results, set on the Uptime page.
+	go srv.UptimeScheduler(ctx)
 	// One sample of the server's health a minute, for the Monitoring page and its alerts.
 	go srv.Sample(ctx)
 

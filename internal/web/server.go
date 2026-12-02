@@ -71,6 +71,7 @@ type Server struct {
 	hookLimit  *ratelimit.Limiter // webhook deliveries per client address
 	freeing    atomic.Bool
 	hooks      hookGuard
+	uptime     uptimeRuntime
 }
 
 func New(cfg Config) *Server {
