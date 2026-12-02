@@ -941,3 +941,95 @@ dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 .jj-logbar .jj-trafficperiod { margin: 0; }
 .jj-sitelog { max-height: 300px; overflow: auto; white-space: pre; font-size: 12px; }
 @media (max-width: 860px) { .jj-trafficnums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jj-toplists { grid-template-columns: minmax(0, 1fr); } }
+
+/* Access tab of a website */
+.jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
+.jj-access .jj-wphead { grid-column: 1 / -1; }
+.jj-aclist { display: flex; flex-direction: column; }
+.jj-acuser { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #26262B; }
+.jj-acuser strong { font: 600 14px 'DM Mono', monospace; overflow-wrap: anywhere; }
+.jj-access .jj-frow[hidden], .jj-access .jj-act[hidden] { display: none; }
+.jj-access .jj-textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 860px) { .jj-acuser { flex-wrap: wrap; } }
+
+/* Activity tab of a website and the site pickers of team access. */
+.jj-ov.jj-activity { display: block; }
+.jj-actrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #26262B; }
+.jj-wplist .jj-actrow:first-child { border-top: 0; }
+.jj-acttime { color: #9A9AA2; font: 400 13px/1.4 'DM Mono', ui-monospace, monospace; white-space: nowrap; }
+.jj-actmore { margin-top: 12px; }
+@media (max-width: 640px) {
+  .jj-actrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .jj-acttime { grid-column: 1 / -1; }
+}
+
+/* Certificates page (tools/src/certificates.js) and the HTTPS method choice in the site dialog. */
+.jj-certlist { margin-top: 14px; }
+.jj-certrow { display: grid; grid-template-columns: minmax(0, 1fr) 130px 140px auto; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #26262B; }
+.jj-certlist .jj-certrow:first-child { border-top: 0; }
+.jj-certname { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jj-certdomain { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; text-decoration: none; overflow-wrap: anywhere; }
+.jj-certdomain:hover { text-decoration: underline; }
+.jj-certname small, .jj-certexp small { color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; overflow-wrap: anywhere; }
+.jj-certname .jj-certnames { font-family: 'DM Mono', monospace; font-size: 12px; }
+.jj-certname .jj-certwarn { color: #FFC76A; }
+.jj-certexp { display: flex; flex-direction: column; gap: 2px; }
+.jj-certexp strong { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; }
+.jj-certacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.jj-certacts .envlink { height: 38px; padding: 0 16px; }
+.jj-certacts .jj-danger { border-color: #7A2E27; color: #FF8A7A; }
+.jj-certcf { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.jj-chkpill.jj-chk-bad { background: rgba(255, 138, 122, .16); color: #FF8A7A; }
+.jj-certfile { margin-top: 8px; color: #9A9AA2; font: 500 13px 'DM Sans', system-ui, sans-serif; max-width: 100%; }
+.jj-certarea { min-height: 120px; }
+.jj-tlsmethod { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; }
+@media (max-width: 860px) {
+  .jj-certrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .jj-certrow .jj-certexp { grid-column: 1; }
+  .jj-certrow .jj-certacts { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+/* Performance tab of a website (tools/src/performance.js). */
+.jj-perfnote { margin: 4px 0 0; color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; }
+.jj-performance .jj-empty a { color: #CFFF4A; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Processes of a site, and the scheduled scan under its Protection page */
+.jj-ov.jj-procs { grid-template-columns: minmax(0, 1fr); }
+.jj-ov.jj-scansched { margin-top: 20px; }
+.jj-scanlast { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
+.jj-scanlast small { color: #9A9AA2; font: 500 12px 'DM Sans', system-ui, sans-serif; }
+.jj-scanfound { max-height: 240px; overflow: auto; }
+
+/* Monitoring and Server pages (tools/src/monitoring.js, tools/src/serverops.js). */
+.jj-sh-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.jj-sh-chart { display: flex; flex-direction: column; }
+.jj-sh-chart .jj-card-head { margin-bottom: 6px; }
+.jj-sh-now { font-size: 30px; line-height: 1.1; color: #fff; min-height: 33px; }
+.jj-sh-at { min-height: 18px; margin-top: 2px; color: #8C8C94; font: 500 12px 'DM Sans', system-ui, sans-serif; }
+.jj-sh-plot { position: relative; margin-top: 12px; height: 160px; border-radius: 14px; background: #151518; overflow: hidden; }
+.jj-sh-svg { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.jj-sh-grid line { stroke: #26262B; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.jj-sh-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.jj-sh-l1 { stroke: #CFFF4A; }
+.jj-sh-l2 { stroke: #B4A0FF; }
+.jj-sh-th { stroke: #FFC76A; stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.jj-sh-cursor { stroke: #8C8C94; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.jj-sh-ymax { position: absolute; top: 6px; right: 10px; color: #6E6E76; font: 600 11px 'DM Sans', system-ui, sans-serif; pointer-events: none; }
+.jj-sh-axis { display: flex; justify-content: space-between; margin-top: 6px; color: #8C8C94; font: 500 12px 'DM Sans', system-ui, sans-serif; }
+.jj-sh-legend { display: flex; gap: 16px; margin-top: 8px; color: #C8C8CE; font: 600 12px 'DM Sans', system-ui, sans-serif; }
+.jj-sh-key::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 7px; vertical-align: middle; border-radius: 2px; background: #CFFF4A; }
+.jj-sh-key.jj-sh-l2::before { background: #B4A0FF; }
+.jj-sh-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 18px; }
+.jj-sh-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.jj-sh-state { color: #E6E6E6; font: 600 15px/1.5 'DM Sans', system-ui, sans-serif; }
+.jj-sh-reboot { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: rgba(255, 190, 80, .12); color: #FFC76A; font: 600 14px/1.45 'DM Sans', system-ui, sans-serif; }
+.jj-sh-pkgs { margin-top: 12px; }
+.jj-sh-pkg { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #26262B; }
+.jj-sh-pkgs .jj-sh-pkg:first-child { border-top: 0; }
+.jj-sh-auto { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #26262B; }
+.jj-sh-duo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.jj-sh-select { appearance: none; cursor: pointer; }
+.field.jj-sh-keyin { height: auto; min-height: 84px; padding: 12px 18px; border-radius: 20px; resize: vertical; font: 400 13px/1.4 'DM Mono', ui-monospace, monospace; }
+.jj-sh-fp { font-family: 'DM Mono', ui-monospace, monospace; word-break: break-all; }
+@media (max-width: 1100px) { .jj-sh-duo { grid-template-columns: minmax(0, 1fr); } .jj-sh-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .jj-sh-charts { grid-template-columns: minmax(0, 1fr); } .jj-sh-form { grid-template-columns: minmax(0, 1fr); } .jj-sh-auto { flex-direction: column; align-items: stretch; } }

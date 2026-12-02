@@ -12,7 +12,7 @@ import (
 // buildOpenAPI turns the route table in server.go into an OpenAPI 3.1 document.
 func buildOpenAPI(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile("server.go")
+	b, err := webSources()
 	if err != nil {
 		t.Fatal(err)
 	}

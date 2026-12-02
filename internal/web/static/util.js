@@ -76,7 +76,8 @@ window.JJ = (function () {
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
 
-  var ready = get('/api/v1/me').then(function (j) {
+  var meP = get('/api/v1/me');
+  var ready = meP.then(function (j) {
     if (j && j.csrf) { csrf = j.csrf; }
   });
 
@@ -324,9 +325,21 @@ window.JJ = (function () {
     var v = document.getElementById('ver');
     if (j && j.version && v) { v.textContent = 'Server Panel \u00b7 v' + j.version; if (window.JJHdr) { window.JJHdr.save({ ver: v.textContent }); } }
   });
-  get('/api/v1/system').then(function (j) {
-    var h = document.getElementById('host');
-    if (j && j.hostname && h) { h.textContent = j.hostname; if (window.JJHdr) { window.JJHdr.save({ host: j.hostname }); } }
+  meP.then(function (me) {
+    // Team access: a user limited to some sites sees only the Websites menu
+    // and never asks for server-wide facts (the panel would refuse them).
+    if (me && me.sites) {
+      document.documentElement.classList.add('jj-limited');
+      Array.prototype.forEach.call(document.querySelectorAll('header nav a'), function (a) {
+        var h = a.getAttribute('href') || '';
+        if (h !== '/sites' && h.indexOf('/sites/') !== 0) { a.hidden = true; }
+      });
+      return;
+    }
+    get('/api/v1/system').then(function (j) {
+      var h = document.getElementById('host');
+      if (j && j.hostname && h) { h.textContent = j.hostname; if (window.JJHdr) { window.JJHdr.save({ host: j.hostname }); } }
+    });
   });
   function enhance() {
     // The menu marks the page you are on, whatever the page's design said, and a
@@ -399,7 +412,7 @@ window.JJ = (function () {
       var i = document.createElement('input');
       i.type = multiple ? 'checkbox' : 'radio';
       i.name = name; i.value = o.value;
-      if (!multiple && o.value === opts.value) { i.checked = true; }
+      if (multiple ? (opts.values || []).indexOf(o.value) >= 0 : o.value === opts.value) { i.checked = true; }
       i.addEventListener('change', function () { refresh(); if (!multiple) { details.open = false; } });
       l.appendChild(i);
       l.appendChild(document.createTextNode(o.label));

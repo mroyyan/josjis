@@ -2,6 +2,7 @@ package web
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -18,7 +19,7 @@ type route struct {
 // covered by these checks without anyone remembering to list it.
 func routesFromSource(t *testing.T) ([]route, string) {
 	t.Helper()
-	b, err := os.ReadFile("server.go")
+	b, err := webSources()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,4 +113,26 @@ func TestEveryStateChangingRouteNeedsTheCSRFToken(t *testing.T) {
 		}
 	}
 	b.csrf = good
+}
+
+// webSources is the text of every non-test Go file of this package, so routes added
+// from files of their own (extraRoutes) are read like those in server.go.
+func webSources() ([]byte, error) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		return nil, err
+	}
+	var all []byte
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, b...)
+		all = append(all, '\n')
+	}
+	return all, nil
 }
