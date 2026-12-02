@@ -326,12 +326,24 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /files", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/sites", http.StatusSeeOther) })
 	mux.HandleFunc("GET /account", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "account.html") })
 	mux.HandleFunc("GET /security", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "security.html") })
+	for _, page := range []string{"access", "performance", "activity"} {
+		page := page
+		mux.HandleFunc("GET /sites/{domain}/"+page, func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, page+".html") })
+	}
 	mux.HandleFunc("GET /sites/{domain}/tasks", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "tasks.html") })
 	mux.HandleFunc("GET /sites/{domain}/protect", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "protect.html") })
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "settings.html") })
 
+	for _, add := range extraRoutes {
+		add(s, mux)
+	}
+
 	return s.recoverer(s.headers(s.hostCheck(mux)))
 }
+
+// extraRoutes are routes that files of their own add in init(), so a feature
+// does not have to edit the long route table above.
+var extraRoutes []func(s *Server, mux *http.ServeMux)
 
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

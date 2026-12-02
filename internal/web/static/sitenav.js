@@ -3,7 +3,7 @@
 // to move between its pages.
 (function () {
   'use strict';
-  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks))?$/.exec(window.location.pathname);
+  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks|access|performance|activity))?$/.exec(window.location.pathname);
   if (m && m[1] === 'new') { return; }
   var header = document.querySelector('body > div > header');
   if (!m || !header) { return; }
@@ -18,12 +18,15 @@
     ['wordpress', 'WordPress', base + '/wordpress'],
     ['files', 'Files', base + '/files'],
     ['tasks', 'Tasks', base + '/tasks'],
+    ['access', 'Access', base + '/access'],
+    ['performance', 'Performance', base + '/performance'],
+    ['activity', 'Activity', base + '/activity'],
     ['protect', 'Protection', base + '/protect']
   ];
   var BY_KIND = {
-    static: ['overview', 'deployments', 'env', 'files'],
-    php: ['overview', 'wordpress', 'files', 'tasks', 'protect'],
-    app: ['overview', 'deployments', 'env', 'protect']
+    static: ['overview', 'deployments', 'env', 'files', 'access', 'activity'],
+    php: ['overview', 'wordpress', 'files', 'tasks', 'access', 'performance', 'protect', 'activity'],
+    app: ['overview', 'deployments', 'env', 'access', 'protect', 'activity']
   };
 
   function el(tag, cls, text) {
@@ -75,7 +78,7 @@
   // A row of the old layout that is now empty would still add its gap; drop it.
   Array.prototype.forEach.call(header.parentNode.children, function (row) {
     // The content of the new pages is filled in later by their own script; never drop it.
-    if (row === header || row === bar || row.hidden || row.id === 'overview' || row.id === 'fm' || row.id === 'tasks') { return; }
+    if (row === header || row === bar || row.hidden || row.id === 'overview' || row.id === 'fm' || row.id === 'tasks' || row.hasAttribute('data-jj-page')) { return; }
     var shown = Array.prototype.filter.call(row.querySelectorAll('*'), function (e) { return !e.hidden && !e.closest('[hidden]'); });
     var text = Array.prototype.some.call(shown, function (e) { return e.children.length === 0 && e.textContent.trim() !== ''; });
     var control = row.querySelector('input, button, textarea, select, svg, img, a');

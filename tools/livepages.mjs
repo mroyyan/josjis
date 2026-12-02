@@ -77,7 +77,10 @@ const screen = (name) => lightOf.get(name).replace(/(Panel\w+?)Dark\.html/g, '$1
 // Hand written scripts and styles use light names too.
 fs.mkdirSync(DST, { recursive: true });
 for (const f of fs.readdirSync('tools/src')) {
-  fs.writeFileSync(path.join(DST, f), toDark(fs.readFileSync(path.join('tools/src', f), 'utf8')));
+  let src = fs.readFileSync(path.join('tools/src', f), 'utf8');
+  // Features keep their own style sheets in tools/css; they are added to app.css.
+  if (f === 'app.css' && fs.existsSync('tools/css')) for (const c of fs.readdirSync('tools/css').filter((x) => x.endsWith('.css')).sort()) src += '\n' + fs.readFileSync(path.join('tools/css', c), 'utf8');
+  fs.writeFileSync(path.join(DST, f), toDark(src));
 }
 
 function must(s, re, repl) {
@@ -625,6 +628,15 @@ fs.copyFileSync('design/logo.svg', path.join(DST, 'logo.svg'));
 // Anything that appears after the page has loaded pushes the rest around, so
 // the fonts are preloaded and the account menu and the website bar get their
 // room up front.
+// Pages of features live in tools/pages/*.mjs: each exports a default function that
+// writes its page(s) into DST (see tools/pages/README.md).
+globalThis.JJ_SITE_PAGES = [];
+if (fs.existsSync('tools/pages')) {
+  for (const f of fs.readdirSync('tools/pages').filter((x) => x.endsWith('.mjs')).sort()) {
+    const m = await import(path.resolve('tools/pages', f));
+    await m.default({ fs, path, DST });
+  }
+}
 const FONTS = ['BricolageGrotesque-500-normal', 'DMSans-400-normal', 'DMMono-400-normal', 'DMMono-500-normal'];
 for (const f of fs.readdirSync(DST)) {
   if (!f.endsWith('.html')) continue;
@@ -647,7 +659,7 @@ for (const f of fs.readdirSync(DST)) {
   }
   if (h.includes('id="logout"')) {
     if (!h.includes('jj-who-ph')) h = h.replace(/(<button class="[^"]*" type="button" id="logout")/, '<span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>\n    $1');
-    const site = ['site.html', 'env.html', 'deployments.html', 'protect.html', 'files.html', 'wordpress.html', 'tasks.html'].includes(f);
+    const site = ['site.html', 'env.html', 'deployments.html', 'protect.html', 'files.html', 'wordpress.html', 'tasks.html', 'access.html', 'performance.html', 'activity.html'].includes(f) || globalThis.JJ_SITE_PAGES.includes(f);
     if (site && !h.includes('jj-sitebar')) h = h.replace('</header>', '</header>\n\n  <div class="jj-sitebar" id="jj-sitebar"></div>');
     // avatar.js runs right after the header (before the first paint of what follows) so the
     // account, server name and version come from the last visit and nothing pops in.
