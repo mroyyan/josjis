@@ -391,3 +391,57 @@ func TestDownloadReadsAFileInPieces(t *testing.T) {
 		}
 	}
 }
+
+// chmod must not follow a link, even one inside the site, to a file the site's
+// code mode protects (wp-config.php).
+func TestFMChmodRefusesALinkToAProtectedFile(t *testing.T) {
+	e, pub, _ := fmEnv(t, wpSite)
+	if err := os.WriteFile(filepath.Join(pub, "wp-config.php"), []byte("<?php"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../wp-config.php", filepath.Join(pub, "wp-content", "uploads", "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.siteFiles().OpenRoot(webRoot + "/blog.example.com/public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.Chmod("wp-content/uploads/a.txt", 0o644); err == nil {
+		t.Error("chmod went through a link")
+	}
+	if fi, _ := os.Stat(filepath.Join(pub, "wp-config.php")); fi.Mode().Perm() != 0o600 {
+		t.Errorf("wp-config.php is now %v", fi.Mode().Perm())
+	}
+	if err := os.WriteFile(filepath.Join(pub, "ok.txt"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Chmod("ok.txt", 0o644); err != nil {
+		t.Errorf("a normal chmod failed: %v", err)
+	}
+}
+
+// An archive may hold wp-config.php and lives in the web root, so the web
+// server must not be able to read it.
+func TestFMZipIsNotReadableByTheWebServer(t *testing.T) {
+	e, pub, _ := fmEnv(t, wpSite)
+	if err := os.WriteFile(filepath.Join(pub, "wp-config.php"), []byte("<?php secret"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.siteFiles().OpenRoot(webRoot + "/blog.example.com/public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	own := Owner{UID: -1, GID: -1, FileMode: 0o640, DirMode: 0o750}
+	if _, err := r.Zip([]string{"wp-config.php"}, "backup.zip", own, func(string) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(filepath.Join(pub, "backup.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0o600 {
+		t.Errorf("the zip is %v; it must be 0600", fi.Mode().Perm())
+	}
+}

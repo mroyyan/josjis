@@ -63,7 +63,7 @@
   <div class="u1xzqoaq">
     <section class="u1y2y3nt">
       <div class="u1ji4um5">CPU · LOAD</div>
-      <div class="d u1gsnnke">–</div>
+      <div class="d u1gsnnke"><span id="cpu-val">–</span><span class="u7trqxj" id="cpu-unit"></span></div>
       <div class="u16w21p"></div>
     </section>
     <section class="u14qvkjc">
@@ -75,18 +75,18 @@
       </div>
     </section>
     <section class="ulftagg">
-      <div class="u1ji4um5">DISK · NVME</div>
-      <div class="d u1gsnnke">–</div>
+      <div class="u1ji4um5">DISK</div>
+      <div class="d u1gsnnke"><span id="disk-val">–</span><span class="u7trqxj" id="disk-unit"></span></div>
       <div class="uc70xzi">
-        <div class="u1hrhxjj"></div>
-        <div class="ue0brv0">Not collected yet</div>
+        <div class="usxt78j"><div class="u7xiomh" id="disk-bar"></div></div>
+        <div class="ue0brv0"><span id="disk-sub">…</span></div>
       </div>
     </section>
     <section class="u5v4a8g">
       <div class="u1ji4um5">NETWORK</div>
       <div class="u1ognsi2">
-        <div class="upfxfo4"><span class="uk3sflw"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9FD8FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="d uzeemfq">–</span></div>
-        <div class="upfxfo4"><span class="uk3sflw"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9FD8FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span class="d uzeemfq">–</span></div>
+        <div class="upfxfo4"><span class="uk3sflw"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9FD8FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="d uzeemfq" id="net-up">–</span></div>
+        <div class="upfxfo4"><span class="uk3sflw"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9FD8FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span class="d uzeemfq" id="net-down">–</span></div>
       </div>
     </section>
   </div>
@@ -94,19 +94,19 @@
   <div class="ul7e0yt">
     <section class="uou12y4">
       <div class="d uj1upkj">Services</div>
-      <div class="u1vez76j"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install →</a></div>
+      <div class="u1vez76j" id="services"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install →</a></div>
     </section>
     <section class="u1r27v04">
       <div class="u1nfeoow"><div class="d u1sp4o11">Requests · 24h</div></div>
       <div class="uz70www">Appears once a web server is installed.</div>
     </section>
     <div class="u1ono4yn">
-      <div class="u19vvfns">
-        <div class="d ui5pjfa">Nothing<br>installed</div>
-      </div>
+      <a class="u19vvfns" id="cta" href="/setup">
+        <div class="d ui5pjfa" id="cta-text">Choose what<br>to install</div>
+      </a>
       <section class="uh50vea">
         <div class="u1ji4um5">LAST BACKUP</div>
-        <div><div class="d ui86h7f">None yet</div></div>
+        <div><div class="d ui86h7f" id="lastbk">None yet</div><div class="uz70www" id="lastbk-sub"></div></div>
       </section>
     </div>
   </div>

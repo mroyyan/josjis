@@ -6,7 +6,9 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
+	"syscall"
 	"time"
 
 	"josjis/internal/actions"
@@ -78,8 +80,20 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write(res)
+	// The agent reports memory, load and uptime; the panel adds what any user
+	// may read itself: CPU count and disk use of /.
+	var info map[string]any
+	if err := json.Unmarshal(res, &info); err != nil {
+		info = map[string]any{}
+	}
+	info["cpu_cores"] = runtime.NumCPU()
+	var st syscall.Statfs_t
+	if syscall.Statfs("/", &st) == nil && st.Blocks > 0 {
+		bs := uint64(st.Bsize)
+		info["disk_total"] = st.Blocks * bs
+		info["disk_used"] = (st.Blocks - st.Bfree) * bs
+	}
+	writeJSON(w, http.StatusOK, info)
 }
 
 func (s *Server) handleServiceStatus(w http.ResponseWriter, r *http.Request) {

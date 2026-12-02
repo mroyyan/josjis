@@ -871,3 +871,13 @@ header .jj-logo { height: 21px; margin-top: 1px; }
   header button:has(> #host) { padding-left: 14px; padding-right: 14px; }
 }
 .jj-dtitle { word-break: normal; overflow-wrap: anywhere; }
+
+/* Dashboard services list */
+.jj-svcrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.jj-svcdot { width: 9px; height: 9px; border-radius: 50%; background: #8a8a8a; flex: none; }
+.jj-svcdot.on { background: #4fbf67; }
+.jj-svcdot.off { background: #e0603a; }
+.jj-svcname { flex: 1; font-weight: 600; }
+.jj-svcstate { opacity: .65; font-size: 13px; }
+#services { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; max-height: 260px; overflow-y: auto; padding-top: 6px; }
+#cpu-unit, #disk-unit { margin-left: 4px; }

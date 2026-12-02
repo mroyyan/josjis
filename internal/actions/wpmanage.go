@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"strconv"
 	"strings"
 	"time"
@@ -259,19 +261,9 @@ var WPLogin = &Def{
 		if _, err := wpCurrent(ctx, env, p.Domain); err != nil {
 			return nil, err
 		}
-		pub := webRoot + "/" + p.Domain + "/public"
-		dir := pub + "/wp-content/mu-plugins"
-		if err := env.Files.MkdirAll(dir, 0o755); err != nil {
+		if err := installLoginHelper(env, p.Domain); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the login helper could not be put in place"}
 		}
-		file := dir + "/josjis-login.php"
-		if cur, _ := env.Files.ReadFile(file); string(cur) != wpLoginPlugin {
-			if err := env.Files.WriteAtomic(file, []byte(wpLoginPlugin), 0o644); err != nil {
-				return nil, &Error{Code: CodeFailed, Message: "the login helper could not be put in place"}
-			}
-		}
-		_ = env.Files.Chown(dir, 0, 0)
-		_ = env.Files.Chown(file, 0, 0)
 		if out, err := runWPCLI(ctx, env, p.Domain, "", false, "user", "get", strconv.Itoa(p.UserID), "--field=ID"); err != nil {
 			return nil, wpFail("that user was not found", out)
 		}
@@ -290,4 +282,26 @@ var WPLogin = &Def{
 		}
 		return map[string]any{"token": token, "expires_in": 120}, nil
 	},
+}
+
+// installLoginHelper puts the one-time login plugin in place as root. The site's
+// own user owns wp-content, so every step goes through a handle that cannot
+// leave the site's public folder, even if a plugin replaced a folder with a
+// link to somewhere else (/etc, say).
+func installLoginHelper(env *Env, domain string) error {
+	root, err := env.siteFiles().OpenRoot(webRoot + "/" + domain + "/public")
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, d := range []string{"wp-content/mu-plugins"} {
+		if err := root.Mkdir(d, 0, 0, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+	}
+	const file = "wp-content/mu-plugins/josjis-login.php"
+	if cur, _, err := root.Read(file, 1<<16); err == nil && string(cur) == wpLoginPlugin {
+		return nil
+	}
+	return root.Write(file, []byte(wpLoginPlugin), 0, 0, 0o644, true)
 }

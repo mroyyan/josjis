@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.28.2] - 2026-12-02
+
+### Security
+- Logging in to a WordPress site no longer writes through links. A hacked plugin could replace the site's `mu-plugins` folder with a link to a system folder, and the login helper, written as root, would then land there. It is now written through a handle that cannot leave the site's folder.
+- Copying a site or restoring a backup no longer keeps setuid or setgid permission bits from the archive.
+- Changing permissions in the file manager no longer follows a link to a file the site's code mode protects (such as `wp-config.php`).
+- A zip made in the file manager is readable only by the site's user, so the web server cannot serve an archive that holds secrets. Downloading it from the panel still works.
+
+### Added
+- The dashboard's CPU, disk and network tiles, the service list and the last backup now show real values: load against the number of cores, disk use of `/`, current network speed, installed services with their state, and the newest backup.
+
 ## [0.28.1] - 2026-12-02
 
 ### Fixed

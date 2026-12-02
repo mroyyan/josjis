@@ -62,6 +62,76 @@
     h.appendChild(accent);
   });
 
+  // ---- Live tiles: CPU, disk, network, services, last backup -----------------
+  function bytes(n) {
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
+  }
+  function rate(n) { return bytes(n) + '/s'; }
+  var lastNet = null;
+  function tiles(j) {
+    if (j.cpu_cores && j.load) {
+      var l1 = parseFloat(j.load[0]), pct = Math.min(999, Math.round(100 * l1 / j.cpu_cores));
+      $('cpu-val').textContent = pct; $('cpu-unit').textContent = '%';
+      var sub = document.querySelector('.u1y2y3nt .u16w21p');
+      if (sub) { sub.textContent = 'Load ' + j.load[0] + ' on ' + j.cpu_cores + (j.cpu_cores === 1 ? ' core' : ' cores'); }
+    }
+    if (j.disk_total) {
+      var dp = Math.round(100 * j.disk_used / j.disk_total);
+      $('disk-val').textContent = dp; $('disk-unit').textContent = '%';
+      $('disk-bar').style.setProperty('width', dp + '%');
+      $('disk-sub').textContent = bytes(j.disk_used) + ' of ' + bytes(j.disk_total) + ' used';
+    }
+    if (typeof j.net_rx === 'number') {
+      var now = Date.now();
+      if (lastNet && now > lastNet.t && j.net_rx >= lastNet.rx && j.net_tx >= lastNet.tx) {
+        var dt = (now - lastNet.t) / 1000;
+        $('net-up').textContent = rate((j.net_tx - lastNet.tx) / dt);
+        $('net-down').textContent = rate((j.net_rx - lastNet.rx) / dt);
+      }
+      lastNet = { t: now, rx: j.net_rx, tx: j.net_tx };
+    }
+  }
+  function pollSystem() {
+    if (document.hidden) { return; }
+    api('/api/v1/system').then(function (j) { if (j) { tiles(j); } });
+  }
+  setInterval(pollSystem, 5000);
+  api('/api/v1/system').then(function (j) { if (j) { tiles(j); } });
+
+  api('/api/v1/components').then(function (j) {
+    var box = $('services');
+    if (!j || !j.components || !box) { return; }
+    var list = j.components.filter(function (c) { return c.installed && c.service; });
+    if (!list.length) { return; }
+    var cta = $('cta');
+    if (cta) { cta.setAttribute('href', '/sites/new'); $('cta-text').textContent = ''; $('cta-text').appendChild(document.createTextNode('Add a')); $('cta-text').appendChild(document.createElement('br')); $('cta-text').appendChild(document.createTextNode('website')); }
+    box.textContent = '';
+    list.forEach(function (c) {
+      var row = document.createElement('div'); row.className = 'jj-svcrow';
+      var dot = document.createElement('span'); dot.className = 'jj-svcdot';
+      var name = document.createElement('span'); name.className = 'jj-svcname'; name.textContent = c.name;
+      var st = document.createElement('span'); st.className = 'jj-svcstate'; st.textContent = '…';
+      row.appendChild(dot); row.appendChild(name); row.appendChild(st);
+      box.appendChild(row);
+      api('/api/v1/services/' + encodeURIComponent(c.service)).then(function (s) {
+        var on = s && s.state === 'active';
+        st.textContent = s ? (on ? 'running' : s.state) : 'unknown';
+        dot.classList.add(on ? 'on' : 'off');
+      });
+    });
+  });
+
+  api('/api/v1/backups').then(function (j) {
+    var list = j && j.backups;
+    if (!list || !list.length) { return; }
+    var c = list[0].created || '';
+    if (c.length < 13) { return; }
+    $('lastbk').textContent = c.slice(0, 4) + '-' + c.slice(4, 6) + '-' + c.slice(6, 8) + ' ' + c.slice(9, 11) + ':' + c.slice(11, 13) + ' UTC';
+    $('lastbk-sub').textContent = 'Encrypted · ' + bytes(list[0].size || 0);
+  });
+
   // util.js binds sign-out on the pages that have it; the dashboard does it only when it is alone.
   if (!window.JJ) $('logout').addEventListener('click', function () {
     fetch('/api/v1/auth/logout', {

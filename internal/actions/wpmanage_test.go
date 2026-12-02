@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -185,7 +188,9 @@ func TestWPChangeRefusesCodeChangesWhenTheCodeIsReadOnlyAndReportsFailures(t *te
 }
 
 func TestWPLoginTokensAreHashedShortLivedAndNeverOnTheCommandLine(t *testing.T) {
-	e, fs, r := wpmEnv()
+	e, _, r := wpmEnv()
+	ts, pub, uids := loginSites(t)
+	e.Sites = ts
 	res, err := wpCall(WPLogin, e, `{"domain":"blog.example.com","user_id":3}`)
 	if err != nil {
 		t.Fatal(err)
@@ -204,13 +209,17 @@ func TestWPLoginTokensAreHashedShortLivedAndNeverOnTheCommandLine(t *testing.T) 
 	if !strings.Contains(last, "option update josjis_login ") || !strings.HasSuffix(last, ":3") {
 		t.Fatalf("stored %s", last)
 	}
-	plugin := string(fs.files["/var/www/blog.example.com/public/wp-content/mu-plugins/josjis-login.php"])
+	pb, err := os.ReadFile(filepath.Join(pub, "wp-content/mu-plugins/josjis-login.php"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plugin := string(pb)
 	for _, want := range []string{"hash_equals", "delete_option('josjis_login')", "time() > (int) $p[1]", "wp_set_auth_cookie"} {
 		if !strings.Contains(plugin, want) {
 			t.Errorf("the login helper lacks %q", want)
 		}
 	}
-	if fs.owner["/var/www/blog.example.com/public/wp-content/mu-plugins/josjis-login.php"] != [2]int{0, 0} {
+	if len(*uids) == 0 || (*uids)[0] != 0 {
 		t.Error("the login helper must belong to root so the site cannot rewrite it")
 	}
 	for _, bad := range []string{`{"domain":"blog.example.com","user_id":0}`, `{"domain":"blog.example.com"}`, `{"domain":"other.example.com","user_id":1}`, `{"domain":"blog.example.com","user_id":1,"x":1}`} {
@@ -280,4 +289,62 @@ func (r *echoInstallFail) RunInput(ctx context.Context, bin string, in []byte, a
 }
 func (r *echoInstallFail) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	return r.RunInput(ctx, bin, nil, args...)
+}
+
+// rootAsUser records the owner asked for and does not chown, so the real
+// os.Root code runs in a test without being root.
+type rootAsUser struct {
+	SiteRoot
+	uids *[]int
+}
+
+func (r rootAsUser) Write(p string, d []byte, uid, gid int, m fs.FileMode, ow bool) error {
+	*r.uids = append(*r.uids, uid)
+	return r.SiteRoot.Write(p, d, -1, -1, m, ow)
+}
+
+func (r rootAsUser) Mkdir(p string, uid, gid int, m fs.FileMode) error {
+	return r.SiteRoot.Mkdir(p, -1, -1, m)
+}
+
+type loginSitesT struct {
+	tempSites
+	uids *[]int
+}
+
+func (l loginSitesT) OpenRoot(dir string) (SiteRoot, error) {
+	r, err := l.tempSites.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	return rootAsUser{r, l.uids}, nil
+}
+
+func loginSites(t *testing.T) (SiteFiles, string, *[]int) {
+	t.Helper()
+	base := t.TempDir()
+	pub := filepath.Join(base, "blog.example.com", "public")
+	if err := os.MkdirAll(filepath.Join(pub, "wp-content"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	uids := &[]int{}
+	return loginSitesT{tempSites{base}, uids}, pub, uids
+}
+
+// A hacked plugin replaces mu-plugins with a link to a folder outside the site:
+// the agent, which writes as root, must not follow it.
+func TestWPLoginDoesNotWriteThroughALinkOutOfTheSite(t *testing.T) {
+	e, _, _ := wpmEnv()
+	ts, pub, _ := loginSites(t)
+	e.Sites = ts
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(pub, "wp-content", "mu-plugins")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wpCall(WPLogin, e, `{"domain":"blog.example.com","user_id":3}`); err == nil {
+		t.Error("the login went ahead through a link")
+	}
+	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
+		t.Fatalf("root wrote outside the site: %v", ents)
+	}
 }

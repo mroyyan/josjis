@@ -162,20 +162,23 @@ const nav2 = (h) => h;
   h = must(h, /<div class="u7xiomh"><\/div>/, '<div class="u7xiomh" id="mem-bar"></div>');
   h = must(h, /of 8 GB · swap unused/, '<span id="mem-sub">of – GB</span>');
   h = must(h, /<div class="d u1gsnnke">23<span class="u7trqxj">%<\/span><\/div>/,
-    '<div class="d u1gsnnke">–</div>');
+    '<div class="d u1gsnnke"><span id="cpu-val">–</span><span class="u7trqxj" id="cpu-unit"></span></div>');
   h = h.replace(/CPU · 4 CORES/, 'CPU · LOAD');
-  h = must(h, /<div class="d u1gsnnke">61<span class="u7trqxj">%<\/span><\/div>/, '<div class="d u1gsnnke">–</div>');
-  h = h.replace(/<div class="u1hrhxjj"><div class="u1afppbr"><\/div><\/div>/, '<div class="u1hrhxjj"></div>');
-  h = h.replace('92 GB of 150 GB used', 'Not collected yet');
+  h = must(h, /<div class="d u1gsnnke">61<span class="u7trqxj">%<\/span><\/div>/,
+    '<div class="d u1gsnnke"><span id="disk-val">–</span><span class="u7trqxj" id="disk-unit"></span></div>');
+  h = h.replace(/<div class="u1hrhxjj"><div class="u1afppbr"><\/div><\/div>/, '<div class="usxt78j"><div class="u7xiomh" id="disk-bar"></div></div>');
+  h = h.replace('92 GB of 150 GB used', '<span id="disk-sub">…</span>');
+  h = h.replace(/DISK · NVME/, 'DISK');
+  var nets = ['net-up', 'net-down'];
   h = h.replace(/<span class="d uzeemfq">[\d.]+ <span class="u1o5c7c3">MB\/s<\/span><\/span>/g,
-    '<span class="d uzeemfq">–</span>');
+    function () { return '<span class="d uzeemfq" id="' + nets.shift() + '">–</span>'; });
   // Sections without a data source yet are removed rather than faked.
   h = must(h, /<div class="u16w21p">[\s\S]*?<\/div>\s*<\/section>\s*<section class="ud810uh">/,
     '<div class="u16w21p"></div>\n    </section>\n    <section class="ud810uh">');
   h = must(h, /<section class="u1tlep0l">[\s\S]*?<\/section>/,
     `<section class="u1tlep0l">
       <div class="d uj1upkj">Services</div>
-      <div class="ul2ch3r"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install \u2192</a></div>
+      <div class="ul2ch3r" id="services"><a class="uo055rb setuplink" href="/setup">Nothing installed yet. Choose what to install \u2192</a></div>
     </section>`);
   h = must(h, /<section class="u1y61jt9">[\s\S]*?<\/section>/,
     `<section class="u1y61jt9">
@@ -183,11 +186,11 @@ const nav2 = (h) => h;
       <div class="u1qazhe3">Appears once a web server is installed.</div>
     </section>`);
   h = must(h, /<a class="u19vvfns" href="PanelAddSite\.html">[\s\S]*?<\/a>/,
-    `<div class="u19vvfns">
-        <div class="d ui5pjfa">Nothing<br>installed</div>
-      </div>`);
+    `<a class="u19vvfns" id="cta" href="/setup">
+        <div class="d ui5pjfa" id="cta-text">Choose what<br>to install</div>
+      </a>`);
   h = must(h, /<div><div class="d ui86h7f">Today, 03:00<\/div><div class="u1qazhe3">Encrypted · 2\.4 GB<\/div><\/div>/,
-    '<div><div class="d ui86h7f">None yet</div></div>');
+    '<div><div class="d ui86h7f" id="lastbk">None yet</div><div class="u1qazhe3" id="lastbk-sub"></div></div>');
   fs.writeFileSync(path.join(DST, 'index.html'), shell(h, 'Josjis · Server Panel', 'app.js'));
 }
 

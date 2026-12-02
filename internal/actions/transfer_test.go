@@ -41,7 +41,7 @@ func (t *trRunner) RunStream(ctx context.Context, bin string, w io.Writer, args 
 }
 func (t *trRunner) RunPipe(ctx context.Context, bin string, r io.Reader, args ...string) error {
 	b, _ := io.ReadAll(r)
-	t.piped = append(t.piped, bin+": "+string(b))
+	t.piped = append(t.piped, bin+" "+strings.Join(args, " ")+": "+string(b))
 	return nil
 }
 func (t *trRunner) RunInput(ctx context.Context, bin string, in []byte, args ...string) ([]byte, error) {
@@ -250,8 +250,8 @@ func TestTransferImportBuildsAStaticSite(t *testing.T) {
 		t.Fatal("the pack was not removed")
 	}
 	// The unpack is told not to keep foreign ownership.
-	if !strings.Contains(strings.Join(r.calls, " "), "--no-same-owner") && !strings.Contains(r.piped[0], "") {
-		t.Fatal("ownership flag")
+	if !strings.Contains(r.piped[0], "--no-same-owner") || !strings.Contains(r.piped[0], "--no-same-permissions") {
+		t.Fatalf("the unpack must drop foreign ownership and setuid bits: %s", r.piped[0])
 	}
 }
 

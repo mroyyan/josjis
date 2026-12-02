@@ -148,6 +148,10 @@ var SystemInfo = &Def{
 				}
 			}
 		}
+		if b, err := env.Proc.ReadFile("/proc/net/dev"); err == nil {
+			rx, tx := netTotals(b)
+			info["net_rx"], info["net_tx"] = rx, tx
+		}
 		// The agent may not open network sockets, so the addresses come from /proc.
 		var trie, route []byte
 		if b, err := env.Proc.ReadFile("/proc/net/fib_trie"); err == nil {
@@ -267,4 +271,30 @@ func parseMeminfo(b []byte) map[string]int64 {
 		}
 	}
 	return out
+}
+
+// netTotals adds up received and sent bytes of every interface but loopback
+// and container bridges and virtual pairs, which would count traffic twice.
+func netTotals(b []byte) (rx, tx uint64) {
+	for _, line := range strings.Split(string(b), "\n") {
+		name, rest, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		name = strings.TrimSpace(name)
+		if name == "lo" || strings.HasPrefix(name, "docker") || strings.HasPrefix(name, "br-") || strings.HasPrefix(name, "veth") {
+			continue
+		}
+		f := strings.Fields(rest)
+		if len(f) < 9 {
+			continue
+		}
+		r, err1 := strconv.ParseUint(f[0], 10, 64)
+		t, err2 := strconv.ParseUint(f[8], 10, 64)
+		if err1 == nil && err2 == nil {
+			rx += r
+			tx += t
+		}
+	}
+	return rx, tx
 }

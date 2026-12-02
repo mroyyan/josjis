@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"syscall"
 
 	"josjis/internal/validate"
 )
@@ -74,6 +75,10 @@ func (b *budget) add(n int64) error {
 // ---- small helpers on the confined root -------------------------------------
 
 func (o osRoot) Chmod(p string, mode fs.FileMode) error {
+	// os.Root follows a final link that stays inside the folder, so: look at the
+	// entry itself, open it, and make sure the open handle is that same entry
+	// (a link swapped in between shows up as a different file). The mode is
+	// then changed on the handle, not on the name.
 	li, err := o.r.Lstat(p)
 	if err != nil {
 		return err
@@ -81,7 +86,19 @@ func (o osRoot) Chmod(p string, mode fs.FileMode) error {
 	if li.Mode()&fs.ModeSymlink != 0 || !(li.Mode().IsRegular() || li.IsDir()) {
 		return ErrNotRegular
 	}
-	return o.r.Chmod(p, mode)
+	f, err := o.r.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(li, fi) {
+		return ErrNotRegular
+	}
+	return f.Chmod(mode)
 }
 
 func (o osRoot) ReadAt(p string, off, n int64) ([]byte, int64, error) {
@@ -346,7 +363,9 @@ func (o osRoot) Zip(sources []string, dest string, own Owner, allow func(string)
 			return st, ErrUnsafe
 		}
 	}
-	nf, err := o.newFile(dest, own, own.FileMode, false)
+	// 0600: the web server (another account) cannot serve the archive, which may hold
+	// secrets such as wp-config.php; fm.download reads it as root.
+	nf, err := o.newFile(dest, own, 0o600, false)
 	if err != nil {
 		return st, err
 	}
