@@ -73,7 +73,9 @@
       var a = el('a', 'jj-side-link');
       a.href = it[1];
       a.title = it[0];
-      a.appendChild(icon(it[1]));
+      var chip = el('span', 'jj-side-chip');
+      chip.appendChild(icon(it[1]));
+      a.appendChild(chip);
       a.appendChild(el('span', 'jj-side-label', it[0]));
       links.push(a);
       sec.appendChild(a);
