@@ -13,7 +13,7 @@
     who.appendChild(J.el('span', 'd ' + tints[i % tints.length], s.domain.slice(0, 2).toUpperCase()));
     who.appendChild(J.el('span', 'u86xm2j', s.domain));
     r.appendChild(who);
-    r.appendChild(J.el('span', 'm u1tur5bh', s.kind === 'proxy' ? 'Proxy :' + s.port + ' · Caddy' : s.kind === 'php' ? 'PHP · Caddy' : s.kind === 'app' ? 'App · ' + (s.runtime === 'node' ? 'Node.js' : 'Go') + ' :' + s.port : 'Static · Caddy'));
+    r.appendChild(J.el('span', 'm u1tur5bh', (s.kind === 'proxy' ? 'Proxy :' + s.port : s.kind === 'php' ? 'PHP' : s.kind === 'app' ? 'App · ' + (s.runtime === 'node' ? 'Node.js' : 'Go') + ' :' + s.port : s.kind === 'balance' ? 'Balance · ' + (s.upstreams || []).length + ' servers' : 'Static') + (server ? ' · ' + server.charAt(0).toUpperCase() + server.slice(1) : '')));
     var ssl = J.el('span', 'ue1ce9j');
     ssl.appendChild(J.el('span', 'u1dgc9ln', server === 'caddy' ? 'Automatic' : s.tls ? 'HTTPS' : 'HTTP only'));
     r.appendChild(ssl);
@@ -133,6 +133,8 @@
     box.textContent = '';
     document.getElementById('n-sites').textContent = String(sites.length);
     document.getElementById('n-proxy').textContent = String(sites.filter(function (s) { return s.kind === 'proxy'; }).length);
+    var https = document.getElementById('n-https');
+    if (https) { https.textContent = server === 'caddy' ? 'Automatic' : sites.filter(function (s) { return s.tls; }).length + ' of ' + sites.length; }
     document.getElementById('n-static').textContent = String(sites.filter(function (s) { return s.kind === 'static'; }).length);
     if (!sites.length) {
       box.appendChild(J.el('div', 'uz70www empty', 'No websites yet. Add one to get started.'));

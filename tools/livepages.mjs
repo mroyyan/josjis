@@ -301,6 +301,7 @@ const nav2 = (h) => h;
   h = must(h, /SSL EXPIRING SOON<\/div>\s*<div class="uxqia70"><div class="d u1t0gnf0">1<\/div><div class="u1ct3yx3">[^<]*<\/div><\/div>/,
     'STATIC SITES</div>\n      <div class="d u1t0gnf0" id="n-static">–</div>');
   h = must(h, /AUTO-RENEW \(LET'S ENCRYPT\)/, 'HTTPS CERTIFICATES');
+  h = must(h, /(HTTPS CERTIFICATES<\/div>\s*<div class="d u14gvfhl")>[^<]*<\/div>/, '$1 id="n-https">–</div>');
   h = must(h, /<div class="u17z4wwy">[\s\S]*?<\/section>/, '<div id="sites"></div>\n  </section>');
   fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'JosJis · Websites', 'util.js,sites.js'));
 }

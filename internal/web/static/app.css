@@ -115,6 +115,44 @@ body { margin: 0; }
 .esmall { min-height: 90px; }
 .elog { min-height: 200px; overflow: auto; white-space: pre-wrap; }
 
+/* ---- Page frame (desktop): one centred column with even padding ---- */
+body > div:not(.ux5eptu) { box-sizing: border-box; width: 100%; max-width: 1400px; margin: 0 auto; padding: 32px 40px 72px; gap: 28px; height: auto; min-height: 100vh; }
+body > div:not(.ux5eptu) > header { margin-bottom: 4px; }
+body > div:not(.ux5eptu) > header > div:first-child { flex: none; white-space: nowrap; }
+body > div:not(.ux5eptu) > header > nav { flex: 1 1 auto; justify-content: center; }
+body > div:not(.ux5eptu) > div:has(> h1) { align-items: center; gap: 20px; }
+body > div:not(.ux5eptu) > div:has(> h1) > h1 { margin: 0; }
+/* Tab groups: no stray bottom margin (it pushed them above the title line), a readable size. */
+.uurj05q, .uq77zq7 { margin: 0; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+/* Settings: the left column is wide enough for its five tabs on one line. */
+body.pg-PanelSettingsDark .uq1hwb9 { width: 480px; }
+body.pg-PanelSettingsDark .uq77zq7, body.pg-PanelTokensDark .uq77zq7 { flex-wrap: nowrap; }
+body.pg-PanelTokensDark .u1566bz6 { width: 480px; }
+/* Account: sessions and users read as tidy rows. */
+.dbrow > .u1j0d5d8 { width: auto; flex: 1 1 220px; min-width: 0; color: #C9C9C9; }
+.dbrow > .u1xn3lfm { width: auto; flex: 0 0 90px; }
+#sessions .dbrow, #users .dbrow:not(:first-child) { padding: 12px 0; border-bottom: 1px solid #26262B; align-items: center; }
+#sessions > button, #sessions > .u1f3oqhi { align-self: flex-start; white-space: nowrap; margin-top: 14px; }
+#sessions .m { flex: 0 0 110px; }
+#users-head { margin-top: 30px; }
+/* A group with one tab is just a label; drop it. */
+.uq77zq7:has(> :only-child), .uurj05q:has(> :only-child) { display: none; }
+/* Security: the note stays clear of the big tick. */
+.u1lew8k8 .ueu5vwk { max-width: calc(100% - 170px); }
+.uurj05q > *, .uq77zq7 > * { height: 38px; font-size: 13px; padding: 0 16px; display: inline-flex; align-items: center; white-space: nowrap; }
+/* Chips and pills never wrap their text. */
+.umg1mws > *, .uq1hwb9 > *, [class*="chip"] { white-space: nowrap; }
+/* The designs had two tabs that go nowhere; the website pages are reached from each row. */
+body.pg-PanelSitesDark .uurj05q { display: none; }
+/* Website list: a row is its details, then its actions on a second line. */
+.uzcumaa { flex-wrap: wrap; row-gap: 10px; height: auto; padding-top: 16px; padding-bottom: 16px; }
+.u9k859r { flex: 1 0 100%; width: auto; justify-content: flex-start; flex-wrap: wrap; padding-left: 54px; gap: 8px; }
+body.pg-PanelSitesDark .u1yxcnfo { width: 0; }
+.u9k859r .uk4dm40.envlink, .envlink { height: 32px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #3A3A40; background: transparent; color: #E6E6E6; font: 700 12px 'DM Sans', system-ui, sans-serif; text-decoration: none; white-space: nowrap; box-sizing: border-box; }
+.u9k859r .envlink:hover, .envlink:hover, .envlink:focus-visible { border-color: #CFFF4A; color: #CFFF4A; outline: 0; }
+.uk4dm40.iconbtn:not(.envlink) { width: 32px; height: 32px; border: 1.5px solid #3A3A40; border-radius: 999px; color: #E6E6E6; }
+.uk4dm40.iconbtn:not(.envlink):hover { border-color: #FF8A7A; color: #FF8A7A; }
+
 /* Sign-in: the two columns are equal. */
 .u1goliwx { flex: 1 1 0; width: auto; min-width: 0; }
 .un8cpvp { flex: 1 1 0; min-width: 0; }
@@ -157,24 +195,37 @@ body { margin: 0; }
   .u1goliwx > svg, .u1goliwx > .u1f7m8wp { display: none; }
   .un8cpvp { flex: none; width: 100%; padding: 24px 20px; border-radius: 28px; }
   /* Panel pages */
-  body > div:not(.ux5eptu) { width: 100% !important; min-width: 0 !important; box-sizing: border-box; overflow-x: hidden; }
-  body > div:not(.ux5eptu) > header { flex-wrap: wrap; height: auto !important; padding: 12px 16px !important; gap: 8px 12px; }
+  body > div:not(.ux5eptu) { width: 100% !important; min-width: 0 !important; box-sizing: border-box; overflow-x: hidden; padding: 16px 16px 48px !important; gap: 18px !important; }
+  body > div:not(.ux5eptu) > header { flex-wrap: wrap; height: auto !important; padding: 0 !important; gap: 8px 12px; }
   body > div:not(.ux5eptu) > header > nav { order: 9; flex: 1 1 100%; width: 100%; overflow-x: auto; flex-wrap: nowrap; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   body > div:not(.ux5eptu) > header > nav > a { flex: none; white-space: nowrap; }
-  body > div:not(.ux5eptu) > div { padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box; min-width: 0; max-width: 100%; }
+  body > div:not(.ux5eptu) > div { box-sizing: border-box; min-width: 0; max-width: 100%; }
   body > div:not(.ux5eptu) > div > * { min-width: 0; max-width: 100%; }
+  body > div:not(.ux5eptu) > header > nav { scrollbar-width: none; }
+  body > div:not(.ux5eptu) > header > nav::-webkit-scrollbar { display: none; }
+  /* Two columns of cards (settings, security, account...) become one. */
+  body > div:not(.ux5eptu) > div:not(:has(> h1)):not(:has(> section)) { flex-direction: column; }
+  body > div:not(.ux5eptu) > div:not(:has(> h1)):not(:has(> section)) > div { width: 100% !important; flex: none !important; }
+  /* A row of three or more small cards is a two-column grid, one column on a phone. */
+  body > div:not(.ux5eptu) > div:has(> section:nth-child(3)) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px !important; }
+  body > div:not(.ux5eptu) > div:has(> section:nth-child(3)) > section { width: auto !important; min-height: 0; }
   /* Rows that hold a list and a side panel become a column. */
   body > div:not(.ux5eptu) > div:has(> section) { flex-direction: column; }
   body > div:not(.ux5eptu) > div > section,
   body > div:not(.ux5eptu) > div > aside { width: 100% !important; flex: none !important; box-sizing: border-box; }
   /* The artboards give boxes fixed heights; let them grow with their content. */
   body > div:not(.ux5eptu) div, body > div:not(.ux5eptu) section, body > div:not(.ux5eptu) header { height: auto !important; min-height: 0 !important; }
-  body > div:not(.ux5eptu) section div { flex-wrap: wrap; min-width: 0; row-gap: 8px; }
-  body > div:not(.ux5eptu) section div > :first-child:not(:only-child) { flex: 1 1 60%; min-width: 0; }
+  body > div:not(.ux5eptu) section div:has(> :nth-child(3)) { flex-wrap: wrap; min-width: 0; row-gap: 8px; }
+  body > div:not(.ux5eptu) section .u128843r { display: none; }
+  body > div:not(.ux5eptu) section div > div:first-child:not(:only-child) { flex: 1 1 60%; min-width: 0; }
+  .uai4ie8 { flex: 1 1 100%; }
+  .uzcumaa { column-gap: 14px; }
+  .uzcumaa > .u1tur5bh, .uzcumaa > .ue1ce9j, .uzcumaa > .u1jo41il, .uzcumaa > .u15wp71i { flex: 0 0 auto; width: auto; }
   body > div:not(.ux5eptu) pre, body > div:not(.ux5eptu) code { white-space: pre-wrap; word-break: break-all; max-width: 100%; }
   body > div:not(.ux5eptu) table { display: block; overflow-x: auto; max-width: 100%; }
   .codein, .field { max-width: 100%; }
   body > div:not(.ux5eptu) > div:has(> h1) { flex-direction: column; align-items: flex-start !important; gap: 12px; }
+  @media (max-width: 480px) { body > div:not(.ux5eptu) > div:has(> section:nth-child(3)) { grid-template-columns: minmax(0, 1fr); } }
   h1.d { font-size: clamp(30px, 9vw, 48px) !important; line-height: 1.05 !important; }
 }
 

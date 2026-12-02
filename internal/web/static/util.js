@@ -101,6 +101,30 @@ window.JJ = (function () {
     var h = document.getElementById('host');
     if (j && j.hostname && h) { h.textContent = j.hostname; }
   });
+  // The menu marks the page you are on, whatever the page's design said, and a
+  // tab group with only one tab to show is left out.
+  (function () {
+    var links = document.querySelectorAll('header nav a');
+    var path = window.location.pathname, best = null;
+    Array.prototype.forEach.call(links, function (a) {
+      var h = a.getAttribute('href') || '';
+      var hit = h === '/' ? path === '/' : (path === h || path.indexOf(h + '/') === 0);
+      if (hit && (!best || h.length > best.getAttribute('href').length)) { best = a; }
+    });
+    // Settings' pages (tokens, account, updates, notifications) belong to Settings.
+    if (!best && /^\/(tokens|account|updates|notifications)/.test(path)) {
+      best = document.querySelector('header nav a[href="/settings"]');
+    }
+    Array.prototype.forEach.call(links, function (a) {
+      if (a === best) { a.className = 'uet4i4'; a.setAttribute('aria-current', 'page'); }
+      else if (a.className.indexOf('uet4i4') >= 0) { a.className = 'u1mii5ma'; a.removeAttribute('aria-current'); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.uq77zq7, .uurj05q'), function (g) {
+      var shown = Array.prototype.filter.call(g.children, function (c) { return c.textContent.trim() !== ''; });
+      if (shown.length <= 1) { g.hidden = true; }
+    });
+  })();
+
   var hostBtn = document.getElementById('host');
   if (hostBtn && hostBtn.parentNode && hostBtn.parentNode.tagName === 'BUTTON') {
     hostBtn.parentNode.removeAttribute('tabindex');

@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.5] - 2026-12-02
+
+### Changed
+- Every page now sits in one centred column (at most 1400 px) with even padding and a steady gap between blocks. Before, content ran to the window edges and spacing differed from page to page.
+- The menu marks the page you are on. Docker, Files and Servers wrongly lit up "Settings".
+- Tab groups: no more clipped "Notifications" tab in Settings, API tokens, Account and Updates; groups with one tab and the two dead tabs on Websites are gone; the groups no longer sit above the page title.
+- Websites: the actions of each site (Details, HTTPS, Deploy, Env, remove) are real buttons on their own line instead of overlapping the status; the list says which web server is in use instead of always "Caddy"; the HTTPS card counts the sites that have HTTPS instead of always saying "Enabled".
+- Account: sessions and users are tidy rows; the text no longer wraps one word per line.
+- Security: the note no longer runs under the big tick. Chips and pills no longer wrap their text.
+- Tablet and phone widths: two-column pages stack, card rows become two columns, the menu scrolls without a scrollbar.
+
 ## [0.26.4] - 2026-12-02
 
 ### Fixed
