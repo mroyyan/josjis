@@ -11,7 +11,7 @@
     { title: 'Platform', items: [['Dashboard', '/'], ['Sites', '/sites'], ['Databases', '/databases'], ['Docker', '/docker']] },
     { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
     { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
-    { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates'], ['Tokens', '/tokens']] },
+    { title: 'Security', items: [['Security', '/security'], ['Certificates', '/certificates']] },
     { title: 'Server', items: [['Server', '/server'], ['Servers', '/servers'], ['Settings', '/settings']] }
   ];
   var ICONS = {

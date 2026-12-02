@@ -32,9 +32,6 @@
   var ub = el('div', 'jj-tilebtns'); ub.appendChild(upd); ver.appendChild(ub);
   [two, port, https, ver].forEach(function (x) { tiles.appendChild(x); });
   // This server: its health history and its operating system settings.
-  var srvLinks = el('div', 'jj-tilebtns');
-  [['Monitoring', '/monitoring'], ['Uptime', '/uptime'], ['Server', '/server']].forEach(function (l) { var a = el('a', 'jj-tilebtn', l[0]); a.href = l[1]; srvLinks.appendChild(a); });
-  port.appendChild(srvLinks);
 
   J.get('/api/v1/settings').then(function (j) {
     if (!j || j.error) { return; }
