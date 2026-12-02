@@ -989,6 +989,13 @@ html[data-jj-side="folded"] .jj-side-foldic { transform: rotate(-135deg); }
 }
 @media (prefers-reduced-motion: reduce) { .jj-side { transition: none; } }
 
+/* The header menu (sidebar.js fills it with the pages the side menu does not have). */
+.jj-hnav { overflow-x: auto; scrollbar-width: none; }
+.jj-hnav-link { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 999px; color: #A8A8B0; text-decoration: none; font: 600 14px 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
+.jj-hnav-link:hover { background: #26262B; color: #F4F2EC; }
+.jj-hnav-link[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
+.jj-hnav-link:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }

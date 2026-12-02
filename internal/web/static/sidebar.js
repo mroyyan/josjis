@@ -7,13 +7,14 @@
   if (window.JJSidebar || !document.body || !document.querySelector('body > div > header')) { return; }
   window.JJSidebar = true;
 
-  // Only what the menu in the header does not already have.
+  // The main menu is here; the header carries the other pages (HEADER below), so nothing is in both.
   var GROUPS = [
-    { title: 'Observe', items: [['Uptime', '/uptime'], ['Monitoring', '/monitoring']] },
-    { title: 'Security', items: [['Certificates', '/certificates'], ['Tokens', '/tokens']] },
-    { title: 'Server', items: [['Server', '/server'], ['Notifications', '/notifications'], ['Servers', '/servers']] },
-    { title: '', items: [['Account', '/account']] }
+    { title: 'Main', items: [['Dashboard', '/'], ['Sites', '/sites'], ['Databases', '/databases'], ['Docker', '/docker']] },
+    { title: 'Manage', items: [['Components', '/components'], ['Backups', '/backups'], ['Logs', '/logs']] },
+    { title: 'Protect', items: [['Security', '/security']] },
+    { title: '', items: [['Settings', '/settings']] }
   ];
+  var HEADER = [['Uptime', '/uptime'], ['Monitoring', '/monitoring'], ['Certificates', '/certificates'], ['Tokens', '/tokens'], ['Server', '/server'], ['Notifications', '/notifications'], ['Servers', '/servers']];
   var ICONS = {
     '/': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     '/sites': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
@@ -96,6 +97,18 @@
   btn.setAttribute('aria-label', 'Menu');
   btn.appendChild(el('span', 'jj-side-bars'));
   var hdr = document.querySelector('body > div > header');
+  var hnav = hdr.querySelector('nav');
+  var hlinks = [];
+  if (hnav && !hnav.hasAttribute('aria-label')) {
+    while (hnav.firstChild) { hnav.removeChild(hnav.firstChild); }
+    hnav.className += ' jj-hnav';
+    HEADER.forEach(function (it) {
+      var a = el('a', 'jj-hnav-link', it[0]);
+      a.href = it[1];
+      hlinks.push(a);
+      hnav.appendChild(a);
+    });
+  }
   hdr.insertBefore(btn, hdr.firstChild);
 
   function state() {
@@ -110,6 +123,10 @@
       var h = a.getAttribute('href');
       var hit = h === '/' ? path === '/' : (path === h || path.indexOf(h + '/') === 0);
       if (hit && h.length > len) { best = a; len = h.length; }
+    });
+    hlinks.forEach(function (a) {
+      var h = a.getAttribute('href');
+      if (path === h || path.indexOf(h + '/') === 0) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
     });
     links.forEach(function (a) {
       if (a === best) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
