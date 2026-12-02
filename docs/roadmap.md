@@ -57,6 +57,8 @@ Goal: deploy a Go application from Git, safely.
 
 - [x] PHP-FPM
 - [x] Several PHP versions side by side, with a version chosen per site, from the Sury repository as an explicit step with a pinned signing key ([decisions.md](decisions.md)). Not yet: choosing the version when a site is created, and the memory estimate per version
+- [x] Backups: a daily schedule on the Backups page and copies to S3-compatible storage (not built: SFTP, and keeping only the newest copies remotely)
+- [x] Aliases and redirect names per site, scheduled tasks per PHP site, request statistics and per-site logs, and Adminer for one database at a time
 - [x] Redis
 - [x] Apache
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
