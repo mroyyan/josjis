@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -87,6 +89,9 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
 		info = map[string]any{}
 	}
 	info["cpu_cores"] = runtime.NumCPU()
+	if d := distroName(); d != "" {
+		info["distro"] = d
+	}
 	var st syscall.Statfs_t
 	if syscall.Statfs("/", &st) == nil && st.Blocks > 0 {
 		bs := uint64(st.Bsize)
@@ -209,4 +214,22 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"port":         port,
 		"version":      s.cfg.Version,
 	})
+}
+
+// distroName is the PRETTY_NAME of /etc/os-release, such as "Debian GNU/Linux 13 (trixie)".
+func distroName() string {
+	b, err := os.ReadFile("/etc/os-release")
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
+			v = strings.Trim(strings.TrimSpace(v), `"'`)
+			if len(v) > 60 {
+				v = v[:60]
+			}
+			return v
+		}
+	}
+	return ""
 }

@@ -7,6 +7,8 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ### Changed
 - The dashboard's service list shows the first five installed services and a "View all" button that opens Components; the percent signs on the CPU and disk tiles have some room.
 - The orange dashboard tile now links to Logs and Files instead of "Add a website".
+- The network tile draws the last five minutes of upload and download speed as a line chart.
+- The dashboard badge that showed the load now shows the distribution name (the load is on the CPU tile).
 
 ## [0.28.2] - 2026-12-02
 

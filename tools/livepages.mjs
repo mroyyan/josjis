@@ -153,7 +153,7 @@ const nav2 = (h) => h;
   // Headline facts
   h = must(h, /<span class="umi4u2l">Ubuntu 24\.04<\/span>/, '<span class="umi4u2l" id="who">…</span>');
   h = must(h, /<span class="umi4u2l">Uptime 42 days<\/span>/, '<span class="umi4u2l" id="uptime">Uptime …</span>');
-  h = must(h, /<span class="u1b29gzr">Self-hosted<\/span>/, '<span class="u1b29gzr" id="load">Load …</span>');
+  h = must(h, /<span class="u1b29gzr">Self-hosted<\/span>/, '<span class="u1b29gzr" id="load">…</span>');
   h = must(h, /<h1 class="d u305g2u">All systems<br><span class="ucad0bd">running smooth\.<\/span><\/h1>/,
     '<h1 class="d u305g2u" id="headline">Checking<br><span class="ucad0bd">your server.</span></h1>');
   // Memory tile is real; the others show what is not collected yet.

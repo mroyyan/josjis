@@ -45,7 +45,7 @@
       } else { ipBtn.hidden = true; }
     }
     if (typeof j.uptime_seconds === 'number') { $('uptime').textContent = fmtUptime(j.uptime_seconds); }
-    if (j.load) { $('load').textContent = 'Load ' + j.load.join(' '); }
+    if (j.distro) { $('load').textContent = j.distro; }
     if (j.mem_total_kb) {
       var used = j.mem_total_kb - (j.mem_available_kb || 0);
       var gb = function (kb) { return kb / 1048576; };
@@ -69,7 +69,36 @@
     return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + ' ' + u[i];
   }
   function rate(n) { return bytes(n) + '/s'; }
-  var lastNet = null;
+  var lastNet = null, upHist = [], downHist = [];
+  var SVGNS = 'http://www.w3.org/2000/svg', W = 300, H = 70, KEEP = 60;
+  function netChart() {
+    var sec = document.querySelector('.u5v4a8g');
+    if (!sec) { return; }
+    var svg = sec.querySelector('svg.jj-netchart');
+    if (!svg) {
+      svg = document.createElementNS(SVGNS, 'svg');
+      svg.setAttribute('class', 'jj-netchart');
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'Network speed over the last five minutes');
+      ['jj-netdown', 'jj-netup'].forEach(function (c) {
+        var l = document.createElementNS(SVGNS, 'polyline');
+        l.setAttribute('class', c); l.setAttribute('fill', 'none');
+        svg.appendChild(l);
+      });
+      sec.appendChild(svg);
+    }
+    var max = Math.max.apply(null, upHist.concat(downHist).concat([1024]));
+    var pts = function (h) {
+      return h.map(function (v, i) {
+        var x = W - ((h.length - 1 - i) * W) / (KEEP - 1);
+        return x.toFixed(1) + ',' + (H - 3 - (v / max) * (H - 8)).toFixed(1);
+      }).join(' ');
+    };
+    svg.querySelector('.jj-netup').setAttribute('points', pts(upHist));
+    svg.querySelector('.jj-netdown').setAttribute('points', pts(downHist));
+  }
   function tiles(j) {
     if (j.cpu_cores && j.load) {
       var l1 = parseFloat(j.load[0]), pct = Math.min(999, Math.round(100 * l1 / j.cpu_cores));
@@ -87,8 +116,12 @@
       var now = Date.now();
       if (lastNet && now > lastNet.t && j.net_rx >= lastNet.rx && j.net_tx >= lastNet.tx) {
         var dt = (now - lastNet.t) / 1000;
-        $('net-up').textContent = rate((j.net_tx - lastNet.tx) / dt);
-        $('net-down').textContent = rate((j.net_rx - lastNet.rx) / dt);
+        var up = (j.net_tx - lastNet.tx) / dt, down = (j.net_rx - lastNet.rx) / dt;
+        $('net-up').textContent = rate(up);
+        $('net-down').textContent = rate(down);
+        upHist.push(up); downHist.push(down);
+        if (upHist.length > KEEP) { upHist.shift(); downHist.shift(); }
+        netChart();
       }
       lastNet = { t: now, rx: j.net_rx, tx: j.net_tx };
     }
