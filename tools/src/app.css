@@ -427,7 +427,6 @@ body.jj-sitepage > div > div:has(> h1) { display: none; }
 .jj-dialog { position: relative; }
 .jj-dclose { position: absolute; top: 18px; right: 18px; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 1.5px solid #3A3A40; background: transparent; color: #A8A8B0; cursor: pointer; }
 .jj-dclose:hover, .jj-dclose:focus-visible { border-color: #CFFF4A; color: #CFFF4A; outline: 0; }
-.jj-ask-code .jj-dgo, .jj-code .jj-dgo { justify-content: center; text-align: center; }
 .jj-code .jj-dtitle { padding-right: 44px; }
 @media (max-width: 480px) { .jj-box { font-size: 22px; border-radius: 14px; } .jj-boxes { gap: 7px; } }
 /* Chips and pills never wrap their text. */
@@ -893,3 +892,10 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 .jj-netchart polyline { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .jj-netup { stroke: #111; }
 .jj-netdown { stroke: #111; opacity: .4; }
+
+/* The two-step dialog used inside the panel is the sign-in one; these rules let it stand on any page. */
+.jj-code .ucad0bd { color: #CFFF4A; }
+.jj-code .u12v1gap { height: 56px; border-radius: 18px; background: #0E0E10; color: #F4F2EC; border: 2px solid #4A4A52; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
+.jj-code .u1orljfw { height: 60px; border-radius: 999px; background: #CFFF4A; color: #111; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 28px; box-sizing: border-box; }
+.jj-code .u2mdajo { width: 42px; height: 42px; border-radius: 50%; background: #111; display: flex; align-items: center; justify-content: center; flex: none; }
+.jj-code .code-box.filled { background: #CFFF4A; color: #111; }

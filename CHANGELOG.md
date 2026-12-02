@@ -9,6 +9,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 - The orange dashboard tile now links to Logs and Files instead of "Add a website".
 - The network tile draws the last five minutes of upload and download speed as a line chart.
 - The dashboard badge that showed the load now shows the distribution name (the load is on the CPU tile).
+- The two-step dialog inside the panel is now the same dialog as the sign-in page (title, label, boxes, button); on the sign-in page the "Verify" label no longer sits under the arrow.
 
 ## [0.28.2] - 2026-12-02
 

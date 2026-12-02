@@ -3,6 +3,7 @@
 :where(.pg-PanelSitesDark) .d{font-family:'Bricolage Grotesque',sans-serif}
 :where(.pg-PanelSitesDark) .m{font-family:'DM Mono',monospace}
 .u1lgc5me{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.u1nbmbbb{display:flex;flex-direction:column;gap:6px}
 .u150ijaj{display:flex;align-items:center;gap:20px;height:60px}
 .u1c1kudc{display:flex;flex-direction:column;gap:3px}
 .u1oozovc{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65}
@@ -14,4 +15,9 @@
 .u1kdw91j{width:10px;height:10px;border-radius:50%;background:#CFFF4A}
 .uymi396{width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center}
 .uurj05q{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;margin-bottom:10px}
+.umm2ujz{display:flex;gap:8px}
 .uq77zq7{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;align-self:flex-start}
+.ucad0bd{color:#CFFF4A}
+.u2mdajo{width:42px;height:42px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center}
+.u12v1gap{flex:1;height:56px;border-radius:18px;background:#0E0E10;color:#111;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+.u1orljfw{height:60px;border-radius:999px;background:#CFFF4A;color:#111;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 28px;text-decoration:none;box-sizing:border-box}

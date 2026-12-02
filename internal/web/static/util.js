@@ -198,34 +198,42 @@ window.JJ = (function () {
     opts = opts || {};
     return new Promise(function (resolve) {
       var dlg = document.createElement('dialog');
-      dlg.className = 'jj-dialog jj-ask jj-dbmodal jj-ask-code';
+      dlg.className = 'jj-dialog jj-code';
       dlg.setAttribute('aria-labelledby', 'jj-ac-title');
       var form = document.createElement('form');
       form.noValidate = true;
+      // The same dialog as the sign-in page's second step.
       var title = el('h2', 'd jj-dtitle');
       title.id = 'jj-ac-title';
-      title.textContent = 'Confirm it’s you';
+      title.appendChild(document.createTextNode('Two-step '));
+      title.appendChild(el('span', 'ucad0bd', 'check.'));
       var text = el('p', 'jj-dtext', opts.text || 'Enter the current code from your authenticator app. It also covers the next five minutes.');
-      var label = el('label', 'jj-flabel', 'Authenticator code');
-      var wrap = el('div', 'jj-boxes');
+      var group = el('div', 'u1nbmbbb');
+      group.appendChild(el('div', 'l', 'Authenticator code'));
+      var wrap = el('div', 'umm2ujz');
       var boxes = [];
       for (var i = 0; i < 6; i++) {
         var b = document.createElement('input');
-        b.className = 'jj-box';
+        b.className = 'd u12v1gap code-box';
         b.inputMode = 'numeric'; b.pattern = '[0-9]*';
         b.autocomplete = i === 0 ? 'one-time-code' : 'off';
         b.setAttribute('aria-label', 'Digit ' + (i + 1));
         boxes.push(b); wrap.appendChild(b);
       }
+      group.appendChild(wrap);
       var msgEl = el('div', 'jj-dmsg');
       msgEl.setAttribute('role', 'alert');
-      var ok = el('button', 'fm-btn fm-primary jj-addgo', opts.ok || 'Confirm');
+      var ok = el('button', 'u1orljfw jj-dgo');
       ok.type = 'submit';
+      ok.appendChild(document.createTextNode(opts.ok || 'Confirm'));
+      var arrow = el('span', 'u2mdajo');
+      arrow.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+      ok.appendChild(arrow);
       var cancel = el('button', 'jj-dclose');
       cancel.type = 'button';
       cancel.setAttribute('aria-label', 'Close');
       cancel.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      form.appendChild(title); form.appendChild(text); form.appendChild(label); form.appendChild(wrap);
+      form.appendChild(title); form.appendChild(text); form.appendChild(group);
       form.appendChild(msgEl); form.appendChild(ok);
       dlg.appendChild(cancel);
       dlg.appendChild(form);

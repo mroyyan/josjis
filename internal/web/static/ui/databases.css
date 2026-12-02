@@ -4,6 +4,7 @@
 :where(.pg-PanelDatabasesDark) .m{font-family:'DM Mono',monospace}
 .u1lgc5me{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1}
 .uckcaff{flex:1}
+.u1nbmbbb{display:flex;flex-direction:column;gap:6px}
 .u150ijaj{display:flex;align-items:center;gap:20px;height:60px}
 .u1c1kudc{display:flex;flex-direction:column;gap:3px}
 .u1oozovc{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.65}
@@ -18,7 +19,9 @@
 .u1kdw91j{width:10px;height:10px;border-radius:50%;background:#CFFF4A}
 .uymi396{width:52px;height:52px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center}
 .uurj05q{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;margin-bottom:10px}
+.umm2ujz{display:flex;gap:8px}
 .uq77zq7{display:flex;gap:4px;padding:4px;border-radius:999px;background:#1E1E22;align-self:flex-start}
+.ucad0bd{color:#CFFF4A}
 .uz70www{margin-top:4px;font-size:13px;color:#A8A8AE}
 .ucubw4e{flex:2}
 .ue1ce9j{flex:1.2}
@@ -34,4 +37,6 @@
 .u1ud5odw{flex:1.2;font-size:13px;color:#A8A8AE}
 .utt8ebd{flex:1.2;font-size:14px;color:#A8A8AE}
 .u1tddcuo{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#B79CFF;color:#111}
+.u12v1gap{flex:1;height:56px;border-radius:18px;background:#0E0E10;color:#111;border:2px solid #4A4A52;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+.u1orljfw{height:60px;border-radius:999px;background:#CFFF4A;color:#111;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 28px;text-decoration:none;box-sizing:border-box}
 .ua7n98{margin-top:auto;height:52px;border-radius:999px;border:0;background:#CFFF4A;color:#111;font-size:14px;font-weight:700;cursor:pointer}
