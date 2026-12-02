@@ -90,8 +90,10 @@ func (s *Server) handleRegenerateRecovery(w http.ResponseWriter, r *http.Request
 func (s *Server) handleAccountInfo(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r)
 	left, _ := s.cfg.DB.RecoveryCodesLeft(r.Context(), user.ID)
+	keys, _ := s.cfg.DB.ListPasskeys(r.Context(), user.ID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"username": user.Username, "role": string(user.Role), "mfa": user.TOTPEnabled,
+		"passkeys": len(keys), "passkey_login": user.PasskeyLogin,
 		"recovery_left": left, "must_change": user.MustChange, "created": user.CreatedAt,
 	})
 }

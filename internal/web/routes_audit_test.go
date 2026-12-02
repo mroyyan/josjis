@@ -56,7 +56,8 @@ func TestEveryAPIRouteIsGuarded(t *testing.T) {
 			t.Errorf("an API route has no guard: %s", strings.TrimSpace(l))
 		}
 	}
-	public := map[string]bool{"/api/v1/auth/login": true, "/api/v1/auth/totp": true, "/api/v1/auth/recovery": true}
+	public := map[string]bool{"/api/v1/auth/login": true, "/api/v1/auth/totp": true, "/api/v1/auth/recovery": true,
+		"/api/v1/auth/passkey/options": true, "/api/v1/auth/passkey": true, "/api/v1/auth/passkey/login/options": true, "/api/v1/auth/passkey/login": true}
 	for _, r := range routes {
 		if r.wrap == "public" && !public[r.path] {
 			t.Errorf("%s %s is reachable without signing in", r.method, r.path)

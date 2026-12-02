@@ -16,6 +16,7 @@ Goal: an empty, secure panel that can be installed and reached.
 
 - [x] Privileged agent with a fixed action list and audit log
 - [x] Non-root web UI and API, login with 2FA, roles
+- [x] Passkeys (WebAuthn): up to five per user, as the second step or (optional, per user) passwordless sign-in; see [passkeys.md](passkeys.md). Not built: a panel-wide policy that requires them, attestation, RS256
 - [x] Initial access through an SSH tunnel (panel on `127.0.0.1`)
 - [x] Footprint budget: the idle memory of the panel and agent is measured in CI (`TestIdleMemoryBudget`) ([performance.md](performance.md))
 - [x] RAM, CPU, and disk detection to choose a tuning profile

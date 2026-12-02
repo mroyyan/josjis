@@ -21,6 +21,7 @@ import (
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
+	"josjis/internal/webauthn"
 	"josjis/internal/wire"
 )
 
@@ -47,6 +48,10 @@ type Config struct {
 	// served over HTTPS.
 	CookieSecure bool
 	Issuer       string
+	// PublicOrigin is the address people open the panel at, for example
+	// https://panel.example.com. Passkeys are bound to it. Empty derives it from
+	// the Host header (checked against AllowedHosts) and CookieSecure.
+	PublicOrigin string
 	// Version is shown to signed-in users.
 	Version string
 	// Notifier sends alerts to the webhook; nil builds one from the stored setting.
@@ -74,6 +79,7 @@ type Server struct {
 	prom       promCache
 	alertSnap  alertSnapshot
 	heal       healState
+	ceremonies *webauthn.Ceremonies // outstanding passkey challenges
 }
 
 func New(cfg Config) *Server {
@@ -93,6 +99,7 @@ func New(cfg Config) *Server {
 		jobs:      newJobs(),
 		dummyHash: dummyHash(),
 	}
+	s.ceremonies = webauthn.NewCeremonies(cfg.DB.Now)
 	for _, h := range cfg.AllowedHosts {
 		s.hosts[strings.ToLower(h)] = true
 	}
@@ -147,6 +154,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/auth/login", s.public(http.HandlerFunc(s.handleLogin)))
 	mux.Handle("POST /api/v1/auth/totp", s.public(http.HandlerFunc(s.handleTOTP)))
 	mux.Handle("POST /api/v1/auth/recovery", s.public(http.HandlerFunc(s.handleRecovery)))
+	mux.Handle("POST /api/v1/auth/passkey/options", s.public(http.HandlerFunc(s.handlePasskeyOptions)))
+	mux.Handle("POST /api/v1/auth/passkey", s.public(http.HandlerFunc(s.handlePasskey)))
+	mux.Handle("POST /api/v1/auth/passkey/login/options", s.public(http.HandlerFunc(s.handlePasskeyOptionsDiscoverable)))
+	mux.Handle("POST /api/v1/auth/passkey/login", s.public(http.HandlerFunc(s.handlePasskeyLogin)))
 
 	// Everything else needs a full session.
 	mux.Handle("POST /api/v1/auth/reauth", s.authed(store.RoleViewer, http.HandlerFunc(s.handleReauth)))
@@ -248,6 +259,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/account", s.authed(store.RoleViewer, http.HandlerFunc(s.handleAccountInfo)))
 	mux.Handle("POST /api/v1/account/password", s.authed(store.RoleViewer, http.HandlerFunc(s.handleChangePassword)))
 	mux.Handle("POST /api/v1/account/recovery", s.authed(store.RoleViewer, http.HandlerFunc(s.handleRegenerateRecovery)))
+	mux.Handle("GET /api/v1/account/passkeys", s.authed(store.RoleViewer, http.HandlerFunc(s.handlePasskeyList)))
+	mux.Handle("POST /api/v1/account/passkeys/register/options", s.authed(store.RoleViewer, http.HandlerFunc(s.handlePasskeyRegisterBegin)))
+	mux.Handle("POST /api/v1/account/passkeys/register", s.authed(store.RoleViewer, http.HandlerFunc(s.handlePasskeyRegisterFinish)))
+	mux.Handle("POST /api/v1/account/passkeys/{id}/delete", s.authed(store.RoleViewer, http.HandlerFunc(s.handlePasskeyDelete)))
+	mux.Handle("POST /api/v1/account/passkeys/login", s.authed(store.RoleViewer, http.HandlerFunc(s.handlePasskeyLoginSetting)))
 	mux.Handle("GET /api/v1/account/sessions", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSessionList)))
 	mux.Handle("POST /api/v1/account/sessions/revoke-others", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSessionRevokeOthers)))
 	mux.Handle("DELETE /api/v1/account/sessions/{id}", s.authed(store.RoleViewer, http.HandlerFunc(s.handleSessionRevoke)))

@@ -252,6 +252,26 @@ var migrations = []string{
 		tx   INTEGER,
 		load INTEGER NOT NULL
 	) WITHOUT ROWID;`,
+	// 11: passkeys (WebAuthn). Only public keys are stored. passkey_login lets
+	// a user sign in with a discoverable passkey alone; passkey_handle is the
+	// random, opaque user id given to authenticators.
+	`ALTER TABLE users ADD COLUMN passkey_login INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN passkey_handle BLOB;
+	CREATE TABLE passkeys (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		cred_id     BLOB NOT NULL UNIQUE,
+		public_key  BLOB NOT NULL,
+		alg         INTEGER NOT NULL,
+		sign_count  INTEGER NOT NULL DEFAULT 0,
+		name        TEXT NOT NULL,
+		rp_id       TEXT NOT NULL,
+		transports  TEXT NOT NULL DEFAULT '',
+		synced      INTEGER NOT NULL DEFAULT 0,
+		created_at  INTEGER NOT NULL,
+		last_used   INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX passkeys_user ON passkeys(user_id);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

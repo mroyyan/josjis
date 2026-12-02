@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -44,6 +45,7 @@ func runPanel(args []string) error {
 	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
 	var extra listFlag
 	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
+	publicOrigin := fs.String("public-origin", "", "address people open the panel at, for example https://panel.example.com; passkeys are bound to it (default: the Host of the request)")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
@@ -99,6 +101,17 @@ func runPanel(args []string) error {
 		hosts = append(hosts, "localhost:"+port)
 	}
 	hosts = append(hosts, extra...)
+	origin := ""
+	if *publicOrigin != "" {
+		o, err := web.ParsePublicOrigin(*publicOrigin)
+		if err != nil {
+			return usageError(err.Error())
+		}
+		origin = o
+		if u, perr := url.Parse(o); perr == nil {
+			hosts = append(hosts, u.Host) // the panel must answer to the host it is bound to
+		}
+	}
 
 	rm, err := remote.New(db, *data)
 	if err != nil {
@@ -106,7 +119,7 @@ func runPanel(args []string) error {
 	}
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, Version: version.Current(), Remote: rm,
+		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, PublicOrigin: origin, Version: version.Current(), Remote: rm,
 	})
 	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
 	// would otherwise keep for minutes. Give it back right away.

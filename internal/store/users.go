@@ -48,16 +48,18 @@ type User struct {
 	Disabled     bool
 	CreatedAt    int64
 	MustChange   bool
+	// PasskeyLogin lets the user sign in with a discoverable passkey alone.
+	PasskeyLogin bool
 }
 
-const userCols = `id, username, pass_hash, role, totp_secret, totp_enabled, totp_last_step, failed_count, locked_until, disabled, created_at, must_change`
+const userCols = `id, username, pass_hash, role, totp_secret, totp_enabled, totp_last_step, failed_count, locked_until, disabled, created_at, must_change, passkey_login`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var role string
-	var enabled, disabled, must int
+	var enabled, disabled, must, pkLogin int
 	if err := row.Scan(&u.ID, &u.Username, &u.PassHash, &role, &u.TOTPSecret, &enabled, &u.TOTPLastStep,
-		&u.FailedCount, &u.LockedUntil, &disabled, &u.CreatedAt, &must); err != nil {
+		&u.FailedCount, &u.LockedUntil, &disabled, &u.CreatedAt, &must, &pkLogin); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -67,6 +69,7 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u.TOTPEnabled = enabled == 1
 	u.Disabled = disabled == 1
 	u.MustChange = must == 1
+	u.PasskeyLogin = pkLogin == 1
 	return &u, nil
 }
 
@@ -270,6 +273,13 @@ func (d *DB) ResetCredentials(ctx context.Context, id int64, hash string, sealed
 		if _, err := tx.ExecContext(ctx, `INSERT INTO recovery_codes(user_id, hash) VALUES (?,?)`, id, h); err != nil {
 			return err
 		}
+	}
+	// A lost device is the usual reason for a reset: its passkeys go too.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM passkeys WHERE user_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET passkey_login = 0 WHERE id = ?`, id); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
 		return err

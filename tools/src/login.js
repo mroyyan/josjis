@@ -113,6 +113,81 @@
     return recovery ? recoveryInput.value.trim() : boxes.map(function (b) { return b.value; }).join('');
   }
 
+
+  // ---- Passkeys ------------------------------------------------------------------
+  // After the password, a passkey can stand in for the authenticator code. If the
+  // account allows it, a passkey alone signs in (it counts as password and code).
+  var canPasskey = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
+  function toBuf(v) {
+    v = v.replace(/-/g, '+').replace(/_/g, '/');
+    while (v.length % 4) { v += '='; }
+    var bin = atob(v), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
+    return out.buffer;
+  }
+  function fromBuf(buf) {
+    var b = new Uint8Array(buf), bin = '';
+    for (var i = 0; i < b.length; i++) { bin += String.fromCharCode(b[i]); }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // Runs one passkey sign-in: options from optPath, the browser's prompt, the answer to finPath.
+  function passkeySignIn(optPath, finPath) {
+    return post(optPath, {}).then(function (r) {
+      if (!r.ok) { throw new Error(r.data.error || 'Sign in failed'); }
+      var o = r.data;
+      return navigator.credentials.get({ publicKey: {
+        challenge: toBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification,
+        allowCredentials: (o.allowCredentials || []).map(function (c) { return { type: c.type, id: toBuf(c.id), transports: c.transports }; })
+      } });
+    }).then(function (cred) {
+      if (!cred) { throw new Error('Sign in cancelled.'); }
+      var h = cred.response.userHandle;
+      return post(finPath, {
+        credential_id: fromBuf(cred.rawId), client_data: fromBuf(cred.response.clientDataJSON),
+        authenticator_data: fromBuf(cred.response.authenticatorData), signature: fromBuf(cred.response.signature),
+        user_handle: h ? fromBuf(h) : ''
+      });
+    }).then(function (r) {
+      if (!r.ok) { throw new Error(r.data.error || 'Sign in failed'); }
+      window.location.assign('/');
+    });
+  }
+  function passkeyError(err) {
+    return err && err.name === 'NotAllowedError' ? 'The passkey request was cancelled or timed out.' : err.message;
+  }
+
+  var usePasskey = document.createElement('button');
+  usePasskey.type = 'button';
+  usePasskey.className = 'u1jei1q5 linkbtn';
+  usePasskey.textContent = 'Use a passkey';
+  usePasskey.hidden = true;
+  links.insertBefore(usePasskey, toggle);
+  usePasskey.addEventListener('click', function () {
+    dmsg.textContent = '';
+    usePasskey.disabled = true;
+    passkeySignIn('/api/v1/auth/passkey/options', '/api/v1/auth/passkey').catch(function (err) {
+      if (err && err.name === 'NotAllowedError') { dmsg.textContent = passkeyError(err); return; }
+      // After a refusal the panel may have dropped the half-finished sign-in, so go back to the password step.
+      dlg.close();
+      say(err.message, true);
+    }).then(function () { usePasskey.disabled = false; });
+  });
+
+  if (canPasskey) {
+    var alone = document.createElement('button');
+    alone.type = 'button';
+    alone.className = 'u1jei1q5 linkbtn';
+    alone.textContent = 'Sign in with a passkey';
+    form.appendChild(alone);
+    alone.addEventListener('click', function () {
+      say('');
+      alone.disabled = true;
+      passkeySignIn('/api/v1/auth/passkey/login/options', '/api/v1/auth/passkey/login').catch(function (err) {
+        say(passkeyError(err), true);
+      }).then(function () { alone.disabled = false; });
+    });
+  }
+
   // Step 1: the password. The panel answers that a code is needed.
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -123,6 +198,7 @@
     post('/api/v1/auth/login', { username: u, password: p }).then(function (r) {
       if (!(r.ok && r.data.mfa_required)) { throw new Error(r.data.error || 'Sign in failed'); }
       document.getElementById('p').value = '';
+      usePasskey.hidden = !(canPasskey && r.data.passkeys);
       dlg.showModal();
       boxes[0].focus();
     }).catch(function (err) {

@@ -6,7 +6,7 @@ Security is a design requirement. This document lists the rules that must not be
 
 1. **Separate the processes.** The UI runs without root. A small privileged agent accepts only actions from a fixed list.
 2. **The panel is not exposed to the internet.** By default it listens only on `127.0.0.1` (access through an SSH tunnel). A private network or an IP allowlist applies only if the user configures it.
-3. **2FA is mandatory** for all users, with a login attempt limit.
+3. **2FA is mandatory** for all users, with a login attempt limit. The second factor is an authenticator code or, optionally, a passkey ([passkeys.md](passkeys.md)).
 4. **One Linux user per website**, and apps run sandboxed.
 5. **No arbitrary command execution.** All actions go through templates and validated parameters. No string is ever concatenated into a shell.
 6. **Append-only audit log**, which panel users cannot modify or delete.
@@ -28,6 +28,7 @@ Security is a design requirement. This document lists the rules that must not be
 | A compromised app reading other apps | One user per website, systemd sandbox |
 | Leaked git credentials or tokens | Read-only deploy keys, encrypted secrets |
 | Session theft | Secure cookies, short sessions, 2FA re-confirmation for sensitive actions |
+| Phished password and code | Optional passkeys: bound to the panel's origin, verified with PIN or biometrics, single-use short-lived challenges, sign counter check |
 | History tampering after a compromise | Append-only audit log |
 | Fake component packages | Official repos and signature verification |
 
