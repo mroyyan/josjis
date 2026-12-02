@@ -2,7 +2,7 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
-## [Unreleased]
+## [0.30.0] - 2026-12-02
 
 ### Added
 - PHP extensions. Each installed PHP version has an Extensions dialog on the Components page with a fixed list (APCu, BCMath, GMP, Imagick, LDAP, Memcached, PostgreSQL, Redis, SOAP, SQLite): install or remove one, with a fresh code. Nothing outside the list can be installed.
