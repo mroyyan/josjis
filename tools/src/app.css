@@ -120,7 +120,7 @@ body > div:not(.ux5eptu) { box-sizing: border-box; width: 100%; max-width: 1400p
 body > div:not(.ux5eptu) > header { margin-bottom: 4px; }
 body > div:not(.ux5eptu) > header > div:first-child { flex: none; white-space: nowrap; }
 body > div:not(.ux5eptu) > header { gap: 12px; }
-body > div:not(.ux5eptu) > header > nav { flex: 1 1 0; min-width: 0; justify-content: center; overflow-x: auto; scrollbar-width: none; }
+body > div:not(.ux5eptu) > header > nav { flex: 0 1 auto; margin: 0 auto; min-width: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
 body > div:not(.ux5eptu) > header > nav::-webkit-scrollbar { display: none; }
 body > div:not(.ux5eptu) > header > nav > a { padding-left: 11px; padding-right: 11px; }
 body > div:not(.ux5eptu) > header > button { flex: none; }

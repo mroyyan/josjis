@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.15] - 2026-12-02
+
+### Fixed
+- Header: the menu bar stretched wider than its links, so the first and last tab floated with large gaps (66 px and 83 px) inside the bar. It now fits its links with an even 6 px on all four sides, and sits in the middle of the free space.
+
 ## [0.26.14] - 2026-12-02
 
 ### Changed
