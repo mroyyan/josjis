@@ -212,6 +212,35 @@ var migrations = []string{
 		fingerprint TEXT NOT NULL,
 		created_at  INTEGER NOT NULL
 	);`,
+	// 9: team access. A user or a token may be limited to a list of sites (a
+	// row here; no row means not limited). An administrator is never limited,
+	// and a token's list is fixed when it is made and can never change.
+	`CREATE TABLE user_sites (
+		user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		sites   TEXT NOT NULL
+	);
+	CREATE TRIGGER user_sites_not_admin_ins BEFORE INSERT ON user_sites
+		WHEN (SELECT role FROM users WHERE id = NEW.user_id) = 'admin'
+		BEGIN SELECT RAISE(ABORT, 'an administrator cannot be limited to sites'); END;
+	CREATE TRIGGER user_sites_not_admin_upd BEFORE UPDATE ON user_sites
+		WHEN (SELECT role FROM users WHERE id = NEW.user_id) = 'admin'
+		BEGIN SELECT RAISE(ABORT, 'an administrator cannot be limited to sites'); END;
+	CREATE TRIGGER users_scoped_not_admin BEFORE UPDATE OF role ON users
+		WHEN NEW.role = 'admin' AND EXISTS (SELECT 1 FROM user_sites WHERE user_id = NEW.id)
+		BEGIN SELECT RAISE(ABORT, 'an administrator cannot be limited to sites'); END;
+	CREATE TABLE token_sites (
+		token_id INTEGER PRIMARY KEY REFERENCES api_tokens(id) ON DELETE CASCADE,
+		sites    TEXT NOT NULL
+	);
+	CREATE TRIGGER token_sites_no_update BEFORE UPDATE ON token_sites
+		BEGIN SELECT RAISE(ABORT, 'the sites of a token never change'); END;
+	CREATE TRIGGER token_sites_no_delete BEFORE DELETE ON token_sites
+		WHEN EXISTS (SELECT 1 FROM api_tokens WHERE id = OLD.token_id)
+		BEGIN SELECT RAISE(ABORT, 'the sites of a token never change'); END;
+	CREATE TRIGGER token_sites_only_new BEFORE INSERT ON token_sites
+		WHEN (SELECT last_used FROM api_tokens WHERE id = NEW.token_id) <> 0
+		BEGIN SELECT RAISE(ABORT, 'the sites of a token are set when it is made'); END;
+	CREATE INDEX audit_target ON audit(target);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {
