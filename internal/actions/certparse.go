@@ -153,7 +153,11 @@ func parsePrivateKey(text []byte) (crypto.Signer, error) {
 // given host names now.
 func verifyCertKey(chain []*x509.Certificate, key crypto.Signer, hosts []string, now time.Time) error {
 	leaf := chain[0]
-	if leaf.IsCA {
+	// A single self-signed certificate (made with `openssl req -x509`, which marks
+	// it as a CA) is the site's own; a CA certificate in first place of a longer
+	// chain means the chain was pasted the wrong way round.
+	selfSigned := len(chain) == 1 && bytes.Equal(leaf.RawIssuer, leaf.RawSubject) && leaf.CheckSignatureFrom(leaf) == nil
+	if leaf.IsCA && !selfSigned {
 		return invalid("the first certificate is a CA certificate; put the site's own certificate first")
 	}
 	pub, ok := key.Public().(interface{ Equal(crypto.PublicKey) bool })

@@ -81,8 +81,13 @@ const (
 	acmePathPattern = `^/\.well-known/acme-challenge/`
 )
 
-// accessBcryptCost is the bcrypt cost of new hashes (tests lower it).
-var accessBcryptCost = 12
+// accessBcryptCost is the bcrypt cost of new hashes (tests lower it). The web
+// server checks the hash again on EVERY request of a protected site (basic
+// authentication has no session), so the cost is a trade: 12 took about 330 ms
+// of CPU per request on a small server, which made a page with a few assets
+// slow and a flood of wrong passwords expensive. 9 takes about 40 ms; with the
+// 12 character minimum a stolen hash is still out of reach.
+var accessBcryptCost = 9
 
 var (
 	accessPathRe = regexp.MustCompile(`^/[A-Za-z0-9._~/-]{0,100}$`)
