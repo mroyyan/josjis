@@ -273,7 +273,7 @@ func TestServerHealthRoutesAreGuarded(t *testing.T) {
 	operator.signIn("ops")
 	admin.signIn("owner")
 	n := 0
-	for _, file := range []string{"metrics.go"} {
+	for _, file := range []string{"metrics.go", "serverops.go"} {
 		b, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
