@@ -212,6 +212,17 @@ var migrations = []string{
 		fingerprint TEXT NOT NULL,
 		created_at  INTEGER NOT NULL
 	);`,
+	// 9: one row a minute of server health, kept for 14 days (see metrics.go).
+	// IF NOT EXISTS so the step stays harmless if migrations are renumbered.
+	`CREATE TABLE IF NOT EXISTS metrics (
+		ts   INTEGER PRIMARY KEY,
+		cpu  INTEGER NOT NULL,
+		mem  INTEGER NOT NULL,
+		disk INTEGER NOT NULL,
+		rx   INTEGER,
+		tx   INTEGER,
+		load INTEGER NOT NULL
+	) WITHOUT ROWID;`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {
