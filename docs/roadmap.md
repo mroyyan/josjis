@@ -123,6 +123,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Users with access to chosen sites only.
 - [x] Per-site API tokens.
 - [x] An activity page per site from the audit log.
+- [x] `josjis export` and `josjis apply`: sites and settings as a JSON file, dry run by default, never deletes without `--prune` and a `managed` list, nothing a token cannot do ([iac.md](iac.md)). Not covered because the API has no routes for them yet: SFTP accounts and WAF filter groups.
 
 ### Not planned
 A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much.

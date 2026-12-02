@@ -40,7 +40,7 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 **Grow later.** Manage several servers from one panel, balance a site across them, share a floating address so the entry server stays reachable, copy a site to another server, or run a PostgreSQL replica.
 
-**Automate.** API tokens with narrow scopes, a command line, and a server for AI assistants, all through the same API the pages use ([CLI](docs/cli.md), [MCP](docs/mcp.md), [API](docs/api.md)).
+**Automate.** API tokens with narrow scopes, a command line, and a server for AI assistants, all through the same API the pages use ([CLI](docs/cli.md), [MCP](docs/mcp.md), [API](docs/api.md)). Describe your sites in one file with `josjis export` and `josjis apply` ([sites as a file](docs/iac.md)).
 
 Not built yet: OpenLiteSpeed and automatic failover of databases. See the [roadmap](docs/roadmap.md).
 

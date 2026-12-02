@@ -62,6 +62,8 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 
 Token scopes today: `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read`, `update:read`. The command line ([cli.md](cli.md)) and the MCP server ([mcp.md](mcp.md)) use this API.
 
+`josjis export` and `josjis apply` ([iac.md](iac.md)) add no routes: they read `GET /sites`, `/sites/{domain}/tasks`, `/sites/{domain}/processes` and `/backups/schedule`, and change things only through the routes above, one call at a time.
+
 Errors are `{"error": "message"}` (some add `"code"`, for example `reauth_required`). Unknown fields in a request body are refused.
 
 ## Design notes (not all built)
