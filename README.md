@@ -7,10 +7,14 @@ Run websites, WordPress, databases and containers on your own server from one cl
 > **Status: beta.** Everything below works and was tried on real Debian and Ubuntu servers, but it has had no outside security review. Back up before you rely on it, and read the [threat model](docs/threat-model.md).
 
 <p align="center">
-  <img src="docs/img/dashboard.png" alt="Josjis dashboard" width="49%">
-  <img src="docs/img/dashboard-dark.png" alt="Josjis dashboard, dark mode" width="49%">
+  <img src="docs/img/sites.png" alt="Websites" width="49%">
+  <img src="docs/img/wordpress.png" alt="A WordPress site: login, plugins, themes, settings" width="49%">
 </p>
-<p align="center"><sub>Design previews from the original plan, with sample data. The running panel has been redesigned since (tiles, tables and dialogs); the colours, fonts and idea are the same.</sub></p>
+<p align="center">
+  <img src="docs/img/hardening.png" alt="Hardening checklist with a score" width="49%">
+  <img src="docs/img/backups.png" alt="Encrypted backups" width="49%">
+</p>
+<p align="center"><sub>Screenshots of the running panel, with sample data.</sub></p>
 
 ## Why people use it
 
