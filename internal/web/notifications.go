@@ -39,7 +39,7 @@ func (s *Server) handleNotifyGet(w http.ResponseWriter, r *http.Request) {
 	// The address itself can contain a secret token, so only the host is ever shown.
 	writeJSON(w, http.StatusOK, map[string]any{
 		"configured": raw != "", "host": host,
-		"events": []string{"job.failed", "backup.failed", "site.isolated", "account.locked", "disk.high", "cert.expiring", "scan.found", "scan.failed", "metric.cpu", "metric.memory", "metric.disk"},
+		"events": []string{"job.failed", "backup.failed", "site.isolated", "account.locked", "disk.high", "cert.expiring", "scan.found", "scan.failed", "monitor.down", "monitor.up", "metric.cpu", "metric.memory", "metric.disk"},
 	})
 }
 

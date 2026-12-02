@@ -247,3 +247,19 @@ Routes of the Monitoring (`/monitoring`) and Server (`/server`) pages, under `/a
 | `POST /server/swap` | admin | fresh 2FA; runs as a job. `{"size_mb":1024}`: 256, 512, 1024, 2048, 4096 or 8192, or 0 to remove `/swapfile-josjis` |
 | `POST /server/timezone`, `POST /server/hostname` | admin | fresh 2FA. `{"timezone":"Asia/Jakarta"}`, `{"hostname":"web1"}` |
 | `GET /server/ssh-keys`, `POST /server/ssh-keys`, `POST /server/ssh-keys/remove` | operator, admin | **token** `security:read` for the read; changes need a fresh 2FA. `{"key":"ssh-ed25519 ..."}`; `{"fingerprint":"SHA256:...","confirm_last":false}` |
+
+## Uptime monitoring and the status page
+
+Routes of the Uptime page (`/uptime`) under `/api/v1`, added from `internal/web/uptime.go`. They are for the server the panel runs on; with another server selected they answer `409`. A user or token limited to some sites cannot use them. Details in [uptime.md](uptime.md).
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /uptime` | operator | **token** `sites:read`. `monitors` (the settings plus `status` `up`/`down`/`unknown`/`paused`, `since`, `last_run`, `last_ms`, `note`, `uptime` over 90 days or -1, `days` (90 points `{day,pct}`, -1 without data) and the last 100 `checks`), `page`, `incidents`, `limits` |
+| `POST /uptime/monitors` | admin | `{"name","type":"http"\|"tcp","source":"site"\|"host","host","scheme","port","path","expect_status","keyword","interval":1..60,"enabled","public","group"}`. `host` is a lower-case DNS name, never an address; a `site` monitor must be one of this server's sites or aliases. A TCP check needs `port` and takes no scheme, path, status or keyword. Up to 30 monitors. Answers `{"monitor":{...,"id"}}` |
+| `PUT /uptime/monitors/{id}` | admin | the same body; changing the target (host, type, port, scheme, path) starts the history over |
+| `DELETE /uptime/monitors/{id}` | admin | removes the monitor and its history |
+| `POST /uptime/monitors/{id}/check` | operator | runs a check now (at most once every 10 seconds per monitor; `429` otherwise) and records it. `{"id","check":{"t","ok","ms","code","err"}}` |
+| `PUT /uptime/page` | admin | `{"enabled":false,"title":"Service status","intro":""}`; the public page is off by default |
+| `POST /uptime/incidents`, `PUT /uptime/incidents/{id}`, `DELETE /uptime/incidents/{id}` | admin | `{"title","body","status":"investigating"\|"identified"\|"monitoring"\|"resolved"}`; plain text, no `<` or `>`; up to 50 notes |
+
+The public page is not an API route: `GET /status` (HTML) and `GET /status.json` need no session and answer `404` while the page is off. Webhook alerts gain `monitor.down` and `monitor.up`.
