@@ -16,9 +16,18 @@ import (
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	u, sess := userFrom(r), sessionFrom(r)
+	// How long this session's last second-factor confirmation still counts,
+	// so a page asks for a code only when one is needed.
+	left := int64(0)
+	if sess.ReauthAt != 0 {
+		if l := int64(actions.ReauthWindow.Seconds()) - (s.cfg.DB.Now().Unix() - sess.ReauthAt); l > 0 {
+			left = l
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user": map[string]string{"username": u.Username, "role": string(u.Role)},
-		"csrf": sess.CSRF,
+		"user":        map[string]string{"username": u.Username, "role": string(u.Role)},
+		"csrf":        sess.CSRF,
+		"reauth_left": left,
 	})
 }
 

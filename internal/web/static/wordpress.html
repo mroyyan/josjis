@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Files</title>
+<title>JosJis · WordPress</title>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/files-index.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
+<!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
@@ -21,11 +26,9 @@
       
         <a class="u1mii5ma" href="/">Dashboard</a>
       
-        <a class="u1mii5ma" href="/sites">Sites</a>
+        <a class="uet4i4" href="/sites">Sites</a>
       
         <a class="u1mii5ma" href="/databases">Databases</a>
-      
-        <a class="u1mii5ma" href="/files">Files</a>
       
         <a class="u1mii5ma" href="/docker">Docker</a>
       
@@ -37,47 +40,23 @@
       
         <a class="u1mii5ma" href="/logs">Logs</a>
       
-        <a class="uet4i4" href="/settings">Settings</a>
+        <a class="u1mii5ma" href="/settings">Settings</a>
       
     </nav>
     <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>
     <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
   </header>
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <span class="u2mi4wy"></span>
-        
-          <span class="u7fg5i4">Files</span>
-        
-          <span class="u2mi4wy"></span>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Your<br><span class="ucad0bd">files.</span></h1>
-      <section class="u175dqjs" id="ver-box">
-        <div class="u1ji4um5">HOW IT WORKS</div>
-        <div class="m uev965u secret" id="fcount">–</div>
-        <div class="u186lz61">Pick a site. You can browse, edit, upload, rename and delete inside its own folder only.</div>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">GOOD TO KNOW</div>
-        <div class="tform">
-          <div class="uz70www">Reading, saving and deleting ask for your authenticator code. Files are limited to 256 KB; use a deploy or SFTP for more.</div>
-        </div>
-      </section>
-    </div>
+  <div class="jj-sitebar" id="jj-sitebar"></div>
 
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">Sites with files</div>
-      <div id="list"></div>
-    </section>
-  </div>
+  <div class="jj-ov jj-wp" id="wp"></div>
 </div>
 
 <script src="/static/util.js"></script>
-<script src="/static/files-index.js"></script>
-<script src="/static/avatar.js"></script>
+<script src="/static/wordpress.js"></script>
+<script src="/static/sitenav.js"></script>
 </body>
 </html>

@@ -276,19 +276,6 @@ const nav2 = (h) => h;
   fs.writeFileSync(path.join(DST, 'security.html'), shell(h, 'JosJis · Security', 'util.js,firewall.js'));
 }
 
-// ---- Site protection -----------------------------------------------------
-{
-  let h = nav(screen('Components'));
-  h = h.replace('class="uet4i4" href="/components"', 'class="u1f364pg" href="/components"').replace('class="u1f364pg" href="/sites"', 'class="uet4i4" href="/sites"');
-  h = must(h, /<h1 class="d u305g2u">Components\.<\/h1>/, '<h1 class="d u305g2u">Protection.</h1>');
-  h = must(h, /<span class="umi4u2l">Profile: Large · 8 GB<\/span>\s*<span class="u1b29gzr">~1\.2 of 8 GB<\/span>/,
-    '<span class="umi4u2l" id="site">–</span>\n      <span class="u1b29gzr" id="state">–</span>');
-  h = h.replace('<div class="d u1sp4o11">Installed</div>', '<div class="d u1sp4o11">How this site is contained</div>');
-  h = must(h, /\s*<a class="u1aktebo" href="[^"]*">Add component<\/a>/, '');
-  h = must(h, /<div class="uxxsd35">[\s\S]*?<\/section>\s*<section class="u2gocps">[\s\S]*?<\/section>/,
-    '<div id="list"></div>\n    </section>\n    <section class="u2gocps" id="task"></section>');
-  fs.writeFileSync(path.join(DST, 'protect.html'), shell(h, 'JosJis · Site protection', 'util.js,protect.js'));
-}
 
 // ---- Sites ---------------------------------------------------------------
 {
@@ -303,43 +290,9 @@ const nav2 = (h) => h;
   h = must(h, /AUTO-RENEW \(LET'S ENCRYPT\)/, 'HTTPS CERTIFICATES');
   h = must(h, /(HTTPS CERTIFICATES<\/div>\s*<div class="d u14gvfhl")>[^<]*<\/div>/, '$1 id="n-https">–</div>');
   h = must(h, /<div class="u17z4wwy">[\s\S]*?<\/section>/, '<div id="sites"></div>\n  </section>');
-  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'JosJis · Websites', 'util.js,sites.js'));
+  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'JosJis · Websites', 'util.js,sites.js,wpinstall.js,addsite.js'));
 }
 
-// ---- Add website ---------------------------------------------------------
-{
-  let h = screen('AddSite');
-  h = nav2(h);
-  h = must(h, /<div class="u1wyiqps">\s*<span class="u17n0q7u">[\s\S]*?<\/div>\s*<div class="u1wyiqps">\s*<span class="uz168pi">[\s\S]*?<\/div>/, '');
-  h = must(h, /Web server virtual host/, 'Caddy site entry');
-  h = must(h, /Site user and directory/, 'Site folder in /var/www');
-  h = must(h, /Let's Encrypt SSL/, 'Automatic HTTPS certificate');
-  h = must(h, /Live in<br>about a minute\./, 'Live in<br>seconds.');
-  h = must(h, /STEP 1 OF 2/, 'NEW WEBSITE');
-  h = must(h, /<a class="u1v6ptzr" href="[^"]*" aria-label="Close">/, '<a class="u1v6ptzr" href="/sites" aria-label="Close">');
-  h = must(h, /<input class="f" id="d1" value="[^"]*">/,
-    '<input class="f" id="d1" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" required>');
-  h = must(h, /<div class="u14ilvqh">\s*<div class="l">Where does the code come from\?<\/div>[\s\S]*?<\/div>\s*<\/div>\s*<div class="u14ilvqh">\s*<div class="l">Runtime[\s\S]*?<\/div>\s*<\/div>\s*<div class="u14ilvqh">\s*<div class="l">Options<\/div>[\s\S]*?<\/div>\s*<\/div>/,
-    `<div class="u14ilvqh">
-      <div class="l">What should it serve?</div>
-      <div class="u1fno1o8" id="kinds">
-          <button class="u13axn9l" type="button" data-kind="static">Static files</button>
-          <button class="u1qg1q6p" type="button" data-kind="proxy">Proxy to a port</button>
-          <button class="u1qg1q6p" type="button" data-kind="php">PHP site</button>
-          <button class="u1qg1q6p" type="button" data-kind="app">App (Go or Node.js)</button>
-      </div>
-    </div>
-    <div class="u1nbmbbb" id="port-row" hidden><label class="l" for="port">Port of your app on this server</label><input class="f" id="port" name="port" inputmode="numeric" placeholder="3000" autocomplete="off"></div>
-    <div class="u1nbmbbb" id="runtime-row" hidden><label class="l">Runtime</label><div id="runtime" class="scopes"></div></div>
-    <div class="u1nbmbbb" id="entry-row" hidden><label class="l" for="entry">Entry file (Node.js), for example server.js</label><input class="f" id="entry" name="entry" placeholder="server.js" autocomplete="off" spellcheck="false"></div>
-    <div class="u1nbmbbb" id="reauth" hidden><label class="l" for="code">Authenticator code</label><input class="f" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></div>
-    <div class="u1qazhe3" id="msg" role="alert" aria-live="polite"></div>`);
-  h = must(h, /<a class="u1b7zqq2" href="[^"]*">Cancel<\/a>/, '<a class="u1b7zqq2" href="/sites">Cancel</a>');
-  h = must(h, /<a class="ubjnj8e" href="[^"]*">Continue\s*([\s\S]*?)<\/a>/, '<button class="ubjnj8e submit" type="submit" id="go">Add website\n        $1</button>');
-  h = must(h, /<section class="u1h8apof">/, '<form class="u1h8apof" id="add" novalidate>');
-  h = must(h, /<\/section>\s*<\/div>\s*<\/body>/, '</form>\n</div>\n</body>');
-  fs.writeFileSync(path.join(DST, 'sites-new.html'), shell(h, 'JosJis · Add website', 'util.js,add-site.js'));
-}
 
 // ---- API tokens ----------------------------------------------------------
 {
@@ -568,27 +521,6 @@ const nav2 = (h) => h;
 }
 
 
-// ---- Files (pick a site) -------------------------------------------------
-{
-  let h = nav(screen('Tokens'));
-  h = must(h, /<a class="ugrwx59" href="[^"]*">General<\/a>/, '<span class="ugrwx59"></span>');
-  h = must(h, /<a class="uum52i2" href="[^"]*">API tokens<\/a>/, '<span class="uum52i2">Files</span>');
-  h = must(h, /<a class="ugrwx59" href="[^"]*">Approvals<\/a>/, '<span class="ugrwx59"></span>');
-  h = must(h, /API<br><span class="([^"]*)">tokens\.<\/span>/, 'Your<br><span class="$1">files.</span>');
-  h = must(h, /<section class="u135sa64">/, '<section class="u135sa64" id="ver-box">');
-  h = must(h, /NEW TOKEN · COPY IT NOW/, 'HOW IT WORKS');
-  h = must(h, /<div class="m uev965u">[^<]*<\/div>/, '<div class="m uev965u secret" id="fcount">–</div>');
-  h = must(h, /This secret is shown once\. Only its hash is stored\./, 'Pick a site. You can browse, edit, upload, rename and delete inside its own folder only.');
-  h = must(h, /\s*<button class="umt1izg">Copy token<\/button>/, '');
-  h = must(h, />TOKEN RULES</, '>GOOD TO KNOW<');
-  h = must(h, /(>GOOD TO KNOW<\/div>)[\s\S]*?<button class="ua7n98">Create new token<\/button>/, `$1
-        <div class="tform">
-          <div class="u1qazhe3">Reading, saving and deleting ask for your authenticator code. Files are limited to 256 KB; use a deploy or SFTP for more.</div>
-        </div>`);
-  h = must(h, />Active tokens</, '>Sites with files<');
-  h = must(h, /<div class="[^"]*">\s*<span class="[^"]*">NAME<\/span>[\s\S]*?<\/section>/, '<div id="list"></div>\n    </section>');
-  fs.writeFileSync(path.join(DST, 'files-index.html'), shell(h, 'JosJis · Files', 'util.js,files-index.js'));
-}
 
 // ---- Databases -----------------------------------------------------------
 {
@@ -726,12 +658,100 @@ for (const f of fs.readdirSync(DST).filter((x) => x.endsWith('.html'))) {
 fs.rmSync(path.join(DST, 'ui', 'ui.css'));
 console.log('livepages: ok');
 
-// ---- Account menu on every page with a header -----------------------------
+// ---- One website's overview page -------------------------------------------
+// Built from the websites page: same header, the content replaced.
+{
+  let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>JosJis · Website</title>');
+  h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, '$1\n\n  <div class="jj-ov" id="overview"></div>\n</div>\n\n$2');
+  h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>');
+  fs.writeFileSync(path.join(DST, 'site.html'), h);
+}
+
+// ---- Docker: a list of containers and a button, built on the websites page's frame ----
+{
+  let h = fs.readFileSync(path.join(DST, 'sites.html'), 'utf8');
+  h = h.replace(/<title>[^<]*<\/title>/, '<title>JosJis · Docker</title>');
+  h = h.replace(/(<a class="[^"]*" href="\/sites">Sites<\/a>)/, '$1');
+  // Docker is the lit tab of the menu.
+  h = h.replace(/<a class="uet4i4" href="\/sites">/, '<a class="u1mii5ma" href="/sites">').replace(/<a class="[^"]*" href="\/docker">/, '<a class="uet4i4" href="/docker">');
+  h = h.replace(/(<\/header>)[\s\S]*?(<script src="\/static\/util\.js">)/, `$1
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
+
+  <div class="u1axtysv">
+    <h1 class="d u305g2u">Docker.</h1>
+    <button type="button" class="u1vprjqd" id="run-open">Run container
+      <span class="u2mdajo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    </button>
+  </div>
+
+  <section class="uql69ik jj-tablecard" id="dockercard">
+    <div class="jj-trow jj-thead" id="dhead" hidden><span class="jj-tcell">Container</span><span class="jj-tcell">Status</span><span class="jj-tcell">Ports</span><span class="jj-tcell"></span></div>
+    <div id="list"></div>
+  </section>
+</div>
+
+$2`);
+  h = h.replace('<script src="/static/sites.js"></script>\n<script src="/static/wpinstall.js"></script>\n<script src="/static/addsite.js"></script>', '<script src="/static/docker.js"></script>').replace('<script src="/static/sites.js"></script>', '<script src="/static/docker.js"></script>');
+  fs.writeFileSync(path.join(DST, 'docker.html'), h);
+}
+
+// ---- Protection page of one website ------------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
+  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · Protection</title>');
+  h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="jj-ov jj-prot" id="prot"></div>');
+  h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/protect.js"></script>');
+  fs.writeFileSync(path.join(DST, 'protect.html'), h);
+}
+
+// ---- WordPress page of one website -----------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
+  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · WordPress</title>');
+  h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="jj-ov jj-wp" id="wp"></div>');
+  h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/wordpress.js"></script>');
+  fs.writeFileSync(path.join(DST, 'wordpress.html'), h);
+}
+
+// ---- File manager of one website ----------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
+  h = h.replace('<title>JosJis · Website</title>', '<title>JosJis · Site files</title>');
+  h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="fm" id="fm"></div>');
+  h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/files.js"></script>');
+  fs.writeFileSync(path.join(DST, 'files.html'), h);
+}
+
+// ---- Things every page needs, in place before the scripts run ---------------------
+// Anything that appears after the page has loaded pushes the rest around, so
+// the fonts are preloaded and the account menu and the website bar get their
+// room up front.
+const FONTS = ['BricolageGrotesque-500-normal', 'DMSans-400-normal', 'DMMono-400-normal', 'DMMono-500-normal'];
 for (const f of fs.readdirSync(DST)) {
   if (!f.endsWith('.html')) continue;
   const file = path.join(DST, f);
   let h = fs.readFileSync(file, 'utf8');
-  if (!h.includes('id="logout"') || h.includes('/static/avatar.js')) continue;
-  h = h.replace('</body>', '<script src="/static/avatar.js"></script>\n</body>');
+  if (!h.includes('/static/preload-fonts')) {
+    h = h.replace('<link rel="stylesheet" href="/static/ui/fonts.css">', FONTS.map((n) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/${n}.woff2">`).join('\n') + '\n<link rel="stylesheet" href="/static/ui/fonts.css">');
+    h = h.replace('</head>', '<!-- /static/preload-fonts -->\n</head>');
+  }
+  // Files belong to a website (its Files tab); there is no separate Files entry in the menu.
+  h = h.replace(/\s*<a class="[^"]*" href="\/files">Files<\/a>/, '');
+  if (f === 'index.html' && !h.includes('id="ip"')) {
+    h = h.replace('<span class="u1o4o49j" id="uptime">', '<button type="button" class="u1o4o49j jj-ipchip" id="ip" title="This server\'s address. Click to copy."><span id="ip-text">IP …</span><svg class="jj-copyicon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>\n      <span class="u1o4o49j" id="uptime">');
+  }
+  if (h.includes('id="logout"')) {
+    if (!h.includes('jj-who-ph')) h = h.replace(/(<button class="[^"]*" type="button" id="logout")/, '<span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>\n    $1');
+    const site = ['site.html', 'env.html', 'deployments.html', 'protect.html', 'files.html', 'wordpress.html'].includes(f);
+    if (site && !h.includes('jj-sitebar')) h = h.replace('</header>', '</header>\n\n  <div class="jj-sitebar" id="jj-sitebar"></div>');
+    // avatar.js runs right after the header (before the first paint of what follows) so the
+    // account, server name and version come from the last visit and nothing pops in.
+    if (!h.includes('/static/avatar.js')) {
+      h = h.replace('</header>', '</header>\n<script src="/static/router.js"></script>\n<script src="/static/avatar.js"></script>');
+      if (site) h = h.replace('</body>', '<script src="/static/sitenav.js"></script>\n</body>');
+    }
+  }
   fs.writeFileSync(file, h);
 }

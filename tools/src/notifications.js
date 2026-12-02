@@ -3,11 +3,7 @@
   var J = window.JJ;
   var msg = document.getElementById('msg');
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
-  function reauth() {
-    return J.post('/api/v1/auth/reauth', { code: document.getElementById('ncode').value.trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-    });
-  }
+  function reauth() { return J.confirm2FA(); }
   var NAMES = [
     ['A task fails', 'An install, update, deploy, restore or other background task ended with an error.'],
     ['A backup fails', 'A scheduled backup could not be made. A backup you do not hear about is a backup you do not have.'],

@@ -22,12 +22,28 @@
   });
 
   api('/api/v1/settings').then(function (j) {
-    if (j && j.version) { $('ver').textContent = 'Server Panel \u00b7 v' + j.version; }
+    if (j && j.version) { $('ver').textContent = 'Server Panel \u00b7 v' + j.version; if (window.JJHdr) { window.JJHdr.save({ ver: $('ver').textContent }); } }
   });
 
   api('/api/v1/system').then(function (j) {
     if (!j) { return; }
-    if (j.hostname) { $('host').textContent = j.hostname; }
+    if (j.hostname) { $('host').textContent = j.hostname; if (window.JJHdr) { window.JJHdr.save({ host: j.hostname }); } }
+    var ipBtn = $('ip');
+    if (ipBtn) {
+      if (j.ip) {
+        $('ip-text').textContent = j.ip;
+        ipBtn.title = (j.ips && j.ips.length > 1 ? 'Addresses: ' + j.ips.join(', ') + '. ' : '') + 'Click to copy ' + j.ip + '.';
+        ipBtn.addEventListener('click', function () {
+          var done = function () {
+            ipBtn.classList.add('copied');
+            $('ip-text').textContent = 'Copied';
+            setTimeout(function () { ipBtn.classList.remove('copied'); $('ip-text').textContent = j.ip; }, 1400);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(j.ip).then(done, function () { window.prompt('Copy this address:', j.ip); }); }
+          else { window.prompt('Copy this address:', j.ip); }
+        });
+      } else { ipBtn.hidden = true; }
+    }
     if (typeof j.uptime_seconds === 'number') { $('uptime').textContent = fmtUptime(j.uptime_seconds); }
     if (j.load) { $('load').textContent = 'Load ' + j.load.join(' '); }
     if (j.mem_total_kb) {
@@ -46,10 +62,11 @@
     h.appendChild(accent);
   });
 
-  $('logout').addEventListener('click', function () {
+  // util.js binds sign-out on the pages that have it; the dashboard does it only when it is alone.
+  if (!window.JJ) $('logout').addEventListener('click', function () {
     fetch('/api/v1/auth/logout', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'josjis' }
-    }).then(function () { window.location.replace('/login'); });
+    }).then(function () { if (window.JJHdr) { window.JJHdr.forget(); } window.location.replace('/login'); });
   });
 })();

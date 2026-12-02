@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JosJis · Site protection</title>
+<title>JosJis · Protection</title>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/protect.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
+<!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelComponentsDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
@@ -25,8 +30,6 @@
       
         <a class="u1mii5ma" href="/databases">Databases</a>
       
-        <a class="u1mii5ma" href="/files">Files</a>
-      
         <a class="u1mii5ma" href="/docker">Docker</a>
       
         <a class="u1mii5ma" href="/security">Security</a>
@@ -41,31 +44,19 @@
       
     </nav>
     <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>
     <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
   </header>
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
 
-  <div class="u1axtysv">
-    <h1 class="d u305g2u">Protection.</h1>
-    <div class="umg1mws">
-      <span class="u1o4o49j" id="site">–</span>
-      <span class="u1rg7lht" id="state">–</span>
-    </div>
-  </div>
+  <div class="jj-sitebar" id="jj-sitebar"></div>
 
-  <div class="ul7e0yt">
-    <section class="u1fy2y9e">
-      <div class="u1oa84rd">
-        <div class="d u1sp4o11">How this site is contained</div>
-      </div>
-      
-        <div id="list"></div>
-    </section>
-    <section class="urdu6aj" id="task"></section>
-  </div>
+  <div class="jj-ov jj-prot" id="prot"></div>
 </div>
 
 <script src="/static/util.js"></script>
 <script src="/static/protect.js"></script>
-<script src="/static/avatar.js"></script>
+<script src="/static/sitenav.js"></script>
 </body>
 </html>

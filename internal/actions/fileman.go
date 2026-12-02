@@ -30,6 +30,16 @@ type fmParams struct {
 	Data      string `json:"data"`
 	Recursive bool   `json:"recursive"`
 	Overwrite bool   `json:"overwrite"`
+	// For copy, chmod, zip, extract and download.
+	Paths  []string `json:"paths"`
+	Mode   string   `json:"mode"`
+	Offset int64    `json:"offset"`
+	Length int64    `json:"length"`
+}
+
+// extra reports a field that only the newer actions use.
+func (p fmParams) extra() bool {
+	return len(p.Paths) > 0 || p.Mode != "" || p.Offset != 0 || p.Length != 0
 }
 
 func fmTarget(raw json.RawMessage) string {
@@ -168,7 +178,7 @@ var FMList = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
+		if p.extra() || p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
 			return nil, invalid("unexpected field")
 		}
 		entries, trunc, err := root.List(p.Path, maxListEntries)
@@ -193,7 +203,7 @@ var FMRead = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
+		if p.extra() || p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
 			return nil, invalid("unexpected field")
 		}
 		b, size, err := root.Read(p.Path, MaxFileBytes)
@@ -217,7 +227,7 @@ var FMWrite = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Data != "" || p.Recursive {
+		if p.extra() || p.To != "" || p.Data != "" || p.Recursive {
 			return nil, invalid("unexpected field")
 		}
 		if len(p.Content) > MaxFileBytes || !utf8.ValidString(p.Content) {
@@ -247,7 +257,7 @@ var FMUpload = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Content != "" || p.Recursive {
+		if p.extra() || p.To != "" || p.Content != "" || p.Recursive {
 			return nil, invalid("unexpected field")
 		}
 		data, derr := base64.StdEncoding.DecodeString(p.Data)
@@ -278,7 +288,7 @@ var FMMkdir = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
+		if p.extra() || p.To != "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
 			return nil, invalid("unexpected field")
 		}
 		if err := canWrite(site, p.Path); err != nil {
@@ -305,7 +315,7 @@ var FMDelete = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To != "" || p.Content != "" || p.Data != "" || p.Overwrite {
+		if p.extra() || p.To != "" || p.Content != "" || p.Data != "" || p.Overwrite {
 			return nil, invalid("unexpected field")
 		}
 		if err := canWrite(site, p.Path); err != nil {
@@ -328,7 +338,7 @@ var FMRename = &Def{
 			return nil, err
 		}
 		defer root.Close()
-		if p.To == "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
+		if p.extra() || p.To == "" || p.Content != "" || p.Data != "" || p.Recursive || p.Overwrite {
 			return nil, invalid("a new path is required and nothing else")
 		}
 		if err := canWrite(site, p.Path); err != nil {

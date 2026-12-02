@@ -27,13 +27,8 @@
     if (footer) { task.appendChild(footer); }
   }
 
-  function code(text) { var c = window.prompt(text || 'Enter the current code from your authenticator app:'); return c ? c.trim() : ''; }
-  function withCode(c, fn) {
-    return J.post('/api/v1/auth/reauth', { code: c }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return fn();
-    });
-  }
+  function code(text) { var c = 'ok'; return c ? c.trim() : ''; }
+  function withCode(_c, fn) { return J.withCode(fn); }
   function waitJob(id) {
     return new Promise(function (resolve, reject) {
       (function tick() {
@@ -52,7 +47,7 @@
       if (j.error) { list.appendChild(J.el('div', 'u1qazhe3 empty', j.error === 403 ? 'Only operators and administrators can see backups.' : 'Could not load backups. Is the agent running?')); return; }
       document.getElementById('count').textContent = j.backups.length + (j.backups.length === 1 ? ' backup' : ' backups');
       if (!j.backups.length) { list.appendChild(J.el('div', 'u1qazhe3 empty', 'No backups yet.')); }
-      j.backups.forEach(function (b) {
+      J.paginate(list, j.backups, function (b) {
         var row = J.el('div', 'uxxsd35');
         var who = J.el('div', 'udrcskk');
         who.appendChild(J.el('div', 'u1iedg5n', label(b.scope)));
@@ -67,8 +62,8 @@
         d.type = 'button';
         d.addEventListener('click', function () { del(b); });
         row.appendChild(v); row.appendChild(d);
-        list.appendChild(row);
-      });
+        return row;
+      }, { rowHeight: 64 });
     });
   }
 

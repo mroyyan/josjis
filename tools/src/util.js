@@ -1,6 +1,8 @@
 // Shared by the Logs and Settings pages.
 window.JJ = (function () {
   'use strict';
+  // What this file sets up on the header stays for every page; the router must not undo it.
+  if (window.JJRouter) { window.JJRouter.track(false); }
   var csrf = '';
 
   // Loading and error states shared by every page: a thin bar while a request
@@ -80,6 +82,221 @@ window.JJ = (function () {
 
 
 
+
+
+  // ---- Pages for long lists ----------------------------------------------------
+  // Shows as many rows as fit under the list without scrolling the page (at
+  // least 5), with page buttons below. box holds the rows; draw(item, index)
+  // returns one row.
+  function paginate(box, items, draw, opts) {
+    opts = opts || {};
+    var pager = box._jjPager;
+    if (!pager) {
+      pager = document.createElement('nav');
+      pager.className = 'jj-pager';
+      pager.setAttribute('aria-label', 'Pages');
+      box.parentNode.insertBefore(pager, box.nextSibling);
+      box._jjPager = pager;
+    }
+    var first = box._jjFirst || 0;
+    function sizeNow() {
+      if (opts.size) { return opts.size; }
+      var rowH = opts.rowHeight || 52;
+      var top = box.getBoundingClientRect().top + window.scrollY;
+      return Math.max(5, Math.min(50, Math.floor((window.innerHeight - top - 120) / rowH)));
+    }
+    function draw1() {
+      var size = sizeNow();
+      if (first >= items.length) { first = Math.max(0, items.length - size); }
+      first = Math.floor(first / size) * size;
+      box._jjFirst = first;
+      box.textContent = '';
+      items.slice(first, first + size).forEach(function (it, i) { box.appendChild(draw(it, first + i)); });
+      pager.textContent = '';
+      var pages = Math.ceil(items.length / size), cur = Math.floor(first / size);
+      pager.hidden = pages <= 1;
+      if (pages <= 1) { return; }
+      var info = el('span', 'jj-pager-info', (first + 1) + '–' + Math.min(first + size, items.length) + ' of ' + items.length);
+      var btns = el('span', 'jj-pager-btns');
+      function pb(label, page, cls, disabled, aria) {
+        var b = el('button', 'jj-pg ' + (cls || ''), label);
+        b.type = 'button';
+        b.disabled = !!disabled;
+        if (aria) { b.setAttribute('aria-label', aria); }
+        if (cls && cls.indexOf('on') >= 0) { b.setAttribute('aria-current', 'page'); }
+        b.addEventListener('click', function () { first = page * size; draw1(); });
+        btns.appendChild(b);
+      }
+      pb('‹', cur - 1, '', cur === 0, 'Previous page');
+      var shown = [], p;
+      for (p = 0; p < pages; p++) { if (p === 0 || p === pages - 1 || Math.abs(p - cur) <= 1) { shown.push(p); } }
+      var prev = -1;
+      shown.forEach(function (n) {
+        if (prev >= 0 && n - prev > 1) { btns.appendChild(el('span', 'jj-pg-gap', '…')); }
+        pb(String(n + 1), n, n === cur ? 'on' : '', false, 'Page ' + (n + 1));
+        prev = n;
+      });
+      pb('›', cur + 1, '', cur >= pages - 1, 'Next page');
+      pager.appendChild(info); pager.appendChild(btns);
+    }
+    draw1();
+    // A taller or shorter window changes how many rows fit.
+    if (!box._jjResize) {
+      var t = null;
+      box._jjResize = function () { clearTimeout(t); t = setTimeout(function () { if (box.isConnected) { draw1(); } }, 150); };
+      window.addEventListener('resize', box._jjResize);
+    }
+    box._jjRedraw = draw1;
+  }
+
+
+  // ---- A small menu under a button, and a short confirmation message ---------------
+  var openMenuEl = null;
+  function closeMenu() { if (openMenuEl && openMenuEl.parentNode) { openMenuEl.parentNode.removeChild(openMenuEl); } openMenuEl = null; }
+  document.addEventListener('click', function (e) { if (openMenuEl && !openMenuEl.contains(e.target) && !(e.target.closest && e.target.closest('.fm-morebtn'))) { closeMenu(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); } });
+  // anchor is the element the menu hangs from (it must be position: relative);
+  // items are { label, run, danger } or null for a divider.
+  function menu(anchor, items) {
+    closeMenu();
+    var m = el('div', 'fm-menu');
+    m.setAttribute('role', 'menu');
+    items.forEach(function (it) {
+      if (!it) { m.appendChild(el('div', 'fm-menu-sep')); return; }
+      var b = el('button', 'fm-menu-item' + (it.danger ? ' danger' : ''), it.label);
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.addEventListener('click', function () { closeMenu(); it.run(); });
+      m.appendChild(b);
+    });
+    anchor.appendChild(m);
+    openMenuEl = m;
+    var r = m.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && anchor.getBoundingClientRect().top > r.height + 16) { m.classList.add('up'); }
+    var first = m.querySelector('button');
+    if (first) { first.focus(); }
+  }
+  function isMenuOpenIn(anchor) { return !!(openMenuEl && openMenuEl.parentNode === anchor); }
+
+  var toastEl = null, toastTimer = null;
+  function toast(text, bad) {
+    if (!toastEl) { toastEl = el('div', 'jj-toast'); toastEl.setAttribute('role', 'status'); document.body.appendChild(toastEl); }
+    toastEl.textContent = text;
+    toastEl.className = 'jj-toast on' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, bad ? 6000 : 3500);
+  }
+
+  // ---- The one way to ask for a second factor ---------------------------------
+  // A dialog like the sign-in one: six boxes for the code. confirm2FA() asks
+  // only when the session's last confirmation is too old, and withCode() runs
+  // an action and, if the panel says a code is needed, asks and runs it again.
+  // Go to another page of the panel without loading it again when the router is there.
+  function go(url) { if (window.JJRouter) { window.JJRouter.go(url); } else { window.location.assign(url); } }
+
+  function askCode(opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var dlg = document.createElement('dialog');
+      dlg.className = 'jj-dialog jj-ask jj-dbmodal jj-ask-code';
+      dlg.setAttribute('aria-labelledby', 'jj-ac-title');
+      var form = document.createElement('form');
+      form.noValidate = true;
+      var title = el('h2', 'd jj-dtitle');
+      title.id = 'jj-ac-title';
+      title.textContent = 'Confirm it’s you';
+      var text = el('p', 'jj-dtext', opts.text || 'Enter the current code from your authenticator app. It also covers the next five minutes.');
+      var label = el('label', 'jj-flabel', 'Authenticator code');
+      var wrap = el('div', 'jj-boxes');
+      var boxes = [];
+      for (var i = 0; i < 6; i++) {
+        var b = document.createElement('input');
+        b.className = 'jj-box';
+        b.inputMode = 'numeric'; b.pattern = '[0-9]*';
+        b.autocomplete = i === 0 ? 'one-time-code' : 'off';
+        b.setAttribute('aria-label', 'Digit ' + (i + 1));
+        boxes.push(b); wrap.appendChild(b);
+      }
+      var msgEl = el('div', 'jj-dmsg');
+      msgEl.setAttribute('role', 'alert');
+      var ok = el('button', 'fm-btn fm-primary jj-addgo', opts.ok || 'Confirm');
+      ok.type = 'submit';
+      var cancel = el('button', 'jj-dclose');
+      cancel.type = 'button';
+      cancel.setAttribute('aria-label', 'Close');
+      cancel.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      form.appendChild(title); form.appendChild(text); form.appendChild(label); form.appendChild(wrap);
+      form.appendChild(msgEl); form.appendChild(ok);
+      dlg.appendChild(cancel);
+      dlg.appendChild(form);
+
+      function fill(i, digits) {
+        for (var k = 0; k < digits.length && i + k < boxes.length; k++) { boxes[i + k].value = digits.charAt(k); boxes[i + k].classList.add('filled'); }
+        var n = Math.min(i + digits.length, boxes.length - 1);
+        boxes[n].focus();
+      }
+      boxes.forEach(function (b, i) {
+        b.addEventListener('input', function () {
+          var d = b.value.replace(/\D/g, '');
+          b.value = '';
+          if (d) { fill(i, d); }
+        });
+        b.addEventListener('keydown', function (e) {
+          if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].classList.remove('filled'); boxes[i - 1].focus(); }
+        });
+        b.addEventListener('paste', function (e) {
+          var t = ((e.clipboardData || {}).getData('text') || '').replace(/\D/g, '').slice(0, 6);
+          if (!t) { return; }
+          e.preventDefault();
+          boxes.forEach(function (x) { x.value = ''; x.classList.remove('filled'); });
+          fill(0, t);
+        });
+      });
+      var done = false;
+      function finish(v) { if (done) { return; } done = true; dlg.close(); resolve(v); }
+      cancel.addEventListener('click', function () { finish(null); });
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); finish(null); });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var c = boxes.map(function (x) { return x.value; }).join('');
+        if (c.length !== 6) { msgEl.textContent = 'Enter all six digits.'; return; }
+        finish(c);
+      });
+      dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } if (!done) { done = true; resolve(null); } });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      boxes[0].focus();
+    });
+  }
+
+  var BAD_CODE = 'That code was not accepted. A code that was just used cannot be used again: wait for the next one.';
+
+  // Resolves when the session has a fresh confirmation: at once if it still has
+  // one, otherwise after the person enters a code. Rejects when they cancel or
+  // the code is wrong.
+  function confirm2FA(opts) {
+    return get('/api/v1/me').then(function (me) {
+      if (me && me.reauth_left > 0) { return true; }
+      return askCode(opts).then(function (code) {
+        if (!code) { throw new Error('Cancelled.'); }
+        return post('/api/v1/auth/reauth', { code: code }).then(function (r) {
+          if (r.status !== 200) { throw new Error(BAD_CODE); }
+          return true;
+        });
+      });
+    });
+  }
+
+  // fn returns a promise of {status, data}. If the panel wants a code, ask for it and run fn again.
+  function withCode(fn, opts) {
+    return fn().then(function (r) {
+      if (r && r.status === 403 && r.data && r.data.code === 'reauth_required') {
+        return confirm2FA(opts).then(fn);
+      }
+      return r;
+    });
+  }
+
   function post(path, body) {
     begin();
     return ready.then(function () {
@@ -97,41 +314,55 @@ window.JJ = (function () {
   }
   get('/api/v1/settings').then(function (j) {
     var v = document.getElementById('ver');
-    if (j && j.version && v) { v.textContent = 'Server Panel \u00b7 v' + j.version; }
+    if (j && j.version && v) { v.textContent = 'Server Panel \u00b7 v' + j.version; if (window.JJHdr) { window.JJHdr.save({ ver: v.textContent }); } }
   });
   get('/api/v1/system').then(function (j) {
     var h = document.getElementById('host');
-    if (j && j.hostname && h) { h.textContent = j.hostname; }
+    if (j && j.hostname && h) { h.textContent = j.hostname; if (window.JJHdr) { window.JJHdr.save({ host: j.hostname }); } }
   });
-  // The menu marks the page you are on, whatever the page's design said, and a
-  // tab group with only one tab to show is left out.
-  (function () {
-    var links = document.querySelectorAll('header nav a');
-    var path = window.location.pathname, best = null;
-    Array.prototype.forEach.call(links, function (a) {
-      var h = a.getAttribute('href') || '';
-      var hit = h === '/' ? path === '/' : (path === h || path.indexOf(h + '/') === 0);
-      if (hit && (!best || h.length > best.getAttribute('href').length)) { best = a; }
+  function enhance() {
+    // The menu marks the page you are on, whatever the page's design said, and a
+    // tab group with only one tab to show is left out.
+    (function () {
+      var links = document.querySelectorAll('header nav a');
+      var path = window.location.pathname, best = null;
+      Array.prototype.forEach.call(links, function (a) {
+        var h = a.getAttribute('href') || '';
+        var hit = h === '/' ? path === '/' : (path === h || path.indexOf(h + '/') === 0);
+        if (hit && (!best || h.length > best.getAttribute('href').length)) { best = a; }
+      });
+      // Settings' pages (tokens, account, updates, notifications) belong to Settings.
+      if (!best && /^\/(tokens|account|updates|notifications)/.test(path)) {
+        best = document.querySelector('header nav a[href="/settings"]');
+      }
+      Array.prototype.forEach.call(links, function (a) {
+        if (a === best) { a.className = 'uet4i4'; a.setAttribute('aria-current', 'page'); }
+        else if (a.className.indexOf('uet4i4') >= 0) { a.className = 'u1mii5ma'; a.removeAttribute('aria-current'); }
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.uq77zq7, .uurj05q'), function (g) {
+        var shown = Array.prototype.filter.call(g.children, function (c) { return c.textContent.trim() !== ''; });
+        if (shown.length <= 1) { g.hidden = true; }
+      });
+    })();
+
+    // Pages used to carry their own authenticator-code field. The code is asked
+    // for in one shared dialog now, so those fields (and their notes) go.
+    Array.prototype.forEach.call(document.querySelectorAll('input[placeholder*="uthenticator"], input[aria-label*="uthenticator"], #reauth'), function (i) {
+      if (i.closest('dialog')) { return; }
+      i.required = false;
+      var p = i.parentElement;
+      i.hidden = true;
+      if (p && p.children.length === 1 && p.tagName === 'DIV' && !p.id) { p.hidden = true; }
+      if (i.id === 'reauth') { i.hidden = true; }
     });
-    // Settings' pages (tokens, account, updates, notifications) belong to Settings.
-    if (!best && /^\/(tokens|account|updates|notifications)/.test(path)) {
-      best = document.querySelector('header nav a[href="/settings"]');
-    }
-    Array.prototype.forEach.call(links, function (a) {
-      if (a === best) { a.className = 'uet4i4'; a.setAttribute('aria-current', 'page'); }
-      else if (a.className.indexOf('uet4i4') >= 0) { a.className = 'u1mii5ma'; a.removeAttribute('aria-current'); }
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('.uq77zq7, .uurj05q'), function (g) {
-      var shown = Array.prototype.filter.call(g.children, function (c) { return c.textContent.trim() !== ''; });
-      if (shown.length <= 1) { g.hidden = true; }
-    });
-  })();
+  }
+  enhance();
 
   var hostBtn = document.getElementById('host');
   if (hostBtn && hostBtn.parentNode && hostBtn.parentNode.tagName === 'BUTTON') {
     hostBtn.parentNode.removeAttribute('tabindex');
     hostBtn.parentNode.title = 'The server you are managing. Click to switch servers.';
-    hostBtn.parentNode.addEventListener('click', function () { window.location.assign('/servers'); });
+    hostBtn.parentNode.addEventListener('click', function () { go('/servers'); });
   }
   var out = document.getElementById('logout');
   if (out) {
@@ -139,7 +370,7 @@ window.JJ = (function () {
       fetch('/api/v1/auth/logout', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'josjis' }
-      }).then(function () { window.location.replace('/login'); });
+      }).then(function () { if (window.JJHdr) { window.JJHdr.forget(); } window.location.replace('/login'); });
     });
   }
 
@@ -188,5 +419,6 @@ window.JJ = (function () {
     };
   }
 
-  return { select: select, get: get, post: post, el: el, when: when, csrf: function () { return csrf; } };
+  if (window.JJRouter) { window.JJRouter.track(true); }
+  return { select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
 })();

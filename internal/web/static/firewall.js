@@ -17,13 +17,8 @@
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d }; }); });
   }
-  function withCode(code, fn) {
-    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return fn();
-    });
-  }
-  function ask(t) { var c = window.prompt(t || 'Enter the current code from your authenticator app:'); return c ? c.trim() : ''; }
+  function withCode(_c, fn) { return J.withCode(fn); }
+  function ask(t) { var c = 'ok'; return c ? c.trim() : ''; }
 
   function ruleRow(r, removable) {
     var row = J.el('div', 'uax1kce');

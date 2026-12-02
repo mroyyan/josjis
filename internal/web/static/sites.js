@@ -11,11 +11,23 @@
     var r = J.el('div', 'uzcumaa');
     var who = J.el('div', 'uai4ie8');
     who.appendChild(J.el('span', 'd ' + tints[i % tints.length], s.domain.slice(0, 2).toUpperCase()));
-    who.appendChild(J.el('span', 'u86xm2j', s.domain));
+    var nm = J.el('a', 'u86xm2j', s.domain);
+    nm.href = '/sites/' + encodeURIComponent(s.domain);
+    who.appendChild(nm);
     r.appendChild(who);
-    r.appendChild(J.el('span', 'm u1tur5bh', (s.kind === 'proxy' ? 'Proxy :' + s.port : s.kind === 'php' ? 'PHP' : s.kind === 'app' ? 'App · ' + (s.runtime === 'node' ? 'Node.js' : 'Go') + ' :' + s.port : s.kind === 'balance' ? 'Balance · ' + (s.upstreams || []).length + ' servers' : 'Static') + (server ? ' · ' + server.charAt(0).toUpperCase() + server.slice(1) : '')));
+    // What the site is (a coloured label) and what serves it (a quiet second line).
+    var KINDS = { static: 'Static', php: 'PHP', proxy: 'Proxy', app: 'App', balance: 'Balance' };
+    var stack = J.el('span', 'jj-stack u1tur5bh');
+    stack.appendChild(J.el('span', 'jj-kind jj-kind-' + s.kind, KINDS[s.kind] || s.kind));
+    var detail = s.kind === 'proxy' ? 'port ' + s.port
+      : s.kind === 'app' ? (s.runtime === 'node' ? 'Node.js' : 'Go') + ' on port ' + s.port
+      : s.kind === 'balance' ? (s.upstreams || []).length + ' servers'
+      : (server ? server.charAt(0).toUpperCase() + server.slice(1) : '');
+    if (detail) { stack.appendChild(J.el('span', 'jj-stack-sub', detail)); }
+    r.appendChild(stack);
     var ssl = J.el('span', 'ue1ce9j');
-    ssl.appendChild(J.el('span', 'u1dgc9ln', server === 'caddy' ? 'Automatic' : s.tls ? 'HTTPS' : 'HTTP only'));
+    var on = server === 'caddy' || s.tls;
+    ssl.appendChild(J.el('span', 'jj-ssl ' + (on ? 'jj-ssl-on' : 'jj-ssl-off'), server === 'caddy' ? 'Automatic' : s.tls ? 'Enabled' : 'Disabled'));
     r.appendChild(ssl);
     r.appendChild(J.el('span', 'u1jo41il', '–'));
     var st = J.el('span', 'u15wp71i');
@@ -26,119 +38,10 @@
     var dt = J.el('button', 'u1rx2uyq jj-manage', 'Manage');
     dt.type = 'button';
     dt.setAttribute('aria-label', 'Manage ' + s.domain);
-    dt.addEventListener('click', function () { details(s); });
+    dt.addEventListener('click', function () { J.go('/sites/' + encodeURIComponent(s.domain)); });
     act.appendChild(dt);
     r.appendChild(act);
     return r;
-  }
-
-  // Everything that can be done to a site, as buttons and links for its dialog.
-  function actions(s) {
-    var list = [];
-    var envLink = J.el('a', 'uk4dm40 envlink', 'Env');
-    envLink.href = '/sites/' + encodeURIComponent(s.domain) + '/env';
-    envLink.setAttribute('aria-label', 'Environment variables of ' + s.domain);
-    var depLink = J.el('a', 'uk4dm40 envlink', 'Deploy');
-    depLink.href = '/sites/' + encodeURIComponent(s.domain) + '/deployments';
-    depLink.setAttribute('aria-label', 'Deployments of ' + s.domain);
-    if (server && server !== 'caddy' && !s.tls) {
-      var tb = J.el('button', 'uk4dm40 envlink iconbtn', 'HTTPS');
-      tb.type = 'button';
-      tb.setAttribute('aria-label', 'Get an HTTPS certificate for ' + s.domain);
-      tb.addEventListener('click', function () { enableTLS(s); });
-      list.push(tb);
-    }
-    if (s.kind === 'php' || s.kind === 'app') {
-      var prot = J.el('a', 'uk4dm40 envlink', 'Protect');
-      prot.href = '/sites/' + encodeURIComponent(s.domain) + '/protect';
-      prot.setAttribute('aria-label', 'Protection settings of ' + s.domain);
-      list.push(prot);
-    }
-    if (s.kind === 'static' || s.kind === 'app') { list.push(depLink); }
-    if (s.kind === 'app') {
-      var rs = J.el('button', 'uk4dm40 envlink iconbtn', 'Restart');
-      rs.type = 'button';
-      rs.setAttribute('aria-label', 'Restart ' + s.domain);
-      rs.addEventListener('click', function () {
-        var c = window.prompt('Restart ' + s.domain + '. Enter the current code from your authenticator app:');
-        if (!c) { return; }
-        J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (a) {
-          if (a.status !== 200) { window.alert('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); return; }
-          return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/app/restart').then(function (r) {
-            window.alert(r.status === 200 ? 'Restarted.' : (r.data.error || 'Could not restart.'));
-          });
-        });
-      });
-      list.push(rs);
-    }
-    if (s.kind === 'php') {
-      var wpBtn = J.el('button', 'uk4dm40 envlink iconbtn', 'WordPress');
-      wpBtn.type = 'button';
-      wpBtn.setAttribute('aria-label', 'Install WordPress on ' + s.domain);
-      wpBtn.addEventListener('click', function () { installWordPress(s); });
-      list.push(wpBtn);
-    }
-    list.push(envLink);
-    var del = J.el('button', 'uk4dm40 iconbtn', '×');
-    del.type = 'button';
-    del.setAttribute('aria-label', 'Remove ' + s.domain);
-    del.addEventListener('click', function () { confirmRemove(s); });
-    list.push(del);
-    return list;
-  }
-
-  // Details: what this site is and how it is set up, in words, with the
-  // places where it can be changed. Read-only.
-  function details(s) {
-    var dlg = document.createElement('dialog');
-    dlg.className = 'jj-dialog';
-    dlg.setAttribute('aria-label', 'Details of ' + s.domain);
-    var web = server ? server.charAt(0).toUpperCase() + server.slice(1) : 'not chosen';
-    var kinds = { static: 'Static files', php: 'PHP', proxy: 'Proxy to a local port', app: 'Application', balance: 'Shares traffic between servers' };
-    var rows = [['Type', kinds[s.kind] || s.kind], ['Web server', web]];
-    if (s.kind === 'proxy') { rows.push(['Forwards to', '127.0.0.1:' + s.port]); }
-    if (s.kind === 'app') { rows.push(['Runs', (s.runtime === 'node' ? 'Node.js' : 'Go') + (s.entry ? ' (' + s.entry + ')' : '') + ' on port ' + s.port]); }
-    if (s.kind === 'balance') {
-      var ups = (s.upstreams || []).map(function (u, i) { var w = s.weights && s.weights[i] > 1 ? ' (share ' + s.weights[i] + ')' : ''; return u + w; });
-      rows.push(['Servers', ups.join(', ')]);
-      rows.push(['Shares by', { round_robin: 'turns', least_conn: 'fewest active requests', failover: 'first server, others as backup' }[s.lb] || s.lb]);
-      rows.push(['Health check', s.health_path || '/']);
-    }
-    var https = server === 'caddy' ? 'Automatic. Caddy gets and renews the certificate once the domain points at this server.'
-      : s.tls ? 'On. The certificate renews itself.'
-      : 'Off. The site is served over HTTP only. Point the domain at this server, then use the HTTPS button below.';
-    rows.push(['HTTPS', https]);
-    if (s.kind === 'php') {
-      rows.push(['PHP isolation', s.isolation === 'service' ? 'its own PHP service' : s.isolation === 'pool' ? 'its own PHP pool' : 'shared pool']);
-      rows.push(['PHP functions', s.allow_exec ? 'program execution allowed' : 'program execution blocked']);
-      rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']);
-      rows.push(['Code', s.readonly_code ? 'read-only for the site' : 'writable by the site']);
-    }
-    if (s.egress) { rows.push(['Outgoing network', { smtp: 'mail and web only', strict: 'web only', off: 'unlimited' }[s.egress] || s.egress]); }
-    rows.push(['State', s.isolated ? 'Isolated: offline for maintenance' : 'Online']);
-    dlg.appendChild(J.el('h2', 'd jj-dtitle', s.domain));
-    var dl = J.el('dl', 'jj-dl');
-    rows.forEach(function (r) { dl.appendChild(J.el('dt', '', r[0])); dl.appendChild(J.el('dd', '', r[1])); });
-    dlg.appendChild(dl);
-    var foot = J.el('div', 'jj-dfoot');
-    actions(s).forEach(function (el) {
-      // The list's small round-button class (a fixed width) is not wanted here.
-      el.className = (el.className.replace('uk4dm40', '').trim() + ' envlink' + (el.textContent === '×' ? ' jj-danger' : '')).replace(/\s+/g, ' ');
-      if (el.tagName === 'BUTTON') {
-        if (el.textContent === '×') { el.textContent = 'Remove site'; }
-        // Close the dialog first so that a prompt or a second dialog is not hidden behind it.
-        el.addEventListener('click', function () { dlg.close(); });
-      }
-      foot.appendChild(el);
-    });
-    var close = J.el('button', 'envlink iconbtn jj-close', 'Close');
-    close.type = 'button';
-    close.addEventListener('click', function () { dlg.close(); });
-    foot.appendChild(close);
-    dlg.appendChild(foot);
-    dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
-    document.body.appendChild(dlg);
-    if (dlg.showModal) { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
   }
 
   function render(sites) {
@@ -151,7 +54,7 @@
     if (!sites.length) {
       box.appendChild(J.el('div', 'uz70www empty', 'No websites yet. Add one to get started.'));
     }
-    sites.forEach(function (s, i) { box.appendChild(row(s, i)); });
+    J.paginate(box, sites, function (s, i) { return row(s, i); }, { rowHeight: 56 });
   }
 
   function load() {
@@ -163,72 +66,6 @@
     });
   }
 
-  function enableTLS(s) {
-    var email = window.prompt('Contact email for Let\'s Encrypt (expiry notices are sent here):');
-    if (!email) { return; }
-    if (!window.confirm('Get a free certificate for ' + s.domain + ' from Let\'s Encrypt?\n\nBy continuing you accept the Let\'s Encrypt Subscriber Agreement (https://letsencrypt.org/repository/). The domain must already point at this server, with port 80 open.')) { return; }
-    var c = window.prompt('Enter the current code from your authenticator app:');
-    if (!c) { return; }
-    J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/tls', { email: email.trim(), agree: true });
-    }).then(function (r) {
-      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }
-      return pollJob(r.data.job);
-    }).then(function () { window.alert('HTTPS is on for ' + s.domain + '. Renewal is automatic.'); load(); })
-      .catch(function (e) { window.alert(e.message); });
-  }
-
-  function installWordPress(s) {
-    if (!window.confirm('Install WordPress on ' + s.domain + '? It downloads WordPress from wordpress.org, checks it, creates a MariaDB database and writes the configuration.')) { return; }
-    var c = window.prompt('Enter the current code from your authenticator app:');
-    if (!c) { return; }
-    J.post('/api/v1/auth/reauth', { code: c.trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/wordpress');
-    }).then(function (r) {
-      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the installation.'); }
-      return pollJob(r.data.job);
-    }).then(function () {
-      window.alert('WordPress is installed. Open https://' + s.domain + '/ and finish the setup right away: until then, anyone who reaches the site can claim it.');
-    }).catch(function (e) { window.alert(e.message); });
-  }
-
-  function pollJob(id) {
-    return new Promise(function (resolve, reject) {
-      (function tick() {
-        J.get('/api/v1/jobs/' + id).then(function (j) {
-          if (j && j.state === 'running') { setTimeout(tick, 2500); return; }
-          if (j && j.state === 'ok') { resolve(); } else { reject(new Error((j && j.error) || 'The task did not finish.')); }
-        });
-      })();
-    });
-  }
-
-  function confirmRemove(s) {
-    if (!window.confirm('Remove ' + s.domain + ' from the web server? Its files are kept.')) { return; }
-    remove(s);
-  }
-
-  function remove(s, code) {
-    var step = code ? J.post('/api/v1/auth/reauth', { code: code }) : Promise.resolve({ status: 200 });
-    step.then(function (r) {
-      if (r.status !== 200) { window.alert('That code was not accepted.'); return null; }
-      return fetch('/api/v1/sites/' + encodeURIComponent(s.domain), {
-        method: 'DELETE', credentials: 'same-origin',
-        headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
-      }).then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
-    }).then(function (r) {
-      if (!r) { return; }
-      if (r.status === 403 && r.data.code === 'reauth_required') {
-        var c = window.prompt('Enter the current code from your authenticator app to remove ' + s.domain + ':');
-        if (c) { remove(s, c.trim()); }
-        return;
-      }
-      if (r.status !== 200) { window.alert(r.data.error || 'Could not remove the website.'); return; }
-      load();
-    });
-  }
-
+  window.JJSitesReload = load;
   load();
 })();

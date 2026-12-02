@@ -289,3 +289,93 @@ var DockerLogs = &Def{
 		return map[string]string{"name": p.Name, "logs": strings.ToValidUTF8(string(out), "?")}, nil
 	},
 }
+
+var dockerSearchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,60}$`)
+
+// ImageHit is one image the caller can pick: already on this server, or found
+// on Docker Hub.
+type ImageHit struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Stars       int    `json:"stars,omitempty"`
+	Official    bool   `json:"official,omitempty"`
+	Local       bool   `json:"local"`
+	Size        string `json:"size,omitempty"`
+}
+
+// DockerImages lists the images already on the server, or, with a query,
+// searches Docker Hub through the daemon. It only reads; nothing is pulled.
+var DockerImages = &Def{
+	Name: "docker.images", MinRole: RoleAdmin, Timeout: 40 * time.Second,
+	Target: func(raw json.RawMessage) string { return "docker" },
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p struct {
+			Query string `json:"query"`
+		}
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if p.Query != "" && !dockerSearchRe.MatchString(p.Query) {
+			return nil, invalid("the search text is not valid")
+		}
+		if err := dockerInstalled(ctx, env); err != nil {
+			return nil, err
+		}
+		hits := []ImageHit{}
+		if p.Query == "" {
+			out, err := env.Run.Run(ctx, systemdRun, dockerArgs("images", "--format", "{{json .}}")...)
+			if err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "Docker did not answer; is the service running?"}
+			}
+			sc := bufio.NewScanner(bytes.NewReader(out))
+			for sc.Scan() && len(hits) < 100 {
+				var r struct{ Repository, Tag, Size string }
+				if json.Unmarshal(sc.Bytes(), &r) != nil || r.Repository == "<none>" || r.Tag == "<none>" {
+					continue
+				}
+				name := r.Repository + ":" + r.Tag
+				if len(name) > 200 || !dockerImageRe.MatchString(name) {
+					continue
+				}
+				hits = append(hits, ImageHit{Name: name, Local: true, Size: strings.ToValidUTF8(r.Size, "?")})
+			}
+			return map[string]any{"images": hits}, nil
+		}
+		out, err := env.Run.Run(ctx, systemdRun, dockerArgs("search", "--limit", "12", "--format", "{{json .}}", "--", p.Query)...)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "Docker Hub did not answer; check that the server can reach the internet"}
+		}
+		sc := bufio.NewScanner(bytes.NewReader(out))
+		for sc.Scan() && len(hits) < 12 {
+			var r struct {
+				Name, Description string
+				StarCount         json.Number
+				IsOfficial        any
+			}
+			if json.Unmarshal(sc.Bytes(), &r) != nil || len(r.Name) > 200 || !dockerImageRe.MatchString(r.Name) {
+				continue
+			}
+			stars, _ := r.StarCount.Int64()
+			d := strings.ToValidUTF8(r.Description, "?")
+			if len(d) > 140 {
+				d = d[:140]
+				d = strings.ToValidUTF8(d, "") + "…"
+			}
+			off := false
+			switch v := r.IsOfficial.(type) {
+			case bool:
+				off = v
+			case string:
+				off = v == "[OK]" || v == "true"
+			}
+			hits = append(hits, ImageHit{Name: r.Name, Description: d, Stars: int(stars), Official: off})
+		}
+		sort.SliceStable(hits, func(i, j int) bool {
+			if hits[i].Official != hits[j].Official {
+				return hits[i].Official
+			}
+			return hits[i].Stars > hits[j].Stars
+		})
+		return map[string]any{"images": hits}, nil
+	},
+}

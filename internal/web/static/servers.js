@@ -3,17 +3,13 @@
   var J = window.JJ;
   var msg = document.getElementById('msg');
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
-  function reauth(code) {
-    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-    });
-  }
+  function reauth() { return J.confirm2FA(); }
   function btn(label, fn) { var b = J.el('button', 'u1f3oqhi', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
   function select(name) {
     return J.post('/api/v1/servers/select', { name: name }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not switch.'); }
-      window.location.assign('/');
+      J.go('/');
     }).catch(function (e) { say(e.message, true); });
   }
 
@@ -37,9 +33,8 @@
       list.appendChild(row('This server', 'the one this panel runs on', j.selected === 'local'));
       j.servers.forEach(function (s) {
         var rm = btn('Remove', function () {
-          var c = window.prompt('Remove ' + s.name + ' from this panel? Its sites keep running. Authenticator code:');
-          if (!c) { return; }
-          reauth(c.trim()).then(function () {
+          if (!window.confirm('Remove ' + s.name + ' from this panel? Its sites keep running.')) { return; }
+          reauth().then(function () {
             return fetch('/api/v1/servers/' + encodeURIComponent(s.name), { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } });
           }).then(function (r) { if (!r.ok) { throw new Error('Could not remove it.'); } load(); }).catch(function (e) { say(e.message, true); });
         });
@@ -53,7 +48,7 @@
     e.preventDefault();
     var go = document.getElementById('go');
     go.disabled = true; say('Connecting…');
-    reauth(document.getElementById('scode').value.trim()).then(function () {
+    reauth().then(function () {
       return J.post('/api/v1/servers', {
         name: document.getElementById('sname').value.trim(), addr: document.getElementById('saddr').value.trim(),
         fingerprint: document.getElementById('sfp').value.trim()
@@ -109,9 +104,7 @@
       });
     }
     function send(body) {
-      var c = code.value.trim();
-      J.post('/api/v1/auth/reauth', { code: c }).then(function (r) {
-        if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+      J.confirm2FA().then(function () {
         return J.post('/api/v1/vip', body);
       }).then(function (r) {
         if (r.status !== 200) { throw new Error(r.data.error || 'It did not work.'); }
@@ -158,8 +151,7 @@
     }
     go.addEventListener('click', function () {
       say3(''); go.disabled = true;
-      J.post('/api/v1/auth/reauth', { code: code.value.trim() }).then(function (r) {
-        if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+      J.confirm2FA().then(function () {
         return J.post('/api/v1/transfers', { from: fromPick ? fromPick.value() : 'local', to: toPick ? toPick.value() : 'local', domain: dom.value.trim() });
       }).then(function (r) {
         if (r.status !== 202) { throw new Error(r.data.error || 'Could not start.'); }

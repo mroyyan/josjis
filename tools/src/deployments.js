@@ -1,6 +1,18 @@
 (function () {
   'use strict';
   var J = window.JJ;
+
+  // "Deploy now" is the main action of this page: it sits first in the row of
+  // buttons above the log, not alone on a row of its own under the tabs.
+  (function () {
+    var open = document.getElementById('deploy-open'), row = document.querySelector('.dkey');
+    if (!open || !row) { return; }
+    var title = open.parentNode;
+    open.textContent = 'Deploy now';
+    open.className = 'fm-btn fm-primary';
+    row.insertBefore(open, row.firstChild);
+    if (title && !title.querySelector('button, a')) { title.hidden = true; }
+  })();
   var site = decodeURIComponent((location.pathname.match(/^\/sites\/([^/]+)\/deployments$/) || [])[1] || '');
   var base = '/api/v1/sites/' + encodeURIComponent(site);
   var log = document.getElementById('log');
@@ -12,12 +24,7 @@
     log.appendChild(d);
   }
 
-  function withCode(code, fn) {
-    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return fn();
-    });
-  }
+  function withCode(_c, fn) { return J.withCode(fn); }
 
   function loadReleases() {
     return J.get(base + '/deployments').then(function (j) {
@@ -47,7 +54,7 @@
   }
 
   function rollback(id) {
-    var c = window.prompt('Roll back to ' + id + '. Enter the current code from your authenticator app:');
+    var c = 'ok';
     if (!c) { return; }
     withCode(c.trim(), function () { return J.post(base + '/rollback', { release: id }); }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not roll back.'); }
@@ -72,7 +79,7 @@
   });
 
   document.getElementById('key-btn').addEventListener('click', function () {
-    var c = window.prompt('The deploy key is created on first use. Enter the current code from your authenticator app:');
+    var c = 'ok';
     if (!c) { return; }
     withCode(c.trim(), function () { return J.post(base + '/deploy-key'); }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not get the key.'); }
@@ -99,7 +106,7 @@
         provider: v, repo: document.getElementById('repo').value.trim(),
         ref: document.getElementById('ref').value.trim(), dir: document.getElementById('dir').value.trim()
       };
-      var c = window.prompt('Enter the current code from your authenticator app:');
+      var c = 'ok';
       if (!c) { return; }
       return withCode(c.trim(), function () {
         return body ? J.post(base + '/webhook', body) : fetch(base + '/webhook', {

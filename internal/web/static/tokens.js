@@ -60,7 +60,7 @@
       list.textContent = '';
       if (j.error) { list.appendChild(J.el('div', 'uz70www', j.error === 403 ? 'Only administrators can manage tokens.' : 'Could not load tokens.')); return; }
       if (!j.tokens.length) { list.appendChild(J.el('div', 'uz70www empty', 'No tokens yet.')); }
-      j.tokens.forEach(function (t) { list.appendChild(row(t)); });
+      J.paginate(list, j.tokens, function (t) { return row(t); }, { rowHeight: 60 });
     });
   }
 
@@ -69,8 +69,7 @@
     var go = document.getElementById('go');
     go.disabled = true; say('');
     var scopes = scopePick.values();
-    J.post('/api/v1/auth/reauth', { code: document.getElementById('tcode').value.trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
+    J.confirm2FA().then(function () {
       return J.post('/api/v1/tokens', { name: document.getElementById('tname').value.trim(), scopes: scopes, expires_days: parseInt(expiryPick.value(), 10) });
     }).then(function (r) {
       if (r.status !== 201) { throw new Error(r.data.error || 'Could not create the token.'); }

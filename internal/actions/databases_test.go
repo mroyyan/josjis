@@ -137,7 +137,7 @@ func TestOnlyPanelCreatedDatabasesCanBeDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _ := dbCall(DBList, e, `{}`)
-	if n := len(res.(map[string]any)["databases"].([]Database)); n != 0 {
+	if n := len(res.(map[string]any)["databases"].([]DBView)); n != 0 {
 		t.Fatalf("%d databases remain", n)
 	}
 }
@@ -175,5 +175,63 @@ func TestPasswordsAreRandomAndSafeToQuote(t *testing.T) {
 			t.Fatalf("bad password %q %v", p, err)
 		}
 		seen[p] = true
+	}
+}
+
+func TestChangingAPasswordIsForPanelDatabasesOnlyAndKeepsTheSecretOffTheCommandLine(t *testing.T) {
+	for _, engine := range []string{"postgresql", "mariadb"} {
+		e, _, r := dbEnv()
+		first, err := dbCall(DBCreate, e, fmt.Sprintf(`{"engine":%q,"name":"shop"}`, engine))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := first.(map[string]string)["password"]
+		r.argv, r.stdin = nil, nil
+		res, err := dbCall(DBPassword, e, fmt.Sprintf(`{"engine":%q,"name":"shop"}`, engine))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pass := res.(map[string]string)["password"]
+		if len(pass) != 24 || pass == old {
+			t.Fatalf("%s: new password %q (old %q)", engine, pass, old)
+		}
+		for _, a := range r.argv {
+			if strings.Contains(a, pass) {
+				t.Fatalf("%s: password in argv: %s", engine, a)
+			}
+		}
+		want := "ALTER ROLE shop PASSWORD '" + pass + "';"
+		if engine == "mariadb" {
+			want = "ALTER USER 'shop'@'localhost' IDENTIFIED BY '" + pass + "';"
+		}
+		if len(r.stdin) != 1 || r.stdin[0] != want {
+			t.Fatalf("%s: sent %q, want %q", engine, r.stdin, want)
+		}
+		// A database the panel did not make is not touched, and nothing is sent for it.
+		r.argv, r.stdin = nil, nil
+		for _, body := range []string{
+			fmt.Sprintf(`{"engine":%q,"name":"other"}`, engine),
+			fmt.Sprintf(`{"engine":%q,"name":"postgres"}`, engine),
+			fmt.Sprintf(`{"engine":%q,"name":"shop","confirm":"x"}`, engine),
+			`{"engine":"mysql","name":"shop"}`,
+			fmt.Sprintf(`{"engine":%q,"name":"sh'op"}`, engine),
+		} {
+			if _, err := dbCall(DBPassword, e, body); err == nil {
+				t.Errorf("accepted %s", body)
+			}
+		}
+		if len(r.stdin) != 0 {
+			t.Fatalf("%s: SQL was sent for a refused request: %v", engine, r.stdin)
+		}
+	}
+	// If the engine fails the answer carries no password.
+	e, _, r := dbEnv()
+	if _, err := dbCall(DBCreate, e, `{"engine":"mariadb","name":"shop"}`); err != nil {
+		t.Fatal(err)
+	}
+	r.failOn = "ALTER USER"
+	res, err := dbCall(DBPassword, e, `{"engine":"mariadb","name":"shop"}`)
+	if err == nil || res != nil {
+		t.Fatalf("a failure must not return a password: %v %v", res, err)
 	}
 }

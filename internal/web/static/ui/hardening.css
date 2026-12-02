@@ -1,6 +1,7 @@
 .pg-PanelChecklistDark{margin:0;background:#0E0E10}
 :where(.pg-PanelChecklistDark) button{font-family:inherit}
 :where(.pg-PanelChecklistDark) .d{font-family:'Bricolage Grotesque',sans-serif}
+:where(.pg-PanelChecklistDark) .m{font-family:'DM Mono',monospace}
 .u1lgc5me{font-size:44px;font-weight:800;letter-spacing:-.05em;line-height:1}
 .u1siyic0{font-size:12px;font-weight:700;letter-spacing:.06em}
 .u150ijaj{display:flex;align-items:center;gap:20px;height:60px}

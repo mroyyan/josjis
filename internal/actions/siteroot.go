@@ -37,6 +37,14 @@ type SiteRoot interface {
 	Mkdir(rel string, uid, gid int, mode fs.FileMode) error
 	Remove(rel string, recursive bool) error
 	Rename(from, to string) error
+	// Chmod changes the permission bits of a file or folder (never a link).
+	Chmod(rel string, mode fs.FileMode) error
+	// ReadAt reads a piece of a regular file, for downloads; size is the whole file's.
+	ReadAt(rel string, off, n int64) (data []byte, size int64, err error)
+	// Copy, Zip and Extract move many files; they skip links and stop at the limits in siteroot_ops.go.
+	Copy(from, to string, own Owner, allow func(string) error) (OpStats, error)
+	Zip(sources []string, dest string, own Owner, allow func(string) error) (OpStats, error)
+	Extract(archive, dest string, own Owner, overwrite bool, allow func(string) error) (OpStats, error)
 }
 
 var (

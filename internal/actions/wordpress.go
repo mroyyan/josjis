@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"josjis/internal/validate"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -73,21 +75,72 @@ func wpConfig(db, user, pass string, salts map[string]string) string {
 
 func wpDBName(domain string) string { return "wp" + strings.TrimPrefix(siteUser(domain), "p")[:8] }
 
-// WordPressInstall puts WordPress into an empty PHP site.
+type wpInstallParams struct {
+	Domain        string `json:"domain"`
+	Title         string `json:"title"`
+	AdminUser     string `json:"admin_user"`
+	AdminPassword string `json:"admin_password"`
+	AdminEmail    string `json:"admin_email"`
+}
+
+var (
+	wpUserRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{2,31}$`)
+	wpEmailRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$`)
+)
+
+func (p wpInstallParams) validate() error {
+	t := strings.TrimSpace(p.Title)
+	if t == "" || len(t) > 100 || strings.ContainsAny(t, "\x00\r\n") {
+		return invalid("the site title must be 1 to 100 characters on one line")
+	}
+	if !wpUserRe.MatchString(p.AdminUser) {
+		return invalid("the admin user name must be 3 to 32 lower case letters, digits or underscores, starting with a letter")
+	}
+	if len(p.AdminPassword) < 12 || len(p.AdminPassword) > 128 || strings.ContainsAny(p.AdminPassword, "\x00\r\n") {
+		return invalid("the admin password must be 12 to 128 characters")
+	}
+	if !wpEmailRe.MatchString(p.AdminEmail) {
+		return invalid("the admin email address is not valid")
+	}
+	return nil
+}
+
+// removeDatabase drops a database the panel made and forgets it, so a failed
+// install leaves nothing behind.
+func removeDatabase(ctx context.Context, env *Env, engine, name string) {
+	dbMu.Lock()
+	defer dbMu.Unlock()
+	for _, d := range dropSQL(engine, name) {
+		_ = runSQL(ctx, env, engine, d)
+	}
+	if cur, err := loadDBs(env); err == nil {
+		next := cur[:0]
+		for _, d := range cur {
+			if !(d.Engine == engine && d.Name == name) {
+				next = append(next, d)
+			}
+		}
+		_ = saveDBs(env, next)
+	}
+}
+
+// WordPressInstall puts WordPress into an empty PHP site and finishes its
+// setup in the same step, with the admin account the caller chose, so there
+// is never a moment when the site can be claimed by whoever opens it first.
 var WordPressInstall = &Def{
 	Name: "wordpress.install", MinRole: RoleAdmin, Sensitive: true, Timeout: 10 * time.Minute, Target: deployTarget,
 	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
-		var p deployParams
+		var p wpInstallParams
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if p.Repo != "" || p.Ref != "" || p.Dir != "" || p.Release != "" {
-			return nil, invalid("unexpected field")
+		if err := validate.Domain(p.Domain); err != nil {
+			return nil, invalid("the domain is not valid")
 		}
-		base, err := p.site()
-		if err != nil {
+		if err := p.validate(); err != nil {
 			return nil, err
 		}
+		base := webRoot + "/" + p.Domain
 		// It must be a PHP site the panel manages, with nothing of the user's in it.
 		sitesMu.Lock()
 		list, lerr := loadSites(env)
@@ -115,6 +168,9 @@ var WordPressInstall = &Def{
 		if _, ok := have["curl"]; !ok {
 			return nil, invalid("install PHP-FPM from Components first (it brings curl)")
 		}
+		if _, ok := have["php-cli"]; !ok {
+			return nil, invalid("install PHP-FPM from Components first (it brings the command line PHP)")
+		}
 		if _, ok := have["mariadb-server"]; !ok {
 			return nil, invalid("install MariaDB from Components first")
 		}
@@ -130,34 +186,59 @@ var WordPressInstall = &Def{
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
 		}
-
+		// Fail early, before anything is created.
+		if err := ensureWPCLI(ctx, env); err != nil {
+			return nil, err
+		}
 		if err := wpFetchAndUnpack(ctx, env, base, false); err != nil {
 			return nil, err
 		}
 
 		db := wpDBName(p.Domain)
+		undo := func() {
+			_ = env.Files.RemoveAll(pub)
+			if env.Files.MkdirAll(pub, 0o750) == nil {
+				_ = env.Files.WriteAtomic(pub+"/index.php", []byte("<?php echo 'This site is ready.';\n"), 0o640)
+				_ = env.Files.ChownTreeMode(pub, uid, webGID, 0o750, 0o640)
+			}
+			removeDatabase(ctx, env, "mariadb", db)
+		}
 		pass, err := createDatabase(ctx, env, "mariadb", db)
 		if err != nil {
+			undo()
 			return nil, err
 		}
 		salts := map[string]string{}
 		for _, k := range []string{"AUTH_KEY", "SECURE_AUTH_KEY", "LOGGED_IN_KEY", "NONCE_KEY", "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"} {
 			v, err := randomSecret(64)
 			if err != nil {
+				undo()
 				return nil, &Error{Code: CodeFailed, Message: "could not create secrets"}
 			}
 			salts[k] = v
 		}
 		if err := env.Files.WriteAtomic(pub+"/wp-config.php", []byte(wpConfig(db, db, pass, salts)), 0o640); err != nil {
+			undo()
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be written"}
 		}
 		// The site user owns its files; the web server's group may read them;
 		// nobody else may even look.
 		if err := env.Files.ChownTreeMode(pub, uid, webGID, 0o750, 0o640); err != nil {
+			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the site files could not be handed to the site user"}
 		}
-		return map[string]string{"domain": p.Domain, "url": "https://" + p.Domain + "/", "database": db,
-			"note": "Open the address and finish the setup right away: until then, anyone who reaches the site can claim it."}, nil
+		// Finish the setup now, as the site user, with the password on stdin.
+		if out, err := runWPCLI(ctx, env, p.Domain, p.AdminPassword+"\n", false, "core", "install",
+			"--url=https://"+p.Domain, "--title="+strings.TrimSpace(p.Title), "--admin_user="+p.AdminUser, "--admin_email="+p.AdminEmail,
+			"--skip-email", "--prompt=admin_password"); err != nil {
+			undo()
+			msg := "WordPress was unpacked but its setup failed, so everything was undone"
+			if l := oneLine(redact(out, p.AdminPassword)); l != "" {
+				msg += ": " + l
+			}
+			return nil, &Error{Code: CodeFailed, Message: msg}
+		}
+		return map[string]string{"domain": p.Domain, "url": "https://" + p.Domain + "/", "login": "https://" + p.Domain + "/wp-admin/", "database": db, "admin_user": p.AdminUser}, nil
 	},
 }
 

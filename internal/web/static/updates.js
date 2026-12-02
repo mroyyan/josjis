@@ -7,11 +7,7 @@
 
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
   function send(path, body) { return J.post(path, body); }
-  function reauth() {
-    return J.post('/api/v1/auth/reauth', { code: document.getElementById('ucode').value.trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-    });
-  }
+  function reauth() { return J.confirm2FA(); }
   function poll(id, done) {
     J.get('/api/v1/jobs/' + id).then(function (j) {
       if (!j || j.error) { done('Lost track of the task. Reload in a few seconds.'); return; }

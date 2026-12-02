@@ -2,6 +2,27 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.27.0] - 2026-12-02
+
+### Added
+- WordPress in one step: "Add website" has a WordPress type. It makes the PHP site and its database, installs WordPress, and finishes the setup with the admin account you give, so the setup wizard is never open to whoever finds the site first. The same dialog installs WordPress into an existing PHP site.
+- A WordPress tab on a PHP site: log in to wp-admin in one click (a link that works once, for two minutes), plugins and themes (activate, update, update all, delete, add from wordpress.org), users (log in as, reset password), maintenance mode, visibility to search engines, a copy of the site on another domain (clone or staging), and an automatic backup of the files and the database before any update.
+- WP-CLI runs these actions: one pinned release, checked against a SHA-512 built into the program, run as the site's own user with no network unless the task needs it. Passwords reach it on standard input; WP-CLI's own echo of them is removed from every answer and error.
+- Docker: image suggestions in "Run container" (images already on the server, and a Docker Hub search), known ports, memory and environment filled in for common images, one-click starters on the empty page, a "Pulling image" row while an image downloads, and "Publish on a domain" to serve a container through the web server.
+- File manager: permissions, zip and extract, cut, copy and paste, download, drag-and-drop upload.
+- Databases: a menu per database (connection details, reset password, back up now, delete), a "Create database" dialog and sizes.
+- Websites open as pages: "Manage" leads to a site page with Overview, Deployments, Environment, Files, WordPress and Protection tabs. "Add website" is a dialog.
+- Moving between pages no longer reloads them, and the header stays in place. The dashboard has the server's address with a copy button, and lists have pages.
+- A logo (design/logo.svg, 237 bytes).
+
+### Changed
+- Protection: two columns of cards (Containment, Checks, Backups, If the site is hacked) with the explanation under each setting, an "Apply changes" button that is on only when something changed, and dialogs for results and confirmations.
+- "Confirm it's you" is a dialog like the others: same width and title, six fixed-size boxes, one confirm button.
+- The checkbox and the options of a select follow the panel's design. The page is dark edge to edge on wide screens, and the loading bar no longer stretches into a column.
+
+### Security
+- A WordPress admin password, a reset password or a login token is never on a command line, in the audit log or in a task's result.
+
 ## [0.26.18] - 2026-12-02
 
 ### Fixed

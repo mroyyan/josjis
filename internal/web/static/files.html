@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JosJis · Site files</title>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/files.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
+<!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
@@ -21,11 +26,9 @@
       
         <a class="u1mii5ma" href="/">Dashboard</a>
       
-        <a class="u1mii5ma" href="/sites">Sites</a>
+        <a class="uet4i4" href="/sites">Sites</a>
       
         <a class="u1mii5ma" href="/databases">Databases</a>
-      
-        <a class="u1mii5ma" href="/files">Files</a>
       
         <a class="u1mii5ma" href="/docker">Docker</a>
       
@@ -37,59 +40,23 @@
       
         <a class="u1mii5ma" href="/logs">Logs</a>
       
-        <a class="uet4i4" href="/settings">Settings</a>
+        <a class="u1mii5ma" href="/settings">Settings</a>
       
     </nav>
     <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>
     <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
   </header>
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <a class="u2mi4wy" href="/sites">Sites</a>
-        
-          <span class="u7fg5i4" id="site">Files</span>
-        
-          <a class="u2mi4wy" id="back" href="/sites">Back to site</a>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Site<br><span class="ucad0bd">files.</span></h1>
-      <section class="u175dqjs" id="ver-box">
-        <div class="u1ji4um5">FOLDER</div>
-        <div class="m uev965u secret" id="cwd">/</div>
-        <div class="u186lz61">PHP and static sites. Files stay inside the site folder; links that point elsewhere are refused. On a static site you edit the live release: the next deploy replaces it.</div>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">ACTIONS</div>
-        <div class="tform">
-          <input class="field" id="fcode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code (valid 5 minutes)">
-          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="button" id="up">Up one folder</button>
-          <input class="field" id="newname" placeholder="Name for a new file or folder" maxlength="100" autocomplete="off" spellcheck="false">
-          <button class="ua7n98 submit" type="button" id="newfile">New file</button>
-          <button class="ua7n98 submit" type="button" id="mkdir">New folder</button>
-          <input class="field" id="upl" type="file">
-          <button class="ua7n98 submit" type="button" id="upbtn">Upload (up to 256 KB)</button>
-        </div>
-      </section>
-    </div>
+  <div class="jj-sitebar" id="jj-sitebar"></div>
 
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">Contents</div>
-      <div id="list"></div>
-      <div id="editor" hidden>
-        <div class="d uj1upkj" id="etitle">Editing</div>
-        <textarea class="etext" id="etext" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-        <div class="dbrow"><button class="ua7n98 submit" type="button" id="esave">Save</button><button class="ua7n98 submit" type="button" id="eclose">Close</button></div>
-      </div>
-    </section>
-  </div>
+  <div class="fm" id="fm"></div>
 </div>
 
 <script src="/static/util.js"></script>
 <script src="/static/files.js"></script>
-<script src="/static/avatar.js"></script>
+<script src="/static/sitenav.js"></script>
 </body>
 </html>

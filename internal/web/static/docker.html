@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JosJis · Docker</title>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/BricolageGrotesque-500-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMSans-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/ui/fonts/DMMono-500-normal.woff2">
 <link rel="stylesheet" href="/static/ui/fonts.css">
-<link rel="stylesheet" href="/static/ui/docker.css">
+<link rel="stylesheet" href="/static/ui/sites.css">
 <link rel="stylesheet" href="/static/app.css">
+<!-- /static/preload-fonts -->
 </head>
-<body class="pg-PanelTokensDark">
+<body class="pg-PanelSitesDark">
 
 <div class="u1wru7wy">
 
@@ -25,9 +30,7 @@
       
         <a class="u1mii5ma" href="/databases">Databases</a>
       
-        <a class="u1mii5ma" href="/files">Files</a>
-      
-        <a class="u1mii5ma" href="/docker">Docker</a>
+        <a class="uet4i4" href="/docker">Docker</a>
       
         <a class="u1mii5ma" href="/security">Security</a>
       
@@ -37,59 +40,30 @@
       
         <a class="u1mii5ma" href="/logs">Logs</a>
       
-        <a class="uet4i4" href="/settings">Settings</a>
+        <a class="u1mii5ma" href="/settings">Settings</a>
       
     </nav>
     <button class="u10mh9ei" type="button" tabindex="-1"><span class="u1kdw91j"></span><span id="host">server</span></button>
+    <span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>
     <button class="uymi396 iconbtn" type="button" id="logout" aria-label="Sign out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></svg></button>
   </header>
+<script src="/static/router.js"></script>
+<script src="/static/avatar.js"></script>
 
-  <div class="ul7e0yt">
-    <div class="u1566bz6">
-      <div class="uq77zq7">
-        
-          <span class="u2mi4wy"></span>
-        
-          <span class="u7fg5i4">Containers</span>
-        
-          <span class="u2mi4wy"></span>
-        
-      </div>
-      <h1 class="d u1rvl4u6">Run<br><span class="ucad0bd">containers.</span></h1>
-      <section class="u175dqjs" id="ver-box">
-        <div class="u1ji4um5">DOCKER</div>
-        <div class="m uev965u secret" id="dstate">–</div>
-        <div class="u186lz61">Containers publish on 127.0.0.1 only, with no volumes and no privileges. Put a site in front to expose one.</div>
-      </section>
-      <section class="u15qgju2">
-        <div class="ufe566o">NEW CONTAINER</div>
-        <form id="run" class="tform" novalidate>
-          <input class="field" id="cname" placeholder="Name, e.g. cache" maxlength="40" autocomplete="off" spellcheck="false" required>
-          <input class="field" id="cimage" placeholder="Image, e.g. redis:7" maxlength="200" autocomplete="off" spellcheck="false" required>
-          <input class="field" id="hport" inputmode="numeric" placeholder="Host port on 127.0.0.1 (optional)" autocomplete="off">
-          <input class="field" id="cport" inputmode="numeric" placeholder="Container port (with a host port)" autocomplete="off">
-          <input class="field" id="cmem" inputmode="numeric" placeholder="Memory limit in MB (default 256)" autocomplete="off">
-          <textarea class="etext esmall" id="cenv" placeholder="Environment, one KEY=value per line" spellcheck="false"></textarea>
-          <input class="field" id="ccode" inputmode="numeric" autocomplete="one-time-code" placeholder="Authenticator code" required>
-          <div class="uz70www" id="msg" role="alert" aria-live="polite"></div>
-          <button class="ua7n98 submit" type="submit" id="go">Start container</button>
-        </form>
-      </section>
-    </div>
-
-    <section class="u7wyx2b">
-      <div class="d uj1upkj">Containers</div>
-      <div id="list"></div>
-      <div id="logbox" hidden>
-        <div class="d uj1upkj" id="logtitle">Log</div>
-        <pre class="etext elog" id="logtext"></pre>
-      </div>
-    </section>
+  <div class="u1axtysv">
+    <h1 class="d u305g2u">Docker.</h1>
+    <button type="button" class="u1vprjqd" id="run-open">Run container
+      <span class="u2mdajo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFFF4A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    </button>
   </div>
+
+  <section class="uql69ik jj-tablecard" id="dockercard">
+    <div class="jj-trow jj-thead" id="dhead" hidden><span class="jj-tcell">Container</span><span class="jj-tcell">Status</span><span class="jj-tcell">Ports</span><span class="jj-tcell"></span></div>
+    <div id="list"></div>
+  </section>
 </div>
 
 <script src="/static/util.js"></script>
 <script src="/static/docker.js"></script>
-<script src="/static/avatar.js"></script>
 </body>
 </html>

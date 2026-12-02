@@ -95,15 +95,7 @@
     bar.appendChild(seg);
   }
 
-  function code() { var c = window.prompt('Enter the current code from your authenticator app:'); return c ? c.trim() : ''; }
-
-  function reauth() {
-    var c = code();
-    if (!c) { return Promise.reject(new Error('Cancelled.')); }
-    return J.post('/api/v1/auth/reauth', { code: c }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-    });
-  }
+  function reauth() { return J.confirm2FA(); }
 
   function waitJob(id) {
     return new Promise(function (resolve, reject) {

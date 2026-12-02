@@ -12,20 +12,116 @@
   var LABEL = { postgresql: 'PostgreSQL', mariadb: 'MariaDB' };
   var PILL = { postgresql: 'uezmqsc', mariadb: 'uepev9t' };
 
+  function sizeText(n) { return !n ? '–' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : (n / 1073741824).toFixed(1) + ' GB'; }
+  var PORT = { postgresql: 5432, mariadb: 3306 };
+
+  // A dialog with a title, a body and the usual X.
+  function modal(title, build) {
+    var dlg = document.createElement('dialog');
+    dlg.className = 'jj-dialog jj-ask jj-dbmodal';
+    var form = J.el('div');
+    form.appendChild(J.el('h2', 'd jj-dtitle', title));
+    build(form, function () { dlg.close(); });
+    var x = J.el('button', 'jj-dclose');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.addEventListener('click', function () { dlg.close(); });
+    dlg.appendChild(x); dlg.appendChild(form);
+    dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    return dlg;
+  }
+
+  function copy(text) {
+    var done = function () { J.toast('Copied.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this:', text); }); }
+    else { window.prompt('Copy this:', text); }
+  }
+
+  function valueRow(parent, label, value, secret) {
+    var r = J.el('div', 'jj-vrow');
+    r.appendChild(J.el('span', 'jj-vlabel', label));
+    r.appendChild(J.el('span', 'jj-vvalue' + (secret ? ' secret' : ''), value));
+    var c = J.el('button', 'fm-btn fm-small jj-vcopy', 'Copy');
+    c.type = 'button';
+    c.setAttribute('aria-label', 'Copy ' + label);
+    c.addEventListener('click', function () { copy(value); });
+    r.appendChild(c);
+    parent.appendChild(r);
+  }
+
+  function details(d) {
+    modal(d.name, function (body) {
+      valueRow(body, 'Engine', LABEL[d.engine], false);
+      valueRow(body, 'Host', '127.0.0.1', false);
+      valueRow(body, 'Port', String(PORT[d.engine]), false);
+      valueRow(body, 'Database', d.name, false);
+      valueRow(body, 'User', d.user, false);
+      var url = (d.engine === 'postgresql' ? 'postgresql' : 'mysql') + '://' + d.user + ':PASSWORD@127.0.0.1:' + PORT[d.engine] + '/' + d.name;
+      valueRow(body, 'Address', url, false);
+      body.appendChild(J.el('p', 'jj-dtext', 'The database listens on this server only. The password is not kept anywhere, so it cannot be shown again; reset it to get a new one.'));
+    });
+  }
+
+  function resetPassword(d) {
+    modal('Reset password', function (body, close) {
+      body.appendChild(J.el('p', 'jj-dtext', 'Gives ' + d.user + ' a new random password. The old one stops working at once, so update whatever connects to ' + d.name + ' (for example a site’s configuration) with the new one.'));
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Reset password');
+      go.type = 'button';
+      body.appendChild(go);
+      go.addEventListener('click', function () {
+        go.disabled = true;
+        J.withCode(function () { return J.post('/api/v1/databases/' + encodeURIComponent(d.engine) + '/' + encodeURIComponent(d.name) + '/password'); }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not change the password.'); }
+          close();
+          modal('New password', function (b2) {
+            valueRow(b2, 'User', r.data.user, false);
+            valueRow(b2, 'Password', r.data.password, true);
+            b2.appendChild(J.el('p', 'jj-dtext', 'Copy the password now. It is not shown again.'));
+          });
+        }).catch(function (e) { go.disabled = false; if (e.message !== 'Cancelled.') { J.toast(e.message, true); } });
+      });
+    });
+  }
+
+  function backUp(d) {
+    J.post('/api/v1/backups', { scope: 'database', engine: d.engine, name: d.name }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the backup.'); }
+      J.toast('Backup of ' + d.name + ' started. It will appear under Backups.');
+    }).catch(function (e) { J.toast(e.message, true); });
+  }
+
   function row(d) {
     var r = J.el('div', 'uhe3d3w');
     r.appendChild(J.el('span', 'm uqzbafi', d.name));
     var e = J.el('span', 'ue1ce9j');
     e.appendChild(J.el('span', PILL[d.engine], LABEL[d.engine]));
     r.appendChild(e);
-    r.appendChild(J.el('span', 'u2sxylw', '–'));
+    r.appendChild(J.el('span', 'u2sxylw', sizeText(d.size)));
     r.appendChild(J.el('span', 'm u164wxav', d.user));
     r.appendChild(J.el('span', 'u1xg3f6g', J.when(d.created)));
     var act = J.el('span', 'utn8gi0');
-    var del = J.el('button', 'u2g8jkl iconbtn', 'Delete');
-    del.type = 'button';
-    del.addEventListener('click', function () { drop(d); });
-    act.appendChild(del);
+    var wrap = J.el('span', 'fm-morewrap');
+    var more = J.el('button', 'fm-btn fm-small fm-morebtn');
+    more.type = 'button';
+    more.setAttribute('aria-label', 'More for ' + d.name);
+    more.setAttribute('aria-haspopup', 'menu');
+    more.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    more.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (J.isMenuOpenIn(wrap)) { J.menu(wrap, []); document.body.click(); return; }
+      J.menu(wrap, [
+        { label: 'Connection details', run: function () { details(d); } },
+        { label: 'Reset password…', run: function () { resetPassword(d); } },
+        { label: 'Back up now', run: function () { backUp(d); } },
+        null,
+        { label: 'Delete…', danger: true, run: function () { drop(d); } }
+      ]);
+    });
+    wrap.appendChild(more);
+    act.appendChild(wrap);
     r.appendChild(act);
     return r;
   }
@@ -36,52 +132,72 @@
       box.textContent = '';
       if (j.error) { box.appendChild(J.el('div', 'u1qazhe3 empty', j.error === 403 ? 'Only operators and administrators can see databases.' : 'Could not load databases. Is the agent running?')); return; }
       if (!j.databases.length) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'No databases created by the panel yet.')); }
-      j.databases.forEach(function (d) { box.appendChild(row(d)); });
+      J.paginate(box, j.databases, function (d) { return row(d); }, { rowHeight: 60 });
     });
   }
 
-  function withCode(code, fn) {
-    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return fn();
-    });
-  }
+  function withCode(_c, fn) { return J.withCode(fn); }
 
+  // Creating a database is a dialog; the page's own form (still in the markup) stays hidden.
+  var oldBox = document.getElementById('create-box');
+  if (oldBox) { oldBox.hidden = true; }
   document.getElementById('open-create').addEventListener('click', function (e) {
     e.preventDefault();
-    var b = document.getElementById('create-box');
-    b.hidden = !b.hidden;
-    if (!b.hidden) { document.getElementById('dbname').focus(); }
-  });
-
-  document.getElementById('create').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var go = document.getElementById('go');
-    go.disabled = true; say(''); secret.hidden = true;
-    withCode(document.getElementById('dbcode').value.trim(), function () {
-      return J.post('/api/v1/databases', { engine: enginePick.value(), name: document.getElementById('dbname').value.trim() });
-    }).then(function (r) {
-      if (r.status !== 200) { throw new Error(r.data.error || 'Could not create the database.'); }
-      secret.textContent = 'Created ' + r.data.name + '\nUser: ' + r.data.user + '\nPassword: ' + r.data.password + '\nCopy the password now. It is not shown again.';
-      secret.hidden = false;
-      document.getElementById('create').reset();
-      enginePick.reset();
-      go.disabled = false;
-      return load();
-    }).catch(function (err) { say(err.message, true); go.disabled = false; });
+    modal('Create database', function (body, close) {
+      var engHost = J.el('div', 'scopes');
+      var eng = J.select(engHost, { options: [{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'mariadb', label: 'MariaDB' }], value: 'postgresql', label: 'Engine' });
+      var er = J.el('div', 'jj-frow'); er.appendChild(J.el('label', 'jj-flabel', 'Engine')); er.appendChild(engHost); body.appendChild(er);
+      var name = J.el('input', 'field');
+      name.placeholder = 'shop'; name.autocomplete = 'off'; name.spellcheck = false; name.maxLength = 32;
+      var nr = J.el('div', 'jj-frow'); nr.appendChild(J.el('label', 'jj-flabel', 'Name')); nr.appendChild(name);
+      nr.appendChild(J.el('div', 'jj-fhint', '2 to 32 lowercase letters, digits or underscores. A user with the same name is made, with a random password.'));
+      body.appendChild(nr);
+      var msgEl = J.el('div', 'jj-dmsg'); msgEl.setAttribute('role', 'alert'); body.appendChild(msgEl);
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Create database');
+      go.type = 'button';
+      body.appendChild(go);
+      function create() {
+        if (!name.value.trim()) { msgEl.textContent = 'Type a name first.'; name.focus(); return; }
+        go.disabled = true; msgEl.textContent = '';
+        var payload = { engine: eng.value(), name: name.value.trim() };
+        J.withCode(function () { return J.post('/api/v1/databases', payload); }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not create the database.'); }
+          close();
+          modal('Database created', function (b2) {
+            valueRow(b2, 'Database', r.data.name, false);
+            valueRow(b2, 'User', r.data.user, false);
+            valueRow(b2, 'Password', r.data.password, true);
+            b2.appendChild(J.el('p', 'jj-dtext', 'Copy the password now. It is not shown again.'));
+          });
+          return load();
+        }).catch(function (err) { go.disabled = false; if (err.message !== 'Cancelled.') { msgEl.textContent = err.message; } });
+      }
+      go.addEventListener('click', create);
+      name.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); create(); } });
+      setTimeout(function () { name.focus(); }, 0);
+    });
   });
 
   function drop(d) {
-    var typed = window.prompt('Delete ' + d.name + ' and its data permanently? Type the name to confirm:');
-    if (typed !== d.name) { return; }
-    var code = window.prompt('Enter the current code from your authenticator app:');
-    if (!code) { return; }
-    withCode(code.trim(), function () {
-      return J.post('/api/v1/databases/' + encodeURIComponent(d.engine) + '/' + encodeURIComponent(d.name) + '/drop', { confirm: typed });
-    }).then(function (r) {
-      if (r.status !== 200) { window.alert(r.data.error || 'Could not delete the database.'); return; }
-      load();
-    }).catch(function (err) { window.alert(err.message); });
+    modal('Delete ' + d.name + '?', function (body, close) {
+      body.appendChild(J.el('p', 'jj-dtext', 'The database and its user are removed for good, with all the data in it. Type the name to confirm.'));
+      var typed = J.el('input', 'field');
+      typed.placeholder = d.name; typed.autocomplete = 'off'; typed.spellcheck = false;
+      body.appendChild(typed);
+      var msgEl = J.el('div', 'jj-dmsg'); msgEl.setAttribute('role', 'alert'); body.appendChild(msgEl);
+      var go = J.el('button', 'fm-btn jj-addgo fm-danger', 'Delete database');
+      go.type = 'button';
+      body.appendChild(go);
+      go.addEventListener('click', function () {
+        if (typed.value !== d.name) { msgEl.textContent = 'The name does not match, so nothing was deleted.'; return; }
+        go.disabled = true;
+        J.withCode(function () { return J.post('/api/v1/databases/' + encodeURIComponent(d.engine) + '/' + encodeURIComponent(d.name) + '/drop', { confirm: typed.value }); }).then(function (r) {
+          if (r.status !== 200) { throw new Error(r.data.error || 'Could not delete the database.'); }
+          close(); J.toast('Deleted ' + d.name + '.'); return load();
+        }).catch(function (err) { go.disabled = false; if (err.message !== 'Cancelled.') { msgEl.textContent = err.message; } });
+      });
+      setTimeout(function () { typed.focus(); }, 0);
+    });
   }
 
   load();

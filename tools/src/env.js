@@ -18,13 +18,8 @@
   }
 
   // Run fn after a second factor code, which is asked for with a prompt.
-  function withCode(code, fn) {
-    return J.post('/api/v1/auth/reauth', { code: code }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-      return fn();
-    });
-  }
-  function ask(text) { var c = window.prompt(text); return c ? c.trim() : ''; }
+  function withCode(_c, fn) { return J.withCode(fn); }
+  function ask() { return 'ok'; }
 
   function row(v) {
     var r = J.el('div', 'u142hgjw');

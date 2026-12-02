@@ -10,21 +10,44 @@
   hostPill = hostPill && hostPill.parentNode && hostPill.parentNode.tagName === 'BUTTON' ? hostPill.parentNode : null;
   if (hostPill && !window.JJ) {
     hostPill.removeAttribute('tabindex');
-    hostPill.addEventListener('click', function () { window.location.assign('/servers'); });
+    var bindHost = function () { hostPill.addEventListener('click', function () { if (window.JJRouter) { window.JJRouter.go('/servers'); } else { window.location.assign('/servers'); } }); };
+    if (window.JJRouter) { window.JJRouter.untracked(bindHost); } else { bindHost(); }
   }
   if (hostPill) {
     hostPill.title = 'The server you are managing. Click to switch servers.';
     hostPill.setAttribute('aria-label', 'Managing this server. Switch servers.');
   }
-  fetch('/api/v1/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    var u = j && j.user;
-    if (!u || !u.username || document.getElementById('jj-avatar')) { return; }
-    var tints = ['#CFFF4A', '#B79CFF', '#FF9F6B', '#9ED8FF'], sum = 0, i;
+
+  var KEY = 'jj-hdr';
+  function load() { try { return JSON.parse(window.sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } }
+  function save(patch) { try { var c = load(); Object.keys(patch).forEach(function (k) { c[k] = patch[k]; }); window.sessionStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { /* storage may be off */ } }
+  // util.js and app.js tell us the server name and version once they know them.
+  window.JJHdr = { save: save, forget: function () { try { window.sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ } } };
+
+  var cached = load();
+  var hostEl = document.getElementById('host');
+  if (hostEl && cached.host) { hostEl.textContent = cached.host; }
+  var verEl = document.getElementById('ver');
+  if (verEl && cached.ver) { verEl.textContent = cached.ver; }
+
+  var tints = ['#CFFF4A', '#B79CFF', '#FF9F6B', '#9ED8FF'];
+  var current = null;
+
+  // These handlers belong to the header, which stays across pages: the router must not remove them.
+  function render(u) { if (window.JJRouter) { window.JJRouter.untracked(function () { renderNow(u); }); } else { renderNow(u); } }
+  function renderNow(u) {
+    if (!u || !u.username) { return; }
+    var key = u.username + '|' + (u.role || '');
+    if (current === key) { return; }
+    current = key;
+    var old = document.getElementById('jj-who');
+    var sum = 0, i;
     for (i = 0; i < u.username.length; i++) { sum += u.username.charCodeAt(i); }
     var role = u.role ? u.role.charAt(0).toUpperCase() + u.role.slice(1) : '';
 
     var wrap = document.createElement('div');
     wrap.className = 'jj-who';
+    wrap.id = 'jj-who';
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'jj-avatar';
@@ -58,7 +81,7 @@
     so.className = 'jj-menu-item';
     so.setAttribute('role', 'menuitem');
     so.textContent = 'Sign out';
-    so.addEventListener('click', function () { out.click(); });
+    so.addEventListener('click', function () { window.JJHdr.forget(); out.click(); });
     menu.appendChild(who); menu.appendChild(acc); menu.appendChild(so);
 
     function close(focus) {
@@ -83,7 +106,21 @@
     });
 
     wrap.appendChild(btn); wrap.appendChild(menu);
-    out.parentNode.insertBefore(wrap, out);
+    var ph = document.getElementById('jj-who-ph');
+    if (old && old.parentNode) { old.parentNode.replaceChild(wrap, old); }
+    else if (ph && ph.parentNode) { ph.parentNode.replaceChild(wrap, ph); }
+    else { out.parentNode.insertBefore(wrap, out); }
     out.parentNode.classList.add('jj-has-avatar');
+  }
+
+  // First paint: the account from the last page. Then check it with the server.
+  if (cached.user) { render(cached.user); }
+  fetch('/api/v1/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var u = j && j.user;
+    if (!u || !u.username) { return; }
+    save({ user: u });
+    render(u);
   });
+  // From here on, what the page's own script adds belongs to the page.
+  if (window.JJRouter) { window.JJRouter.track(true); }
 })();

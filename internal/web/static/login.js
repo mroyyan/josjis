@@ -34,8 +34,9 @@
   dgo.innerHTML = go.innerHTML.replace('Sign in', 'Verify');
   var dcancel = document.createElement('button');
   dcancel.type = 'button';
-  dcancel.className = 'u1srcl30 linkbtn';
-  dcancel.textContent = 'Cancel';
+  dcancel.className = 'jj-dclose';
+  dcancel.setAttribute('aria-label', 'Close');
+  dcancel.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   dform.appendChild(dtitle); dform.appendChild(dtext);
   dform.appendChild(codeGroup);
   dform.appendChild(dmsg);
@@ -43,8 +44,8 @@
   var links = document.createElement('div');
   links.className = 'jj-dlinks';
   links.appendChild(toggle);
-  links.appendChild(dcancel);
   dform.appendChild(links);
+  dlg.appendChild(dcancel);
   dlg.appendChild(dform);
   document.body.appendChild(dlg);
   dcancel.addEventListener('click', function () { dlg.close(); });

@@ -229,3 +229,60 @@ func TestContainersKeepOnlyTheCapabilitiesOrdinaryImagesNeed(t *testing.T) {
 		}
 	}
 }
+
+type imgRunner struct {
+	dockerRunner
+	out string
+}
+
+func (i *imgRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	if bin == dpkgQuery {
+		return i.dockerRunner.Run(ctx, bin, args...)
+	}
+	i.calls = append(i.calls, bin+" "+strings.Join(args, " "))
+	return []byte(i.out), nil
+}
+
+func TestDockerImagesListsLocalAndSearchesHubSafely(t *testing.T) {
+	r := &imgRunner{dockerRunner: dockerRunner{installed: true}}
+	e := env(&fakeRunner{})
+	e.Run, e.Files = r, newMemFS()
+
+	r.out = `{"Repository":"redis","Tag":"7","Size":"117MB"}` + "\n" + `{"Repository":"<none>","Tag":"<none>","Size":"1MB"}` + "\n" +
+		`{"Repository":"Bad Repo","Tag":"x","Size":"1MB"}` + "\n"
+	res, err := run(DockerImages, e, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits := res.(map[string]any)["images"].([]ImageHit)
+	if len(hits) != 1 || hits[0].Name != "redis:7" || !hits[0].Local {
+		t.Fatalf("hits %+v", hits)
+	}
+
+	r.calls = nil
+	r.out = `{"Name":"redis","Description":"In-memory store","StarCount":13000,"IsOfficial":true}` + "\n" + `{"Name":"evil name; rm","Description":"x","StarCount":1,"IsOfficial":false}` + "\n"
+	res, err = run(DockerImages, e, `{"query":"redis"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits = res.(map[string]any)["images"].([]ImageHit)
+	if len(hits) != 1 || hits[0].Name != "redis" || !hits[0].Official || hits[0].Local {
+		t.Fatalf("hits %+v", hits)
+	}
+	if len(r.calls) != 1 || !strings.Contains(r.calls[0], " search --limit 12 ") || !strings.HasSuffix(r.calls[0], " -- redis") {
+		t.Fatalf("calls %v", r.calls)
+	}
+
+	r.calls = nil
+	for _, b := range []string{`{"query":"a b"}`, `{"query":"-x"}`, `{"query":"x;y"}`, `{"query":"$(id)"}`, `{"query":"` + strings.Repeat("a", 62) + `"}`, `{"query":"x","extra":1}`} {
+		if _, err := run(DockerImages, e, b); err == nil {
+			t.Errorf("accepted %s", b)
+		}
+	}
+	if len(r.calls) != 0 {
+		t.Fatalf("docker was called for a refused search: %v", r.calls)
+	}
+	if DockerImages.MinRole != RoleAdmin || DockerImages.Sensitive {
+		t.Error("role")
+	}
+}

@@ -143,5 +143,16 @@ func (s *Server) handleWordPress(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.startAgentJob(w, r, "wordpress.install", d, map[string]string{"domain": d}, "", true, 12*time.Minute)
+	var req struct {
+		Title         string `json:"title"`
+		AdminUser     string `json:"admin_user"`
+		AdminPassword string `json:"admin_password"`
+		AdminEmail    string `json:"admin_email"`
+	}
+	if !decodeLimit(w, r, &req, 8*1024) {
+		return
+	}
+	// The password goes to the agent and nowhere else: it is not in the audit
+	// detail, the task name or the task's result.
+	s.startAgentJob(w, r, "wordpress.install", d, map[string]string{"domain": d, "title": req.Title, "admin_user": req.AdminUser, "admin_password": req.AdminPassword, "admin_email": req.AdminEmail}, "", true, 12*time.Minute)
 }

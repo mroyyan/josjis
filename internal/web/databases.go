@@ -47,3 +47,14 @@ func (s *Server) handleDatabaseDrop(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
+
+// handleDatabasePassword sets a new random password. It is in the answer once and stored nowhere.
+func (s *Server) handleDatabasePassword(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgent(w, r, "db.password", map[string]string{"engine": r.PathValue("engine"), "name": r.PathValue("name")})
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}

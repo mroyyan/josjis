@@ -71,3 +71,18 @@ func (s *Server) handleDockerLogs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
+
+// handleDockerImages lists local images, or searches Docker Hub with ?q=.
+func (s *Server) handleDockerImages(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	if len(q) > 61 {
+		writeError(w, http.StatusBadRequest, "the search text is too long")
+		return
+	}
+	res, ok := s.callAgent(w, r, "docker.images", map[string]string{"query": q})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -149,6 +151,12 @@ func dropSQL(engine, name string) []string {
 	return []string{fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;", name), fmt.Sprintf("DROP USER IF EXISTS '%s'@'localhost';", name)}
 }
 
+// DBView is a database as listed: what the panel recorded and its size now.
+type DBView struct {
+	Database
+	Size int64 `json:"size,omitempty"`
+}
+
 // DBList returns the databases the panel created.
 var DBList = &Def{
 	Name: "db.list", MinRole: RoleOperator, Timeout: 10 * time.Second,
@@ -163,10 +171,12 @@ var DBList = &Def{
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
 		}
-		if l == nil {
-			l = []Database{}
+		sizes := dbSizes(ctx, env)
+		out := make([]DBView, 0, len(l))
+		for _, d := range l {
+			out = append(out, DBView{d, sizes[d.Engine+"/"+d.Name]})
 		}
-		return map[string]any{"databases": l}, nil
+		return map[string]any{"databases": out}, nil
 	},
 }
 
@@ -275,5 +285,81 @@ var DBDrop = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the database was dropped but the list could not be saved"}
 		}
 		return map[string]string{"engine": p.Engine, "name": p.Name, "result": "dropped"}, nil
+	},
+}
+
+// dbSizes asks each engine how big its databases are, in bytes, keyed by
+// "engine/name". It is best effort: an engine that is stopped or not
+// installed just has no sizes.
+func dbSizes(ctx context.Context, env *Env) map[string]int64 {
+	out := map[string]int64{}
+	c, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	if rows, err := pgQuery(c, env, "SELECT datname, pg_database_size(datname) FROM pg_database WHERE NOT datistemplate;"); err == nil {
+		for _, l := range strings.Split(rows, "\n") {
+			if f := strings.Split(l, "|"); len(f) == 2 {
+				if n, err := strconv.ParseInt(strings.TrimSpace(f[1]), 10, 64); err == nil {
+					out["postgresql/"+f[0]] = n
+				}
+			}
+		}
+	}
+	if ir, ok := env.Run.(InputRunner); ok {
+		q := []byte("SELECT table_schema, COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables GROUP BY table_schema;")
+		if b, err := ir.RunInput(c, mariadbBin, q, "-N", "-B"); err == nil {
+			for _, l := range strings.Split(string(b), "\n") {
+				if f := strings.Fields(l); len(f) == 2 {
+					if n, err := strconv.ParseInt(f[1], 10, 64); err == nil {
+						out["mariadb/"+f[0]] = n
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// DBPassword gives a database's user a new random password, shown once. The
+// old password stops working at once, so whatever uses it has to be updated.
+var DBPassword = &Def{
+	Name: "db.password", MinRole: RoleAdmin, Sensitive: true, Timeout: 40 * time.Second, Target: dbTarget,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p dbParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		if p.Confirm != "" {
+			return nil, invalid("unexpected field")
+		}
+		if err := p.validate(); err != nil {
+			return nil, err
+		}
+		dbMu.Lock()
+		defer dbMu.Unlock()
+		cur, err := loadDBs(env)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the database list could not be read"}
+		}
+		found := false
+		for _, d := range cur {
+			if d.Engine == p.Engine && d.Name == p.Name {
+				found = true
+			}
+		}
+		if !found {
+			return nil, invalid("no such database created by the panel")
+		}
+		pass, err := newPassword()
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "could not create a password"}
+		}
+		stmt := fmt.Sprintf("ALTER ROLE %s PASSWORD '%s';", p.Name, pass)
+		if p.Engine == "mariadb" {
+			stmt = fmt.Sprintf("ALTER USER '%s'@'localhost' IDENTIFIED BY '%s';", p.Name, pass)
+		}
+		if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the password could not be changed; is the engine running?"}
+		}
+		return map[string]string{"engine": p.Engine, "name": p.Name, "user": p.Name, "password": pass}, nil
 	},
 }

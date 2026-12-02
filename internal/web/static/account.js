@@ -23,15 +23,8 @@
     b.addEventListener('click', fn);
     return b;
   }
-  function reauth(code) {
-    return J.post('/api/v1/auth/reauth', { code: (code || '').trim() }).then(function (r) {
-      if (r.status !== 200) { throw new Error('That code was not accepted. A code that was just used cannot be used again: wait for the next one.'); }
-    });
-  }
-  function ask(what) {
-    var c = window.prompt('Authenticator code to ' + what + ':');
-    return c ? reauth(c) : Promise.reject(new Error('Cancelled.'));
-  }
+  function reauth() { return J.confirm2FA(); }
+  function ask() { return J.confirm2FA(); }
   function credentials(d, who) {
     return 'Account: ' + who + '\nOne-time password: ' + d.password + '\nAuthenticator key: ' + d.secret +
       '\nSetup link: ' + d.otpauth + '\nRecovery codes:\n  ' + d.recovery_codes.join('\n  ') +

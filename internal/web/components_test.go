@@ -390,23 +390,25 @@ func TestTuningRoutes(t *testing.T) {
 	}
 }
 
+const wpBody = `{"title":"My Blog","admin_user":"webmaster","admin_password":"correct-horse-battery","admin_email":"me@example.com"}`
+
 func TestWordPressRouteIsAdminOnlyAndGated(t *testing.T) {
 	f := setup(t, false)
 	op, admin := f.browser(), f.browser()
 	op.signIn("ops")
 	admin.signIn("owner")
-	if w := op.do("POST", "/api/v1/sites/blog.example.com/wordpress", ""); w.Code != 403 {
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/wordpress", wpBody); w.Code != 403 {
 		t.Fatalf("operator: %d", w.Code)
 	}
-	w := admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", "")
+	w := admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", wpBody)
 	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
 		t.Fatalf("no reauth: %d %s", w.Code, body(w))
 	}
 	admin.reauth("owner")
-	if w := admin.do("POST", "/api/v1/sites/bad%20domain/wordpress", ""); w.Code != 404 {
+	if w := admin.do("POST", "/api/v1/sites/bad%20domain/wordpress", wpBody); w.Code != 404 {
 		t.Fatalf("bad domain: %d", w.Code)
 	}
-	w = admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", "")
+	w = admin.do("POST", "/api/v1/sites/blog.example.com/wordpress", wpBody)
 	if w.Code != 202 {
 		t.Fatalf("start: %d %s", w.Code, body(w))
 	}
@@ -417,7 +419,7 @@ func TestWordPressRouteIsAdminOnlyAndGated(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if !strings.Contains(f.agentCalls(), `wordpress.install {"domain":"blog.example.com"} by owner/admin`) {
+	if !strings.Contains(f.agentCalls(), `"domain":"blog.example.com"`) || !strings.Contains(f.agentCalls(), `"admin_user":"webmaster"`) || !strings.Contains(f.agentCalls(), "wordpress.install") {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
@@ -828,5 +830,76 @@ func TestAuditPagesBackThroughTheLog(t *testing.T) {
 		if e.Seq >= first.Next {
 			t.Fatalf("page overlaps: %d >= %d", e.Seq, first.Next)
 		}
+	}
+}
+
+func TestWordPressManagementRoutes(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := op.do("GET", "/api/v1/sites/blog.example.com/wp/plugins", nil); w.Code != 200 {
+		t.Fatalf("operator read: %d %s", w.Code, body(w))
+	}
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/wp/change", `{"op":"plugin-activate","slug":"akismet"}`); w.Code != 403 {
+		t.Fatalf("operator change: %d", w.Code)
+	}
+	if w := op.do("POST", "/api/v1/sites/blog.example.com/wp/login", `{"user_id":1}`); w.Code != 403 {
+		t.Fatalf("operator login: %d", w.Code)
+	}
+	if w := admin.do("GET", "/api/v1/sites/bad%20domain/wp/info", nil); w.Code != 404 {
+		t.Fatalf("bad domain: %d", w.Code)
+	}
+	// Downloads run as a task and need a fresh second factor.
+	w := admin.do("POST", "/api/v1/sites/blog.example.com/wp/change", `{"op":"plugin-install","slug":"akismet"}`)
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("no reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	w = admin.do("POST", "/api/v1/sites/blog.example.com/wp/change", `{"op":"plugin-install","slug":"akismet"}`)
+	if w.Code != 202 {
+		t.Fatalf("task: %d %s", w.Code, body(w))
+	}
+	if w := admin.do("POST", "/api/v1/sites/blog.example.com/wp/change", `{"op":"x","extra":1}`); w.Code != 400 {
+		t.Fatalf("unknown field: %d", w.Code)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(f.agentCalls(), "wp.change") {
+		if time.Now().After(deadline) {
+			t.Fatalf("calls: %s", f.agentCalls())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestWordPressCloneAndSnapshotRoutes(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	for _, path := range []string{"/api/v1/sites/blog.example.com/wp/clone", "/api/v1/sites/blog.example.com/wp/snapshot"} {
+		if w := op.do("POST", path, `{"target":"copy.example.com"}`); w.Code != 403 {
+			t.Fatalf("operator %s: %d", path, w.Code)
+		}
+	}
+	// A copy is a task and needs a fresh second factor.
+	w := admin.do("POST", "/api/v1/sites/blog.example.com/wp/clone", `{"target":"staging.example.com","staging":true}`)
+	if w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("no reauth: %d %s", w.Code, body(w))
+	}
+	admin.reauth("owner")
+	w = admin.do("POST", "/api/v1/sites/blog.example.com/wp/clone", `{"target":"staging.example.com","staging":true}`)
+	if w.Code != 202 {
+		t.Fatalf("clone: %d %s", w.Code, body(w))
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(f.agentCalls(), "wp.clone") {
+		if time.Now().After(deadline) {
+			t.Fatalf("calls: %s", f.agentCalls())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(f.agentCalls(), `"target":"staging.example.com"`) {
+		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }

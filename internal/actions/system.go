@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -147,8 +148,106 @@ var SystemInfo = &Def{
 				}
 			}
 		}
+		// The agent may not open network sockets, so the addresses come from /proc.
+		var trie, route []byte
+		if b, err := env.Proc.ReadFile("/proc/net/fib_trie"); err == nil {
+			trie = b
+		}
+		if b, err := env.Proc.ReadFile("/proc/net/route"); err == nil {
+			route = b
+		}
+		if primary, all := serverAddresses(trie, route); primary != "" {
+			info["ip"] = primary
+			info["ips"] = all
+		}
 		return info, nil
 	},
+}
+
+// serverAddresses finds this server's addresses from /proc/net/fib_trie (every
+// local IPv4 address) and /proc/net/route (which subnet is reached through the
+// default route). The primary one is the address on the default route's own
+// network, which is the one other machines use to reach this server; the others
+// (loopback, container bridges) are listed after it.
+func serverAddresses(fibTrie, route []byte) (primary string, all []string) {
+	var local []netip.Addr
+	var last netip.Addr
+	sc := bufio.NewScanner(bytes.NewReader(fibTrie))
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if rest, ok := strings.CutPrefix(line, "|-- "); ok {
+			if a, err := netip.ParseAddr(strings.TrimSpace(rest)); err == nil && a.Is4() {
+				last = a
+			} else {
+				last = netip.Addr{}
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "/32 host LOCAL") && last.IsValid() {
+			if !last.IsLoopback() && !last.IsUnspecified() {
+				local = append(local, last)
+			}
+			last = netip.Addr{}
+		}
+	}
+	type rt struct {
+		iface      string
+		dest, mask uint32
+	}
+	var routes []rt
+	defIface := ""
+	rs := bufio.NewScanner(bytes.NewReader(route))
+	rs.Scan() // header
+	for rs.Scan() {
+		f := strings.Fields(rs.Text())
+		if len(f) < 8 {
+			continue
+		}
+		d, err1 := strconv.ParseUint(f[1], 16, 32)
+		m, err2 := strconv.ParseUint(f[7], 16, 32)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		if d == 0 && m == 0 && defIface == "" {
+			defIface = f[0]
+			continue
+		}
+		routes = append(routes, rt{f[0], uint32(d), uint32(m)})
+	}
+	seen := map[netip.Addr]bool{}
+	uniq := local[:0]
+	for _, a := range local {
+		if !seen[a] {
+			seen[a] = true
+			uniq = append(uniq, a)
+		}
+	}
+	local = uniq
+	// /proc/net/route prints addresses as little-endian hex.
+	le := func(a netip.Addr) uint32 {
+		b := a.As4()
+		return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
+	}
+	for _, a := range local {
+		for _, r := range routes {
+			if r.iface == defIface && r.mask != 0 && le(a)&r.mask == r.dest && primary == "" {
+				primary = a.String()
+			}
+		}
+	}
+	if primary == "" && len(local) > 0 {
+		primary = local[0].String()
+	}
+	if primary == "" {
+		return "", nil
+	}
+	all = append(all, primary)
+	for _, a := range local {
+		if a.String() != primary {
+			all = append(all, a.String())
+		}
+	}
+	return primary, all
 }
 
 func parseMeminfo(b []byte) map[string]int64 {
