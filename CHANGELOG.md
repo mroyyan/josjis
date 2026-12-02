@@ -2,7 +2,7 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
-## [Unreleased]
+## [0.32.0] - 2026-12-02
 
 ### Added
 - **Access control per site** (new Access tab). Password protection of the whole site or one path (up to ten users, bcrypt hashes, never shown again), allow or refuse listed IPv4/IPv6 addresses and ranges, a per-visitor request limit (Nginx), blocking of known scanners, security headers from fixed choices (HSTS, X-Frame-Options, nosniff, Referrer-Policy, three Content-Security-Policy presets), one main address (www or bare) and hotlink protection for images. Certificate renewals are never blocked, and a change the web server rejects is undone.
