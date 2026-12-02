@@ -956,10 +956,10 @@ html[data-jj-side="folded"] { --jj-w: 84px; }
 .jj-side-brandtext { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .jj-side-name { font: 700 20px 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif; letter-spacing: -.02em; }
 .jj-side-ver { font: 500 12px 'DM Sans', system-ui, sans-serif; color: #8C8C94; white-space: nowrap; }
-.jj-side-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; }
+.jj-side-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 24px; }
 .jj-side-nav::-webkit-scrollbar { display: none; }
-.jj-side-group { display: flex; flex-direction: column; gap: 2px; }
-.jj-side-title { padding: 0 14px 4px; color: #6E6E76; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.jj-side-group { display: flex; flex-direction: column; gap: 4px; }
+.jj-side-title { padding: 0 14px 6px; color: #6E6E76; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .jj-side-link { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 14px; border-radius: 14px; color: #D0D0D5; text-decoration: none; font: 600 15px 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
 .jj-side-ico { flex: 0 0 auto; color: #A8A8B0; }
 .jj-side-link:hover { background: #17171B; color: #F4F2EC; }
