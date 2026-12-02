@@ -2,6 +2,23 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.33.1] - 2026-12-02
+
+Found by testing 0.33.0 on real servers and by an independent security review of everything added in 0.33.0. Nothing in it bypasses the password, the authenticator code, the lockout or the fresh-code rule.
+
+### Security
+- **Staging push (`wp.push`)**: the staging tree and the live files that are kept are now read by `tar` as the source site's own user, in a sandboxed unit that sees only that site's folder, not as root by path. A site can no longer swap a folder for a link while root copies it and so pull another site's files into the live site. The database dump leaves out triggers and routines and is imported with `--binary-mode`; after the import the live schema is checked for anything with another definer, and the push is put back if it finds one. Table names are checked before the push starts, a `wp-config.php` that is not a regular file is refused, and reading it can no longer block the agent.
+- **SFTP**: the bind mounts are restarted after a restore swaps the site folder (they used to keep pointing at the quarantined tree), stale state is dropped when removing an account half fails, and `userdel` no longer uses `--force`.
+- **`josjis apply`**: the plan lists everything a create will do (port, upstreams, task and process scripts and arguments) and marks an upstream that points at this server or a private network; a plan that removes a password, address rules or a rate limit needs `--yes`. The exported file is mode 0600.
+- **Auto-heal** restarts a service at most three times in fifteen minutes even if it comes back and stops again. The Prometheus body is built on its own clock, so one aborted scrape cannot empty it for everyone. Sign-in challenges that need no session can no longer push out a registration or sign-in that is under way. More address ranges (NAT64 local use, Teredo, 6to4 relay, IPv4-compatible) are refused by the uptime and webhook checks.
+- A list of accepted trade-offs is in [the threat model](docs/threat-model.md).
+
+### Fixed
+- `josjis export` stopped with an error on a server that has a static, proxy or balance site, and a Python app's entry (`app:app`) was refused when the exported file was applied.
+- `--public-origin` with the default port (`https://host:443`) could never match; site-limited users can now manage their own passkeys; the sign-out dialog no longer says a code is needed (a passkey user has none).
+- On a phone the top bar wrapped onto two rows, the site tabs onto four, and the tiles were one per row; now one slim bar, tabs in a scrolling row, tiles two across.
+- Two tests of the request filter failed on a machine with nginx and under the race detector, which stopped the first 0.33.0 build; the opt-in S3 test now also runs the real client against a real S3 server.
+
 ## [0.33.0] - 2026-12-02
 
 ### Added
