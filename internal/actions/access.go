@@ -817,15 +817,6 @@ func nonNil(l []string) []string {
 	return l
 }
 
-func findSite(list []Site, domain string) int {
-	for i, s := range list {
-		if s.Domain == domain {
-			return i
-		}
-	}
-	return -1
-}
-
 // SiteAccessGet shows a site's access policy without password hashes.
 var SiteAccessGet = &Def{
 	Name: "site.access.get", MinRole: RoleViewer, Timeout: 15 * time.Second, Target: accessTarget,
