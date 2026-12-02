@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.18] - 2026-12-02
+
+### Fixed
+- Text lines the designs had set to "no wrap" (the Environment page's notes, for one) were cut off at the card edge; they wrap now.
+- A title in a side column ("Environment.") no longer breaks in the middle of the word; it is sized to fit.
+- Deployments: the log panel had no padding, so its buttons sat on the panel edge. It has padding and a border like the other panels, and the buttons are a row above the log.
+
 ## [0.26.17] - 2026-12-02
 
 ### Fixed

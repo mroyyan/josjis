@@ -69,8 +69,12 @@ body { margin: 0; }
 .drow .field { flex: 1 1 200px; }
 .dform .go { flex: 0 0 auto; width: auto; padding: 0 28px; background: #CFFF4A; color: #111; font-weight: 700; border: 0; }
 .dlog { color: #E6E6E6; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; min-height: 80px; }
-.dkey { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.dkey .field { width: auto; align-self: flex-start; padding: 0 22px; }
+.u1epn4fs { padding: 28px !important; box-sizing: border-box; background: #0B0B0D !important; border: 1.5px solid #2C2C32; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.u1epn4fs .dform { order: -2; }
+.dkey { order: -1; margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; }
+.dkey .dkeyout { flex: 1 0 100%; }
+.dlog { flex: 1; min-height: 240px; }
+.dkey .field { width: auto; align-self: flex-start; padding: 0 22px; height: 40px; font-size: 13px; }
 .dkeyout { font-size: 12px; color: #CFFF4A; word-break: break-all; white-space: pre-wrap; }
 
 /* Setup */
@@ -177,6 +181,11 @@ header > button:has(> #host):hover, header > button:has(> #host):focus-visible {
 /* The separate sign-out button is replaced by the menu. */
 .jj-has-avatar > #logout { display: none; }
 body.pg-PanelDashDark #who { display: none; }
+/* The designs set text lines to nowrap, sized for their sample words; real text wraps. */
+body > div:not(.ux5eptu) div:not(:has(*)) { white-space: normal; overflow-wrap: anywhere; }
+body > div:not(.ux5eptu) .m:not(:has(*)) { overflow-wrap: break-word; }
+/* A title in a side column is sized to fit it whole, without a hyphen. */
+body > div:not(.ux5eptu) > div:not(:has(> h1)) h1.d { font-size: clamp(42px, 4vw, 58px); line-height: 1; hyphens: none; overflow-wrap: normal; }
 /* Chips and pills never wrap their text. */
 .umg1mws > *, .uq1hwb9 > *, [class*="chip"] { white-space: nowrap; }
 /* The designs had two tabs that go nowhere; the website pages are reached from each row. */
