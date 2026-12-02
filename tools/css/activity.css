@@ -1,0 +1,10 @@
+/* Activity tab of a website and the site pickers of team access. */
+.jj-ov.jj-activity { display: block; }
+.jj-actrow { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #26262B; }
+.jj-wplist .jj-actrow:first-child { border-top: 0; }
+.jj-acttime { color: #9A9AA2; font: 400 13px/1.4 'DM Mono', ui-monospace, monospace; white-space: nowrap; }
+.jj-actmore { margin-top: 12px; }
+@media (max-width: 640px) {
+  .jj-actrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .jj-acttime { grid-column: 1 / -1; }
+}

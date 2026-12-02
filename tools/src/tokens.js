@@ -40,6 +40,8 @@
     r.appendChild(n);
     var sc = el('div', 'jj-tokscopes');
     t.scopes.forEach(function (s) { sc.appendChild(el('span', 'jj-wpchip' + (/:write$/.test(s) ? ' jj-wpchip-warn' : ''), s)); });
+    // Team access: a token limited to sites says which.
+    if (t.sites) { sc.appendChild(el('span', 'jj-wpchip jj-wpchip-warn', t.sites.length ? 'only ' + t.sites.join(', ') : 'no site')); }
     r.appendChild(sc);
     var ex = el('div', 'jj-compname2');
     ex.appendChild(el('strong', '', t.active ? J.when(t.expires) : 'Inactive'));
@@ -83,6 +85,15 @@
   var scopeHost = el('div', 'scopes');
   var scopePick = J.select(scopeHost, { options: SCOPES.map(function (s) { return { value: s, label: s }; }), multiple: true, placeholder: 'Select scopes', label: 'Scopes' });
   field('Scopes', scopeHost);
+  // Team access: a token can be limited to some sites when it is made; the
+  // limit can never be changed later.
+  var siteHost = el('div', 'scopes'), sitePick = null;
+  field('Sites (optional)', siteHost);
+  form.lastChild.appendChild(el('div', 'jj-fhint', 'Leave empty for every site. A token limited to sites can only read those sites (sites:read, deployments:read); the limit is fixed for its whole life.'));
+  J.get('/api/v1/sites').then(function (j) {
+    var names = (j && j.sites ? j.sites : []).map(function (s) { return s.domain; }).sort();
+    sitePick = J.select(siteHost, { options: names.map(function (d) { return { value: d, label: d }; }), multiple: true, placeholder: 'All sites', label: 'Sites' });
+  });
   var dayHost = el('div', 'scopes');
   var dayPick = J.select(dayHost, { options: [{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: '365', label: '1 year' }], value: '90', label: 'Expiry' });
   field('Expires after', dayHost);
@@ -94,10 +105,12 @@
     if (!scopePick.values().length) { msg.textContent = 'Pick at least one scope.'; return; }
     go.disabled = true; msg.textContent = '';
     J.confirm2FA().then(function () {
-      return J.post('/api/v1/tokens', { name: name.value.trim(), scopes: scopePick.values(), expires_days: parseInt(dayPick.value(), 10) });
+      var req = { name: name.value.trim(), scopes: scopePick.values(), expires_days: parseInt(dayPick.value(), 10) };
+      if (sitePick && sitePick.values().length) { req.sites = sitePick.values(); }
+      return J.post('/api/v1/tokens', req);
     }).then(function (r) {
       if (r.status !== 201) { throw new Error(r.data.error || 'Could not create the token.'); }
-      name.value = ''; scopePick.reset(); dayPick.reset();
+      name.value = ''; scopePick.reset(); dayPick.reset(); if (sitePick) { sitePick.reset(); }
       J.reveal('Your new token', 'Copy it now. Only its hash is stored, so it cannot be shown again.', r.data.token);
       return load();
     }).catch(function (e) { if (e.message !== 'Cancelled.') { msg.textContent = e.message; } }).then(function () { go.disabled = false; });

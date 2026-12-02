@@ -174,6 +174,8 @@
   if (cached.user) { render(cached.user); }
   fetch('/api/v1/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (j && j.csrf) { csrfToken = j.csrf; }
+    // A user limited to some sites (team access) manages this server's sites only.
+    if (j && j.sites && hostPill && hostPill.parentNode) { hostPill.parentNode.hidden = true; }
     var u = j && j.user;
     if (!u || !u.username) { return; }
     save({ user: u });
