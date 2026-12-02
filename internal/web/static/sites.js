@@ -23,11 +23,18 @@
     st.appendChild(document.createTextNode('Configured'));
     r.appendChild(st);
     var act = J.el('span', 'u9k859r');
-    var dt = J.el('button', 'uk4dm40 envlink iconbtn', 'Details');
+    var dt = J.el('button', 'u1rx2uyq jj-manage', 'Manage');
     dt.type = 'button';
-    dt.setAttribute('aria-label', 'Details of ' + s.domain);
+    dt.setAttribute('aria-label', 'Manage ' + s.domain);
     dt.addEventListener('click', function () { details(s); });
     act.appendChild(dt);
+    r.appendChild(act);
+    return r;
+  }
+
+  // Everything that can be done to a site, as buttons and links for its dialog.
+  function actions(s) {
+    var list = [];
     var envLink = J.el('a', 'uk4dm40 envlink', 'Env');
     envLink.href = '/sites/' + encodeURIComponent(s.domain) + '/env';
     envLink.setAttribute('aria-label', 'Environment variables of ' + s.domain);
@@ -39,15 +46,15 @@
       tb.type = 'button';
       tb.setAttribute('aria-label', 'Get an HTTPS certificate for ' + s.domain);
       tb.addEventListener('click', function () { enableTLS(s); });
-      act.appendChild(tb);
+      list.push(tb);
     }
     if (s.kind === 'php' || s.kind === 'app') {
       var prot = J.el('a', 'uk4dm40 envlink', 'Protect');
       prot.href = '/sites/' + encodeURIComponent(s.domain) + '/protect';
       prot.setAttribute('aria-label', 'Protection settings of ' + s.domain);
-      act.appendChild(prot);
+      list.push(prot);
     }
-    if (s.kind === 'static' || s.kind === 'app') { act.appendChild(depLink); }
+    if (s.kind === 'static' || s.kind === 'app') { list.push(depLink); }
     if (s.kind === 'app') {
       var rs = J.el('button', 'uk4dm40 envlink iconbtn', 'Restart');
       rs.type = 'button';
@@ -62,23 +69,22 @@
           });
         });
       });
-      act.appendChild(rs);
+      list.push(rs);
     }
     if (s.kind === 'php') {
       var wpBtn = J.el('button', 'uk4dm40 envlink iconbtn', 'WordPress');
       wpBtn.type = 'button';
       wpBtn.setAttribute('aria-label', 'Install WordPress on ' + s.domain);
       wpBtn.addEventListener('click', function () { installWordPress(s); });
-      act.appendChild(wpBtn);
+      list.push(wpBtn);
     }
-    act.appendChild(envLink);
+    list.push(envLink);
     var del = J.el('button', 'uk4dm40 iconbtn', '×');
     del.type = 'button';
     del.setAttribute('aria-label', 'Remove ' + s.domain);
     del.addEventListener('click', function () { confirmRemove(s); });
-    act.appendChild(del);
-    r.appendChild(act);
-    return r;
+    list.push(del);
+    return list;
   }
 
   // Details: what this site is and how it is set up, in words, with the
@@ -100,7 +106,7 @@
     }
     var https = server === 'caddy' ? 'Automatic. Caddy gets and renews the certificate once the domain points at this server.'
       : s.tls ? 'On. The certificate renews itself.'
-      : 'Off. The site is served over HTTP only. Point the domain at this server, then use the HTTPS button on the list.';
+      : 'Off. The site is served over HTTP only. Point the domain at this server, then use the HTTPS button below.';
     rows.push(['HTTPS', https]);
     if (s.kind === 'php') {
       rows.push(['PHP isolation', s.isolation === 'service' ? 'its own PHP service' : s.isolation === 'pool' ? 'its own PHP pool' : 'shared pool']);
@@ -115,11 +121,16 @@
     rows.forEach(function (r) { dl.appendChild(J.el('dt', '', r[0])); dl.appendChild(J.el('dd', '', r[1])); });
     dlg.appendChild(dl);
     var foot = J.el('div', 'jj-dfoot');
-    [['Environment', '/sites/' + encodeURIComponent(s.domain) + '/env'], ['Deployments', '/sites/' + encodeURIComponent(s.domain) + '/deployments'], ['Protection', '/sites/' + encodeURIComponent(s.domain) + '/protect']].forEach(function (l) {
-      if (l[0] === 'Protection' && s.kind !== 'php' && s.kind !== 'app') { return; }
-      var a = J.el('a', 'uk4dm40 envlink', l[0]); a.href = l[1]; foot.appendChild(a);
+    actions(s).forEach(function (el) {
+      if (el.tagName === 'BUTTON') {
+        el.className = (el.className.replace('uk4dm40', '').trim() + ' envlink' + (el.textContent === '×' ? ' jj-danger' : '')).replace(/\s+/g, ' ');
+        if (el.textContent === '×') { el.textContent = 'Remove site'; }
+        // Close the dialog first so that a prompt or a second dialog is not hidden behind it.
+        el.addEventListener('click', function () { dlg.close(); });
+      }
+      foot.appendChild(el);
     });
-    var close = J.el('button', 'uk4dm40 envlink iconbtn', 'Close');
+    var close = J.el('button', 'envlink iconbtn jj-close', 'Close');
     close.type = 'button';
     close.addEventListener('click', function () { dlg.close(); });
     foot.appendChild(close);

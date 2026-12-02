@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.16] - 2026-12-02
+
+### Changed
+- Websites: each site is one line with a single "Manage" button. The actions (HTTPS, Deploy, Env, Protect, Restart, WordPress) are in the site's dialog, and "Remove site" is set apart in red there instead of a bare "×" in the list. The domain is no longer underlined.
+
 ## [0.26.15] - 2026-12-02
 
 ### Fixed

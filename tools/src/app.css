@@ -182,9 +182,11 @@ body.pg-PanelDashDark #who { display: none; }
 /* The designs had two tabs that go nowhere; the website pages are reached from each row. */
 body.pg-PanelSitesDark .uurj05q { display: none; }
 /* Website list: a row is its details, then its actions on a second line. */
-.u17z4wwy { flex-wrap: wrap; row-gap: 10px; height: auto; padding-top: 16px; padding-bottom: 16px; }
-.u9k859r { flex: 1 0 100%; width: auto; justify-content: flex-start; flex-wrap: wrap; padding-left: 54px; gap: 8px; }
-body.pg-PanelSitesDark .u1yxcnfo { width: 0; }
+.u17z4wwy { height: auto; padding-top: 14px; padding-bottom: 14px; align-items: center; }
+.u9k859r { flex: 0 0 auto; width: 110px; justify-content: flex-end; }
+body.pg-PanelSitesDark .u1yxcnfo { width: 110px; }
+.u17z4wwy .u1xdihk0 { text-decoration: none; font-weight: 700; }
+.jj-manage { height: 34px; padding: 0 18px; border-radius: 999px; font: 700 13px 'DM Sans', system-ui, sans-serif; }
 .u9k859r .u1dypf0i.envlink, .envlink { height: 32px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #3A3A40; background: transparent; color: #E6E6E6; font: 700 12px 'DM Sans', system-ui, sans-serif; text-decoration: none; white-space: nowrap; box-sizing: border-box; }
 .u9k859r .envlink:hover, .envlink:hover, .envlink:focus-visible { border-color: #CFFF4A; color: #CFFF4A; outline: 0; }
 .u1dypf0i.iconbtn:not(.envlink) { width: 32px; height: 32px; border: 1.5px solid #3A3A40; border-radius: 999px; color: #E6E6E6; }
@@ -279,5 +281,9 @@ body.pg-PanelSitesDark .u1yxcnfo { width: 0; }
 .jj-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font: 500 14px 'DM Sans', system-ui, sans-serif; }
 .jj-dl dt { color: #9A9AA2; }
 .jj-dl dd { margin: 0; color: #E6E6E6; overflow-wrap: anywhere; }
-.jj-dfoot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.jj-dfoot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #2C2C32; }
+.jj-dfoot .envlink { height: 36px; }
+.jj-dfoot .jj-danger { border-color: #7A2E27; color: #FF8A7A; margin-left: auto; }
+.jj-dfoot .jj-danger:hover { border-color: #FF8A7A; background: rgba(255, 138, 122, .1); }
+.jj-dfoot .jj-close { border-color: transparent; color: #8C8C94; }
 @media (max-width: 480px) { .jj-dl { grid-template-columns: 1fr; gap: 2px; } .jj-dl dd { margin-bottom: 8px; } }
