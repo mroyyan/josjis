@@ -17,7 +17,7 @@
     failed: ['Failed', 'jj-chk-warn'],
     denied: ['Refused', 'jj-chk-warn']
   };
-  var listHost = null, more = null, count = 0;
+  var listHost = null, more = null;
 
   function stamp(ts) {
     var d = new Date(ts * 1000);
@@ -38,23 +38,35 @@
     return r;
   }
 
+  var all = [], next = 0;
+  function render() {
+    listHost.textContent = '';
+    if (!all.length) {
+      if (listHost._jjPager) { listHost._jjPager.hidden = true; }
+      listHost.appendChild(el('div', 'jj-empty', 'Nothing has happened on this website yet.'));
+    } else {
+      J.paginate(listHost, all, row, { size: 10 });
+    }
+    more.hidden = !next;
+  }
+
   function load(before) {
     if (more) { more.disabled = true; }
     return J.get(base + '?limit=50' + (before ? '&before=' + before : '')).then(function (j) {
       if (!j) { return; }
       if (j.error) {
         listHost.textContent = '';
+        if (listHost._jjPager) { listHost._jjPager.hidden = true; }
         listHost.appendChild(el('div', 'jj-empty', j.error === 403 ? 'Only operators and administrators of this website can see its activity.' : 'Could not load the activity.'));
+        more.hidden = true;
         return;
       }
-      var entries = j.entries || [];
-      if (!before) { listHost.textContent = ''; count = 0; }
-      if (!entries.length && !before) { listHost.appendChild(el('div', 'jj-empty', 'Nothing has happened on this website yet.')); }
-      entries.forEach(function (e) { listHost.appendChild(row(e)); });
-      count += entries.length;
-      more.hidden = !j.next;
+      if (!before) { all = []; listHost._jjFirst = 0; }
+      all = all.concat(j.entries || []);
+      next = j.next || 0;
       more.disabled = false;
-      more.onclick = function () { load(j.next); };
+      more.onclick = function () { load(next); };
+      render();
     });
   }
 
@@ -66,7 +78,7 @@
   card.querySelector('.jj-card-head').appendChild(refresh);
   listHost = el('div', 'jj-wplist');
   card.appendChild(listHost);
-  more = el('button', 'fm-btn fm-small jj-actmore', 'Show older');
+  more = el('button', 'fm-btn fm-small jj-actmore', 'Load older entries');
   more.type = 'button';
   more.hidden = true;
   card.appendChild(more);

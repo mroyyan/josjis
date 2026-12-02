@@ -1001,3 +1001,6 @@ html[data-jj-side] body > div > header > .jj-srvwrap { margin-left: auto; }
 .jj-performance .jj-col:last-child .jj-act > .envlink, .jj-performance .jj-col:last-child .jj-act > .fm-btn { align-self: flex-start; }
 .jj-performance .jj-col:last-child .jj-card-head { flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .jj-performance .jj-col:last-child .jj-card-title { white-space: nowrap; }
+
+/* An empty list keeps its room: a roomy, centred message instead of a thin strip. */
+.jj-complist > .jj-empty, .jj-activity-card .jj-wplist > .jj-empty { box-sizing: border-box; min-height: 220px; padding: 40px 28px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 15px; }
