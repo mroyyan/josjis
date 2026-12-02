@@ -33,6 +33,8 @@ func (s *Server) handleWebServerSet(w http.ResponseWriter, r *http.Request) {
 type tlsRequest struct {
 	Email string `json:"email"`
 	Agree bool   `json:"agree"`
+	// Method is "http" (default) or "dns-cloudflare" (a wildcard certificate).
+	Method string `json:"method"`
 }
 
 // handleTLS gets a certificate in the background. The request must carry the
@@ -46,7 +48,16 @@ func (s *Server) handleTLS(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	s.startAgentJob(w, r, "tls.issue", d, map[string]any{"domain": d, "email": req.Email, "agree": req.Agree}, "", true, 8*time.Minute)
+	params := map[string]any{"domain": d, "email": req.Email, "agree": req.Agree}
+	switch req.Method {
+	case "", "http":
+	case "dns-cloudflare":
+		params["method"] = req.Method
+	default:
+		writeError(w, http.StatusBadRequest, "the method must be http or dns-cloudflare")
+		return
+	}
+	s.startAgentJob(w, r, "tls.issue", d, params, req.Method, true, 8*time.Minute)
 }
 
 type hostsRequest struct {
