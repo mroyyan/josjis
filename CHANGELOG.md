@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.11] - 2026-12-02
+
+### Changed
+- Dashboard: the three facts under the title (account, uptime, load) are equal quiet chips on the title's baseline. The load chip used to be a lime pill that looked like a button; it now has a small status dot.
+- Header: at about 1360 px the menu pushed the host and sign-out buttons off the edge. The menu now takes the space that is left, with tighter spacing, and the buttons stay flush right.
+
 ## [0.26.10] - 2026-12-02
 
 ### Fixed
