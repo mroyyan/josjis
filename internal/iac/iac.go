@@ -30,6 +30,7 @@ const MaxFileSize = 1 << 20
 // Notice is written at the top of every exported file.
 const Notice = "Exported by josjis. Secrets are NOT included: no passwords or password hashes, no keys, no tokens, no environment values, no backup storage keys. " +
 	"Users of a password-protected site are listed by name only; their passwords are set in the panel. " +
+	"The arguments of tasks and processes are copied as they were typed, so do not put a secret in one. " +
 	"\"managed\" lists what this file owns: `josjis apply --prune` may delete only those things, and only when they are missing from \"sites\"."
 
 // File is the whole document.
@@ -207,7 +208,7 @@ var (
 	pathRe      = regexp.MustCompile(`^/[A-Za-z0-9._~/-]{0,100}$`)
 	userRe      = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 	clockRe     = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
-	entryRe     = regexp.MustCompile(`^[A-Za-z0-9._/-]{0,200}$`)
+	entryRe     = regexp.MustCompile(`^[A-Za-z0-9._/:-]{0,200}$`) // a colon is for a Python entry such as app:app
 	upstreamRe  = regexp.MustCompile(`^[A-Za-z0-9.:\[\]-]{1,100}$`)
 	idRe        = regexp.MustCompile(`^[0-9a-f]{8}$`)
 

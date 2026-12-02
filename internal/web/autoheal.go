@@ -96,6 +96,24 @@ type healState struct {
 	tick sync.Mutex // one pass at a time
 	mu   sync.Mutex
 	svc  map[string]*healSvc
+	// restarts remembers when each service was restarted, also after it came back, so a service that
+	// keeps stopping cannot be restarted more than healMaxAttempts times in healWindow.
+	restarts map[string][]time.Time
+}
+
+// recentRestarts returns how many restarts of the service fall inside the window, dropping older ones.
+func (h *healState) recentRestarts(name string, now time.Time) int {
+	if h.restarts == nil {
+		h.restarts = map[string][]time.Time{}
+	}
+	kept := h.restarts[name][:0]
+	for _, t := range h.restarts[name] {
+		if now.Sub(t) < healWindow {
+			kept = append(kept, t)
+		}
+	}
+	h.restarts[name] = kept
+	return len(kept)
 }
 
 func (h *healState) get(name string) *healSvc {
@@ -161,6 +179,7 @@ func (s *Server) healTick(ctx context.Context, now time.Time) {
 	for k := range s.heal.svc { // a rule that was switched off starts over when it is switched on again
 		if !cfg.Services[k] {
 			delete(s.heal.svc, k)
+			delete(s.heal.restarts, k)
 		}
 	}
 	s.heal.mu.Unlock()
@@ -243,6 +262,14 @@ func (s *Server) healOne(ctx context.Context, name string, now time.Time) {
 		return
 	}
 
+	s.heal.mu.Lock()
+	recent := s.heal.recentRestarts(name, now)
+	s.heal.mu.Unlock()
+	if recent >= healMaxAttempts { // it keeps stopping again after every restart
+		s.healGiveUp(ctx, name, st, now)
+		return
+	}
+
 	// The restart is the agent's own service.restart, nothing else.
 	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	_, err := s.cfg.Agent.Do(cctx, "service.restart", map[string]string{"service": name}, healActor, 0)
@@ -253,6 +280,10 @@ func (s *Server) healOne(ctx context.Context, name string, now time.Time) {
 	}
 	s.heal.mu.Lock()
 	st.attempts = append(st.attempts, now)
+	if s.heal.restarts == nil {
+		s.heal.restarts = map[string][]time.Time{}
+	}
+	s.heal.restarts[name] = append(s.heal.restarts[name], now)
 	n = len(st.attempts)
 	st.lastResult = result
 	s.heal.mu.Unlock()

@@ -4,7 +4,7 @@ The **Uptime** page (side menu, **Observe**, then **Uptime**; address `/uptime`)
 
 ## Monitors
 
-A monitor is one check, set by an administrator (operators and viewers can read; operators can also press **Check now**).
+A monitor is one check, set by an administrator (operators and administrators can read, and operators can also press **Check now**; viewers cannot).
 
 | Field | Meaning |
 |---|---|

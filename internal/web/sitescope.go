@@ -108,6 +108,12 @@ var limitedAllowed = map[string]bool{
 	"GET /api/v1/account/sessions":                true,
 	"POST /api/v1/account/sessions/revoke-others": true,
 	"DELETE /api/v1/account/sessions/{id}":        true,
+	// A limited user manages their own passkeys like their own password.
+	"GET /api/v1/account/passkeys":                   true,
+	"POST /api/v1/account/passkeys/register/options": true,
+	"POST /api/v1/account/passkeys/register":         true,
+	"POST /api/v1/account/passkeys/{id}/delete":      true,
+	"POST /api/v1/account/passkeys/login":            true,
 }
 
 // siteJobActions are the background tasks whose target is one site. A limited

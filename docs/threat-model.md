@@ -92,3 +92,18 @@ A viewer or operator can be limited to a list of sites, and an API token can be 
 | Webhooks and notifications | incoming hooks use the site's own secret; outgoing alerts go to the admin's address and are not readable by a limited user |
 
 **Limits.** A limited operator sees the names of other panel users who acted on its sites (in Activity). Changes to a site are recorded under its name by the same check (`site.METHOD:route`), but activity on another managed server under the same name is not separated for unlimited users. A user created with a limit exists for a moment without it (the UI sets the limit before showing the sign-in details, and the user cannot sign in before the admin passes them on).
+
+## Known trade-offs (reviewed in 0.33.0)
+
+An independent review of the code added in 0.33.0 found nothing that bypasses the password, the authenticator code, the lockout or the fresh-code rule. These points are accepted or still open, and are written down here so nobody has to find them again.
+
+| Point | What it means | Why it stays, or what to do |
+|---|---|---|
+| **Synced passkeys as the only factor** | With passwordless sign-in on, a passkey kept in a cloud account (iCloud Keychain, Google, a password manager) is the only thing between that cloud account and the panel. | It is the person's choice and is off by default. Use a hardware key or a device-bound passkey for an administrator, or leave passwordless sign-in off. Sensitive actions still ask for the authenticator code. |
+| **Lua in the shared Redis** | A site that has a Redis login can run `EVAL`, because the WordPress Redis plugin needs it for selective flush. An endless script makes Redis answer BUSY to every site until it is killed. | Per-site Redis instances would remove it; that is on the roadmap. Until then a site that does this is a denial of service on the cache of the other sites, never a way to read their values. `redis.secure` restarts Redis. |
+| **Key names in Redis** | The key pattern limits reading and writing, but `SCAN`, `DBSIZE` and `SELECT` are not limited by it. A site can list the names of other sites' keys, not their values. | Names are prefixed with a hash of the domain, not a secret. |
+| **Staging is trusted by live** | A push gives the staging site's owner everything it carries to live: code, must-use plugins, `.user.ini`, options such as `active_plugins`, and (unless users are kept) its users. | By design. A compromised staging site compromises live at the next push, so push only from a staging site you trust. |
+| **Uptime monitors as a port probe** | An administrator can aim a TCP monitor at any public host and port, and the stored error phrases differ (refused, timed out). | Only administrators create monitors. It is the same reach an administrator already has with a shell on the server. |
+| **Status page behind a CDN** | The public status page limits requests per address using the last `X-Forwarded-For` entry; behind two proxies everyone shares one bucket. | Publish it through one reverse proxy, or set the limit generously. |
+| **`josjis apply` and absent keys** | A site in `josjis.json` that has no `access` key is read as "no access rules", so applying it removes password protection and address rules. | The dry run shows it, and removing protection needs `--yes`. Export first and edit that file instead of writing one by hand. |
+

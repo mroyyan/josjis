@@ -61,6 +61,10 @@ func newFake(t *testing.T) *fakePanel {
 			_, _ = w.Write([]byte(`{"processes":[{"id":"2a1b2c3d","name":"queue","script":"artisan.php","args":["queue:work"],"memory":256,"enabled":true,"active":"active"}]}`))
 		case "/api/v1/backups/schedule":
 			_, _ = w.Write([]byte(`{"enabled":true,"time":"02:30"}`))
+		case "/api/v1/sites/b.example.com/processes", "/api/v1/sites/d.example.com/processes":
+			// The real panel refuses processes for a static site; export must go on without them.
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(`{"error":"processes are for PHP sites and apps"}`))
 		default:
 			_, _ = w.Write([]byte(`{"tasks":[],"processes":[]}`))
 		}
@@ -345,5 +349,60 @@ func TestExecuteSendsExpectedCalls(t *testing.T) {
 	}
 	if b := p.bodies["POST /api/v1/sites"]; !strings.Contains(b, `"php_version":"8.3"`) || strings.Contains(b, "password") {
 		t.Errorf("create body = %s", b)
+	}
+}
+
+// An exported Python app has an entry like app:app; the file must read back.
+func TestPythonEntryRoundTrips(t *testing.T) {
+	f := parse(t, `{"josjis_iac":1,"sites":[{"domain":"p.example.com","kind":"app","port":5100,"runtime":"python","entry":"app:app"}]}`)
+	if got := f.Sites[0].Entry; got != "app:app" {
+		t.Fatalf("entry %q", got)
+	}
+	if _, err := Parse(strings.NewReader(`{"josjis_iac":1,"sites":[{"domain":"p.example.com","kind":"app","port":5100,"runtime":"python","entry":"../etc/passwd"}]}`)); err == nil {
+		t.Error("a path out of the site was accepted")
+	}
+}
+
+func planOf(t *testing.T, doc string) *Plan {
+	p := newFake(t)
+	live, err := ReadLive(context.Background(), p.client(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return BuildPlan(parse(t, doc), live, false)
+}
+
+// A reviewer must see everything a create will do, and which upstream points back at this machine.
+func TestPlanShowsEverythingACreateWillDo(t *testing.T) {
+	plan := planOf(t, `{"josjis_iac":1,"sites":[
+	 {"domain":"x.example.com","kind":"proxy","port":0,"upstreams":["127.0.0.1:8888","203.0.113.9:80"]},
+	 {"domain":"a.example.com","kind":"php","php_version":"8.3","php_memory":128,"aliases":["www.a.example.com"],"preset":"wordpress","page_cache":true,"cache_ttl":600,
+	  "access":{"auth":{"users":[{"name":"bob"}]},"ip":{"mode":"allow","list":["10.0.0.0/8"]},"hsts":"1y"},
+	  "tasks":[{"name":"nightly","kind":"php","script":"cron.php","schedule":{"every":"daily","hour":3},"timeout":300,"enabled":true},{"name":"fresh","kind":"php","script":"evil.php","args":["--token=abc"],"schedule":{"every":"hourly"},"enabled":true}],
+	  "processes":[{"name":"queue","script":"artisan.php","args":["queue:work"],"memory":256,"enabled":true},{"name":"extra","script":"loop.php","args":["--forever"],"memory":64,"enabled":true}]}]}`)
+	text := map[string]string{}
+	for _, s := range plan.Steps {
+		text[s.Op+" "+s.Target] = strings.Join(s.Detail, "\n")
+	}
+	if d := text["create-site x.example.com"]; !strings.Contains(d, "upstream 127.0.0.1:8888  (!)") || strings.Contains(strings.Split(d, "203.0.113.9:80")[1], "(!)") {
+		t.Errorf("create-site detail:\n%s", d)
+	}
+	if d := text["create-task a.example.com/fresh"]; !strings.Contains(d, "script evil.php") || !strings.Contains(d, "args --token=abc") {
+		t.Errorf("create-task detail:\n%s", d)
+	}
+	if d := text["create-process a.example.com/extra"]; !strings.Contains(d, "script loop.php") || !strings.Contains(d, "args --forever") {
+		t.Errorf("create-process detail:\n%s", d)
+	}
+}
+
+// Leaving the access key out of a site that has a password and address rules removes them; the plan must say so.
+func TestPlanMarksStepsThatRemoveProtection(t *testing.T) {
+	plan := planOf(t, `{"josjis_iac":1,"sites":[{"domain":"a.example.com","kind":"php","php_version":"8.3","php_memory":128,"aliases":["www.a.example.com"],"preset":"wordpress","page_cache":true,"cache_ttl":600}]}`)
+	if plan.Weakening() != 1 {
+		t.Fatalf("steps that remove protection: %d, plan: %+v", plan.Weakening(), plan.Steps)
+	}
+	same := planOf(t, `{"josjis_iac":1,"sites":[{"domain":"a.example.com","kind":"php","php_version":"8.3","php_memory":128,"aliases":["www.a.example.com"],"preset":"wordpress","page_cache":true,"cache_ttl":600,"access":{"auth":{"users":[{"name":"bob"}]},"ip":{"mode":"allow","list":["10.0.0.0/8"]},"hsts":"1y"}}]}`)
+	if same.Weakening() != 0 {
+		t.Errorf("an unchanged policy was marked as removing protection")
 	}
 }

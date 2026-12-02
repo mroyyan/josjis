@@ -528,6 +528,13 @@ func TestPasskeysNeedAHostNameAndSecureContext(t *testing.T) {
 			t.Errorf("%s://%s: rp %q origin %q", c.scheme, c.host, rp, origin)
 		}
 	}
+	// The default port is left out, because a browser leaves it out of the origin and of the Host header.
+	if o, err := ParsePublicOrigin("https://panel.example.com:443"); err != nil || o != "https://panel.example.com" {
+		t.Errorf("default port: %q %v", o, err)
+	}
+	if o, err := ParsePublicOrigin("https://panel.example.com:8443"); err != nil || o != "https://panel.example.com:8443" {
+		t.Errorf("other port: %q %v", o, err)
+	}
 	for v, ok := range map[string]bool{"https://panel.example.com": true, "https://panel.example.com/x": false, "ftp://x.example.com": false, "https://1.2.3.4": false, "panel.example.com": false, "http://localhost:8888": true} {
 		if _, err := ParsePublicOrigin(v); (err == nil) != ok {
 			t.Errorf("ParsePublicOrigin(%q): %v", v, err)

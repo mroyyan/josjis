@@ -49,7 +49,7 @@ func (e *Env) export(ctx context.Context, args []string) error {
 	if *over {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 	}
-	fh, err := os.OpenFile(*out, flags, 0o644)
+	fh, err := os.OpenFile(*out, flags, 0o600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("%s exists; use --overwrite to replace it", *out)
@@ -123,6 +123,9 @@ func (e *Env) apply(ctx context.Context, args []string) error {
 	}
 	if deletes > 0 && !o.yes {
 		return iac.ErrNeedYes
+	}
+	if plan.Weakening() > 0 && !o.yes {
+		return iac.ErrNeedYesWeaken
 	}
 	if calls == 0 {
 		return nil

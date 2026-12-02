@@ -266,3 +266,34 @@ func TestAutoHealSettingsAreAdminOnlyAndAudited(t *testing.T) {
 		t.Fatal("the change was not audited")
 	}
 }
+
+// A service that is brought back by every restart but stops again after a minute must not be
+// restarted for ever: at most three restarts in the window, however often it comes back.
+func TestAutoHealCapsAFlappingService(t *testing.T) {
+	f, ag, evs := healFixture(t, map[string]string{"redis": "failed"}, "redis")
+	ag.restartFix = true
+	base := time.Unix(100000, 0)
+	for i := 0; i < 7; i++ {
+		now := base.Add(time.Duration(i) * 2 * time.Minute) // all rounds fall inside one 15-minute window
+		ag.mu.Lock()
+		ag.state["redis"] = "failed" // it stopped again
+		ag.mu.Unlock()
+		f.s.healTick(context.Background(), now)
+		ag.mu.Lock()
+		ag.state["redis"] = "active" // seen running between two crashes
+		ag.mu.Unlock()
+		f.s.healTick(context.Background(), now.Add(time.Minute))
+	}
+	if ag.restarts != healMaxAttempts {
+		t.Fatalf("restarted %d times in a window of %v, want at most %d", ag.restarts, healWindow, healMaxAttempts)
+	}
+	gaveUp := false
+	for _, e := range *evs {
+		if e.event == "service.heal_failed" {
+			gaveUp = true
+		}
+	}
+	if !gaveUp {
+		t.Fatalf("no give-up message for a service that keeps stopping: %v", *evs)
+	}
+}

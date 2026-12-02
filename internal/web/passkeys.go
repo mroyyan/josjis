@@ -57,7 +57,15 @@ func ParsePublicOrigin(v string) (string, error) {
 	if u.Scheme != "https" && u.Scheme != "http" {
 		return "", fmt.Errorf("public origin %q must start with https:// (or http:// for localhost)", v)
 	}
-	if _, o, err := passkeyScope(u.Scheme, u.Host); err != nil {
+	host := u.Host
+	// A browser leaves the default port out of the origin and of the Host header, so it is left out here too.
+	if (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+		host = u.Hostname()
+		if strings.Contains(host, ":") {
+			host = "[" + host + "]"
+		}
+	}
+	if _, o, err := passkeyScope(u.Scheme, host); err != nil {
 		return "", err
 	} else {
 		return o, nil

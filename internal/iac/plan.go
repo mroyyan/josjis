@@ -2,6 +2,8 @@ package iac
 
 import (
 	"fmt"
+	"net"
+	"net/netip"
 	"net/url"
 	"reflect"
 	"sort"
@@ -21,6 +23,8 @@ type Step struct {
 	Delete bool
 	// Manual says why the owner must do this in the panel.
 	Manual string
+	// Weakens marks a step that removes a protection (a password, address rules, a rate limit); it needs --yes.
+	Weakens bool
 }
 
 // Plan is what apply would do.
@@ -114,7 +118,7 @@ func BuildPlan(f *File, l *Live, prune bool) *Plan {
 				body["weights"] = ds.Weights
 			}
 			setIf(body, "php_version", want.PHPVersion)
-			b.add(Step{Op: "create-site", Target: ds.Domain, Detail: []string{"kind " + ds.Kind}, Method: "POST", Path: "/api/v1/sites", Body: body})
+			b.add(Step{Op: "create-site", Target: ds.Domain, Detail: createSiteDetail(ds, want), Method: "POST", Path: "/api/v1/sites", Body: body})
 			// What the new site starts with: its identity and the PHP version.
 			cur = Site{Domain: ds.Domain, Kind: ds.Kind, Port: ds.Port, Runtime: ds.Runtime, Entry: ds.Entry, Upstreams: ds.Upstreams,
 				LB: ds.LB, HealthPath: ds.HealthPath, Weights: ds.Weights, PHPVersion: want.PHPVersion}.normalize()
@@ -197,6 +201,9 @@ func BuildPlan(f *File, l *Live, prune bool) *Plan {
 			}
 			op := "create-task"
 			var tc changes
+			if !ok {
+				tc = createTaskDetail(t)
+			}
 			if ok {
 				op = "update-task"
 				tc.set("kind", old.Kind, t.Kind)
@@ -237,6 +244,9 @@ func BuildPlan(f *File, l *Live, prune bool) *Plan {
 			}
 			op := "create-process"
 			var pc changes
+			if !ok {
+				pc = createProcessDetail(q)
+			}
 			if ok {
 				op = "update-process"
 				pc.set("script", old.Script, q.Script)
@@ -313,6 +323,8 @@ func planAccess(b *builder, ds, want, cur Site, d string) {
 	if reflect.DeepEqual(*wa, *ca) {
 		return
 	}
+	// Removing a password, the address rules or a limit makes the site more open: that needs --yes.
+	weak := (ca.Auth != nil && wa.Auth == nil) || (ca.IP != nil && wa.IP == nil) || (ca.RateLimit > 0 && wa.RateLimit == 0) || (ca.BlockBots && !wa.BlockBots)
 	var c changes
 	c.set("auth.path", authPath(ca), authPath(wa))
 	c.set("auth.users", authNames(ca), authNames(wa))
@@ -339,7 +351,7 @@ func planAccess(b *builder, ds, want, cur Site, d string) {
 		}
 	}
 	if len(fresh) > 0 {
-		b.add(Step{Op: "update-access", Target: ds.Domain, Detail: c,
+		b.add(Step{Op: "update-access", Target: ds.Domain, Detail: c, Weakens: weak,
 			Manual: "password users " + strings.Join(fresh, ", ") + " are new and passwords are never read from a file; add them in the panel (Access tab), then apply again for the rest"})
 		return
 	}
@@ -360,7 +372,7 @@ func planAccess(b *builder, ds, want, cur Site, d string) {
 	if a.IP != nil && len(a.IP.List) > 0 {
 		body["ip"] = map[string]any{"path": a.IP.Path, "mode": a.IP.Mode, "list": nonNil(a.IP.List)}
 	}
-	b.add(Step{Op: "update-access", Target: ds.Domain, Detail: c, Method: "PUT", Path: "/api/v1/sites/" + d + "/access", Body: body})
+	b.add(Step{Op: "update-access", Target: ds.Domain, Detail: c, Weakens: weak, Method: "PUT", Path: "/api/v1/sites/" + d + "/access", Body: body})
 }
 
 func authPath(a *Access) string {
@@ -386,4 +398,68 @@ func ipText(ip *IP) string {
 		return ""
 	}
 	return ip.Mode + " " + ip.Path + " " + strings.Join(ip.List, ",")
+}
+
+// createSiteDetail lists what a new site starts with, so a plan shows everything a create will do.
+func createSiteDetail(ds, want Site) []string {
+	d := []string{"kind " + ds.Kind}
+	if ds.Port != 0 {
+		d = append(d, fmt.Sprintf("port %d", ds.Port))
+	}
+	for _, kv := range [][2]string{{"runtime", ds.Runtime}, {"entry", ds.Entry}, {"lb", ds.LB}, {"health_path", ds.HealthPath}, {"php_version", want.PHPVersion}} {
+		if kv[1] != "" {
+			d = append(d, kv[0]+" "+kv[1])
+		}
+	}
+	for _, u := range ds.Upstreams {
+		line := "upstream " + u
+		if inwardAddress(u) {
+			line += "  (!) this server itself or a private network"
+		}
+		d = append(d, line)
+	}
+	if len(ds.Weights) > 0 {
+		d = append(d, fmt.Sprintf("weights %v", ds.Weights))
+	}
+	return d
+}
+
+func createTaskDetail(t Task) []string {
+	d := []string{"script " + t.Script}
+	if len(t.Args) > 0 {
+		d = append(d, "args "+strings.Join(t.Args, " "))
+	}
+	if t.Kind != "" {
+		d = append(d, "kind "+t.Kind)
+	}
+	d = append(d, fmt.Sprintf("schedule %v", t.Schedule), fmt.Sprintf("enabled %v", t.Enabled))
+	if t.Timeout != 0 {
+		d = append(d, fmt.Sprintf("timeout %d", t.Timeout))
+	}
+	return d
+}
+
+func createProcessDetail(q Process) []string {
+	d := []string{"script " + q.Script}
+	if len(q.Args) > 0 {
+		d = append(d, "args "+strings.Join(q.Args, " "))
+	}
+	return append(d, fmt.Sprintf("memory %d", q.Memory), fmt.Sprintf("enabled %v", q.Enabled))
+}
+
+// inwardAddress reports whether an upstream (host:port) points at this machine or a private network.
+func inwardAddress(u string) bool {
+	host := u
+	if h, _, err := net.SplitHostPort(u); err == nil {
+		host = h
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	a, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsUnspecified()
 }

@@ -138,7 +138,10 @@ func (s *Server) promBody(ctx context.Context) []byte {
 	if s.prom.body != nil && now.Sub(s.prom.at) < promCacheFor {
 		return s.prom.body
 	}
-	s.prom.body = s.collectProm(ctx)
+	// The body is shared for a few seconds, so it is built on its own clock, not on the first caller's request.
+	cctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	s.prom.body = s.collectProm(cctx)
 	s.prom.at = now
 	return s.prom.body
 }

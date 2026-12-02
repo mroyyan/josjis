@@ -12,6 +12,10 @@ const CeremonyTTL = 2 * time.Minute
 
 const maxCeremonies = 4096
 
+// maxDiscoverable limits the challenges that need no session. Anyone can ask for one, so a flood
+// may only push out other such challenges, never a registration or a sign-in that is under way.
+const maxDiscoverable = 1024
+
 // Ceremony is one outstanding challenge and what it is bound to.
 type Ceremony struct {
 	Kind      string // "register", "login" (after the password) or "discoverable"
@@ -51,6 +55,27 @@ func (t *Ceremonies) Issue(c Ceremony) ([]byte, error) {
 	c.expires = now.Add(CeremonyTTL)
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if c.Kind == "discoverable" {
+		n := 0
+		var oldest string
+		var at time.Time
+		for k, v := range t.m {
+			if v.Kind != "discoverable" {
+				continue
+			}
+			if !now.Before(v.expires) {
+				delete(t.m, k)
+				continue
+			}
+			n++
+			if oldest == "" || v.expires.Before(at) {
+				oldest, at = k, v.expires
+			}
+		}
+		if n >= maxDiscoverable {
+			delete(t.m, oldest)
+		}
+	}
 	if len(t.m) >= maxCeremonies {
 		for k, v := range t.m {
 			if !now.Before(v.expires) {
@@ -58,15 +83,23 @@ func (t *Ceremonies) Issue(c Ceremony) ([]byte, error) {
 			}
 		}
 		if len(t.m) >= maxCeremonies {
-			// Still full of live challenges: drop the one closest to expiry.
-			var oldest string
-			var at time.Time
-			for k, v := range t.m {
-				if oldest == "" || v.expires.Before(at) {
-					oldest, at = k, v.expires
+			// Still full of live challenges: drop the one closest to expiry, one that needs no session first.
+			victim := ""
+			for _, onlyDiscoverable := range []bool{true, false} {
+				var at time.Time
+				for k, v := range t.m {
+					if onlyDiscoverable && v.Kind != "discoverable" {
+						continue
+					}
+					if victim == "" || v.expires.Before(at) {
+						victim, at = k, v.expires
+					}
+				}
+				if victim != "" {
+					break
 				}
 			}
-			delete(t.m, oldest)
+			delete(t.m, victim)
 		}
 	}
 	t.m[string(ch)] = c

@@ -118,5 +118,19 @@ func (p *Plan) Counts() (calls, owner, deletes int) {
 	return
 }
 
+// Weakening counts the steps that would remove a protection (a password, address rules, a rate limit).
+func (p *Plan) Weakening() int {
+	n := 0
+	for _, s := range p.Steps {
+		if s.Weakens {
+			n++
+		}
+	}
+	return n
+}
+
 // ErrNeedYes is returned when a destructive plan is run without confirmation.
 var ErrNeedYes = errors.New("this plan deletes things; add --yes to confirm")
+
+// ErrNeedYesWeaken is returned when a plan would remove protection and is run without confirmation.
+var ErrNeedYesWeaken = errors.New("this plan removes protection (a password, address rules or a limit) from a site; check the plan above and add --yes to confirm. A site that is left out of the file's \"access\" key counts as having none")

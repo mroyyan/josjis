@@ -144,7 +144,7 @@
       var dlg = document.createElement('dialog');
       dlg.className = 'jj-dialog jj-ask';
       var h = document.createElement('h2'); h.className = 'd jj-dtitle'; h.textContent = 'Sign out?';
-      var p = document.createElement('p'); p.className = 'jj-dtext'; p.textContent = 'You will need your password and an authenticator code to sign in again.';
+      var p = document.createElement('p'); p.className = 'jj-dtext'; p.textContent = 'You will need to sign in again.';
       var row = document.createElement('div'); row.className = 'jj-ask-row';
       var no = document.createElement('button'); no.type = 'button'; no.className = 'fm-btn'; no.textContent = 'Cancel';
       var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'fm-btn fm-primary'; yes.textContent = 'Sign out';

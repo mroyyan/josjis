@@ -55,10 +55,13 @@ func ReadLive(ctx context.Context, api API) (*Live, error) {
 			Tasks []liveTask `json:"tasks"`
 		}
 		if err := api.Do(ctx, "GET", "/api/v1/sites/"+d+"/tasks", nil, &tasks); err != nil {
-			if !notFound(err) {
+			switch {
+			case notApplicable(err): // this kind of site has no scheduled tasks
+			case notFound(err):
+				l.Warnings = append(l.Warnings, s.Domain+": tasks could not be read")
+			default:
 				return nil, err
 			}
-			l.Warnings = append(l.Warnings, s.Domain+": tasks could not be read")
 		}
 		for _, t := range tasks.Tasks {
 			if !idRe.MatchString(t.ID) {
@@ -71,10 +74,13 @@ func ReadLive(ctx context.Context, api API) (*Live, error) {
 			Processes []liveProc `json:"processes"`
 		}
 		if err := api.Do(ctx, "GET", "/api/v1/sites/"+d+"/processes", nil, &procs); err != nil {
-			if !notFound(err) {
+			switch {
+			case notApplicable(err): // only PHP sites and apps have processes
+			case notFound(err):
+				l.Warnings = append(l.Warnings, s.Domain+": processes could not be read")
+			default:
 				return nil, err
 			}
-			l.Warnings = append(l.Warnings, s.Domain+": processes could not be read")
 		}
 		for _, p := range procs.Processes {
 			if !idRe.MatchString(p.ID) {
@@ -94,6 +100,12 @@ func ReadLive(ctx context.Context, api API) (*Live, error) {
 		l.Schedule = sc
 	}
 	return l, nil
+}
+
+// notApplicable is the panel saying that this kind of site does not have the thing asked for (a 400).
+func notApplicable(err error) bool {
+	var pe *panelclient.Error
+	return errors.As(err, &pe) && pe.Status == 400
 }
 
 func notFound(err error) bool {
