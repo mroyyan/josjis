@@ -8,7 +8,7 @@
   if (window.JJRouter || !window.fetch || !window.DOMParser || !window.history || !history.pushState) { return; }
 
   var PERSIST = { 'router.js': 1, 'avatar.js': 1, 'util.js': 1 };
-  var PAGE = /^\/(?:|sites|sites\/[^/]+|sites\/[^/]+\/(?:env|deployments|protect|files|wordpress|tasks|access|performance|activity|processes)|databases|docker|security|security\/(?:hardening|permissions)|components|backups|logs|settings|tokens|account|updates|notifications|servers|certificates|monitoring|server)$/;
+  var PAGE = /^\/(?:|sites|sites\/[^/]+|sites\/[^/]+\/(?:env|deployments|protect|files|wordpress|tasks|access|performance|activity|processes)|databases|docker|security|security\/(?:hardening|permissions)|components|backups|logs|settings|tokens|account|updates|notifications|servers|certificates|monitoring|server|uptime)$/;
 
   // Listeners and timers that a page's script adds are remembered so the next
   // page can remove them: the header stays, but the old page's handlers must go.

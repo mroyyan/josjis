@@ -1,0 +1,18 @@
+/* Uptime page (tools/src/uptime.js). */
+.jj-up-list { margin-top: 6px; }
+.jj-up-row { padding: 16px 0; border-top: 1px solid #26262B; }
+.jj-up-list .jj-up-row:first-child { border-top: 0; }
+.jj-up-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; }
+.jj-up-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.jj-up-name strong { font: 700 15px 'DM Sans', system-ui, sans-serif; color: #F4F2EC; overflow-wrap: anywhere; }
+.jj-up-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jj-up-info small, .jj-up-head > small { color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; overflow-wrap: anywhere; }
+.jj-up-info .jj-up-note { color: #FFC76A; }
+.jj-up-bars { display: flex; gap: 2px; height: 26px; margin: 12px 0 6px; }
+.jj-up-d { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #26262B; }
+.jj-up-ok { background: #CFFF4A; }
+.jj-up-warn { background: #FFC76A; }
+.jj-up-bad { background: #FF8A7A; }
+.jj-up-body { margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+.jj-up-row .jj-certacts { margin-top: 8px; justify-content: flex-start; }
+@media (max-width: 860px) { .jj-up-bars { height: 20px; } }
