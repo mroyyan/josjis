@@ -593,6 +593,7 @@ var SiteRemove = &Def{
 				removeAppUnit(ctx, env, p.Domain)
 			}
 		}
+		removeProcs(ctx, env, p.Domain)
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}

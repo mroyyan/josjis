@@ -70,6 +70,7 @@ func setIsolated(ctx context.Context, env *Env, raw json.RawMessage, on bool) (a
 		removePHP(ctx, env, s)
 	case on && s.Kind == "app":
 		_, _ = env.Run.Run(ctx, systemctl, "stop", "--", appUnit(s.Domain))
+		stopProcs(ctx, env, s.Domain)
 	case !on && s.Kind == "php":
 		if err := configurePHP(ctx, env, s, ws); err != nil {
 			return nil, err

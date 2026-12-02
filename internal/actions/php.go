@@ -347,6 +347,7 @@ func configurePHP(ctx context.Context, env *Env, s Site, ws webServer) error {
 func removePHP(ctx context.Context, env *Env, s Site) {
 	removeWPCronUnits(ctx, env, s.Domain)
 	removeCronJobs(ctx, env, s.Domain)
+	stopProcs(ctx, env, s.Domain) // its long-running processes stop too (site.remove then forgets them)
 	if env.Files.Exists(unitsDir + "/" + phpUnit(s.Domain)) {
 		_, _ = env.Run.Run(ctx, systemctl, "disable", "--now", "--", phpUnit(s.Domain))
 		_ = env.Files.Remove(unitsDir + "/" + phpUnit(s.Domain))
