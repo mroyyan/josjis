@@ -47,7 +47,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT INT TERM
 NAME="josjis-linux-$ARCH"
 
-echo "Installing JosJis $TAG ($ARCH)"
+echo "Installing Josjis $TAG ($ARCH)"
 fetch "$BASE/download/$TAG/$NAME" "$TMP/$NAME"
 fetch "$BASE/download/$TAG/SHA256SUMS" "$TMP/SHA256SUMS"
 

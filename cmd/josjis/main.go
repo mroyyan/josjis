@@ -1,4 +1,4 @@
-// Command josjis is the JosJis server panel: one binary with several modes.
+// Command josjis is the Josjis server panel: one binary with several modes.
 //
 //	josjis panel         web interface, runs as an unprivileged user
 //	josjis agent         privileged helper, listens on a unix socket
@@ -71,7 +71,7 @@ type usageError string
 func (e usageError) Error() string { return string(e) }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `JosJis server panel
+	fmt.Fprint(os.Stderr, `Josjis server panel
 
 Usage:
   josjis panel        [--listen 127.0.0.1:8888] [--data DIR] [--agent-socket PATH] [--allow-host HOST:PORT]...

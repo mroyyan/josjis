@@ -65,7 +65,7 @@ func runInitAdmin(args []string) error {
 	if p1 != p2 {
 		return errors.New("the passwords do not match")
 	}
-	c, err := accounts.Create(context.Background(), db, box, "JosJis", *name, p1, store.RoleAdmin)
+	c, err := accounts.Create(context.Background(), db, box, "Josjis", *name, p1, store.RoleAdmin)
 	if err != nil {
 		return err
 	}
