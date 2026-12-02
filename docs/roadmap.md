@@ -134,3 +134,5 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 
 ### Not planned
 A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much.
+
+The list of known gaps, untested areas and small jobs that follow 0.33.1 is in [todo.md](todo.md).
