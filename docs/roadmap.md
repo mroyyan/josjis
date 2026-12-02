@@ -88,40 +88,41 @@ Goal: deploy a Go application from Git, safely.
 
 Ordered by how often people need it and how well it fits Josjis's rule of a closed list of actions (no free text that reaches a config file or a shell). Each item says what it is made of.
 
-### A. Per-site access control and hardening (small, closed choices)
-- [ ] Password protection of a whole site or one path (basic auth): users with hashed passwords, a path from a fixed form.
-- [ ] Allow or deny by IP or range, per site or path.
-- [ ] Rate limit per site (requests per second per address, with a fixed burst) and a block list of user agents from a small built-in list.
-- [ ] Security headers as choices (HSTS, X-Frame-Options, Referrer-Policy, a basic Content-Security-Policy preset) and forced HTTPS or www.
-- [ ] Hotlink protection for images.
+### A. Per-site access control and hardening (small, closed choices) — built in 0.32.0 except where noted
+- [x] Password protection of a whole site or one path (basic auth): users with hashed passwords, a path from a fixed form.
+- [x] Allow or deny by IP or range, per site or path.
+- [x] Rate limit per site (requests per second per address, with a fixed burst) and a block list of user agents from a small built-in list.
+- [x] Security headers as choices (HSTS, X-Frame-Options, Referrer-Policy, a basic Content-Security-Policy preset) and forced HTTPS or www.
+- [x] Hotlink protection for images.
 
 ### B. PHP and caching
-- [ ] php.ini settings from a closed list: OPcache on and sizes, `max_input_vars`, `display_errors`, `session` lifetime, `date.timezone`.
-- [ ] Page cache for Nginx (FastCGI cache) with a purge button, and the Redis object cache for WordPress.
-- [ ] Preset rewrite rules for common apps (Laravel, single-page apps, front controller) instead of free Nginx snippets.
+- [x] php.ini settings from a closed list: OPcache on and sizes, `max_input_vars`, `display_errors`, `session` lifetime, `date.timezone`.
+- [x] Page cache for Nginx (FastCGI cache) with a purge button, and the Redis object cache for WordPress.
+- [x] Preset rewrite rules for common apps (Laravel, single-page apps, front controller) instead of free Nginx snippets.
 
 ### C. Certificates
-- [ ] Upload a certificate and key of your own.
-- [ ] Wildcard certificates and DNS validation through a few providers (Cloudflare first), with the provider's token kept like the backup secret.
-- [ ] Certificate expiry list and alerts.
+- [x] Upload a certificate and key of your own.
+- [x] Wildcard certificates and DNS validation through a few providers (Cloudflare first), with the provider's token kept like the backup secret.
+- [x] Certificate expiry list and alerts.
 
 ### D. Server health and operations
-- [ ] History of CPU, memory, disk and network for days, kept small in the panel's own database, with alerts over a threshold (the webhooks already exist).
-- [ ] Operating system updates from the panel: list, apply, unattended-upgrades on or off, reboot reminder.
-- [ ] Swap, time zone and host name from the panel.
-- [ ] SSH keys of the server's login user (list, add, remove) and SFTP accounts per site, locked to the site's folder.
+- [x] History of CPU, memory, disk and network for days, kept small in the panel's own database, with alerts over a threshold (the webhooks already exist).
+- [x] Operating system updates from the panel: list, apply, unattended-upgrades on or off, reboot reminder.
+- [x] Swap, time zone and host name from the panel.
+- [x] SSH keys of the server's login user (list, add, remove). Not built: SFTP accounts per site (design in docs/sftp-design.md).
 
 ### E. Apps
-- [ ] More one-click apps from pinned releases: Laravel skeleton, Joomla, Drupal, Nextcloud, Ghost. Each with its own checksum and a read-only code mode.
-- [ ] Python apps (WSGI, ASGI) next to Go and Node.js.
-- [ ] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
-- [ ] Staging in one click for any PHP site with a push back to live.
-- [ ] A WAF preset (a small set of rules in front of PHP) and malware scan on a schedule.
+- [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.
+- [x] Python (WSGI, through Gunicorn) apps next to Go and Node.js.
+- [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
+- [ ] Staging in one click for any PHP site with a push back to live. Not built: design in docs/staging-design.md.
+- [x] Malware scan on a schedule, with an alert.
+- [ ] A WAF preset (a small set of rules in front of PHP). Not built: design in docs/waf-design.md.
 
 ### F. Team and automation
-- [ ] Users with access to chosen sites only.
-- [ ] Per-site API tokens.
-- [ ] An activity page per site from the audit log.
+- [x] Users with access to chosen sites only.
+- [x] Per-site API tokens.
+- [x] An activity page per site from the audit log.
 
 ### Not planned
 A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much.

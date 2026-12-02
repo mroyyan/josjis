@@ -2,6 +2,29 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [Unreleased]
+
+### Added
+- **Access control per site** (new Access tab). Password protection of the whole site or one path (up to ten users, bcrypt hashes, never shown again), allow or refuse listed IPv4/IPv6 addresses and ranges, a per-visitor request limit (Nginx), blocking of known scanners, security headers from fixed choices (HSTS, X-Frame-Options, nosniff, Referrer-Policy, three Content-Security-Policy presets), one main address (www or bare) and hotlink protection for images. Certificate renewals are never blocked, and a change the web server rejects is undone.
+- **Performance per site** (new Performance tab). php.ini settings from a fixed list, an Nginx page cache with lifetime choice, bypass for logged-in users, carts, admin and login pages, and an "Empty cache" button, a Redis object cache for WordPress, and app presets (plain, WordPress, Laravel, front controller, single-page app).
+- **Certificates** (new /certificates page). Every site's certificate with its names and days left, a `cert.expiring` alert, uploading a certificate and key of your own (checked: key matches, valid now, chain in order, covers every name), and wildcard certificates through Cloudflare DNS (component "Certbot DNS for Cloudflare", the API token kept readable by root only).
+- **Monitoring** (new /monitoring page). One sample a minute of CPU, memory, disk and network kept for 14 days in the panel's database, charts for 1 hour to 14 days, and alerts for CPU, memory and disk with hysteresis (`metric.cpu`, `metric.memory`, `metric.disk`).
+- **Server page** (new /server page). Operating system updates (list, install security-only or all, reboot notice; the server is never restarted by the panel), automatic security updates on or off, a swap file of 256 MB to 8 GB, the time zone, the host name and the SSH keys of the login account (never removing the last key by accident).
+- **Processes per site** (new Processes tab). Keep queue workers running: a script of the site with plain-word arguments as a systemd service as the site's own user, in the site's sandbox, unable to listen on the network, with a memory limit, restart on failure, state, uptime, log and start/stop/restart.
+- **Python apps** next to Go and Node.js (Gunicorn on loopback, `module:callable`), a new Python component.
+- **One-click Joomla 6.2.2** for an empty PHP site: a pinned release checked against its SHA-512, its own database, and Joomla's installer run with your admin account before the site goes live.
+- **Scheduled malware scans** per site (daily or weekly, ClamAV or the built-in scanner) with `scan.found` and `scan.failed` alerts.
+- **Team access.** An administrator can limit a viewer or operator to chosen sites, and an API token can be limited to sites when it is made. Limited users and tokens reach only their sites and their own account; every other attempt is refused and audited. Each website has an Activity tab listing who did what on it.
+
+### Changed
+- Basic authentication hashes use bcrypt cost 9 (the web server checks them on every request; cost 12 took about 330 ms of CPU each on a small server).
+- A single self-signed certificate is accepted as a site's own certificate (a CA certificate in first place of a longer chain is still refused).
+- The route audit and the OpenAPI document now read every route file, not only `server.go`.
+- The agent unit gets `CacheDirectory=nginx/josjis` and `/etc/josjis-certs` as writable; updates rewrite the units.
+
+### Not built yet
+SFTP accounts per site (design in docs/sftp-design.md), staging push-to-live (docs/staging-design.md), a web application firewall (docs/waf-design.md), Nextcloud and Drupal one-click installers, wildcard certificates for sites on Caddy (upload one instead).
+
 ## [0.31.0] - 2026-12-02
 
 ### Security
