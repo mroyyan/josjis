@@ -15,7 +15,9 @@
       if (c.installed) { ram += c.ram_mb; }
       var row = J.el('div', 'u10oi5i5');
       var who = J.el('div', 'udrcskk');
-      who.appendChild(J.el('div', 'u1iedg5n', c.name));
+      var nm = J.el('div', 'u1iedg5n', c.name);
+      if (c.desc) { nm.title = c.desc; }
+      who.appendChild(nm);
       who.appendChild(J.el('div', 'u5aig9x', KIND[c.kind] + (c.version ? ' · ' + c.version : '')));
       row.appendChild(who);
       row.appendChild(J.el('span', 'm u1fncgnk', '~' + c.ram_mb + ' MB'));

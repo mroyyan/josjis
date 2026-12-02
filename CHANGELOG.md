@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.8] - 2026-12-02
+
+### Changed
+- Component names are just names ("Docker", "Certbot", "CrowdSec"...). The explanation that used to sit in brackets is now a tooltip (`desc` in `GET /api/v1/components`).
+
 ## [0.26.7] - 2026-12-02
 
 ### Changed

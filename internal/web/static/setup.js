@@ -51,7 +51,9 @@
         var b = J.el('button', on ? 'udsgktp' : 'u1vittb4');
         b.type = 'button';
         var t = J.el('span', 'uckcaff');
-        t.appendChild(J.el('span', 'u1d4htkl', c.name));
+        var nm = J.el('span', 'u1d4htkl', c.name);
+        if (c.desc) { nm.title = c.desc; }
+        t.appendChild(nm);
         t.appendChild(J.el('span', 'm uqeglbo', mbText(id)));
         b.appendChild(t);
         b.appendChild(J.el('span', on ? 'u1dejtdp' : 'u1epu5d0', c.installed ? 'Installed' : chosen[id] ? 'Selected' : (hint && hint.suggest === id ? 'Suggested' : 'Install')));

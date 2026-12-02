@@ -25,8 +25,10 @@ const (
 // the distribution's own repositories, which apt verifies against the
 // distribution's signing keys. The list is fixed: a client sends only an id.
 type Component struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Desc says in a few words what it is for; the pages show it as a tooltip.
+	Desc     string   `json:"desc,omitempty"`
 	Kind     Kind     `json:"kind"`
 	RAMMB    int      `json:"ram_mb"`
 	Packages []string `json:"-"`
@@ -38,12 +40,12 @@ type Component struct {
 }
 
 var catalog = []Component{
-	{ID: "certbot", Name: "Certbot (Let's Encrypt for Nginx and Apache)", Kind: KindTool, RAMMB: 0, Packages: []string{"certbot"}},
-	{ID: "clamav", Name: "ClamAV (needs about 1.2 GB free RAM)", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
+	{ID: "certbot", Name: "Certbot", Desc: "Free HTTPS certificates from Let's Encrypt, for Nginx and Apache", Kind: KindTool, RAMMB: 0, Packages: []string{"certbot"}},
+	{ID: "clamav", Name: "ClamAV", Desc: "Malware scanner; needs about 1.2 GB of free memory", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
 	{ID: "nftables", Name: "nftables", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
-	{ID: "docker", Name: "Docker (containers)", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},
-	{ID: "crowdsec", Name: "CrowdSec (bans addresses that attack you)", Kind: KindTool, RAMMB: 100, Packages: []string{"crowdsec", "crowdsec-firewall-bouncer"}, Service: "crowdsec"},
-	{ID: "keepalived", Name: "Keepalived (a floating address shared by two servers)", Kind: KindTool, RAMMB: 5, Packages: []string{"keepalived"}, Service: "keepalived"},
+	{ID: "docker", Name: "Docker", Desc: "Runs containers with fixed limits", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},
+	{ID: "crowdsec", Name: "CrowdSec", Desc: "Bans addresses that attack the server", Kind: KindTool, RAMMB: 100, Packages: []string{"crowdsec", "crowdsec-firewall-bouncer"}, Service: "crowdsec"},
+	{ID: "keepalived", Name: "Keepalived", Desc: "A floating address shared by two servers", Kind: KindTool, RAMMB: 5, Packages: []string{"keepalived"}, Service: "keepalived"},
 	{ID: "git", Name: "Git", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
 	{ID: "nginx", Name: "Nginx", Kind: KindWebServer, RAMMB: 8, Packages: []string{"nginx"}, Service: "nginx"},
 	{ID: "caddy", Name: "Caddy", Kind: KindWebServer, RAMMB: 35, Packages: []string{"caddy"}, Service: "caddy"},
