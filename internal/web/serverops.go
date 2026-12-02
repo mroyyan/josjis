@@ -1,7 +1,10 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"josjis/internal/actions"
@@ -23,6 +26,9 @@ func init() {
 		mux.Handle("POST /api/v1/server/swap", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSwapSet)))
 		mux.Handle("POST /api/v1/server/timezone", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleTimezoneSet)))
 		mux.Handle("POST /api/v1/server/hostname", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHostnameSet)))
+		mux.Handle("GET /api/v1/server/ssh-keys", s.api(store.RoleOperator, "security:read", http.HandlerFunc(s.handleSSHKeys)))
+		mux.Handle("POST /api/v1/server/ssh-keys", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSSHKeyAdd)))
+		mux.Handle("POST /api/v1/server/ssh-keys/remove", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleSSHKeyRemove)))
 		mux.HandleFunc("GET /server", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "server.html") })
 	})
 }
@@ -146,6 +152,72 @@ func (s *Server) handleHostnameSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r.Context(), userFrom(r).Username, "sys.hostname.set", req.Hostname, clientIP(r), "ok", "")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+// ---- SSH keys of the login account ----------------------------------------------
+
+var fingerprintRe = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
+
+func (s *Server) handleSSHKeys(w http.ResponseWriter, r *http.Request) {
+	s.relay(w, r, "ssh.keys.list", nil)
+}
+
+func (s *Server) handleSSHKeyAdd(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Key string `json:"key"`
+	}
+	if !decodeLimit(w, r, &req, 12*1024) {
+		return
+	}
+	k := strings.TrimSpace(req.Key)
+	if k == "" || len(k) > 8*1024 || strings.ContainsAny(k, "\r\n\x00") {
+		writeError(w, http.StatusBadRequest, "paste one public key on one line")
+		return
+	}
+	if !s.needReauth(w, r) {
+		return
+	}
+	res, ok := s.callAgent(w, r, "ssh.keys.add", map[string]string{"key": k})
+	if !ok {
+		return
+	}
+	var out struct {
+		Added struct {
+			Fingerprint string `json:"fingerprint"`
+		} `json:"added"`
+	}
+	_ = json.Unmarshal(res, &out)
+	fp := out.Added.Fingerprint
+	if !fingerprintRe.MatchString(fp) {
+		fp = ""
+	}
+	s.audit(r.Context(), userFrom(r).Username, "ssh.keys.add", fp, clientIP(r), "ok", "")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+func (s *Server) handleSSHKeyRemove(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Fingerprint string `json:"fingerprint"`
+		ConfirmLast bool   `json:"confirm_last"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if !fingerprintRe.MatchString(req.Fingerprint) {
+		writeError(w, http.StatusBadRequest, "unknown key")
+		return
+	}
+	if !s.needReauth(w, r) {
+		return
+	}
+	res, ok := s.callAgent(w, r, "ssh.keys.remove", map[string]any{"fingerprint": req.Fingerprint, "confirm_last": req.ConfirmLast})
+	if !ok {
+		return
+	}
+	s.audit(r.Context(), userFrom(r).Username, "ssh.keys.remove", req.Fingerprint, clientIP(r), "ok", "")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }

@@ -217,10 +217,67 @@
     }, function (e) { tzBtn.disabled = false; if (e.message !== 'Cancelled.') { tzMsg.textContent = e.message; } });
   });
 
+  // ---- SSH keys of the login account ------------------------------------------------
+  var keys = J.card('SSH keys', '');
+  var keysState = el('div', 'jj-fhint', 'Loading…');
+  var keysList = el('div', 'jj-wplist jj-sh-pkgs');
+  var keyRow = el('div', 'jj-frow');
+  var keyLabel = el('label', 'jj-flabel', 'Add a public key'); keyLabel.htmlFor = 'jj-newkey';
+  var keyIn = el('textarea', 'field jj-sh-keyin'); keyIn.id = 'jj-newkey'; keyIn.rows = 3; keyIn.spellcheck = false; keyIn.placeholder = 'ssh-ed25519 AAAA… you@laptop';
+  keyRow.appendChild(keyLabel); keyRow.appendChild(keyIn);
+  var keyMsg = el('div', 'jj-dmsg');
+  var keyBtn = el('button', 'fm-btn fm-primary', 'Add key'); keyBtn.type = 'button';
+  var keyActs = el('div', 'jj-sh-acts'); keyActs.appendChild(keyBtn);
+  [keysState, keysList, keyRow, keyMsg, keyActs].forEach(function (x) { keys.appendChild(x); });
+
+  function removeKey(k, count) {
+    function go(confirmLast) {
+      call('/api/v1/server/ssh-keys/remove', { fingerprint: k.fingerprint, confirm_last: confirmLast }).then(function () { J.toast('Key removed.'); loadKeys(); }, fail);
+    }
+    if (count > 1) { go(false); return; }
+    J.modal('Remove the last key?', function (b, close) {
+      b.appendChild(el('p', 'jj-dtext', 'Without it, nobody can sign in to this account with a key. Make sure you can still reach the server another way (a password, the provider’s console) before you go on.'));
+      var yes = el('button', 'fm-btn fm-danger jj-addgo', 'Remove the last key'); yes.type = 'button';
+      yes.addEventListener('click', function () { close(); go(true); });
+      b.appendChild(yes);
+    });
+  }
+  function loadKeys() {
+    return J.get('/api/v1/server/ssh-keys').then(function (j) {
+      if (!j) { return; }
+      keysList.textContent = '';
+      if (j.error) { keysState.textContent = j.error === 403 ? 'Only operators and administrators can see the keys.' : 'The keys could not be read (the server may have no login account with UID 1000).'; keyBtn.disabled = true; return; }
+      keysState.textContent = 'Keys that may sign in as ' + j.account + ' (' + j.keys.length + ' of at most ' + j.max + ').';
+      j.keys.forEach(function (k) {
+        var r = el('div', 'jj-sh-pkg');
+        var n = el('div', 'jj-compname2');
+        n.appendChild(el('strong', '', (k.comment || 'No comment') + ' · ' + k.type.replace('ssh-', '') + (k.bits ? ' ' + k.bits : '')));
+        n.appendChild(el('small', 'jj-sh-fp', k.fingerprint + (k.options ? ' · has options, kept as it is' : '')));
+        r.appendChild(n);
+        var rm = el('button', 'fm-btn fm-danger', 'Remove'); rm.type = 'button';
+        rm.addEventListener('click', function () { removeKey(k, j.keys.length); });
+        adminOnly([rm]);
+        r.appendChild(rm);
+        keysList.appendChild(r);
+      });
+      keyBtn.disabled = false;
+      adminOnly([keyBtn], keyMsg);
+    });
+  }
+  keyBtn.addEventListener('click', function () {
+    var v = keyIn.value.trim();
+    if (!v || /[\r\n]/.test(v)) { keyMsg.textContent = 'Paste one public key on one line.'; return; }
+    keyMsg.textContent = ''; keyBtn.disabled = true;
+    call('/api/v1/server/ssh-keys', { key: v }).then(function () {
+      keyBtn.disabled = false; keyIn.value = ''; J.toast('Key added.'); loadKeys();
+    }, function (e) { keyBtn.disabled = false; if (e.message !== 'Cancelled.') { keyMsg.textContent = e.message; } });
+  });
+
   box.appendChild(upd);
   box.appendChild(duo);
+  box.appendChild(keys);
   J.get('/api/v1/me').then(function (me) {
     role = me && me.user ? me.user.role : '';
-    loadUpdates(); loadAuto(); loadSystem();
+    loadUpdates(); loadAuto(); loadSystem(); loadKeys();
   });
 })();
