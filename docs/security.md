@@ -102,3 +102,7 @@ The aim is to limit what a hacked site can reach, so that one compromised WordPr
 After a hack, the order is: back up the site, take it offline (its code stops, its network is cut, nothing is deleted), restore a clean backup or update, change the database password and keys, change the WordPress administrator passwords, and bring it back.
 
 Limits. A flaw in the kernel can break out of every one of these walls; for very valuable sites use a separate server. The built-in scanner knows common signs only. Whether a plugin is known to be vulnerable is not checked, because that needs a paid vulnerability feed; only whether it is outdated or missing from wordpress.org.
+
+## Team access (sites per user and per token)
+
+An administrator can limit a viewer or an operator to some sites; an API token can be limited to some sites when it is made, and that list never changes. A limited user or token reaches only the routes of its sites (its role still applies there), a filtered site list, the background tasks of its sites and its own account; every server-wide page and action is refused and the attempt is written to the audit log. An administrator is never limited. Details and the paths considered are in [threat-model.md](threat-model.md#team-access-and-per-site-activity-feature-f).

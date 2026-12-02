@@ -176,3 +176,15 @@ curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TO
 - Approval lifetime for sensitive actions (for example 10 minutes).
 - Whether `panelctl` connects over a local unix socket (authenticating by file permissions) or over HTTP like any other client.
 - Compatibility policy: how long old API versions remain supported.
+
+## Team access and site activity (feature F)
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `GET /sites/{domain}/activity?before=&limit=` | operator | **token** `sites:read`. Audit entries about the site, newest first: `seq`, `ts`, `actor`, `action`, `text` (plain words), `result`. `limit` 1 to 200 (default 50); `before` a sequence number; `next` is the value for the following page |
+| `GET /user-sites` | admin | `{"users": {"name": ["site", ...]}}` for every limited user |
+| `PUT /users/{name}/sites` | admin | fresh 2FA. `{"sites": ["a.example"]}` limits a viewer or operator; `{"sites": null}` lifts the limit. Administrators cannot be limited (409) |
+| `POST /tokens` | admin | also takes `"sites": ["a.example"]` (1 to 200 names): the token reaches only those sites. Set once; `GET /tokens` shows `sites` (null when not limited) |
+| `GET /me` | | has `sites` only for a limited user |
+
+A limited user or token gets 403 for every route outside its sites except its own account, `/me`, `/settings` and `/openapi.json`; see [threat-model.md](threat-model.md#team-access-and-per-site-activity-feature-f).

@@ -68,3 +68,26 @@ What Josjis protects, from whom, and which test fails if a protection is removed
 ## Reporting
 
 See [security.md](security.md#vulnerability-disclosure).
+
+## Team access and per-site activity (feature F)
+
+A viewer or operator can be limited to a list of sites, and an API token can be limited to a list of sites when it is made. The worry is a limited user (or token) reaching another site, server-wide data, or a stronger user's work: a confused deputy.
+
+**One check, default deny.** `scopeServe` (internal/web/sitescope.go) runs inside `authed` and `api`, so it covers every guarded route, including routes that features add later. For a limited principal: a route under `/api/v1/sites/{domain}` passes only when `{domain}` is valid and exactly one of its sites (the router has unescaped it once; upper case, a trailing dot, `..`, encoded slashes and NUL are refused); `GET /sites` is filtered (only `sites` and `webserver` are kept; an answer that does not parse is not passed on); a job is visible only when its action is a known site task and its target is one of its sites; its own account, sign-out, reauth, `/me`, `/settings` and `/openapi.json` are allowed. Everything else is refused with 403 and an audit entry `scope.denied`. Roles still apply inside the allowed sites.
+
+**Visible server-wide: nothing but the version.** The dashboard, `/system`, `/traffic`, components, databases, backups (of any site), firewall, Docker, servers, updates, security, settings, users, tokens, notifications and the audit log are refused. Pages for those send a limited user to `/sites`.
+
+| Path an attacker might try | Why it fails |
+|---|---|
+| Another site's routes, tricks on the name | exact match against the validated list; matrix test over every route in the package |
+| The site list, search | filtered server side; the UI search works on the filtered list |
+| A job started by an admin (`/jobs/{id}`, SSE `/events`) | only site tasks of an allowed site; component, backup, update, Docker and transfer tasks never |
+| The audit log | admin only; the Activity tab shows time, user, plain action and result of one site, never target, detail or IP |
+| Backups, file manager, WP login links, Adminer | backups are server-wide (refused); files, WP login and Adminer are admin-only and an admin is never limited |
+| The server cookie (pick another server with a site of the same name) | any selected server is refused for a limited principal |
+| Becoming admin | the database refuses to limit an admin and to promote a limited user (triggers), and the check refuses everything if it ever finds both |
+| Widening a token | no route changes a token; the database refuses to update or delete a live token's list; the token's list is intersected with its owner's |
+| MCP server and CLI | they use tokens, so the token's list applies to them like to any client |
+| Webhooks and notifications | incoming hooks use the site's own secret; outgoing alerts go to the admin's address and are not readable by a limited user |
+
+**Limits.** A limited operator sees the names of other panel users who acted on its sites (in Activity). Changes to a site are recorded under its name by the same check (`site.METHOD:route`), but activity on another managed server under the same name is not separated for unlimited users. A user created with a limit exists for a moment without it (the UI sets the limit before showing the sign-in details, and the user cannot sign in before the admin passes them on).
