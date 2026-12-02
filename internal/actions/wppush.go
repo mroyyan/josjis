@@ -376,6 +376,10 @@ func (r *pushRun) keepLiveFiles() error {
 	if !r.p.Uploads {
 		keeps = append(append([]string(nil), keeps...), "./wp-content/uploads")
 	}
+	if r.live.site.RedisCache {
+		// The kept object-cache drop-in needs the plugin's library next to it.
+		keeps = append(append([]string(nil), keeps...), "./wp-content/plugins/redis-cache")
+	}
 	for _, k := range keeps {
 		if r.env.Files.Exists(pub + "/" + strings.TrimPrefix(k, "./")) {
 			members = append(members, k)

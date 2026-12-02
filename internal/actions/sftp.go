@@ -952,7 +952,7 @@ var SFTPSave = &Def{
 		if err != nil {
 			return nil, err
 		}
-		now := env.Now().UTC().Format(time.RFC3339)
+		now := env.now().UTC().Format(time.RFC3339)
 		i := st.find(p.Domain, p.Name)
 		if i < 0 {
 			if p.Remove != "" {

@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [Unreleased]
+
+### Added
+- **Per-site Redis logins.** Redis now refuses anonymous clients; each site with the object cache gets its own ACL user limited to its own key prefix, with no admin or dangerous commands. Existing installs are secured with one action (`redis.secure`).
+- **SFTP accounts per site.** SFTP-only logins with public keys, chrooted to the site's folder, sharing the site user's rights, with no shell. `sshd -t` runs before and after the change and a bad change is undone.
+- **Staging push to live** for WordPress: link a staging site to its live site, then push files, database or both. An encrypted backup comes first, maintenance mode covers the swap, the live wp-config.php, uploads, users and Redis drop-in are kept, and the live site is put back if any step fails.
+- **Request filter per site** (a card on the Access tab): fixed rule groups (path traversal, scanner paths, request methods, oversized requests, opt-in SQL injection, XSS and WordPress) in block, log or off mode on Nginx, Apache and Caddy. Certificate renewals are never touched.
+
+### Fixed
+- Installing a second web server left the panel unable to remove or switch sites; the choice is now remembered.
+- Enabling the Redis object cache failed on a wp-config.php without the usual comment anchor.
+- WP-CLI commands failed on sites with the Redis object cache on, because the sandbox had no loopback network.
+- SFTP account creation panicked in the real agent (no clock set).
+
 ## [0.32.0] - 2026-12-02
 
 ### Added
