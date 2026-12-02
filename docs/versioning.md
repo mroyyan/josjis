@@ -1,6 +1,6 @@
 # Versioning
 
-JosJis uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`. The version lives in one file, [`internal/version/VERSION`](../internal/version/VERSION), and every version has an entry in [`CHANGELOG.md`](../CHANGELOG.md). A test fails if the two disagree.
+Josjis uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`. The version lives in one file, [`internal/version/VERSION`](../internal/version/VERSION), and every version has an entry in [`CHANGELOG.md`](../CHANGELOG.md). A test fails if the two disagree.
 
 ## Which number changes
 

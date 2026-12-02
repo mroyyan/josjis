@@ -8,7 +8,7 @@ The root agent never listens on the network. A small **relay** does, as the unpr
 
 Trust is by pinning, like SSH host keys: each side stores the other's certificate fingerprint. There is no certificate authority.
 
-On the **other server** (call it `web2`), after installing JosJis and starting its agent:
+On the **other server** (call it `web2`), after installing Josjis and starting its agent:
 
 ```sh
 sudo -u josjis josjis relay-info                       # shows its fingerprint
@@ -61,7 +61,7 @@ Caddy checks each server every 10 seconds (`/` by default) and stops using one t
 Things you must provide:
 
 * The backends must be reachable from the server that runs the web server, usually over a private network. An app that listens on `127.0.0.1` is not reachable from another machine; make it listen on its private address, and open that port to the entry server in the firewall.
-* The same app and data on every server. JosJis does not replicate files or databases. Stateless apps and sites that use one shared database are the good fit.
+* The same app and data on every server. Josjis does not replicate files or databases. Stateless apps and sites that use one shared database are the good fit.
 
 ## Keeping the entry server reachable (floating address)
 
@@ -77,12 +77,12 @@ Limits: both servers must be on one network segment that carries VRRP (many clou
 
 ## Copying a site to another server
 
-On the Servers page, **Copy a site** moves a PHP or static site from one server to another. The source packs the site's folder (and, for a WordPress site made by JosJis, its MariaDB database) into a temporary file; the panel carries it between the two agents in 192 KB pieces; the target checks a SHA-256 of each part, creates the site from scratch, unpacks the files (links are removed, as in a restore), creates the database with a **new** password and fixes `wp-config.php` to use it. The packs are deleted on both sides, also after a failure.
+On the Servers page, **Copy a site** moves a PHP or static site from one server to another. The source packs the site's folder (and, for a WordPress site made by Josjis, its MariaDB database) into a temporary file; the panel carries it between the two agents in 192 KB pieces; the target checks a SHA-256 of each part, creates the site from scratch, unpacks the files (links are removed, as in a restore), creates the database with a **new** password and fixes `wp-config.php` to use it. The packs are deleted on both sides, also after a failure.
 
 * It never replaces a site that exists on the target, and it leaves the original untouched. Point DNS at the new server yourself when you are ready.
 * The target needs the same components (web server, PHP, and MariaDB for WordPress). Large sites work but are slow: each part is limited to 1 GiB compressed.
 * The pack is not encrypted on disk while it exists (it is a root-only file, removed afterwards), and it travels over the mutual-TLS link. Both agents ask for a fresh second factor to pack and to import, so the whole copy should finish within five minutes of confirming.
-* Only WordPress sites that JosJis installed (database name chosen by JosJis) are moved with their database; others are refused so nothing is half moved.
+* Only WordPress sites that Josjis installed (database name chosen by Josjis) are moved with their database; others are refused so nothing is half moved.
 
 Tried between two Debian 13 servers: a WordPress site with a post-install upload arrived intact and served the same page, its database had its own password, a second copy was refused, and no pack was left behind.
 

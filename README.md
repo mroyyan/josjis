@@ -1,4 +1,4 @@
-# JosJis
+# Josjis
 
 **The server panel that installs empty, stays tiny, and trusts nothing.**
 
@@ -7,13 +7,13 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 > **Status: beta.** Everything listed under "What works today" is built and tested, and was tried on real Debian 13 servers. It has had no outside security review, and it has been run on Debian 12, Debian 13 and Ubuntu 24.04 (the same end-to-end scenario passes on all three). Back up before you rely on it, and read the [threat model](docs/threat-model.md).
 
 <p align="center">
-  <img src="docs/img/dashboard.png" alt="JosJis dashboard" width="49%">
-  <img src="docs/img/dashboard-dark.png" alt="JosJis dashboard, dark mode" width="49%">
+  <img src="docs/img/dashboard.png" alt="Josjis dashboard" width="49%">
+  <img src="docs/img/dashboard-dark.png" alt="Josjis dashboard, dark mode" width="49%">
 </p>
 <p align="center">
   <img src="docs/img/setup.png" alt="First-run setup: pick your web server, runtime and database" width="60%">
 </p>
-<p align="center"><sub>Design previews with sample data; the running panel follows these designs.</sub></p>
+<p align="center"><sub>Design previews from the original plan, with sample data. The running panel has been redesigned since (tiles, tables and dialogs); the colours, fonts and idea are the same.</sub></p>
 
 ## Principles
 
@@ -35,7 +35,8 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Secrets encrypted at rest (XChaCha20-Poly1305) | ✅ |
 | Sign-in, dashboard, logs and settings UI, self-hosted fonts, strict CSP | ✅ |
 | Install web servers, runtimes and databases from distribution repositories (2FA-confirmed, audited) | ✅ |
-| Websites: static, PHP (per-site pools, one-click WordPress) and Go or Node.js apps as sandboxed services | ✅ |
+| Websites: static, PHP (per-site pools) and Go or Node.js apps as sandboxed services | ✅ |
+| WordPress in one step (site, database and admin account, no open setup wizard), then managed from its own tab: one-click login, plugins, themes, users, maintenance mode, clone or staging copy, a backup before updates. Done with one pinned WP-CLI release, run as the site's own user ([security](docs/security.md)) | ✅ |
 | Static and app deploys from Git with rollback, databases, encrypted environment variables, scoped API tokens | ✅ |
 | Tuning profiles by RAM and CPU, first-run setup page with a memory budget | ✅ |
 | Your choice of web server: Caddy (automatic HTTPS), Nginx (lightest) or Apache; HTTPS for Nginx and Apache through certbot, which you install yourself | ✅ |
@@ -44,7 +45,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 | Accounts: change password, recovery codes, own sessions; administrators add users, change roles and reset sign-in | ✅ |
 | Security pages: every action the root agent can run, a read-only hardening checklist, and optional CrowdSec | ✅ |
 | Self-update with checksum verification, a test start and one-step rollback (`josjis rollback`) | ✅ |
-| Deploy on push from GitHub or GitLab; a confined file manager for PHP and static sites; Docker containers with fixed limits | ✅ |
+| Deploy on push from GitHub or GitLab; a confined file manager for PHP and static sites; Docker containers with fixed limits (image suggestions from the server and Docker Hub, publish on a domain) | ✅ |
 | Manage several servers from one panel (pinned mutual TLS), balance a site across them (with weights), share a floating address for the entry server and copy a site to another server ([docs](docs/multi-server.md)) | ✅ |
 | PostgreSQL primary and read-only replica on two servers, with a manual promote ([docs](docs/replication.md)) | ✅ |
 | Command line (`josjis status`, `josjis sites`, `josjis api ...`) and an MCP server for AI assistants, both through the panel's API ([CLI](docs/cli.md), [MCP](docs/mcp.md)) | ✅ |
@@ -52,7 +53,7 @@ Blazingly light. Relentlessly secure. One small Go binary, zero bloat, and not a
 
 Footprint, measured on a 2 GB Debian 13 VM: panel about 23 MB and agent about 17 MB at idle, nothing else running ([numbers](docs/performance.md)).
 
-Not built: OpenLiteSpeed (it is not in the distribution repositories), failover of databases, and a TUI. See the [roadmap](docs/roadmap.md).
+Not built: several PHP versions side by side (it needs a repository from outside the distribution, an open decision), OpenLiteSpeed (it is not in the distribution repositories), failover of databases, and a TUI. See the [roadmap](docs/roadmap.md).
 
 ## Quick start
 

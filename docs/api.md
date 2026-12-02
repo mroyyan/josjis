@@ -18,7 +18,11 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /sites` | viewer | **token** `sites:read` |
 | `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance (optional `weights`, 1 to 100 per server, Nginx and Apache only) |
 | `POST /sites/{domain}/options`, `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
-| `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs |
+| `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs. Install takes `title`, `admin_user`, `admin_password` (12 to 128 characters) and `admin_email`, and finishes the WordPress setup in the same step |
+| `GET /sites/{domain}/wp/{info,plugins,themes,users,updates}` | operator | the state of a WordPress site, read through WP-CLI as the site's user |
+| `POST /sites/{domain}/wp/change` | admin | fresh 2FA. `op` is one of `plugin-` or `theme-` `activate`, `deactivate`, `update`, `delete`, `install` (with `slug`), `plugin-update-all`, `theme-update-all`, `setting-maintenance`, `setting-indexing` (with `on`), `user-password` (with `user_id` and `password`). Updates and installs run as a job |
+| `POST /sites/{domain}/wp/login` | admin | fresh 2FA; returns a token for a login link that works once, for two minutes |
+| `POST /sites/{domain}/wp/clone`, `/wp/snapshot` | admin | clone to a new domain (`target`, optional `staging`), or back up the site's files and database; both run as jobs, the clone needs fresh 2FA |
 | `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | read-only reports, run as jobs |
 | `GET /sites/{domain}/deployments` | operator | releases, which one is live |
 | `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | fresh 2FA; deploy is a job |
@@ -26,13 +30,13 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /hooks/{domain}` | none | called by GitHub or GitLab; signed, see [webhooks.md](webhooks.md) |
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
 | `GET /sites/{domain}/app`, `POST .../app/restart`, `GET .../app/logs` | operator, operator, admin | apps run as systemd services |
-| `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename}` | admin | PHP and static sites, files up to 256 KB; fresh 2FA except listing |
-| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin | create and drop need fresh 2FA |
+| `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename,copy,chmod,zip,extract}`, `GET .../files/download` | admin | PHP and static sites, files up to 256 KB to edit; fresh 2FA except listing; a download needs fresh 2FA too |
+| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/password`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin, admin | create, a new password (shown once) and drop need fresh 2FA |
 | `GET /backups`, `POST /backups`, `POST /backups/{file}/verify`, `DELETE /backups/{file}`, `POST /backups/key`, `POST /backups/{file}/restore` | operator ... admin | the key, delete and restore need fresh 2FA |
 | `GET /tuning`, `POST /tuning/{component}/apply` | viewer, admin | database tuning profiles |
 | `GET /firewall`, `POST /firewall/rules`, `DELETE /firewall/rules/{id}`, `POST /firewall/{enable,disable,confirm,cancel}` | viewer, admin | changes revert after 90 s unless confirmed |
 | `GET`/`POST /webserver` | viewer, admin | which web server sites are written for |
-| `GET /docker`, `POST /docker/containers`, `POST /docker/containers/{name}/{start,stop,restart,remove}`, `GET .../logs` | admin | containers created by the panel; fresh 2FA to change |
+| `GET /docker`, `GET /docker/images[?q=text]` (images on the server, or a Docker Hub search), `POST /docker/containers`, `POST /docker/containers/{name}/{start,stop,restart,remove}`, `GET .../logs` | admin | containers created by the panel; fresh 2FA to change |
 | `GET /servers`, `POST /servers`, `DELETE /servers/{name}`, `POST /servers/select` | viewer, admin | other servers; see [multi-server.md](multi-server.md) |
 | `GET /update`, `POST /update/apply`, `POST /update/rollback` | operator, admin | fresh 2FA to apply or roll back |
 | `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |

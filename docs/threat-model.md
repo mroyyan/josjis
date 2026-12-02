@@ -1,6 +1,6 @@
 # Threat model
 
-What JosJis protects, from whom, and which test fails if a protection is removed.
+What Josjis protects, from whom, and which test fails if a protection is removed.
 
 ## What is worth protecting
 
@@ -24,7 +24,7 @@ What JosJis protects, from whom, and which test fails if a protection is removed
 * The browser is untrusted. Everything it sends is validated again by the panel.
 * The panel is trusted less than root. It can only ask for registered actions, and the agent checks role and second factor itself.
 * Site code (PHP, Node, Go apps) is untrusted. It runs as its own user, in its own sandbox.
-* Downloads (packages, WordPress, releases, the update itself) are untrusted until verified.
+* Downloads (packages, WordPress, WP-CLI, releases, the update itself) are untrusted until verified.
 
 ## Attackers and what stops them
 
@@ -55,7 +55,7 @@ What JosJis protects, from whom, and which test fails if a protection is removed
 
 ## What is not defended against
 
-* **Root on the server.** Whoever has it owns JosJis too.
+* **Root on the server.** Whoever has it owns Josjis too.
 * **A compromised panel that is authorized on other servers.** It controls all of them (see multi-server.md).
 * **PostgreSQL replication ([replication.md](replication.md)).** The replication user can only read the WAL stream, only from one address, over TLS, with a random password that only the two agents see. The link does not check the primary's certificate, so someone who can take over the private address could pose as the primary and feed the replica false data; keep it on a private network you control. `pgrepl.replica` replaces a server's data, so it refuses a server that has databases and keeps the old folder; the copy runs in a sandbox that can reach only the primary's address. Tests: the password never appears in a command line, files PostgreSQL reads keep the postgres owner, and a failed copy puts the old data back.
 * **Kernel and hypervisor bugs.** Sandboxing narrows what a hacked site can reach; a kernel exploit goes around it.

@@ -89,6 +89,8 @@ The aim is to limit what a hacked site can reach, so that one compromised WordPr
 | Sending spam or attacking other hosts | Outgoing mail is blocked by default for the user the site runs as; a stricter mode allows only web and DNS. Needs nftables. |
 | Staying hidden | Core files are compared with the official checksums, a built-in scanner looks for common webshells, and plugins are compared with wordpress.org. |
 
+**Managing WordPress from the panel.** The panel manages a site's plugins, themes, users and settings with WP-CLI. It is one pinned release (the SHA-512 is in the program, so a changed file is never run), downloaded over HTTPS in a sandbox without privileges. It runs as the site's own system user, sees only that site's folder under `/var/www`, has no network unless a task downloads from wordpress.org, and is never given a command line from the browser: each operation is one of a fixed list with a validated name. A password reaches it on standard input, and WP-CLI's echo of it is removed from every answer. A one-click login is a hash stored in the site's own database for two minutes, used once, by a small file that belongs to root.
+
 After a hack, the order is: back up the site, take it offline (its code stops, its network is cut, nothing is deleted), restore a clean backup or update, change the database password and keys, change the WordPress administrator passwords, and bring it back.
 
 Limits. A flaw in the kernel can break out of every one of these walls; for very valuable sites use a separate server. The built-in scanner knows common signs only. Whether a plugin is known to be vulnerable is not checked, because that needs a paid vulnerability feed; only whether it is outdated or missing from wordpress.org.

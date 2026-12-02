@@ -1,5 +1,15 @@
 # Design screens
 
+> This is the original design plan. The running panel has been redesigned since: tiles, tables, dialogs, and paging instead of the 40 screens below (the colours, the fonts and the idea are the same). The navigation the panel has today is in the next section; the rest of this page is the plan and is kept for the reasons behind it.
+
+## Navigation today
+
+- **Top menu**: Dashboard, Sites, Databases, Docker, Security, Components, Backups, Logs, Settings. The logo and the name are at the left. At the right, a server menu (a radio list of the servers you manage, and "Manage servers…") and a round avatar with Account and Sign out. The header stays at the top while a page scrolls.
+- **A website** opens as a page with tabs: Overview, Deployments, Environment, Files, WordPress (PHP sites) and Protection. "Add website" and "Add database" are dialogs.
+- **Security** has Firewall, Hardening and Agent permissions as tabs next to the title; **Settings** has General, API tokens, Account, Updates and Notifications.
+- **Servers** is reached from the server menu. Pages change without reloading, and a long list is shown in pages.
+- Anything that changes something asks for a fresh authenticator code in a dialog.
+
 The UI design lives in a canvas artifact: https://claude.ai/artifact/FwuBjNBXgBQSsHpczp7qct
 
 - **Page 1**: SSH vault app (light and dark).
@@ -57,7 +67,7 @@ Style: colorful bento tiles (lime, lilac, peach, sky) on a cream background, lar
 
 Screens 30 to 40 are built from a single themed layout (`PanelKit` and `PanelInstallKit`) that is reused, so the light and dark versions always stay consistent.
 
-Change notes: Add website is now two steps (screen 12, then 14), the top menus are linked together as a clickable prototype, and the product name on all screens is JosJis.
+Change notes: Add website is now two steps (screen 12, then 14), the top menus are linked together as a clickable prototype, and the product name on all screens is Josjis.
 
 ## Navigation flow
 

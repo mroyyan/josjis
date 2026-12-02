@@ -56,7 +56,7 @@ GNU AGPL-3.0. It is OSI-approved open source, allows commercial hosting of apps 
 
 ### 8. Name
 
-The project name is decided: **JosJis** (JosJis Server Panel). The SSH vault app on page 1 of the design is named JosJis Vault.
+The project name is decided: **Josjis** (Josjis Server Panel). The SSH vault app on page 1 of the design is named Josjis Vault.
 
 ### 9. Several PHP versions
 

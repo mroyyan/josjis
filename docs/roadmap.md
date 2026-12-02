@@ -63,7 +63,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [ ] Per-branch preview (designed in [artifact-deploy-design.md](artifact-deploy-design.md), Caddy only; not built)
-- [ ] Full security checklist and permission review
+- [x] Full security checklist and permission review (the Hardening and Agent permissions pages)
 - [x] Dark UI version
 
 ## Phase 5: Multiple servers
