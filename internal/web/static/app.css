@@ -912,3 +912,12 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 /* A long dialog scrolls inside the window instead of running off it. */
 dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 .jj-dbrow { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+
+/* Scheduled tasks */
+.jj-taskrow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.4fr) auto; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #26262B; }
+.jj-taskrow.jj-thead { border-top: 0; padding: 6px 0 10px; }
+.jj-taskwhen { font: 600 14px 'DM Sans', system-ui, sans-serif; }
+.jj-tasklast { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.jj-tasklast small { color: #9A9AA2; font: 500 12px 'DM Sans', system-ui, sans-serif; }
+@media (max-width: 860px) { .jj-taskrow { grid-template-columns: 1fr; gap: 8px; } .jj-taskrow.jj-thead { display: none; } }
+.jj-ov.jj-tasks { grid-template-columns: minmax(0, 1fr); }

@@ -26,14 +26,22 @@ func cronUnitBase(domain string) string { return "josjis-wpcron-" + siteUser(dom
 // no panel data. The site's network policy applies to it too, because that is
 // keyed on the user.
 func wpCronService(domain, php string) string {
+	root := webRoot + "/" + domain
+	return sandboxedSiteService(domain, "JosJis WordPress cron for "+domain, fmt.Sprintf("%s %s/public/wp-cron.php", php, root), 120)
+}
+
+// sandboxedSiteService is a one-shot service that runs one command as a site's
+// own user, seeing only that site's folder, with no privileges. WordPress
+// cron and the site's scheduled tasks both use it.
+func sandboxedSiteService(domain, description, execStart string, timeoutSec int) string {
 	u := siteUser(domain)
 	root := webRoot + "/" + domain
 	var b strings.Builder
 	b.WriteString(unitMarker)
-	fmt.Fprintf(&b, "[Unit]\nDescription=JosJis WordPress cron for %s\n\n[Service]\nType=oneshot\nUser=%s\nGroup=%s\nUMask=0027\n", domain, u, u)
+	fmt.Fprintf(&b, "[Unit]\nDescription=%s\n\n[Service]\nType=oneshot\nUser=%s\nGroup=%s\nUMask=0027\n", description, u, u)
 	// WordPress expects a host name even when it is started from a timer.
 	fmt.Fprintf(&b, "Environment=\"HTTP_HOST=%s\" \"SERVER_NAME=%s\"\n", domain, domain)
-	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s %s/public/wp-cron.php\nTimeoutStartSec=120\n", root, php, root)
+	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s\nTimeoutStartSec=%d\n", root, execStart, timeoutSec)
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
 	b.WriteString("RestrictNamespaces=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nSystemCallArchitectures=native\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\n")

@@ -593,6 +593,15 @@ $2`);
   fs.writeFileSync(path.join(DST, 'protect.html'), h);
 }
 
+// ---- Scheduled tasks of one website ------------------------------------------------
+{
+  let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
+  h = h.replace('<title>Josjis · Website</title>', '<title>Josjis · Tasks</title>');
+  h = h.replace('<div class="jj-ov" id="overview"></div>', '<div class="jj-ov jj-tasks" id="tasks"></div>');
+  h = h.replace('<script src="/static/wpinstall.js"></script>\n<script src="/static/siteops.js"></script>\n<script src="/static/site.js"></script>', '<script src="/static/tasks.js"></script>');
+  fs.writeFileSync(path.join(DST, 'tasks.html'), h);
+}
+
 // ---- WordPress page of one website -----------------------------------------------
 {
   let h = fs.readFileSync(path.join(DST, 'site.html'), 'utf8');
@@ -638,7 +647,7 @@ for (const f of fs.readdirSync(DST)) {
   }
   if (h.includes('id="logout"')) {
     if (!h.includes('jj-who-ph')) h = h.replace(/(<button class="[^"]*" type="button" id="logout")/, '<span class="jj-who-ph" id="jj-who-ph" aria-hidden="true"></span>\n    $1');
-    const site = ['site.html', 'env.html', 'deployments.html', 'protect.html', 'files.html', 'wordpress.html'].includes(f);
+    const site = ['site.html', 'env.html', 'deployments.html', 'protect.html', 'files.html', 'wordpress.html', 'tasks.html'].includes(f);
     if (site && !h.includes('jj-sitebar')) h = h.replace('</header>', '</header>\n\n  <div class="jj-sitebar" id="jj-sitebar"></div>');
     // avatar.js runs right after the header (before the first paint of what follows) so the
     // account, server name and version come from the last visit and nothing pops in.

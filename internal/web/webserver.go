@@ -76,3 +76,57 @@ func (s *Server) handleSiteHosts(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
+
+// ---- Scheduled tasks of a site ---------------------------------------------
+
+func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgent(w, r, "cron.list", map[string]string{"domain": r.PathValue("domain")})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+type taskRequest struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Kind     string   `json:"kind"`
+	Script   string   `json:"script"`
+	Args     []string `json:"args"`
+	Preset   string   `json:"preset"`
+	Schedule struct {
+		Every   string `json:"every"`
+		Minutes int    `json:"minutes"`
+		Hour    int    `json:"hour"`
+		Minute  int    `json:"minute"`
+		Day     string `json:"day"`
+	} `json:"schedule"`
+	Timeout int  `json:"timeout"`
+	Enabled bool `json:"enabled"`
+}
+
+func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
+	var req taskRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	res, ok := s.callAgent(w, r, "cron.save", map[string]any{"id": req.ID, "domain": r.PathValue("domain"), "name": req.Name, "kind": req.Kind,
+		"script": req.Script, "args": req.Args, "preset": req.Preset, "schedule": req.Schedule, "timeout": req.Timeout, "enabled": req.Enabled})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
+func (s *Server) taskCall(action string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		res, ok := s.callAgent(w, r, action, map[string]string{"id": r.PathValue("id")})
+		if !ok {
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(res)
+	}
+}

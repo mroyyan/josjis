@@ -83,6 +83,9 @@ var SiteOptions = &Def{
 		if err := saveSites(env, list); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
+		if next.Kind == "php" && next.PHPVersion != old.PHPVersion {
+			refreshCronJobs(ctx, env, next) // the tasks follow the site's PHP version
+		}
 		enforced, _ := applyEgress(ctx, env, list)
 		return map[string]any{"domain": p.Domain, "result": "updated", "egress_enforced": enforced}, nil
 	},
