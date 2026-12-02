@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.4] - 2026-12-02
+
+### Fixed
+- The code boxes in the two-step dialog were too tall. They are now nearly square (10:11), and 48 by 52 px when the window is short.
+
 ## [0.26.3] - 2026-12-02
 
 ### Fixed

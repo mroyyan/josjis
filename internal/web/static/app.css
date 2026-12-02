@@ -127,7 +127,7 @@ body { margin: 0; }
 .jj-code .u1nbmbbb { gap: 10px; margin: 0; }
 .jj-code .l { padding: 0; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8C8C94; }
 .jj-code .umm2ujz { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; width: 100%; }
-.jj-code .code-box { width: 100%; min-width: 0; height: auto; aspect-ratio: 4 / 5; box-sizing: border-box; border-radius: 18px; font-size: 28px; }
+.jj-code .code-box { width: 100%; min-width: 0; height: auto; aspect-ratio: 10 / 11; box-sizing: border-box; border-radius: 18px; font-size: 28px; }
 .jj-dmsg { min-height: 18px; margin: 14px 0 10px; color: #FF8A7A; font: 600 13px 'DM Sans', system-ui, sans-serif; }
 .jj-code .jj-dgo { width: 100%; border: 0; cursor: pointer; margin: 0 0 18px; }
 .jj-code .jj-dgo:disabled { opacity: .6; cursor: progress; }
@@ -141,7 +141,7 @@ body { margin: 0; }
   .jj-code .jj-dtitle { font-size: 28px; margin-bottom: 4px; }
   .jj-dtext { margin-bottom: 12px; }
   .jj-code .umm2ujz { grid-template-columns: repeat(6, 48px); justify-content: space-between; }
-  .jj-code .code-box { aspect-ratio: auto; height: 58px; font-size: 24px; }
+  .jj-code .code-box { aspect-ratio: auto; height: 52px; font-size: 24px; }
   .jj-dmsg { margin: 8px 0 6px; }
   .jj-code .jj-dgo { margin-bottom: 10px; }
 }
