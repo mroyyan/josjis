@@ -249,6 +249,13 @@ var ComponentInstall = &Def{
 				}
 			}
 		}
+		// Redis is locked down right away: no site can use it without a login.
+		if c.ID == "redis" {
+			if _, _, err := redisSecureAll(ctx, env); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "Redis was installed but could not be locked down; run Secure Redis (redis.secure) before any site uses it"}
+			}
+			res["secured"] = "yes"
+		}
 		return res, nil
 	},
 }

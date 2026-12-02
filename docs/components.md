@@ -38,7 +38,7 @@ Interface: create database and user, delete, backup, restore, size.
 | PostgreSQL | MVP | `pg_dump` |
 | MySQL or MariaDB | Built | `mysqldump` |
 | MongoDB | Later | `mongodump` |
-| Redis | Built (install, memory cap) | RDB snapshot |
+| Redis | Built (install, memory cap, locked down: per-site ACL users for the WordPress object cache, no anonymous access) | RDB snapshot |
 
 ## Security
 

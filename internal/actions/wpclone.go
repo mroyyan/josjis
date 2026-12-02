@@ -150,6 +150,9 @@ var WPClone = &Def{
 			}
 			text = re.ReplaceAllString(text, "${1}"+v+"${2}")
 		}
+		// The original's Redis login stays with the original: the copy has no
+		// object cache until it is turned on for it (with a login of its own).
+		text, _ = setRedisAuth(text, "", "")
 		if err := env.Files.WriteAtomic(cfgPath, []byte(text), 0o640); err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be updated"}
