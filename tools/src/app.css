@@ -942,32 +942,50 @@ dialog.jj-dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
 .jj-sitelog { max-height: 300px; overflow: auto; white-space: pre; font-size: 12px; }
 @media (max-width: 860px) { .jj-trafficnums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jj-toplists { grid-template-columns: minmax(0, 1fr); } }
 
-/* Side menu (sidebar.js). The menu in the header is hidden once it runs. */
+/* Side menu (sidebar.js): a full-height column at the left edge; folded, it is a rail of icons. */
 html[data-jj-side] body > div > header nav { display: none; }
-.jj-side-btn { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; border: 1px solid #2A2A30; background: #1E1E22; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+html[data-jj-side] { --jj-p: 288px; --jj-w: 256px; }
+html[data-jj-side="folded"] { --jj-p: 112px; --jj-w: 72px; }
+.jj-side-btn { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; border: 1px solid #2A2A30; background: #1A1A1E; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.jj-side-btn:hover { background: #222226; }
 .jj-side-btn:focus-visible, .jj-side-link:focus-visible { outline: 2px solid #CFFF4A; outline-offset: 2px; }
 .jj-side-bars, .jj-side-bars::before, .jj-side-bars::after { display: block; width: 16px; height: 2px; border-radius: 2px; background: #F4F2EC; content: ''; position: relative; }
 .jj-side-bars::before { position: absolute; top: -5px; left: 0; }
 .jj-side-bars::after { position: absolute; top: 5px; left: 0; }
-.jj-side { position: fixed; z-index: 30; left: 28px; top: 104px; bottom: 28px; width: 208px; overflow-y: auto; box-sizing: border-box; padding: 12px 12px; border-radius: 24px; background: #17171A; border: 1px solid #26262B; display: flex; flex-direction: column; gap: 8px; }
+.jj-side { position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; width: var(--jj-w, 256px); box-sizing: border-box; padding: 20px 14px 16px; background: #121215; border-right: 1px solid #222226; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.jj-side-brand { display: flex; align-items: center; gap: 12px; padding: 2px 8px 18px; min-height: 44px; }
+.jj-side-logo { flex: 0 0 auto; }
+.jj-side-brandtext { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.jj-side-name { font: 700 22px 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif; letter-spacing: -.02em; color: #F4F2EC; }
+.jj-side-ver { font: 500 11px 'DM Mono', monospace; letter-spacing: .04em; color: #6E6E76; text-transform: uppercase; }
+.jj-side-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2A2A30 transparent; display: flex; flex-direction: column; gap: 18px; padding-right: 2px; }
 .jj-side-group { display: flex; flex-direction: column; gap: 2px; }
-.jj-side-group:last-child { margin-top: auto; padding-top: 12px; border-top: 1px solid #26262B; }
-.jj-side-title { padding: 2px 12px 4px; color: #8C8C94; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
-.jj-side-link { display: block; padding: 6px 12px; border-radius: 999px; color: #D8D8DC; text-decoration: none; font: 600 14px 'DM Sans', system-ui, sans-serif; }
-.jj-side-link:hover { background: #222226; color: #F4F2EC; }
-.jj-side-link[aria-current="page"] { background: #CFFF4A; color: #0E0E10; }
+.jj-side-foot { flex: 0 0 auto; padding-top: 10px; border-top: 1px solid #222226; }
+.jj-side-title { padding: 0 12px 6px; color: #6E6E76; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.jj-side-link { position: relative; display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 10px; color: #A8A8B0; text-decoration: none; font: 600 14px 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
+.jj-side-ico { flex: 0 0 auto; }
+.jj-side-link:hover { background: #1B1B1F; color: #F4F2EC; }
+.jj-side-link[aria-current="page"] { background: rgba(207, 255, 74, .10); color: #F4F2EC; }
+.jj-side-link[aria-current="page"] .jj-side-ico { color: #CFFF4A; }
+.jj-side-link[aria-current="page"]::before { content: ''; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: #CFFF4A; }
 .jj-side-shade { display: none; }
 @media (min-width: 861px) {
-  /* The menu stays at the left edge of the screen; the page is centred in the room that is left, at a normal reading width. */
-  html[data-jj-side="open"] { --jj-gut: max(0px, calc((100vw - 304px - 1280px) / 2)); }
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { max-width: none; margin: 0; padding-left: 264px; padding-right: 40px; }
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
-  html[data-jj-side="open"] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin-left: -264px; padding-left: 28px; padding-right: calc(40px + var(--jj-gut)); }
+  html[data-jj-side] { --jj-gut: max(0px, calc((100vw - var(--jj-p) - 40px - 1280px) / 2)); }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) { max-width: none; margin: 0; padding-left: var(--jj-p); padding-right: 40px; }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > :not(header):not(script) { width: 100%; max-width: 1280px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+  html[data-jj-side] body > div:not(.ux5eptu):not(.jj-bar):not(.jj-note):not(.jj-toast) > header { margin-left: calc(var(--jj-p) * -1); padding-left: calc(var(--jj-p) + var(--jj-gut)); padding-right: calc(40px + var(--jj-gut)); }
+  html[data-jj-side] body > div > header > .u1c1kudc { display: none; }
   html[data-jj-side] body > div > header > .jj-srvwrap, html[data-jj-side] body > div > header > nav + button { margin-left: auto; }
-  html[data-jj-side="folded"] .jj-side { display: none; }
+  html[data-jj-side="folded"] .jj-side { padding-left: 11px; padding-right: 11px; }
+  html[data-jj-side="folded"] .jj-side-brandtext, html[data-jj-side="folded"] .jj-side-label, html[data-jj-side="folded"] .jj-side-title { display: none; }
+  html[data-jj-side="folded"] .jj-side-brand { justify-content: center; padding-left: 0; padding-right: 0; }
+  html[data-jj-side="folded"] .jj-side-link { justify-content: center; padding: 0; }
+  html[data-jj-side="folded"] .jj-side-nav { gap: 6px; }
+  html[data-jj-side="folded"] .jj-side-group + .jj-side-group { padding-top: 6px; border-top: 1px solid #222226; }
+  html[data-jj-side="folded"] .jj-side-link[aria-current="page"]::before { left: -11px; }
 }
 @media (max-width: 860px) {
-  .jj-side { top: 0; bottom: 0; left: 0; width: min(280px, 82vw); border-radius: 0 24px 24px 0; padding-top: 24px; transform: translateX(-105%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; z-index: 60; }
+  .jj-side { width: min(300px, 84vw); padding-top: 24px; transform: translateX(-105%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; z-index: 60; }
   html[data-jj-drawer="open"] .jj-side { transform: none; visibility: visible; transition-delay: 0s; }
   html[data-jj-drawer="open"] .jj-side-shade { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .55); }
 }
