@@ -291,6 +291,7 @@ func RenderNginxSite(s Site) string {
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
 	b.WriteString(nginxAccessHTTP(s))
+	b.WriteString(nginxFilterHTTP(s)) // filter.go
 	if s.Kind == "balance" {
 		fmt.Fprintf(&b, "upstream %s {\n", upstreamName(s.Domain))
 		if s.LB == "least_conn" {
@@ -315,6 +316,9 @@ func RenderNginxSite(s Site) string {
 			b.WriteString("\tdefault_type text/plain;\n\treturn 503 \"This site is offline for maintenance.\\n\";\n")
 			return
 		}
+		// The filter comes first: it answers in the server rewrite phase, before
+		// the access rules, the password and the page cache.
+		b.WriteString(nginxFilterServer(s))
 		b.WriteString(nginxAccessServer(s))
 		b.WriteString("\tlocation ^~ /.well-known/acme-challenge/ {\n\t\troot " + acme + ";\n\t}\n")
 		b.WriteString("\tlocation ~ /\\.(?!well-known) {\n\t\tdeny all;\n\t}\n")
@@ -456,6 +460,8 @@ func RenderApacheSite(s Site) string {
 			b.WriteString("\tErrorDocument 503 \"This site is offline for maintenance.\"\n\tRewriteEngine On\n\tRewriteRule ^ - [R=503,L]\n")
 			return
 		}
+		// The filter's RewriteRules answer before any <Location> is merged (filter.go).
+		b.WriteString(apacheFilter(s))
 		fmt.Fprintf(&b, "\tAlias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/\n\t<Directory %s/.well-known/acme-challenge/>\n\t\tRequire all granted\n\t</Directory>\n", acme, acme)
 		b.WriteString("\t<FilesMatch \"^\\.\">\n\t\tRequire all denied\n\t</FilesMatch>\n")
 		switch s.Kind {
