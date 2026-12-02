@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.12] - 2026-12-02
+
+### Changed
+- Header: the signed-in account is a round avatar with the initial (and its name and role as a tooltip) before the sign-out button, linking to the Account page. The "owner · admin" chip on the dashboard is gone.
+
 ## [0.26.11] - 2026-12-02
 
 ### Changed

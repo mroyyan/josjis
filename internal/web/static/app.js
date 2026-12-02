@@ -19,6 +19,19 @@
     if (!j) { return; }
     csrf = j.csrf;
     $('who').textContent = j.user.username + ' · ' + j.user.role;
+    // The signed-in account as a round avatar before the sign-out button (util.js does the same on the other pages).
+    var out = $('logout'), name = j.user.username;
+    if (out && name && !document.getElementById('jj-avatar')) {
+      var tints = ['#CFFF4A', '#B79CFF', '#FF9F6B', '#9ED8FF'], sum = 0, i;
+      for (i = 0; i < name.length; i++) { sum += name.charCodeAt(i); }
+      var a = document.createElement('a');
+      a.id = 'jj-avatar'; a.className = 'jj-avatar'; a.href = '/account';
+      a.textContent = name.charAt(0).toUpperCase();
+      a.style.setProperty('--jj-tint', tints[sum % tints.length]);
+      a.title = name + ' · ' + j.user.role;
+      a.setAttribute('aria-label', 'Account of ' + name + ', ' + j.user.role);
+      out.parentNode.insertBefore(a, out);
+    }
   });
 
   api('/api/v1/settings').then(function (j) {
