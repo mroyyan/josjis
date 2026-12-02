@@ -7,8 +7,12 @@ Run websites, WordPress, databases and containers on your own server from one cl
 > **Status: beta.** Everything below works and was tried on real Debian and Ubuntu servers, but it has had no outside security review. Back up before you rely on it, and read the [threat model](docs/threat-model.md).
 
 <p align="center">
+  <img src="docs/img/dashboard.png" alt="Dashboard: load, memory, disk, network, services and requests" width="49%">
   <img src="docs/img/sites.png" alt="Websites" width="49%">
+</p>
+<p align="center">
   <img src="docs/img/wordpress.png" alt="A WordPress site: login, plugins, themes, settings" width="49%">
+  <img src="docs/img/monitoring.png" alt="Monitoring: CPU, memory, disk and network history" width="49%">
 </p>
 <p align="center">
   <img src="docs/img/hardening.png" alt="Hardening checklist with a score" width="49%">
