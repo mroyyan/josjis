@@ -342,6 +342,48 @@
         "security": []
       }
     },
+    "/api/v1/autoheal": {
+      "get": {
+        "operationId": "get_autoheal",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "operator"
+      },
+      "put": {
+        "operationId": "put_autoheal",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/backups": {
       "get": {
         "operationId": "get_backups",
@@ -1459,6 +1501,76 @@
       },
       "post": {
         "operationId": "post_metrics_alerts",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/metrics/prometheus": {
+      "get": {
+        "operationId": "get_metrics_prometheus",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              ""
+            ]
+          }
+        ],
+        "x-minimum-role": "viewer",
+        "x-token-scope": ""
+      }
+    },
+    "/api/v1/metrics/prometheus/settings": {
+      "get": {
+        "operationId": "get_metrics_prometheus_settings",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "operationId": "put_metrics_prometheus_settings",
         "responses": {
           "200": {
             "description": "Success."
