@@ -246,7 +246,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal).
 ## Server health and operations
 
-Routes of the Monitoring (`/monitoring`) and Server (`/server`) pages, under `/api/v1`.
+Routes of the Monitoring (`/monitoring`) and System (`/server`) pages, under `/api/v1`.
 
 | Endpoint | Role | Notes |
 |---|---|---|

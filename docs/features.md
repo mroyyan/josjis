@@ -165,3 +165,36 @@ Details and numbers are in [performance.md](performance.md).
 | Change profile or override values manually | MVP |
 | Swap or zram suggestions, journal and log limits (with user approval) | Later |
 | Warnings for heavy features on small servers (Git builds, MongoDB) | Later |
+
+## 15. Watching the server and its sites
+
+| Feature | Phase |
+|---|---|
+| Monitoring page: CPU, memory, disk and network every minute for 14 days, with alerts | Done |
+| Uptime checks of your sites (HTTP or TCP) with `monitor.down` and `monitor.up` alerts, and an optional public status page ([uptime.md](uptime.md)) | Done |
+| Read-only Prometheus endpoint with its own token scope ([prometheus.md](prometheus.md)) | Done |
+| Auto-heal: restart a stopped service, off by default, three tries in fifteen minutes ([autoheal.md](autoheal.md)) | Done |
+| System page: operating system updates, swap, host name, time zone, SSH keys | Done |
+
+## 16. Sign-in and teams
+
+| Feature | Phase |
+|---|---|
+| Password and authenticator code for everyone; recovery codes | Done |
+| Passkeys: replace the code after the password, or sign in with the passkey alone ([passkeys.md](passkeys.md)) | Done |
+| Roles, narrow API tokens, and users limited to some sites | Done |
+
+## 17. Sites as a file
+
+| Feature | Phase |
+|---|---|
+| `josjis export` writes the sites and their settings (no secrets) to `josjis.json`; `josjis apply` shows a plan first and changes only what the file says ([iac.md](iac.md)) | Done |
+
+## 18. Per-site access and delivery
+
+| Feature | Phase |
+|---|---|
+| SFTP-only accounts for one site, with SSH keys, locked in the site's folder | Done |
+| Request filter: refuse path traversal, scanner paths and other attack patterns from a fixed, tested list ([waf-design.md](waf-design.md)) | Done |
+| Staging copy of a WordPress site and push to live, with a backup first and a rollback | Done |
+| Redis object cache with a login of its own per site | Done |

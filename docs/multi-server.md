@@ -24,7 +24,7 @@ ExecStart=
 ExecStart=/usr/local/bin/josjis relay --listen 10.0.0.3:7443 --data /var/lib/josjis-relay --agent-socket /run/josjis/agent.sock
 ```
 
-In the **panel**, open Servers (click the server name at the top right). Copy "This panel's fingerprint", then on `web2`:
+In the **panel**, open **Remote servers** in the side menu (the server name at the top right switches between the servers you manage). Copy "This panel's fingerprint", then on `web2`:
 
 ```sh
 sudo -u josjis josjis relay-authorize <panel fingerprint> main-panel
@@ -68,7 +68,7 @@ Things you must provide:
 A balanced site is only as available as the server that runs the web server. To remove that single point, two servers share one **floating address** with Keepalived (VRRP): the primary holds the address, and when its web server stops the secondary takes it over within about ten seconds; when the primary recovers it takes the address back.
 
 1. Install Keepalived from Components on both servers, and run the same web server on both with the same site.
-2. On the Servers page, in each server's view (use **Manage** to switch), turn on the floating address with the same address (for example `10.0.0.100/24`), router id and shared secret; one server as primary, the other as secondary. The Generate button makes a secret.
+2. On the Remote servers page, in each server's view (use **Manage** to switch), turn on the floating address with the same address (for example `10.0.0.100/24`), router id and shared secret; one server as primary, the other as secondary. The Generate button makes a secret.
 3. Point DNS at the floating address.
 
 Tried on two Debian 13 servers on one network: the primary held the address, stopped nginx moved it to the secondary (requests answered by the other server), restarting nginx moved it back, and turning it off released it. The panel configured the second server through its relay.
@@ -77,7 +77,7 @@ Limits: both servers must be on one network segment that carries VRRP (many clou
 
 ## Copying a site to another server
 
-On the Servers page, **Copy a site** moves a PHP or static site from one server to another. The source packs the site's folder (and, for a WordPress site made by Josjis, its MariaDB database) into a temporary file; the panel carries it between the two agents in 192 KB pieces; the target checks a SHA-256 of each part, creates the site from scratch, unpacks the files (links are removed, as in a restore), creates the database with a **new** password and fixes `wp-config.php` to use it. The packs are deleted on both sides, also after a failure.
+On the Remote servers page, **Copy a site** moves a PHP or static site from one server to another. The source packs the site's folder (and, for a WordPress site made by Josjis, its MariaDB database) into a temporary file; the panel carries it between the two agents in 192 KB pieces; the target checks a SHA-256 of each part, creates the site from scratch, unpacks the files (links are removed, as in a restore), creates the database with a **new** password and fixes `wp-config.php` to use it. The packs are deleted on both sides, also after a failure.
 
 * It never replaces a site that exists on the target, and it leaves the original untouched. Point DNS at the new server yourself when you are ready.
 * The target needs the same components (web server, PHP, and MariaDB for WordPress). Large sites work but are slow: each part is limited to 1 GiB compressed.

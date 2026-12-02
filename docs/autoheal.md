@@ -1,6 +1,6 @@
 # Auto-heal
 
-Auto-heal restarts a managed service that stopped. It is **off by default**, and an administrator turns it on **per service** (Server page, Auto-heal card).
+Auto-heal restarts a managed service that stopped. It is **off by default**, and an administrator turns it on **per service** (the System page, Auto-heal card).
 
 ## What it does
 

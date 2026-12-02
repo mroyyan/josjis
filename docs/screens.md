@@ -4,19 +4,12 @@
 
 ## Navigation today
 
-- **Top menu**: Dashboard, Sites, Databases, Docker, Security, Components, Backups, Logs, Settings. The logo and the name are at the left. At the right, a server menu (a radio list of the servers you manage, and "Manage servers…") and a round avatar with Account and Sign out. The header stays at the top while a page scrolls.
-- **A website** opens as a page with tabs: Overview, Deployments, Environment, Files, WordPress (PHP sites) and Protection. "Add website" and "Add database" are dialogs.
+- **Side menu** (left, full height, with the logo and version on top): Platform (Dashboard, Sites, Databases, Docker), Manage (Components, Backups, Logs), Observe (Uptime, Monitoring), Security (Security, Certificates) and Admin (System, Remote servers, Settings). The menu button in the top bar folds it to a row of icons; on a narrow screen it is a drawer.
+- **Top bar** (inside the page panel): the menu button, a link to the project on GitHub, the server menu (a radio list of the servers you manage) and the account menu (Account, Sign out).
+- **A website** opens as a page with tabs: Overview, WordPress (PHP sites), Files, Tasks, Access, Performance, Activity, Processes, SFTP and Protection. "Add website" and "Add database" are buttons on their lists.
 - **Security** has Firewall, Hardening and Agent permissions as tabs next to the title; **Settings** has General, API tokens, Account, Updates and Notifications.
-- **Servers** is reached from the server menu. Pages change without reloading, and a long list is shown in pages.
-- Anything that changes something asks for a fresh authenticator code in a dialog.
-
-The UI design lives in a canvas artifact: https://claude.ai/artifact/FwuBjNBXgBQSsHpczp7qct
-
-- **Page 1**: SSH vault app (light and dark).
-- **Page 2 ("Server panel")**: server panel, light version, 40 screens.
-- **Page 3 ("Server panel · Dark")**: server panel, dark version, the same 40 screens.
-
-Style: colorful bento tiles (lime, lilac, peach, sky) on a cream background, large typography (Bricolage Grotesque, DM Sans, DM Mono), a black pill-shaped top menu. Light and dark versions are available.
+- Pages change without reloading, and a long list is shown in pages. Pages open with a row of coloured tiles where there is something to count.
+- Anything that changes something asks for a fresh authenticator code in a dialog; dangerous actions ask first, and the fatal ones ask you to type the name.
 
 ## Designed screens
 

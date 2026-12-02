@@ -28,15 +28,15 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 **Host websites.** Static sites, PHP sites (each on the PHP version you choose, with its own memory, upload and time limits and a list of extra extensions) and Go or Node.js apps, each in its own sandbox, with automatic HTTPS. Deploy from GitHub or GitLab (also on every push), roll back with one click, and keep secrets in encrypted environment variables.
 
-**Run WordPress.** Create a site, its database and the admin account in one step, then manage it from its own tab (traffic and logs, scheduled tasks, domain names and redirects, protection): log in with one click, update plugins and themes, reset passwords, switch maintenance mode, and make a staging copy on another domain. A backup is taken before every update. A hacked site is contained: it cannot read other sites, run shell commands, or send spam, and you can take it offline in one click.
+**Run WordPress.** Create a site, its database and the admin account in one step, then manage it from its own tab (traffic and logs, scheduled tasks, domain names and redirects, protection): log in with one click, update plugins and themes, reset passwords, switch maintenance mode, make a staging copy on another domain and push it to the live site (a backup first, and the live site is put back if anything fails). A backup is taken before every update. A hacked site is contained: it cannot read other sites, run shell commands, or send spam, and you can take it offline in one click.
 
-**Run the server.** Monitoring with two weeks of history and alerts, uptime checks of your sites with an optional public status page, operating system updates and automatic security updates, swap, time zone, host name and SSH keys, every certificate with its expiry (upload your own or get a wildcard through Cloudflare), and Python apps and one-click Joomla next to WordPress, Go and Node.js.
+**Run the server.** Monitoring with two weeks of history and alerts, uptime checks of your sites with an optional public status page, operating system updates and automatic security updates, swap, time zone, host name and SSH keys, automatic restart of a service that stopped (off until you turn it on), a read-only Prometheus endpoint for your own monitoring, every certificate with its expiry (upload your own or get a wildcard through Cloudflare), and Python apps and one-click Joomla next to WordPress, Go and Node.js.
 
 **Keep data.** Databases (MariaDB and PostgreSQL, with Redis as a component) with password reset, backup and a browser for their data (Adminer, one database at a time), encrypted backups that run every day and can be copied to S3-compatible storage, a file manager with permissions, zip and download, and Docker containers with fixed limits.
 
-**Control and tune each site.** Password-protect a site or folder, allow or block addresses, rate-limit visitors, set security headers, pick www or bare, change php.ini settings from a safe list, turn on a page cache or a Redis object cache, keep queue workers running, run scheduled scripts, and see each site's traffic, logs and activity. Give teammates access to just their sites.
+**Control and tune each site.** Password-protect a site or folder, allow or block addresses, rate-limit visitors, refuse requests that look like attacks (a fixed, tested set of rules), give a developer SFTP access to one site with an SSH key, set security headers, pick www or bare, change php.ini settings from a safe list, turn on a page cache or a Redis object cache, keep queue workers running, run scheduled scripts, and see each site's traffic, logs and activity. Give teammates access to just their sites.
 
-**Stay safe.** A firewall that undoes itself unless you confirm it still works, a hardening checklist with a score, an optional CrowdSec, and alerts to your chat when a task or backup fails.
+**Stay safe.** Sign-in with a password and an authenticator code, or with a passkey; a Redis that refuses anonymous clients and gives each site a login of its own; a firewall that undoes itself unless you confirm it still works, a hardening checklist with a score, an optional CrowdSec, and alerts to your chat when a task or backup fails.
 
 **Grow later.** Manage several servers from one panel, balance a site across them, share a floating address so the entry server stays reachable, copy a site to another server, or run a PostgreSQL replica.
 
@@ -85,7 +85,7 @@ Updates come from **Settings → Updates**: the download is checked, test-starte
 
 ## Help and more
 
-[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Security model](docs/security.md) · [Passkeys](docs/passkeys.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
+[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Security model](docs/security.md) · [Passkeys](docs/passkeys.md) · [Uptime and status page](docs/uptime.md) · [Prometheus](docs/prometheus.md) · [Auto-heal](docs/autoheal.md) · [Request filter](docs/waf-design.md) · [Sites as a file](docs/iac.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
 
 Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
 

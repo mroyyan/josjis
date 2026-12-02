@@ -12,10 +12,21 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 - **Uptime monitoring and a public status page** (new /uptime page). HTTP(S) or TCP checks of one of this server's sites or a public host name every 1 to 60 minutes, 90 days of daily results, `monitor.down` and `monitor.up` alerts, and an optional public `/status` page (off by default, published through a reverse proxy). Checks refuse every non-public address after DNS resolution and again when the connection opens.
 - **Passkeys (WebAuthn).** Up to five per user, as a replacement for the authenticator code after the password, or optional sign-in with a passkey alone. Built in, no new dependency; origin and relying party come from configuration (`--public-origin`), challenges are single use, and failed attempts count towards the account lock.
 - **Prometheus endpoint** (`/api/v1/metrics/prometheus`), off by default, served only to tokens with the new read-only `metrics:read` scope.
-- **Auto-heal** (Server page): per service, off by default; a stopped web server, PHP-FPM, database, Redis or CrowdSec is restarted through the existing action, at most 3 times in 15 minutes, then `service.heal_failed`.
+- **Auto-heal** (System page): per service, off by default; a stopped web server, PHP-FPM, database, Redis or CrowdSec is restarted through the existing action, at most 3 times in 15 minutes, then `service.heal_failed`.
 - **`josjis export` and `josjis apply`**: describe sites and settings in one `josjis.json` (no secrets), dry run by default, deletes only with `--prune --yes` and only what the file lists as managed. A token never writes; every change is a step for the owner.
 
+### Changed
+- **New layout.** The menu is a side column with the brand on top and five sections (Platform, Manage, Observe, Security, Admin); it folds to a row of icons, and is a drawer on a narrow screen. The page is one rounded panel with a slim top bar (menu button, GitHub link, server and account). Pages that were only reachable from Settings now have their own place in the menu.
+- **Renamed:** Server is now **System**, and Servers is now **Remote servers**. Addresses do not change. Monitoring and System are separate pages again, each with its own title.
+- **Coloured tile rows** at the top of the Uptime, Certificates, Monitoring and System pages and of the Access, Performance, SFTP and Processes tabs, like the dashboard.
+- **One confirmation dialog for the whole UI.** The browser's own alert, confirm and prompt boxes are gone. Dangerous actions say what will happen, and the fatal ones (removing a site, pushing staging to live, removing a web server or database) ask you to type the name first. Signing out and signing out other sessions ask too.
+- **Dialogs** keep their title and buttons in view; only the middle scrolls. Scrollbars are slim everywhere. The logo has rounded corners.
+- The Activity tab has pages, and empty lists keep their room.
+
 ### Fixed
+- Dialogs moved with the page when it was scrolled and were cut off at the top.
+- The dashboard's requests chart floated in the middle of its card.
+- The Performance tab squeezed its right column into short lines.
 - The Request filter card was hidden on the Access tab.
 - Installing a second web server left the panel unable to remove or switch sites; the choice is now remembered.
 - Enabling the Redis object cache failed on a wp-config.php without the usual comment anchor.

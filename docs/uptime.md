@@ -1,6 +1,6 @@
 # Uptime monitoring and the status page
 
-The **Uptime** page (Settings, then Uptime; address `/uptime`) checks your sites and services from the panel on a schedule, keeps the results, alerts you when something stops answering, and can feed an optional public status page. Nothing runs until you add a monitor.
+The **Uptime** page (side menu, **Observe**, then **Uptime**; address `/uptime`) checks your sites and services from the panel on a schedule, keeps the results, alerts you when something stops answering, and can feed an optional public status page. Nothing runs until you add a monitor.
 
 ## Monitors
 
