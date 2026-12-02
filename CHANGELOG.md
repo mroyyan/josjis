@@ -2,7 +2,7 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
-## [Unreleased]
+## [0.33.0] - 2026-12-02
 
 ### Added
 - **Per-site Redis logins.** Redis now refuses anonymous clients; each site with the object cache gets its own ACL user limited to its own key prefix, with no admin or dangerous commands. Existing installs are secured with one action (`redis.secure`).
