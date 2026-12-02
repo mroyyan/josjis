@@ -143,6 +143,9 @@ body.pg-PanelTokensDark .u1566bz6 { width: 480px; }
 /* Security: the note stays clear of the big tick. */
 .u1lew8k8 .ueu5vwk { max-width: calc(100% - 170px); }
 .uurj05q > *, .uq77zq7 > * { height: 38px; font-size: 13px; padding: 0 16px; display: inline-flex; align-items: center; white-space: nowrap; }
+/* The setup header shows two steps, not a menu: a compact pair, not a stretched bar. */
+header > nav[aria-label="Setup steps"] { flex: 0 0 auto !important; margin: 0 auto; padding: 5px; gap: 4px; justify-content: center; cursor: default; }
+header > nav[aria-label="Setup steps"] > span { padding: 0 22px; height: 38px; display: inline-flex; align-items: center; white-space: pre; }
 /* Chips and pills never wrap their text. */
 .umg1mws > *, .uq1hwb9 > *, [class*="chip"] { white-space: nowrap; }
 /* The designs had two tabs that go nowhere; the website pages are reached from each row. */

@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.7] - 2026-12-02
+
+### Changed
+- Setup: the "1 Choose / 2 Install" pair in the header is a step indicator, not a menu. It is now a compact pair instead of a stretched bar, and it moves to "2 Install" while components are being installed.
+
 ## [0.26.6] - 2026-12-02
 
 ### Changed

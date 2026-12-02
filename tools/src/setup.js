@@ -130,15 +130,26 @@
     });
   }
 
+  // The two steps in the header show where you are: choosing, then installing.
+  function step(n) {
+    var st = document.querySelectorAll('nav[aria-label="Setup steps"] span');
+    if (st.length !== 2) { return; }
+    st[0].className = n === 1 ? 'u172j2rp' : 'u1v8y42p';
+    st[1].className = n === 2 ? 'u172j2rp' : 'u1v8y42p';
+    st[n - 1].setAttribute('aria-current', 'step');
+    st[2 - n].removeAttribute('aria-current');
+  }
+
   document.getElementById('install').addEventListener('click', function () {
     var ids = Object.keys(chosen);
     if (!ids.length) { say('Choose something to install first.', true); return; }
     var btn = this;
     btn.disabled = true;
+    step(2);
     ids.reduce(function (p, id) { return p.then(function () { return installOne(id); }); }, Promise.resolve())
       .then(function () { chosen = {}; say('Done. Everything you chose is installed and tuned.'); return load(); })
       .catch(function (e) { say(e.message, true); })
-      .then(function () { btn.disabled = false; });
+      .then(function () { btn.disabled = false; step(1); });
   });
 
   load();
