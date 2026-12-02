@@ -1,0 +1,3 @@
+/* Performance tab of a website (tools/src/performance.js). */
+.jj-perfnote { margin: 4px 0 0; color: #9A9AA2; font: 500 13px/1.45 'DM Sans', system-ui, sans-serif; }
+.jj-performance .jj-empty a { color: #CFFF4A; text-decoration: underline; text-underline-offset: 3px; }
