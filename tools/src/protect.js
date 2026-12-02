@@ -28,6 +28,21 @@
       help: 'Each site can run on its own PHP version. Install more versions from Components. WordPress and its plugins decide which versions they support.',
       options: []
     },
+    phpmem: {
+      title: 'PHP memory per request',
+      help: 'The most memory one PHP request may use. Default is sized for this server. Raise it only if a plugin asks for more.',
+      options: [{ value: 'default', label: 'Default' }].concat([64, 128, 256, 512, 1024, 2048].map(function (n) { return { value: String(n), label: n + ' MB' }; }))
+    },
+    phpupload: {
+      title: 'Largest upload',
+      help: 'The biggest file that can be uploaded to this site, such as media in WordPress. Default is PHP’s own small limit.',
+      options: [{ value: 'default', label: 'Default' }].concat([16, 64, 128, 256, 512, 1024].map(function (n) { return { value: String(n), label: n + ' MB' }; }))
+    },
+    phptime: {
+      title: 'Longest request',
+      help: 'How long one PHP request may run before it is stopped. Imports and backups plugins may need more.',
+      options: [{ value: 'default', label: 'Default' }].concat([30, 60, 120, 300, 600].map(function (n) { return { value: String(n), label: n + ' seconds' }; }))
+    },
     code: {
       title: 'WordPress code',
       help: 'Writable lets WordPress install and update plugins itself. Read-only makes the code belong to root, so a hacked plugin cannot rewrite code or plant a webshell; updates then go through Josjis.',
@@ -150,6 +165,9 @@
 
   function settingRow(key, value) {
     var o = OPTIONS[key];
+    if (/^php(mem|upload|time)$/.test(key) && !o.options.some(function (x) { return x.value === value; })) {
+      o.options = o.options.concat([{ value: value, label: value + (key === 'phptime' ? ' seconds' : ' MB') }]);
+    }
     if (key === 'phpver') {
       o.options = [{ value: 'default', label: 'Default' }].concat(phpVersions.map(function (v) { return { value: v, label: 'PHP ' + v }; }));
       if (!o.options.some(function (x) { return x.value === value; })) { o.options.push({ value: value, label: 'PHP ' + value + ' (not installed)' }); }
@@ -174,6 +192,8 @@
     applyBtn.parentNode.classList.toggle('on', changed);
   }
 
+  function limit(pick) { return pick.value() === 'default' ? 0 : parseInt(pick.value(), 10); }
+
   function apply() {
     working(applyBtn, 'Applying…', function () {
       var applied = null;
@@ -184,7 +204,10 @@
             isolation: picks.isolation ? picks.isolation.value() : '',
             allow_exec: picks.exec ? picks.exec.value() === 'allowed' : false,
             egress: picks.egress ? picks.egress.value() : '',
-            php_version: picks.phpver ? picks.phpver.value() : ''
+            php_version: picks.phpver ? picks.phpver.value() : '',
+            php_memory: picks.phpmem ? limit(picks.phpmem) : undefined,
+            php_upload: picks.phpupload ? limit(picks.phpupload) : undefined,
+            php_time: picks.phptime ? limit(picks.phptime) : undefined
           });
         });
       }).then(function (r) {
@@ -213,6 +236,9 @@
     picks = {}; startValues = {};
     if (s.kind === 'php') {
       c.appendChild(settingRow('phpver', s.php_version || 'default'));
+      c.appendChild(settingRow('phpmem', s.php_memory ? String(s.php_memory) : 'default'));
+      c.appendChild(settingRow('phpupload', s.php_upload ? String(s.php_upload) : 'default'));
+      c.appendChild(settingRow('phptime', s.php_time ? String(s.php_time) : 'default'));
       c.appendChild(settingRow('isolation', s.isolation || 'pool'));
       c.appendChild(settingRow('exec', s.allow_exec ? 'allowed' : 'blocked'));
       c.appendChild(settingRow('code', s.readonly_code ? 'readonly' : 'writable'));

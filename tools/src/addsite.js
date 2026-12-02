@@ -80,6 +80,21 @@
     var lbRow = row('How to share traffic', lbHost);
     form.appendChild(lbRow);
 
+    var verHost = el('div', 'scopes');
+    var verPick = J.select(verHost, { options: [{ value: 'default', label: 'Default' }], value: 'default', label: 'PHP version' });
+    var verRow = row('PHP version', verHost, 'Pick another version if the site needs it. You can change it later on the Protection tab.');
+    verRow.hidden = true;
+    form.appendChild(verRow);
+    var phpVers = [];
+    J.get('/api/v1/components').then(function (j) {
+      phpVers = ((j && j.components) || []).filter(function (c) { return /^php\d\.\d$/.test(c.id) && c.installed; }).map(function (c) { return c.id.slice(3); }).sort().reverse();
+      if (phpVers.length > 1) {
+        verHost.textContent = '';
+        verPick = J.select(verHost, { options: [{ value: 'default', label: 'Default' }].concat(phpVers.map(function (v) { return { value: v, label: 'PHP ' + v }; })), value: 'default', label: 'PHP version' });
+        refresh();
+      }
+    });
+
     var wp = window.JJWP.fields(form);
 
     var msg = el('div', 'jj-dmsg');
@@ -106,6 +121,7 @@
       entryRow.hidden = !(kind === 'app' && runtimePick.value() === 'node');
       upsRow.hidden = kind !== 'balance';
       lbRow.hidden = kind !== 'balance';
+      verRow.hidden = !((kind === 'php' || kind === 'wordpress') && phpVers.length > 1);
       wp.show(kind === 'wordpress');
       go.textContent = kind === 'wordpress' ? 'Create WordPress site' : 'Add website';
     }
@@ -125,6 +141,7 @@
         if (any) { b.weights = weights; }
         b.lb = lbPick.value();
       }
+      if (kind === 'php' && phpVers.length > 1 && verPick.value() !== 'default') { b.php_version = verPick.value(); }
       if (kind === 'proxy' || kind === 'app') { b.port = parseInt(port.value, 10) || 0; }
       if (kind === 'app') {
         b.runtime = runtimePick.value();
@@ -156,7 +173,7 @@
       var d = domain.value.trim().toLowerCase(), vals = wp.values(), made = false;
       go.disabled = true; msg.textContent = '';
       go.textContent = 'Creating the site…';
-      J.withCode(function () { return J.post('/api/v1/sites', { domain: d, kind: 'php', port: 0 }); }).then(function (r) {
+      J.withCode(function () { return J.post('/api/v1/sites', phpVers.length > 1 && verPick.value() !== 'default' ? { domain: d, kind: 'php', port: 0, php_version: verPick.value() } : { domain: d, kind: 'php', port: 0 }); }).then(function (r) {
         if (r.status !== 200) { throw new Error(r.data.error || 'Could not add the website.'); }
         made = true;
         go.textContent = 'Installing WordPress…';

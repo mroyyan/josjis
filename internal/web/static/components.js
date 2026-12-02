@@ -88,6 +88,61 @@
     });
   }
 
+  // PHP extensions: a fixed list per installed PHP version.
+  function extDialog(c) {
+    var ver = c.id.slice(3);
+    J.modal(c.name + ' extensions', function (body) {
+      body.appendChild(el('p', 'jj-dtext', 'Extras that some sites and plugins ask for. They come from your distribution’s repositories (or Sury, when it is added). The usual ones for WordPress are already included.'));
+      var list = el('div', 'jj-extlist');
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert');
+      body.appendChild(list); body.appendChild(msg);
+      var busy = false;
+      function draw(exts) {
+        list.textContent = '';
+        exts.forEach(function (x) {
+          var r = el('div', 'jj-act jj-extrow');
+          var t = el('div', 'jj-act-text');
+          t.appendChild(el('div', 'jj-act-title', x.label));
+          t.appendChild(el('div', 'jj-act-sub', x.desc + (!x.installed && !x.available ? ' · not offered by this system’s repositories' : '')));
+          r.appendChild(t);
+          var b = el('button', 'fm-btn fm-small' + (x.installed ? '' : ' fm-primary'), x.installed ? 'Remove' : 'Install');
+          b.type = 'button'; b.disabled = busy || (!x.installed && !x.available);
+          b.addEventListener('click', function () { change(x); });
+          r.appendChild(b);
+          list.appendChild(r);
+        });
+      }
+      function load() {
+        return J.get('/api/v1/php/' + ver + '/extensions').then(function (j) {
+          if (!j || j.error) { msg.textContent = 'Could not read the extensions.'; return; }
+          draw(j.extensions || []);
+        });
+      }
+      function change(x) {
+        if (busy || working) { return; }
+        var verb = x.installed ? 'remove' : 'install';
+        msg.textContent = '';
+        J.confirm2FA().then(function () {
+          busy = true; msg.textContent = (verb === 'install' ? 'Installing ' : 'Removing ') + x.label + '…';
+          Array.prototype.forEach.call(list.querySelectorAll('button'), function (b) { b.disabled = true; });
+          return J.withCode(function () { return J.post('/api/v1/php/' + ver + '/extensions/' + x.id + '/' + verb); });
+        }).then(function (r) {
+          if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the task.'); }
+          return pollJob(r.data.job);
+        }).then(function () {
+          busy = false; msg.textContent = '';
+          J.toast(x.label + (verb === 'install' ? ' is installed.' : ' is removed.'));
+          return load();
+        }).catch(function (e) {
+          busy = false;
+          msg.textContent = e.message === 'Cancelled.' ? '' : e.message;
+          return load();
+        });
+      }
+      load();
+    });
+  }
+
   function confirmRemove(c) {
     J.modal('Remove ' + c.name + '?', function (body, close) {
       body.appendChild(el('p', 'jj-dtext', 'The package is removed. Its configuration and data are kept, so installing it again brings everything back.'));
@@ -194,6 +249,12 @@
       s.type = 'button';
       s.addEventListener('click', function () { settings(c); });
       acts.appendChild(s);
+    }
+    if (c.installed && /^php\d\.\d$/.test(c.id)) {
+      var ex = el('button', 'fm-btn fm-small', 'Extensions');
+      ex.type = 'button';
+      ex.addEventListener('click', function () { extDialog(c); });
+      acts.appendChild(ex);
     }
     var b = el('button', 'fm-btn fm-small' + (c.installed ? '' : ' fm-primary'), c.installed ? 'Remove' : 'Install');
     b.type = 'button'; b.disabled = !!working;

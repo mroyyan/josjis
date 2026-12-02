@@ -906,3 +906,5 @@ header .jj-logo { height: 21px; margin-top: 1px; }
 .jj-code .code-box { height: 72px; aspect-ratio: auto; }
 @media (max-width: 520px) { .jj-code .umm2ujz { grid-template-columns: repeat(6, 1fr); gap: 8px; } .jj-code .code-box { height: 60px; } }
 @media (max-height: 560px) { .jj-code .umm2ujz { grid-template-columns: repeat(6, 48px); justify-content: start; } .jj-code .code-box { height: 52px; } }
+.jj-extlist { display: flex; flex-direction: column; margin: 8px 0 4px; max-height: 52vh; overflow-y: auto; }
+.jj-extrow { padding: 12px 0; }

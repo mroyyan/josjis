@@ -26,7 +26,7 @@ Run websites, WordPress, databases and containers on your own server from one cl
 
 ## What you can do with it
 
-**Host websites.** Static sites, PHP sites (each on the PHP version you choose) and Go or Node.js apps, each in its own sandbox, with automatic HTTPS. Deploy from GitHub or GitLab (also on every push), roll back with one click, and keep secrets in encrypted environment variables.
+**Host websites.** Static sites, PHP sites (each on the PHP version you choose, with its own memory, upload and time limits and a list of extra extensions) and Go or Node.js apps, each in its own sandbox, with automatic HTTPS. Deploy from GitHub or GitLab (also on every push), roll back with one click, and keep secrets in encrypted environment variables.
 
 **Run WordPress.** Create a site, its database and the admin account in one step, then manage it from its own tab: log in with one click, update plugins and themes, reset passwords, switch maintenance mode, and make a staging copy on another domain. A backup is taken before every update. A hacked site is contained: it cannot read other sites, run shell commands, or send spam, and you can take it offline in one click.
 

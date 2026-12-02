@@ -22,6 +22,8 @@ type siteRequest struct {
 	LB         string   `json:"lb,omitempty"`
 	HealthPath string   `json:"health_path,omitempty"`
 	Weights    []int    `json:"weights,omitempty"`
+
+	PHPVersion string `json:"php_version,omitempty"`
 }
 
 // handleSiteAdd forwards a typed request; the agent validates every field.
@@ -44,6 +46,9 @@ type optionsRequest struct {
 	Egress    string `json:"egress"`
 	// PHPVersion: empty keeps it, "default" returns to the default version.
 	PHPVersion string `json:"php_version"`
+	PHPMemory  *int   `json:"php_memory"`
+	PHPUpload  *int   `json:"php_upload"`
+	PHPTime    *int   `json:"php_time"`
 }
 
 // handleSiteOptions changes a site's isolation and limits.
@@ -56,7 +61,7 @@ func (s *Server) handleSiteOptions(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	res, ok := s.callAgent(w, r, "site.options", map[string]any{"domain": d, "isolation": req.Isolation, "allow_exec": req.AllowExec, "egress": req.Egress, "php_version": req.PHPVersion})
+	res, ok := s.callAgent(w, r, "site.options", map[string]any{"domain": d, "isolation": req.Isolation, "allow_exec": req.AllowExec, "egress": req.Egress, "php_version": req.PHPVersion, "php_memory": req.PHPMemory, "php_upload": req.PHPUpload, "php_time": req.PHPTime})
 	if !ok {
 		return
 	}

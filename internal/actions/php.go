@@ -119,12 +119,24 @@ const execFunctions = "exec,passthru,shell_exec,system,proc_open,popen,pcntl_exe
 func phpSettings(s Site, srv tuning.Server) string {
 	var b strings.Builder
 	for _, x := range tuning.PHPPool(srv) {
+		if x.Key == "php_admin_value[memory_limit]" && s.PHPMemory > 0 {
+			continue // the site's own limit replaces the one sized for this server
+		}
 		fmt.Fprintf(&b, "%s = %s\n", x.Key, x.Value)
 	}
 	root := webRoot + "/" + s.Domain
 	fmt.Fprintf(&b, "php_admin_value[open_basedir] = %s/\n", root)
 	fmt.Fprintf(&b, "php_admin_value[sys_temp_dir] = %s/tmp\nphp_admin_value[upload_tmp_dir] = %s/tmp\nphp_admin_value[session.save_path] = %s/tmp\n", root, root, root)
 	b.WriteString("php_admin_value[expose_php] = Off\nphp_admin_value[allow_url_include] = Off\nphp_admin_value[session.use_strict_mode] = 1\nphp_admin_value[session.cookie_httponly] = 1\n")
+	if s.PHPMemory > 0 {
+		fmt.Fprintf(&b, "php_admin_value[memory_limit] = %dM\n", s.PHPMemory)
+	}
+	if s.PHPUpload > 0 {
+		fmt.Fprintf(&b, "php_admin_value[upload_max_filesize] = %dM\nphp_admin_value[post_max_size] = %dM\n", s.PHPUpload, s.PHPUpload+1)
+	}
+	if s.PHPTime > 0 {
+		fmt.Fprintf(&b, "php_admin_value[max_execution_time] = %d\n", s.PHPTime)
+	}
 	if !s.AllowExec {
 		fmt.Fprintf(&b, "php_admin_value[disable_functions] = %s\n", execFunctions)
 	}

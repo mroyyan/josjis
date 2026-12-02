@@ -1154,6 +1154,124 @@
         "x-token-scope": "system:read"
       }
     },
+    "/api/v1/php/{version}/extensions": {
+      "get": {
+        "operationId": "get_php_version_extensions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "components:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "operator",
+        "x-token-scope": "components:read"
+      }
+    },
+    "/api/v1/php/{version}/extensions/{ext}/install": {
+      "post": {
+        "operationId": "post_php_version_extensions_ext_install",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ext",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/php/{version}/extensions/{ext}/remove": {
+      "post": {
+        "operationId": "post_php_version_extensions_ext_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ext",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/replication": {
       "get": {
         "operationId": "get_replication",

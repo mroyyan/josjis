@@ -134,7 +134,7 @@ Each component has its own settings page. Per-component details are in [componen
 | Warning when choosing an EOL version | MVP |
 | Per-component settings page with safe values and a short explanation of each option | MVP for the first components |
 | Pending changes shown as a diff, then applied with a reload or restart | MVP |
-| Install and remove extensions (PHP, PostgreSQL) | Later |
+| Install and remove extensions (PHP: built, from a closed list; PostgreSQL: later) | Later |
 | Raw configuration file editor with validation before applying | Later |
 | Options that are too dangerous are locked (for example external database access) and require a special step | MVP |
 

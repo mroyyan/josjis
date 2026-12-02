@@ -237,11 +237,15 @@ func RenderNginxSite(s Site) string {
 			fmt.Fprintf(&b, "\tlocation / {\n\t\tproxy_pass http://127.0.0.1:%d;\n\t\tproxy_set_header Host $host;\n\t\tproxy_set_header X-Real-IP $remote_addr;\n\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\t\tproxy_set_header X-Forwarded-Proto $scheme;\n\t}\n", s.Port)
 		case "php":
 			fmt.Fprintf(&b, "\troot %s/public;\n\tindex index.php index.html;\n", root)
+			// nginx refuses bodies over 1 MB and gives up on a slow PHP after 60 s unless told otherwise.
+			if s.PHPUpload > 0 {
+				fmt.Fprintf(&b, "\tclient_max_body_size %dm;\n", s.PHPUpload+1)
+			}
 			for _, d := range phpNoExecDirs {
 				fmt.Fprintf(&b, "\tlocation ~* ^/%s/.*\\.(php|phtml|phar)$ {\n\t\tdeny all;\n\t}\n", d)
 			}
 			b.WriteString("\tlocation / {\n\t\ttry_files $uri $uri/ /index.php?$args;\n\t}\n")
-			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n\t}\n", phpSocket(s))
+			fmt.Fprintf(&b, "\tlocation ~ \\.php$ {\n\t\tinclude fastcgi_params;\n\t\tfastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n\t\tfastcgi_pass unix:%s;\n%s\t}\n", phpSocket(s), nginxPHPTimeout(s))
 		default:
 			fmt.Fprintf(&b, "\troot %s/current;\n\tindex index.html index.htm;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n", root)
 		}
@@ -364,3 +368,10 @@ func RenderApacheSite(s Site) string {
 // folders are where a hacked plugin drops its webshell, and no legitimate site
 // needs to execute code from them.
 var phpNoExecDirs = []string{"wp-content/uploads", "wp-content/cache", "wp-content/upgrade", "tmp"}
+
+func nginxPHPTimeout(s Site) string {
+	if s.PHPTime > 0 {
+		return fmt.Sprintf("\t\tfastcgi_read_timeout %ds;\n", s.PHPTime+5)
+	}
+	return ""
+}

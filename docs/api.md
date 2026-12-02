@@ -13,12 +13,14 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /services/{service}`, `POST /services/{service}/restart` | viewer, operator | **token** `services:read`, `services:write` |
 | `GET /components` | viewer | **token** `components:read` |
 | `POST /components/{id}/install`, `/remove` | admin | fresh 2FA; runs as a job. Install refuses what would not fit in memory; `{"force":true}` installs anyway. Extra PHP versions are components named `php8.1` to `php8.5`; removing one that a site uses is refused |
+| `GET /php/{version}/extensions` | operator | **token** `components:read`. The closed list of extra extensions of one installed PHP version, with what is installed and available |
+| `POST /php/{version}/extensions/{ext}/install`, `/remove` | admin | fresh 2FA; runs as a job. Only the listed extensions: apcu, bcmath, gmp, imagick, ldap, memcached, pgsql, redis, soap, sqlite3 |
 | `POST /repos/sury/enable`, `/disable` | admin | fresh 2FA; runs as a job. Adds or removes the third-party Sury repository (needed for PHP versions the distribution does not ship) |
 | `GET /jobs/{id}`, `GET /jobs/{id}/events` | operator | state and result of a background task; the second is a server-sent event stream that ends with the task |
 | `GET /openapi.json` | viewer | **token** `system:read`; every route with its method, minimum role and token scope |
 | `GET /sites` | viewer | **token** `sites:read` |
 | `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance (optional `weights`, 1 to 100 per server, Nginx and Apache only) |
-| `POST /sites/{domain}/options` (also `php_version`: empty keeps it, `default` returns to the default, or `8.1` to `8.5`), `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
+| `POST /sites/{domain}/options` (also `php_version`: empty keeps it, `default` returns to the default, or `8.1` to `8.5`; `php_memory` 32 to 2048 MB, `php_upload` 1 to 1024 MB and `php_time` 5 to 600 s: left out keeps the value, 0 returns to the default). `POST /sites` also takes `php_version`, `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
 | `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs. Install takes `title`, `admin_user`, `admin_password` (12 to 128 characters) and `admin_email`, and finishes the WordPress setup in the same step |
 | `GET /sites/{domain}/wp/{info,plugins,themes,users,updates}` | operator | the state of a WordPress site, read through WP-CLI as the site's user |
 | `POST /sites/{domain}/wp/change` | admin | fresh 2FA. `op` is one of `plugin-` or `theme-` `activate`, `deactivate`, `update`, `delete`, `install` (with `slug`), `plugin-update-all`, `theme-update-all`, `setting-maintenance`, `setting-indexing` (with `on`), `user-password` (with `user_id` and `password`). Updates and installs run as a job |

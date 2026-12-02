@@ -45,6 +45,11 @@ type Site struct {
 	AllowExec bool `json:"allow_exec,omitempty"`
 	// PHPVersion is the PHP version of a PHP site; empty means the default one.
 	PHPVersion string `json:"php_version,omitempty"`
+	// PHPMemory (MB), PHPUpload (MB, the largest file that can be uploaded) and
+	// PHPTime (seconds a request may run) override PHP's own defaults; 0 keeps them.
+	PHPMemory int `json:"php_memory,omitempty"`
+	PHPUpload int `json:"php_upload,omitempty"`
+	PHPTime   int `json:"php_time,omitempty"`
 	// Egress limits what the site's code may reach on the network: "" or
 	// "smtp" blocks outgoing mail, "strict" allows only web and DNS, "off" nothing.
 	Egress string `json:"egress,omitempty"`
@@ -96,6 +101,20 @@ func (s Site) validate() error {
 		}
 		if !known {
 			return invalid("unknown PHP version")
+		}
+	}
+	if s.PHPMemory != 0 || s.PHPUpload != 0 || s.PHPTime != 0 {
+		if s.Kind != "php" {
+			return invalid("only a PHP site has PHP limits")
+		}
+		if s.PHPMemory != 0 && (s.PHPMemory < 32 || s.PHPMemory > 2048) {
+			return invalid("the memory limit must be 32 to 2048 MB")
+		}
+		if s.PHPUpload != 0 && (s.PHPUpload < 1 || s.PHPUpload > 1024) {
+			return invalid("the upload limit must be 1 to 1024 MB")
+		}
+		if s.PHPTime != 0 && (s.PHPTime < 5 || s.PHPTime > 600) {
+			return invalid("the time limit must be 5 to 600 seconds")
 		}
 	}
 	if s.Egress != "" && s.Egress != "smtp" && s.Egress != "strict" && s.Egress != "off" {
@@ -311,6 +330,10 @@ type siteParams struct {
 	Egress    string `json:"egress"`
 	// PHPVersion: empty keeps the site's version, "default" returns to the default one.
 	PHPVersion string `json:"php_version"`
+	// Limits: absent keeps the site's value, 0 goes back to PHP's default.
+	PHPMemory *int `json:"php_memory"`
+	PHPUpload *int `json:"php_upload"`
+	PHPTime   *int `json:"php_time"`
 
 	Upstreams  []string `json:"upstreams"`
 	LB         string   `json:"lb"`
@@ -368,6 +391,9 @@ var SiteAdd = &Def{
 		site := Site{Domain: p.Domain, Kind: p.Kind, Port: p.Port, Runtime: p.Runtime, Entry: p.Entry, Isolation: p.Isolation, AllowExec: p.AllowExec, PHPVersion: p.PHPVersion, Egress: p.Egress, Upstreams: p.Upstreams, LB: p.LB, HealthPath: p.HealthPath, Weights: p.Weights}
 		if err := site.validate(); err != nil {
 			return nil, err
+		}
+		if site.PHPVersion != "" && !phpInstalled(env, site.PHPVersion) {
+			return nil, invalid("PHP %s is not installed. Install it from Components first", site.PHPVersion)
 		}
 		if site.weighted() {
 			if ws, err := activeServer(ctx, env); err == nil && ws.ID() == "caddy" {

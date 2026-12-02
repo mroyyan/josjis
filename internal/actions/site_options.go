@@ -40,6 +40,15 @@ var SiteOptions = &Def{
 		}
 		next := list[idx]
 		next.Isolation, next.AllowExec, next.Egress = p.Isolation, p.AllowExec, p.Egress
+		if p.PHPMemory != nil {
+			next.PHPMemory = *p.PHPMemory
+		}
+		if p.PHPUpload != nil {
+			next.PHPUpload = *p.PHPUpload
+		}
+		if p.PHPTime != nil {
+			next.PHPTime = *p.PHPTime
+		}
 		switch p.PHPVersion {
 		case "":
 		case "default":

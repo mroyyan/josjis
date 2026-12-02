@@ -147,8 +147,15 @@ func (s *Server) componentJob(action string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		repo := strings.HasPrefix(action, "repo.")
+		ext := strings.HasPrefix(action, "php.ext.")
 		if repo {
 			id = "sury"
+		} else if ext {
+			id = "php" + r.PathValue("version") + "-" + r.PathValue("ext")
+			if len(id) > 40 {
+				writeError(w, http.StatusBadRequest, "unknown extension")
+				return
+			}
 		} else if _, ok := actions.FindComponent(id); !ok {
 			writeError(w, http.StatusNotFound, "unknown component")
 			return
@@ -169,6 +176,9 @@ func (s *Server) componentJob(action string) http.Handler {
 		params := map[string]any{"id": id}
 		if repo {
 			params = map[string]any{}
+		}
+		if ext {
+			params = map[string]any{"version": r.PathValue("version"), "ext": r.PathValue("ext")}
 		}
 		if body.Force && action == "component.install" {
 			params["force"] = true
@@ -283,4 +293,14 @@ func (s *Server) handleJobEvents(w http.ResponseWriter, r *http.Request) {
 		case <-tick.C:
 		}
 	}
+}
+
+// handlePHPExtensions lists a PHP version's extra extensions.
+func (s *Server) handlePHPExtensions(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgent(w, r, "php.ext.list", map[string]string{"version": r.PathValue("version")})
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
 }

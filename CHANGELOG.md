@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [Unreleased]
+
+### Added
+- PHP extensions. Each installed PHP version has an Extensions dialog on the Components page with a fixed list (APCu, BCMath, GMP, Imagick, LDAP, Memcached, PostgreSQL, Redis, SOAP, SQLite): install or remove one, with a fresh code. Nothing outside the list can be installed.
+- PHP limits per site on the Protection tab: memory per request, largest upload and longest request, from presets (`php_memory`, `php_upload`, `php_time` in the API). Nginx is given the matching body size and timeout so an upload is not stopped before PHP sees it.
+- The PHP version can be chosen when a site is created (PHP and WordPress), and `POST /sites` takes `php_version`.
+
 ## [0.29.0] - 2026-12-02
 
 ### Added

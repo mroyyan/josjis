@@ -586,7 +586,7 @@ func TestSiteOptionsRouteIsAdminOnlyAndForwardsTypedValues(t *testing.T) {
 	if w := admin.do("POST", "/api/v1/sites/blog.example.com/options", payload); w.Code != 200 {
 		t.Fatalf("admin: %d %s", w.Code, body(w))
 	}
-	if !strings.Contains(f.agentCalls(), `site.options {"allow_exec":false,"domain":"blog.example.com","egress":"smtp","isolation":"service","php_version":""} by owner/admin`) {
+	if !strings.Contains(f.agentCalls(), `site.options {"allow_exec":false,"domain":"blog.example.com","egress":"smtp","isolation":"service","php_memory":null,"php_time":null,"php_upload":null,"php_version":""} by owner/admin`) {
 		t.Fatalf("calls: %s", f.agentCalls())
 	}
 }
