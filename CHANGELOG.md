@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.26.6] - 2026-12-02
+
+### Changed
+- Page titles that have a whole row to themselves ("Pick what you need.", "Your server is up.") stay on one line. In a narrow side column (Settings, Security, Files...) they keep their two lines.
+
 ## [0.26.5] - 2026-12-02
 
 ### Changed

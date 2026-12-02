@@ -122,6 +122,9 @@ body > div:not(.ux5eptu) > header > div:first-child { flex: none; white-space: n
 body > div:not(.ux5eptu) > header > nav { flex: 1 1 auto; justify-content: center; }
 body > div:not(.ux5eptu) > div:has(> h1) { align-items: center; gap: 20px; }
 body > div:not(.ux5eptu) > div:has(> h1) > h1 { margin: 0; }
+/* A title that has the whole row to itself stays on one line; in a narrow side column it keeps its two lines. */
+body > div:not(.ux5eptu) > div:has(> h1) > h1 br { display: none; }
+body > div:not(.ux5eptu) > div:has(> h1) > h1 br + span { margin-left: .26em; }
 /* Tab groups: no stray bottom margin (it pushed them above the title line), a readable size. */
 .uurj05q, .uq77zq7 { margin: 0; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
 /* Settings: the left column is wide enough for its five tabs on one line. */
