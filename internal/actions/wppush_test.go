@@ -43,9 +43,14 @@ type pushRunner struct {
 	failOn  string
 	failNth int
 	seen    int
+	// onLog runs before every logged call (a crash point).
+	onLog func()
 }
 
 func (r *pushRunner) log(c string) error {
+	if r.onLog != nil {
+		r.onLog()
+	}
 	r.calls = append(r.calls, c)
 	if r.failOn != "" && strings.Contains(c, r.failOn) {
 		r.seen++
@@ -550,7 +555,7 @@ func TestWPPushPutsStagingOnLiveAfterABackup(t *testing.T) {
 	calls := w.r.calls
 	bt, bdb := indexOf(calls, tarBinary+" --create --file - --exclude=.josjis-tmp --exclude=./acme --exclude=./shared --warning=no-file-changed -C /var/www/"+liveD+" ."), indexOf(calls, "--databases "+wpDBName(liveD))
 	first := len(calls)
-	for _, sub := range []string{"sitefiles write", "pipe " + mariadbBin + " --binary-mode " + wpDBName(liveD), "rename ", " search-replace ", " option update "} {
+	for _, sub := range []string{"sitefiles write", " --binary-mode --local-infile=0 " + wpDBName(liveD), "rename ", " search-replace ", " option update "} {
 		if i := indexOf(calls, sub); i >= 0 && i < first {
 			first = i
 		}
@@ -558,7 +563,7 @@ func TestWPPushPutsStagingOnLiveAfterABackup(t *testing.T) {
 	if bt < 0 || bdb < 0 || bt > first || bdb > first {
 		t.Fatalf("backup %d %d, first change %d\n%s", bt, bdb, first, strings.Join(calls, "\n"))
 	}
-	mOn, imp, sw, mOff := indexOf(calls, "sitefiles write "+livePubPath()+"/.maintenance"), indexOf(calls, "pipe "+mariadbBin+" --binary-mode "+wpDBName(liveD)), indexOf(calls, "rename "+livePubPath()), indexOf(calls, "sitefiles remove "+livePubPath()+"/.maintenance")
+	mOn, imp, sw, mOff := indexOf(calls, "sitefiles write "+livePubPath()+"/.maintenance"), indexOf(calls, " --binary-mode --local-infile=0 "+wpDBName(liveD)), indexOf(calls, "rename "+livePubPath()), indexOf(calls, "sitefiles remove "+livePubPath()+"/.maintenance")
 	if !(mOn >= 0 && mOn < imp && imp < sw && sw < mOff) {
 		t.Fatalf("order %d %d %d %d\n%s", mOn, imp, sw, mOff, strings.Join(calls, "\n"))
 	}
@@ -648,7 +653,7 @@ func TestWPPushRollsBackAfterAFailureAtEveryStep(t *testing.T) {
 		"copy staging files": on("pipe "+tarBinary+" --extract --file - -C /var/www/.push-"+liveD, 0),
 		"maintenance on":     func(w *pushWorld) { w.sites.failWrite = true },
 		"keep live files":    on("-C "+livePubPath()+" --", 0),
-		"import":             on("pipe "+mariadbBin+" --binary-mode "+wpDBName(liveD), 0),
+		"import":             on(" --binary-mode --local-infile=0 "+wpDBName(liveD), 0),
 		"search-replace":     on(" search-replace ", 1),
 		"keep settings":      on(" option update blog_public", 0),
 		"swap": func(w *pushWorld) {

@@ -130,6 +130,43 @@ type stagePush struct {
 	envPrev                                                            []byte
 	envHad                                                             bool
 	notRestarted                                                       []string
+
+	// j is the journal of this push, kept on the live site's record (nil when
+	// the methods are used by an undo); prevLP is the last push before it.
+	j      *LastPush
+	prevLP *LastPush
+}
+
+// stageEnvJournal keeps the live environment as it was before a push that has
+// not finished; it becomes stageEnvPrev when the push finishes.
+func stageEnvJournal(domain string) string { return stageEnvDir + "/" + domain + ".journal" }
+
+// mark writes down what is about to change, before it changes.
+func (r *stagePush) mark(f func(j *LastPush)) error {
+	if r.j == nil {
+		return nil
+	}
+	f(r.j)
+	return r.saveJournal()
+}
+
+func (r *stagePush) saveJournal() error {
+	j := *r.j
+	if err := stageApply2(r.env, r.live.Domain, func(s *Site) { s.LastPush = &j }); err != nil {
+		return &Error{Code: CodeFailed, Message: "the push could not write down what it is doing"}
+	}
+	return nil
+}
+
+// startJournal records the push as unfinished, with the backups it took,
+// before anything on the live site changes.
+func (r *stagePush) startJournal() error {
+	r.j = &LastPush{Staging: r.stg.Domain, At: nowOf(r.env).Unix(), Files: r.files, Env: r.doEnv, Database: r.doDB,
+		BackupFiles: r.bkFiles, BackupDB: r.bkDB, PrevLink: r.prevLink, InProgress: true, Previous: r.prevLP}
+	if r.doDB {
+		r.j.DBEngine, r.j.DBName = r.db.Engine, r.db.Live
+	}
+	return r.saveJournal()
 }
 
 func (r *stagePush) livePub() string  { return webRoot + "/" + r.live.Domain + "/public" }
@@ -172,6 +209,9 @@ func (r *stagePush) backup() error {
 func (r *stagePush) stageFiles() error {
 	if r.live.Kind == "php" {
 		r.newDir = webRoot + "/.push-" + r.live.Domain
+		if err := r.mark(func(j *LastPush) { j.NewDir = r.newDir }); err != nil {
+			return err
+		}
 		_ = r.env.Files.RemoveAll(r.newDir)
 		if err := r.env.Files.MkdirAll(r.newDir, 0o700); err != nil {
 			return &Error{Code: CodeFailed, Message: "the folder for the new files could not be created"}
@@ -201,11 +241,19 @@ func (r *stagePush) stageFiles() error {
 		robots = "./" + joinSub(sub, "robots.txt")
 	}
 	id := stamp(r.env)
+	if planned := r.liveBase() + "/releases/" + id; !r.env.Files.Exists(planned) {
+		if err := r.mark(func(j *LastPush) { j.NewRel = planned }); err != nil {
+			return err
+		}
+	}
 	dest, err := copyRelease(r.ctx, r.env, r.sr, r.pr, srcDir, r.live.Domain, id, robots)
 	if err != nil {
 		return err
 	}
 	r.newRel = dest
+	if err := r.mark(func(j *LastPush) { j.NewRel = dest }); err != nil {
+		return err
+	}
 	if r.live.Kind == "static" {
 		// The live site's robots.txt stays (the copy's asks crawlers to keep out).
 		if ld, ll, lerr := releaseDirOf(r.env, r.live.Domain); lerr == nil {
@@ -234,10 +282,13 @@ func (r *stagePush) stageFiles() error {
 	if sub != "" {
 		r.newLink += "/" + sub
 	}
-	return nil
+	return r.mark(func(j *LastPush) { j.NewLink = r.newLink })
 }
 
 func (r *stagePush) maintenanceOn() error {
+	if err := r.mark(func(j *LastPush) { j.MaintOn = true }); err != nil {
+		return err
+	}
 	if err := setMaintenance(r.ctx, r.env, r.live.Domain, true); err != nil {
 		return err
 	}
@@ -278,12 +329,15 @@ func (r *stagePush) keepLive() error {
 }
 
 func (r *stagePush) database() error {
+	if err := r.mark(func(j *LastPush) { j.DBTouched = true }); err != nil {
+		return err
+	}
 	r.dbTouched = true
 	if err := dbWipe(r.ctx, r.env, r.db.Engine, r.db.Live); err != nil {
 		return &Error{Code: CodeFailed, Message: "the live database could not be emptied"}
 	}
-	if err := dbCopyData(r.ctx, r.sr, r.pr, r.db.Engine, r.db.Staging, r.db.Live); err != nil {
-		return &Error{Code: CodeFailed, Message: "the staging database could not be loaded into the live one"}
+	if err := dbCopyData(r.ctx, r.env, r.sr, r.pr, r.db.Engine, r.db.Staging, r.db.Live, ""); err != nil {
+		return dumpError(err, "the staging database could not be loaded into the live one")
 	}
 	return nil
 }
@@ -301,11 +355,16 @@ func (r *stagePush) writeEnv() error {
 	if err := r.env.Files.MkdirAll(stageEnvDir, 0o700); err != nil {
 		return &Error{Code: CodeFailed, Message: "the old environment could not be kept"}
 	}
-	if err := r.env.Files.WriteAtomic(stageEnvPrev(r.live.Domain), r.envPrev, 0o600); err != nil {
+	// Kept beside the journal; it becomes the undo's copy only when the push
+	// finishes, so the copy kept by the last finished push is not lost.
+	if err := r.env.Files.WriteAtomic(stageEnvJournal(r.live.Domain), r.envPrev, 0o600); err != nil {
 		return &Error{Code: CodeFailed, Message: "the old environment could not be kept"}
 	}
 	if err := r.env.Files.MkdirAll(r.liveBase()+"/shared", 0o750); err != nil {
 		return &Error{Code: CodeFailed, Message: "the environment folder could not be created"}
+	}
+	if err := r.mark(func(j *LastPush) { j.EnvWritten, j.EnvHad = true, r.envHad }); err != nil {
+		return err
 	}
 	r.envWritten = true
 	if err := r.env.Files.WriteAtomic(r.envPath(), []byte(RenderEnv(r.p.Env)), 0o600); err != nil {
@@ -328,6 +387,9 @@ func (r *stagePush) restoreEnv() error {
 func (r *stagePush) swap() error {
 	if r.live.Kind == "php" {
 		r.oldDir = webRoot + "/.push-old-" + r.live.Domain + "-" + stamp(r.env)
+		if err := r.mark(func(j *LastPush) { j.OldDir, j.Swapped = r.oldDir, true }); err != nil {
+			return err
+		}
 		_ = r.env.Files.RemoveAll(r.oldDir)
 		if err := r.env.Files.Rename(r.livePub(), r.oldDir); err != nil {
 			return &Error{Code: CodeFailed, Message: "the live files could not be set aside"}
@@ -341,6 +403,9 @@ func (r *stagePush) swap() error {
 		r.swapped = true
 		r.newDir = ""
 		return nil
+	}
+	if err := r.mark(func(j *LastPush) { j.LinkFlipped = true }); err != nil {
+		return err
 	}
 	if err := r.env.Files.Symlink(r.newLink, r.liveBase()+"/current"); err != nil {
 		return &Error{Code: CodeFailed, Message: "the live site could not be switched to the new release"}
@@ -366,6 +431,9 @@ func (r *stagePush) finish() error {
 }
 
 func (r *stagePush) restartApp() error {
+	if err := r.mark(func(j *LastPush) { j.RestartTried = true }); err != nil {
+		return err
+	}
 	r.restartTried = true
 	if err := startApp(r.ctx, r.env, r.live.Domain); err != nil {
 		return err
@@ -482,7 +550,42 @@ func (r *stagePush) rollback() []string {
 			problems = append(problems, "maintenance mode")
 		}
 	}
+	r.closeJournal(problems)
 	return problems
+}
+
+// closeJournal ends the journal after a rollback: when everything was put back
+// the last finished push is the last push again; otherwise the journal keeps
+// what is still to be put back, for "undo".
+func (r *stagePush) closeJournal(problems []string) {
+	if r.j == nil {
+		return
+	}
+	if len(problems) == 0 {
+		prev := r.prevLP
+		if stageApply2(r.env, r.live.Domain, func(s *Site) { s.LastPush = prev }) == nil {
+			_ = r.env.Files.Remove(stageEnvJournal(r.live.Domain))
+		}
+		return
+	}
+	failed := map[string]bool{}
+	for _, p := range problems {
+		failed[p] = true
+	}
+	if !failed["the files"] {
+		r.j.Swapped, r.j.OldDir = false, ""
+	}
+	r.j.NewDir = ""
+	if !failed["the release link"] {
+		r.j.LinkFlipped, r.j.NewRel = false, ""
+	}
+	if !failed["the environment"] {
+		r.j.EnvWritten = false
+	}
+	if !failed["the database"] {
+		r.j.DBTouched = false
+	}
+	_ = r.saveJournal()
 }
 
 // restoreFiles puts the files back from the backup taken first (a PHP site).
@@ -538,6 +641,9 @@ var SitePush = &Def{
 		if live.StagingOf != "" {
 			return nil, invalid("the recorded live site is itself a staging copy")
 		}
+		if live.LastPush != nil && live.LastPush.InProgress {
+			return nil, invalid("an earlier push to %s did not finish (the agent stopped, or putting the site back failed); use \"undo the last push\" on its Staging page first, which puts back exactly what that push changed", live.Domain)
+		}
 		if live.Maintenance {
 			return nil, invalid("%s is in maintenance mode, which a push that was interrupted can leave; check the site and its pre-push backups, then use \"undo the last push\" or switch it back on from the site list", live.Domain)
 		}
@@ -548,7 +654,7 @@ var SitePush = &Def{
 			return nil, invalid("keep is for PHP sites; a release is replaced whole")
 		}
 		r := &stagePush{ctx: ctx, env: env, sr: sr, pr: pr, p: p, stg: stg, live: live,
-			files: p.Files, doEnv: p.Env != nil, doDB: p.Database != ""}
+			files: p.Files, doEnv: p.Env != nil, doDB: p.Database != "", prevLP: live.LastPush}
 		if r.doEnv {
 			guard := map[string]bool{}
 			for _, n := range stg.StageLiveOnly {
@@ -649,13 +755,23 @@ var SitePush = &Def{
 			{"switching off maintenance mode", r.maintenanceOff, r.maint},
 		}
 		first := true
-		for _, s := range steps {
+		for i, s := range steps {
 			if !s.on {
 				continue
 			}
+			if i > 0 && r.j == nil {
+				// The journal is written before the first change on the live site.
+				if err := r.startJournal(); err != nil {
+					msg := "the push to " + live.Domain + " could not start: " + words(err) + ". Nothing was changed"
+					if kept := strings.TrimSpace(r.bkFiles + " " + r.bkDB); kept != "" {
+						msg += "; the backups taken are kept: " + kept
+					}
+					return nil, &Error{Code: CodeFailed, Message: msg + "."}
+				}
+			}
 			if err := s.run(); err != nil {
 				msg := "the push to " + live.Domain + " failed while " + s.what + ": " + words(err)
-				if first {
+				if first && r.j == nil {
 					return nil, &Error{Code: CodeFailed, Message: msg + ". Nothing was changed."}
 				}
 				kept := strings.TrimSpace(r.bkFiles + " " + r.bkDB)
@@ -679,6 +795,15 @@ var SitePush = &Def{
 		}
 		res := map[string]any{"staging": stg.Domain, "live": live.Domain, "files": r.files, "env": r.doEnv, "database": r.doDB,
 			"backup_files": r.bkFiles, "backup_database": r.bkDB}
+		// From here the set-aside tree may become .push-prev-<live>; the journal
+		// says so, so an undo after a crash here still finds it.
+		_ = r.mark(func(j *LastPush) { j.Finishing, j.MaintOn = true, false })
+		if r.envWritten {
+			if err := env.Files.WriteAtomic(stageEnvPrev(live.Domain), r.envPrev, 0o600); err != nil {
+				lp.Env = false
+				res["environment_undo_available"] = false
+			}
+		}
 		if r.oldDir != "" {
 			prev := webRoot + "/.push-prev-" + live.Domain
 			_ = stageDropTree(ctx, env, prev)
@@ -695,9 +820,12 @@ var SitePush = &Def{
 			res["processes_not_restarted"] = r.notRestarted
 		}
 		if err := stageApply2(env, live.Domain, func(s *Site) { s.LastPush = lp }); err != nil {
-			res["undo_available"] = false
+			// The journal stays: "undo" puts this push back from it.
+			res["undo_available"] = true
+			res["recorded"] = false
 		} else {
 			res["undo_available"] = true
+			_ = env.Files.Remove(stageEnvJournal(live.Domain))
 		}
 		return res, nil
 	},
@@ -740,6 +868,11 @@ var SitePushUndo = &Def{
 		}
 		if live.Isolated {
 			return nil, invalid("%s is isolated; bring it back first", p.Domain)
+		}
+		if lp.InProgress {
+			// A push that did not finish is put back from its journal, never by
+			// undoing the push before it.
+			return recoverPush(ctx, env, sr, pr, live, lp, p)
 		}
 		if p.Database {
 			if !lp.Database || lp.BackupDB == "" {
@@ -912,4 +1045,183 @@ func undoFiles(ctx context.Context, env *Env, pr PipeRunner, live Site, lp *Last
 	}
 	res["files_set_aside_at"] = strings.TrimPrefix(q, webRoot+"/")
 	return nil
+}
+
+// recoverPush puts back a push that did not finish (the agent stopped in the
+// middle, or its own rollback failed), using the journal it wrote before each
+// change. It undoes only what the journal says was touched, and it switches
+// maintenance mode off only when everything is back: a database that the push
+// had started to empty or fill is restored from the backup taken first, so the
+// live site is never served from a half-loaded database.
+func recoverPush(ctx context.Context, env *Env, sr StreamRunner, pr PipeRunner, live Site, j *LastPush, p stageUndoParams) (any, error) {
+	if j.DBTouched && !p.Database {
+		return nil, invalid("the unfinished push had started to replace the database of %s, which may be half loaded; undo it with the database (type the domain to confirm) so the backup taken before the push goes back", p.Domain)
+	}
+	if p.Database {
+		if !j.DBTouched {
+			return nil, invalid("the unfinished push had not touched the database yet, so there is nothing to restore; undo it without the database")
+		}
+		if p.Confirm != p.Domain {
+			return nil, invalid("type the live domain (%s) to confirm that the database goes back and later data is lost", p.Domain)
+		}
+		if j.BackupDB == "" || !env.Files.Exists(backupDir+"/"+j.BackupDB) {
+			return nil, invalid("the backup taken before the push is gone")
+		}
+		if err := stageDBKnown(env, j.DBEngine, j.DBName); err != nil {
+			return nil, err
+		}
+	} else if p.Confirm != "" {
+		return nil, invalid("unexpected field")
+	}
+	if !backupMu.TryLock() {
+		return nil, invalid("a backup, restore, copy or push is running; try again when it has finished")
+	}
+	defer backupMu.Unlock()
+
+	domain := live.Domain
+	base := webRoot + "/" + domain
+	pub := base + "/public"
+	prevTree := webRoot + "/.push-prev-" + domain
+	u := &stagePush{ctx: ctx, env: env, sr: sr, pr: pr, live: live}
+	res := map[string]any{"live": domain, "recovered": true, "files": j.Swapped || j.LinkFlipped, "env": j.EnvWritten, "database": j.DBTouched}
+	stuck := func(what string, err error) (any, error) {
+		return nil, &Error{Code: CodeFailed, Message: "putting back the unfinished push failed while " + what + ": " + words(err) +
+			". The live site was left in maintenance mode; the backups " + strings.TrimSpace(j.BackupFiles+" "+j.BackupDB) + " are kept in Backups, and undo can be tried again."}
+	}
+	if p.Database {
+		b, err := createBackupLocked(ctx, env, backupParams{Scope: "database", Engine: j.DBEngine, Name: j.DBName})
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "undoing the push failed while taking a backup of the live database: " + words(err) + "."}
+		}
+		f, _ := b["file"].(string)
+		if err := markPrePush(env, f); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "undoing the push failed while keeping the backup of the live database."}
+		}
+		res["safety_backup"] = f
+	}
+	if err := setMaintenance(ctx, env, domain, true); err != nil {
+		return nil, &Error{Code: CodeFailed, Message: "undoing the push failed while switching on maintenance mode: " + words(err) + "."}
+	}
+	// Files.
+	if live.Kind == "php" {
+		if j.Swapped {
+			old := j.OldDir
+			if (old == "" || !env.Files.Exists(old)) && j.Finishing && env.Files.Exists(prevTree) {
+				old = prevTree
+			}
+			switch {
+			case old != "" && env.Files.Exists(old):
+				if env.Files.Exists(pub) {
+					aside := webRoot + "/.push-undone-" + domain + "-" + stamp(env)
+					if err := env.Files.Rename(pub, aside); err != nil {
+						return stuck("setting the pushed files aside", &Error{Code: CodeFailed, Message: "the current files could not be set aside"})
+					}
+					res["files_set_aside_at"] = strings.TrimPrefix(aside, webRoot+"/")
+				}
+				if err := env.Files.Rename(old, pub); err != nil {
+					return stuck("putting the previous files back", &Error{Code: CodeFailed, Message: "the previous files could not be put in place"})
+				}
+				if err := recoverHandBack(ctx, env, live, pub); err != nil {
+					return stuck("giving the previous files back to the site's user", err)
+				}
+			case !env.Files.Exists(pub):
+				if err := u.restoreFromBackup(j.BackupFiles); err != nil {
+					return stuck("restoring the files from the backup", err)
+				}
+			}
+			// Otherwise the old tree is already back (the push's own rollback put it there).
+		}
+		if j.NewDir != "" {
+			_ = stageDropTree(ctx, env, j.NewDir)
+		}
+	} else {
+		if j.LinkFlipped {
+			if !releaseLinkRe.MatchString(j.PrevLink) {
+				return stuck("switching back to the previous release", &Error{Code: CodeFailed, Message: "the previous release is not known"})
+			}
+			if err := env.Files.Symlink(j.PrevLink, base+"/current"); err != nil {
+				return stuck("switching back to the previous release", &Error{Code: CodeFailed, Message: "the release link could not be changed"})
+			}
+		}
+		if j.NewRel != "" && strings.HasPrefix(j.NewRel, base+"/releases/") {
+			if cur, _ := env.Files.Readlink(base + "/current"); cur == "" || cur != j.NewLink {
+				_ = env.Files.RemoveAll(j.NewRel)
+				_ = env.Files.Remove(j.NewRel + ".json")
+			}
+		}
+	}
+	// Environment.
+	if j.EnvWritten {
+		b, err := env.Files.ReadFile(stageEnvJournal(domain))
+		if err != nil {
+			return stuck("putting the previous environment back", &Error{Code: CodeFailed, Message: "the copy of the previous environment is gone"})
+		}
+		u.envHad, u.envPrev = j.EnvHad, b
+		if err := u.restoreEnv(); err != nil {
+			return stuck("putting the previous environment back", &Error{Code: CodeFailed, Message: "the environment could not be written"})
+		}
+	}
+	// Database: only from the backup taken before the push.
+	if j.DBTouched {
+		if err := dbRestore(ctx, env, pr, j.DBEngine, j.DBName, j.BackupDB); err != nil {
+			return stuck("restoring the database", dumpError(err, "the database could not be restored"))
+		}
+	}
+	if live.Kind == "app" && (j.Swapped || j.LinkFlipped || j.EnvWritten || j.DBTouched || j.RestartTried) {
+		if err := u.restartApp(); err != nil {
+			return stuck("restarting the app", err)
+		}
+		if len(u.notRestarted) > 0 {
+			res["processes_not_restarted"] = u.notRestarted
+		}
+	}
+	if live.Kind == "php" && live.PageCache {
+		_, _ = purgeCache(env, domain)
+	}
+	if err := setMaintenance(ctx, env, domain, false); err != nil {
+		return stuck("switching off maintenance mode", err)
+	}
+	// The push before is the last push again, unless this one had got as far as
+	// replacing what that one kept for its own undo.
+	prev := j.Previous
+	if j.Finishing {
+		prev = nil
+		res["previous_push_undo_available"] = false
+	}
+	if err := stageApply2(env, domain, func(s *Site) { s.LastPush = prev }); err != nil {
+		res["recorded"] = false
+	} else {
+		_ = env.Files.Remove(stageEnvJournal(domain))
+	}
+	res["result"] = "undone"
+	return res, nil
+}
+
+// recoverHandBack gives a PHP tree that was set aside back to the site's user.
+func recoverHandBack(ctx context.Context, env *Env, live Site, dir string) error {
+	uid, _, err := lookupUser(env, siteUser(live.Domain))
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the site has no user"}
+	}
+	ws, err := activeServer(ctx, env)
+	if err != nil {
+		return err
+	}
+	_, gid, err := lookupUser(env, ws.User())
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
+	}
+	if err := handTree(ctx, env, dir, uid, gid); err != nil {
+		return &Error{Code: CodeFailed, Message: "the previous files could not be given back to the site's user"}
+	}
+	return nil
+}
+
+// restoreFromBackup puts a PHP site's files back from a files backup.
+func (r *stagePush) restoreFromBackup(file string) error {
+	if file == "" {
+		return &Error{Code: CodeFailed, Message: "there is no backup of the files"}
+	}
+	r.bkFiles = file
+	return r.restoreFiles()
 }

@@ -1,6 +1,6 @@
 # Performance tab of a site
 
-`/sites/{domain}/performance` gathers what makes one site faster or changes how its requests reach the code. Every change is admin-only and asks for the authenticator code; the agent checks both again. Nothing on this page takes free text: each value is one of a fixed list or a number in a range, and the code that writes the configuration checks the value a second time, so not even a hand-edited site list can put a line of its own into a configuration file.
+`/sites/{domain}/performance` gathers what makes one site faster or changes how its requests reach the code. Every change is admin-only and asks for the authenticator code; the agent checks the role and code time the panel states again (a guard against a panel bug; a compromised panel counts as an administrator, see threat-model.md). Nothing on this page takes free text: each value is one of a fixed list or a number in a range, and the code that writes the configuration checks the value a second time, so not even a hand-edited site list can put a line of its own into a configuration file.
 
 (The server-wide tuning of databases and PHP pools is described in [performance.md](performance.md).)
 

@@ -347,8 +347,8 @@ var SiteStage = &Def{
 			if err != nil {
 				return failed(err)
 			}
-			if err := dbCopyData(ctx, sr, pr, dbs.Engine, dbs.Name, newDB); err != nil {
-				return failed(&Error{Code: CodeFailed, Message: "the database could not be copied"})
+			if err := dbCopyData(ctx, env, sr, pr, dbs.Engine, dbs.Name, newDB, pass); err != nil {
+				return failed(dumpError(err, "the database could not be copied"))
 			}
 		}
 		if len(finalVars) > 0 {

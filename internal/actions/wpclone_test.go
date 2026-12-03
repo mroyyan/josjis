@@ -93,7 +93,7 @@ func TestWPCloneBuildsAnIndependentCopyWithItsOwnDatabaseAndAddresses(t *testing
 	if !strings.Contains(joined, "stream "+mariadbDump+" --single-transaction --quick --routines "+wpDBName("blog.example.com")) || strings.Contains(joined, "--databases") {
 		t.Fatalf("dump: %s", joined)
 	}
-	if len(c.piped) != 1 || !strings.HasPrefix(c.piped[0], mariadbBin+" "+dst+":") {
+	if len(c.piped) != 1 || !strings.HasPrefix(c.piped[0], mariadbBin+" --defaults-extra-file="+dbImportDir+"/"+dst+".cnf --user="+dst+" --binary-mode --local-infile=0 "+dst+":") {
 		t.Fatalf("import: %v", c.piped)
 	}
 	for _, want := range []string{

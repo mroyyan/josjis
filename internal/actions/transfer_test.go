@@ -21,11 +21,12 @@ type trRunner struct {
 	calls []string
 	piped []string
 	tar   string
+	pkgs  string // more installed packages
 }
 
 func (t *trRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	if bin == dpkgQuery {
-		return []byte("mariadb-server ii  10\n"), nil
+		return []byte("mariadb-server ii  10\n" + t.pkgs), nil
 	}
 	t.calls = append(t.calls, bin+" "+strings.Join(args, " "))
 	return nil, nil
@@ -269,5 +270,45 @@ func TestTransferActionsAreAdminOnlyAndTheRightOnesNeedASecondFactor(t *testing.
 	}
 	if TransferRead.Sensitive || TransferWrite.Sensitive || TransferDiscard.Sensitive {
 		t.Error("moving pieces must not need a code each time")
+	}
+}
+
+// A compromised source server sends a dump that tries to leave its database.
+// The load signs in as the new database's own user, the guard refuses the
+// statement before the client sees it, and the new site is removed.
+func TestTransferImportRefusesADumpThatReachesBeyondItsDatabase(t *testing.T) {
+	const dom = "blog.example.com"
+	db := wpDBName(dom)
+	for name, dump := range map[string]string{
+		"shell":        "CREATE TABLE `t` (a int);\n\\! id > /root/x\n",
+		"grant":        "GRANT ALL ON *.* TO '" + db + "'@'localhost';\n",
+		"other db":     "USE `mysql`;\nUPDATE user SET plugin='';\n",
+		"root trigger": "/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `x` BEFORE INSERT ON `t` FOR EACH ROW SET @a=1 */;\n",
+	} {
+		r := &trRunner{pkgs: "php-fpm ii  2:8.4\nphp-cli ii  2:8.4\n"}
+		e, fs := trEnv(r)
+		fs.files[sitesPath] = []byte(`[]`)
+		fs.dirs["/etc/php/8.4/fpm/pool.d"] = true
+		files, dgz := gz("TARBYTES"), gz(dump)
+		receive(fs, tid, transferMeta{Domain: dom, Kind: "php", DB: db, Files: int64(len(files)), FilesSH: sum(files), DBSize: int64(len(dgz)), DBSH: sum(dgz)}, files, dgz)
+		_, err := run(TransferImport, e, `{"id":"`+tid+`","domain":"`+dom+`"}`)
+		if err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if strings.Contains(string(fs.files[sitesPath]), dom) {
+			t.Errorf("%s: the site was kept", name)
+		}
+		load := ""
+		for _, p := range r.piped {
+			if strings.HasPrefix(p, mariadbBin+" ") {
+				load = p
+			}
+		}
+		if !strings.HasPrefix(load, mariadbBin+" --defaults-extra-file="+dbImportDir+"/"+db+".cnf --user="+db+" --binary-mode --local-infile=0 "+db+": ") {
+			t.Errorf("%s: the load is not the new database's own user: %q", name, load)
+		}
+		if strings.Contains(load, "\\!") || strings.Contains(load, "GRANT") || strings.Contains(load, "USE `mysql`") || strings.Contains(load, "`root`") {
+			t.Errorf("%s: the hostile statement reached the client: %q", name, load)
+		}
 	}
 }

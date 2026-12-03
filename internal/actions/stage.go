@@ -74,6 +74,27 @@ type LastPush struct {
 	// EnvHad says the live site had an environment file; the old one is kept.
 	EnvHad bool `json:"env_had,omitempty"`
 	Undone bool `json:"undone,omitempty"`
+
+	// The journal of a push that has not finished. It is written before the
+	// first change and kept up to date before each further one, so after a
+	// crash (or a rollback that failed) "undo" knows exactly what was touched.
+	// InProgress is cleared only when the push finished or was put back.
+	InProgress bool `json:"in_progress,omitempty"`
+	// Previous is the last finished push before this one; it becomes the last
+	// push again when this one is put back.
+	Previous     *LastPush `json:"previous,omitempty"`
+	NewDir       string    `json:"new_dir,omitempty"`    // the new PHP tree being prepared
+	OldDir       string    `json:"old_dir,omitempty"`    // where the live PHP tree was set aside
+	NewRel       string    `json:"new_rel,omitempty"`    // the new release folder (static, app)
+	MaintOn      bool      `json:"maint_on,omitempty"`   // maintenance mode was (being) switched on
+	DBTouched    bool      `json:"db_touched,omitempty"` // the live database was (being) emptied or loaded
+	EnvWritten   bool      `json:"env_written,omitempty"`
+	Swapped      bool      `json:"swapped,omitempty"`      // the PHP trees were (being) swapped
+	LinkFlipped  bool      `json:"link_flipped,omitempty"` // current was (being) switched
+	RestartTried bool      `json:"restart_tried,omitempty"`
+	// Finishing: every step succeeded and the push was recording itself; the
+	// set-aside tree may already have become .push-prev-<live>.
+	Finishing bool `json:"finishing,omitempty"`
 }
 
 var releaseLinkRe = regexp.MustCompile(`^releases/(initial|[0-9]{8}-[0-9]{6})(/(.+))?$`)

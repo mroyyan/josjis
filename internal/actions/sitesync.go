@@ -344,6 +344,12 @@ var SiteSyncPack = &Def{
 		if err := env.Files.MkdirAll(syncOutDir, 0o700); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the sync folder could not be created"}
 		}
+		if err := admitPack(env, syncOutDir, id); err != nil {
+			return nil, err
+		}
+		if err := packRoom(syncOutDir, 0); err != nil {
+			return nil, err
+		}
 		fail := func(e *Error) (any, error) {
 			discardSyncPack(env, id)
 			return nil, e
@@ -353,7 +359,7 @@ var SiteSyncPack = &Def{
 		if err != nil {
 			return fail(&Error{Code: CodeFailed, Message: "the pack could not be created"})
 		}
-		hw := &hashWriter{w: out, h: sha256.New()}
+		hw := &hashWriter{w: out, h: sha256.New(), limit: maxPackBytes, dir: syncOutDir}
 		gz := gzip.NewWriter(hw)
 		var exclude []string
 		if !p.Uploads {
@@ -365,6 +371,9 @@ var SiteSyncPack = &Def{
 		}, gz)
 		if perr != nil {
 			_ = out.Close()
+			if hw.err != nil {
+				return fail(hw.err)
+			}
 			var e *Error
 			if errors.As(perr, &e) {
 				return fail(e)
@@ -460,7 +469,13 @@ var SiteSyncWrite = &Def{
 			if err := env.Files.MkdirAll(syncOutDir, 0o700); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the sync folder could not be created"}
 			}
+			if err := admitPack(env, syncOutDir, p.ID); err != nil {
+				return nil, err
+			}
 			_ = env.Files.Remove(pp)
+		}
+		if err := packRoom(syncOutDir, int64(len(data))); err != nil {
+			return nil, err
 		}
 		if err := env.Files.Append(pp, data, p.Offset); err != nil {
 			return nil, invalid("pieces must arrive in order")
@@ -511,6 +526,15 @@ var SiteSyncReceive = &Def{
 			return nil, invalid("give the pack id and the site's domain")
 		}
 		defer discardSyncPack(env, p.ID)
+		// Only sites an administrator said this server takes (or already holds a
+		// copy of): an operator-level caller cannot fill the disk with copies of
+		// any name it likes.
+		syncMu.Lock()
+		accepted := syncAccepts(env, p.Domain)
+		syncMu.Unlock()
+		if !accepted {
+			return nil, invalid("this server has not been told to take copies of %s; set the sync up again from the panel (an administrator accepts it with a fresh code)", p.Domain)
+		}
 		mp, _ := syncPartPath(p.ID, "meta")
 		mb, err := env.Files.ReadFile(mp)
 		if err != nil {
@@ -714,8 +738,20 @@ var SiteSyncDrop = &Def{
 		}
 		syncMu.Lock()
 		defer syncMu.Unlock()
+		// The domain is no longer taken, whether or not a copy was here.
+		acc := loadSyncAccepted(env)
+		wasAccepted := acc[p.Domain]
+		if wasAccepted {
+			delete(acc, p.Domain)
+			if err := saveSyncAccepted(env, acc); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the list of accepted sites could not be written"}
+			}
+		}
 		dir := syncDomainDir(p.Domain)
 		if _, err := os.Lstat(dir); err != nil {
+			if wasAccepted {
+				return map[string]string{"domain": p.Domain, "result": "no longer accepted"}, nil
+			}
 			return nil, invalid("there is no copy of that site here")
 		}
 		if err := os.RemoveAll(dir); err != nil {

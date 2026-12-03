@@ -140,6 +140,10 @@ func ship(t *testing.T, e, d *Env, id string) {
 			}
 		}
 	}
+	// The panel discards the source's pack once it is across.
+	if _, err := run(SiteSyncDiscard, e, `{"id":"`+id+`"}`); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestSyncTarRefusesWhatCouldLeaveTheFolderAndSkipsLinks(t *testing.T) {
@@ -526,5 +530,7 @@ func peer(e *Env) (*Env, *memFS) {
 	fs := newMemFS()
 	d := env(&fakeRunner{})
 	d.Run, d.Files, d.Now = &syncRunner{}, fs, e.Now
+	// An administrator set the sync of blog.example.com up on this target.
+	fs.files[syncAcceptPath] = []byte(`["blog.example.com"]`)
 	return d, fs
 }
