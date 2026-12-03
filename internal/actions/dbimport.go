@@ -79,19 +79,46 @@ func dumpError(err error, fallback string) *Error {
 	return &Error{Code: CodeFailed, Message: fallback}
 }
 
-// importDump loads rd into the database db. own is the password of the
-// database's own account when the caller knows it ("" when not).
-func importDump(ctx context.Context, env *Env, pr PipeRunner, engine, db string, rd io.Reader, own string) error {
+// dbImport is one load being prepared, run and cleaned up. It is prepared
+// before a dump starts streaming (preparing runs commands of its own) and
+// closed after the dump has ended.
+type dbImport struct {
+	env     *Env
+	engine  string
+	db      string
+	user    string // the account the load signs in as
+	temp    bool   // a throwaway account, dropped by close
+	definer string // MariaDB: the only DEFINER the guard lets through
+	file    string // the root-only file with the password
+	sandbox bool
+}
+
+// newDBImport prepares a load into db. own is the password of the database's
+// own account when the caller knows it ("" when not).
+func newDBImport(ctx context.Context, env *Env, engine, db, own string) (*dbImport, error) {
 	if !sqlTableRe.MatchString(db) || reservedDBNames[db] {
-		return invalid("that database cannot be loaded")
+		return nil, invalid("that database cannot be loaded")
 	}
 	if err := env.Files.MkdirAll(dbImportDir, 0o700); err != nil {
-		return errors.New("the import folder could not be made")
+		return nil, errors.New("the import folder could not be made")
 	}
+	d := &dbImport{env: env, engine: engine, db: db}
 	if engine == "postgresql" {
-		return importPostgres(ctx, env, pr, db, rd)
+		return d, d.preparePostgres(ctx)
 	}
-	return importMariaDB(ctx, env, pr, db, rd, own)
+	return d, d.prepareMariaDB(ctx, own)
+}
+
+// importDump loads rd into the database db (see newDBImport).
+func importDump(ctx context.Context, env *Env, pr PipeRunner, engine, db string, rd io.Reader, own string) error {
+	d, err := newDBImport(ctx, env, engine, db, own)
+	if d != nil {
+		defer d.close(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return d.load(ctx, pr, rd)
 }
 
 func tempDBUser() (string, string, error) {
@@ -111,48 +138,96 @@ func cleanupCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), 90*time.Second)
 }
 
-func importMariaDB(ctx context.Context, env *Env, pr PipeRunner, db string, rd io.Reader, own string) error {
-	user, pass, definer := db, own, "`"+db+"`@`localhost`"
+func (d *dbImport) prepareMariaDB(ctx context.Context, own string) error {
+	user, pass := d.db, own
+	d.definer = "`" + d.db + "`@`localhost`"
 	if !optionSafePassword.MatchString(own) {
 		var err error
 		if user, pass, err = tempDBUser(); err != nil {
 			return err
 		}
-		definer = ""
-		if err := runSQL(ctx, env, "mariadb", "CREATE USER '"+user+"'@'localhost' IDENTIFIED BY '"+pass+"'; "+
-			"GRANT ALL PRIVILEGES ON `"+db+"`.* TO '"+user+"'@'localhost';"); err != nil {
-			dropTempMariaDBUser(ctx, env, user)
+		d.user, d.temp, d.definer = user, true, ""
+		if err := runSQL(ctx, d.env, "mariadb", "CREATE USER '"+user+"'@'localhost' IDENTIFIED BY '"+pass+"'; "+
+			"GRANT ALL PRIVILEGES ON `"+d.db+"`.* TO '"+user+"'@'localhost';"); err != nil {
 			return errors.New("the import account could not be made")
 		}
-		defer dropTempMariaDBUser(ctx, env, user)
 	}
-	cnf := dbImportDir + "/" + user + ".cnf"
-	if err := env.Files.WriteAtomic(cnf, []byte("[client]\nuser="+user+"\npassword="+pass+"\n"), 0o600); err != nil {
+	d.user = user
+	d.file = dbImportDir + "/" + user + ".cnf"
+	if err := d.env.Files.WriteAtomic(d.file, []byte("[client]\nuser="+user+"\npassword="+pass+"\n"), 0o600); err != nil {
 		return errors.New("the import account could not be written down")
 	}
-	defer func() { _ = env.Files.Remove(cnf) }()
-	// --defaults-extra-file must come first; --user on the command line wins
-	// over any option file, so the load can never sign in as anyone else.
-	args := []string{"--defaults-extra-file=" + cnf, "--user=" + user, "--binary-mode", "--local-infile=0"}
-	if mariadbSandbox(ctx, env) {
-		args = append(args, "--sandbox")
+	d.sandbox = mariadbSandbox(ctx, d.env)
+	return nil
+}
+
+func (d *dbImport) preparePostgres(ctx context.Context) error {
+	role, pass, err := tempDBUser()
+	if err != nil {
+		return err
 	}
-	args = append(args, db)
-	g := newSQLGuard(rd, "mariadb", db, definer)
-	err := pr.RunPipe(ctx, mariadbBin, g, args...)
+	d.user, d.temp = role, true
+	now := time.Now()
+	if d.env.Now != nil {
+		now = d.env.Now()
+	}
+	until := now.UTC().Add(4 * time.Hour).Format("2006-01-02 15:04:05+00")
+	if err := runSQL(ctx, d.env, "postgresql", "CREATE ROLE "+role+" LOGIN NOINHERIT CONNECTION LIMIT 1 PASSWORD '"+pass+"' VALID UNTIL '"+until+"';\n"+
+		"GRANT "+d.db+" TO "+role+";\n"); err != nil {
+		return errors.New("the import role could not be made")
+	}
+	d.file = dbImportDir + "/" + role + ".env"
+	if err := d.env.Files.WriteAtomic(d.file, []byte("PGPASSWORD="+pass+"\n"), 0o600); err != nil {
+		return errors.New("the import role could not be written down")
+	}
+	return nil
+}
+
+// load runs the client once over rd, through the SQL guard. It runs nothing
+// else, so it can read a dump that another goroutine is still writing.
+func (d *dbImport) load(ctx context.Context, pr PipeRunner, rd io.Reader) error {
+	var err error
+	var g *sqlGuard
+	if d.engine == "postgresql" {
+		g = newSQLGuard(rd, "postgresql", d.db, "")
+		in := io.MultiReader(strings.NewReader("SET ROLE "+d.db+";\n"), g)
+		err = pr.RunPipe(ctx, systemdRun, in, pgImportArgv(d.user, d.file, d.db)...)
+	} else {
+		// --defaults-extra-file must come first; --user on the command line
+		// wins over any option file, so the load never signs in as anyone else.
+		args := []string{"--defaults-extra-file=" + d.file, "--user=" + d.user, "--binary-mode", "--local-infile=0"}
+		if d.sandbox {
+			args = append(args, "--sandbox")
+		}
+		args = append(args, d.db)
+		g = newSQLGuard(rd, "mariadb", d.db, d.definer)
+		err = pr.RunPipe(ctx, mariadbBin, g, args...)
+	}
 	if gerr := g.Err(); gerr != nil {
 		return gerr
 	}
 	return err
 }
 
-func dropTempMariaDBUser(ctx context.Context, env *Env, user string) {
-	if !tempDBUserRe.MatchString(user) {
+// close removes the password file and the throwaway account.
+func (d *dbImport) close(ctx context.Context) {
+	if d.file != "" {
+		_ = d.env.Files.Remove(d.file)
+	}
+	if !d.temp || !tempDBUserRe.MatchString(d.user) {
 		return
 	}
 	c, cancel := cleanupCtx(ctx)
 	defer cancel()
-	_ = runSQL(c, env, "mariadb", "DROP USER IF EXISTS '"+user+"'@'localhost';")
+	if d.engine == "postgresql" {
+		// What the throwaway role made goes to the database's own role; if it
+		// cannot be dropped (it made something elsewhere) it can no longer sign in.
+		if runSQL(c, d.env, "postgresql", "\\connect "+d.db+"\nREASSIGN OWNED BY "+d.user+" TO "+d.db+";\nDROP OWNED BY "+d.user+";\nDROP ROLE IF EXISTS "+d.user+";\n") != nil {
+			_ = runSQL(c, d.env, "postgresql", "ALTER ROLE "+d.user+" NOLOGIN;\n")
+		}
+		return
+	}
+	_ = runSQL(c, d.env, "mariadb", "DROP USER IF EXISTS '"+d.user+"'@'localhost';")
 }
 
 // pgImportArgv is the sandboxed unit psql runs in for a load: a dynamic user
@@ -170,49 +245,5 @@ func pgImportArgv(role, envFile, db string) []string {
 		"--property=InaccessiblePaths=-/var/www -/var/lib/josjis-agent -/var/lib/josjis -/var/backups/josjis",
 		"--property=TimeoutStartSec=2300",
 		psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-U", role, db,
-	}
-}
-
-func importPostgres(ctx context.Context, env *Env, pr PipeRunner, db string, rd io.Reader) error {
-	role, pass, err := tempDBUser()
-	if err != nil {
-		return err
-	}
-	now := time.Now()
-	if env.Now != nil {
-		now = env.Now()
-	}
-	until := now.UTC().Add(4 * time.Hour).Format("2006-01-02 15:04:05+00")
-	if err := runSQL(ctx, env, "postgresql", "CREATE ROLE "+role+" LOGIN NOINHERIT CONNECTION LIMIT 1 PASSWORD '"+pass+"' VALID UNTIL '"+until+"';\n"+
-		"GRANT "+db+" TO "+role+";\n"); err != nil {
-		dropTempPGRole(ctx, env, role, db)
-		return errors.New("the import role could not be made")
-	}
-	defer dropTempPGRole(ctx, env, role, db)
-	envFile := dbImportDir + "/" + role + ".env"
-	if err := env.Files.WriteAtomic(envFile, []byte("PGPASSWORD="+pass+"\n"), 0o600); err != nil {
-		return errors.New("the import role could not be written down")
-	}
-	defer func() { _ = env.Files.Remove(envFile) }()
-	g := newSQLGuard(rd, "postgresql", db, "")
-	in := io.MultiReader(strings.NewReader("SET ROLE "+db+";\n"), g)
-	err = pr.RunPipe(ctx, systemdRun, in, pgImportArgv(role, envFile, db)...)
-	if gerr := g.Err(); gerr != nil {
-		return gerr
-	}
-	return err
-}
-
-// dropTempPGRole hands whatever the throwaway role made to the database's own
-// role and drops it. If it cannot be dropped (it made something in another
-// database) it can at least no longer sign in.
-func dropTempPGRole(ctx context.Context, env *Env, role, db string) {
-	if !tempDBUserRe.MatchString(role) {
-		return
-	}
-	c, cancel := cleanupCtx(ctx)
-	defer cancel()
-	if runSQL(c, env, "postgresql", "\\connect "+db+"\nREASSIGN OWNED BY "+role+" TO "+db+";\nDROP OWNED BY "+role+";\nDROP ROLE IF EXISTS "+role+";\n") != nil {
-		_ = runSQL(c, env, "postgresql", "ALTER ROLE "+role+" NOLOGIN;\n")
 	}
 }

@@ -456,17 +456,13 @@ func (r *pushRun) importDatabase() error {
 	}
 	args = append(args, r.stg.db)
 	r.dbTouched = true
-	rd, wr := io.Pipe()
-	done := make(chan error, 1)
-	go func() {
-		err := r.sr.RunStream(r.ctx, mariadbDump, wr, args...)
-		wr.CloseWithError(err)
-		done <- err
-	}()
-	err := importDump(r.ctx, r.env, r.pr, "mariadb", r.live.db, rd, r.live.pass)
-	_ = rd.Close()
-	if cerr := <-done; err == nil {
-		err = cerr
+	imp, err := newDBImport(r.ctx, r.env, "mariadb", r.live.db, r.live.pass)
+	if err == nil {
+		err = pipeDump(func(w io.Writer) error { return r.sr.RunStream(r.ctx, mariadbDump, w, args...) },
+			func(rd io.Reader) error { return imp.load(r.ctx, r.pr, rd) })
+	}
+	if imp != nil {
+		imp.close(r.ctx)
 	}
 	if err != nil {
 		return dumpError(err, "the staging database could not be imported")

@@ -36,14 +36,26 @@ func dbLoad(ctx context.Context, env *Env, pr PipeRunner, engine, name string, r
 // dbCopyData dumps one database into another. pass is the target's own
 // password when the caller knows it.
 func dbCopyData(ctx context.Context, env *Env, sr StreamRunner, pr PipeRunner, engine, from, to, pass string) error {
+	imp, err := newDBImport(ctx, env, engine, to, pass)
+	if imp != nil {
+		defer imp.close(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return pipeDump(func(w io.Writer) error { return dbDump(ctx, sr, engine, from, w) }, func(rd io.Reader) error { return imp.load(ctx, pr, rd) })
+}
+
+// pipeDump runs a dump into a load and waits for both.
+func pipeDump(dump func(io.Writer) error, load func(io.Reader) error) error {
 	rd, wr := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		err := dbDump(ctx, sr, engine, from, wr)
+		err := dump(wr)
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := dbLoad(ctx, env, pr, engine, to, rd, pass)
+	err := load(rd)
 	_ = rd.Close()
 	if cerr := <-done; err == nil {
 		err = cerr

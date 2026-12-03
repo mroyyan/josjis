@@ -115,14 +115,17 @@ var WPClone = &Def{
 			undo()
 			return nil, err
 		}
-		drd, dwr := io.Pipe()
-		go func() {
-			dwr.CloseWithError(sr.RunStream(ctx, mariadbDump, dwr, "--single-transaction", "--quick", "--routines", srcDB))
-		}()
 		// Loaded as the copy's own user: a view, trigger or routine that runs as
 		// the original's user cannot come along, and nothing else is reachable.
-		err = importDump(ctx, env, pr, "mariadb", dstDB, drd, pass)
-		_ = drd.Close()
+		imp, err := newDBImport(ctx, env, "mariadb", dstDB, pass)
+		if err == nil {
+			err = pipeDump(func(w io.Writer) error {
+				return sr.RunStream(ctx, mariadbDump, w, "--single-transaction", "--quick", "--routines", srcDB)
+			}, func(rd io.Reader) error { return imp.load(ctx, pr, rd) })
+		}
+		if imp != nil {
+			imp.close(ctx)
+		}
 		if err != nil {
 			undo()
 			return nil, dumpError(err, "the database could not be copied; the copy was removed")
