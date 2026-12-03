@@ -2,6 +2,8 @@
 
 > Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, MongoDB (from MongoDB's own repository, as an explicit step; not tested on a real system yet, see [mongodb-design.md](mongodb-design.md)), Git, certbot, nftables, ClamAV, CrowdSec and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL, and Redis gets a memory cap (1/16 of the RAM, at least 16 MB) with `noeviction`, so a full Redis refuses writes instead of silently deleting keys.
 
+**Removing a component** removes its packages with `apt-get remove` (configuration and data stay). Before that the agent asks apt what the removal would take with it and refuses when that is more than the component's own packages, naming them. `python3` and `curl` are never removed (the Python and PHP components list them), and Node.js or Python cannot be removed while an app runs on it. Found on a real Debian 13 server on 2026-12-03: removing Python used to run `apt-get remove python3 gunicorn`, which also removed certbot, cloud-init, netplan.io, unattended-upgrades and the AWS tools.
+
 The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
 
 Each component is installed through a **driver**. Components in the same category share the same interface, so adding a new option does not change the panel core. See [architecture.md](architecture.md).

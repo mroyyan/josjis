@@ -1,6 +1,6 @@
 # Deploy from Git
 
-> **What is built.** The panel downloads a branch or tag into a new release and switches the site to it. It does **not** detect the project or run a build step: nothing from a repository is ever executed on the server. Commit the files to serve (static sites) or the finished program (apps: a Go binary named `app`, or the Node entry file). Releases live in `/var/www/<domain>/releases/`. Deploys can also run on push, see [webhooks.md](webhooks.md). The sections below are the original design; where they mention detection, builds, health checks or `/srv/sites`, that is not what the code does.
+> **What is built.** The panel downloads a branch or tag into a new release and switches the site to it. It does **not** detect the project or run a build step: nothing from a repository is ever executed on the server. Commit the files to serve (static sites) or the finished program (apps: a Go binary named `app`, the Node.js entry file with `node_modules`, or the Python package). Releases live in `/var/www/<domain>/releases/`. Deploys can also run on push, see [webhooks.md](webhooks.md).
 
 ## What works and what does not
 
@@ -8,76 +8,70 @@ Deploy from Git copies the files of a branch or tag into a new release and switc
 
 | Site | Works | What to commit | Tested |
 |---|---|---|---|
-| Static (React, Vue, Svelte, Astro, Hugo, plain HTML) | Yes | The finished files, for example the `dist` or `build` folder | Unit tests; a public repository was deployed and rolled back in the Debian 13 VM walk-through ([testing.md](testing.md)) |
-| Go app | Yes | A compiled program named `app` | Unit tests; an app run as a systemd service in the same walk-through |
-| Node.js app | Yes | The entry file, with `node_modules` committed (nothing runs `npm install`) | Unit tests only; not run from Git on a real server |
-| Python app | Yes | The module file the runtime starts (nothing runs `pip install`) | Unit tests only; not run from Git on a real server |
+| Static (React, Vue, Svelte, Astro, Hugo, plain HTML) | Yes | The finished files, for example the `dist` or `build` folder | Real server (Lightsail, Debian 13, 2026-12-03): deploy, a second commit, rollback, a branch that does not exist (site unchanged). Also unit tests |
+| Go app | Yes | A compiled program named `app` (built for the server, for example `GOOS=linux GOARCH=amd64 CGO_ENABLED=0`) | Real server, 2026-12-03: deploy, a second commit, rollback; a release without `app` is refused; a program that exits at start is put back to the previous release |
+| Node.js app | Yes, after the fixes of 2026-12-03 | The entry file and `node_modules`, committed (nothing runs `npm install`) | Real server, 2026-12-03, Node.js 20.19 from Components: deploy with a committed dependency, a second commit, rollback, a missing entry file refused, a crash at start put back, a deploy without Node.js refused. **Before the fix every Node.js app died at start** (see below) |
+| Python app | Yes, after the fixes of 2026-12-03 | The package with the WSGI module, plus pure-Python dependencies as folders (nothing runs `pip install`) | Real server, 2026-12-03, Python 3.13 and Gunicorn 23 from Components: a standard-library WSGI app and one with a vendored package, a second commit, rollback, an import of a package that is not installed put back. **Before the fix every Gunicorn worker died at start** |
 | PHP (Laravel, Symfony, WordPress custom) | **No** | Use SFTP or the file manager | Planned, see the roadmap |
 | Java, .NET, Ruby on Rails | **No** | No runtime for them in Josjis | Not planned |
 
 Also not done on the server: `npm install`, `composer install`, `pip install`, `go build`, asset compilation, and database migrations. If the project needs any of them, run them in CI and offer the result as a build ([artifact mode](#deploying-a-build-from-ci-artifact-mode)), which works for static sites and Go, Node.js and Python apps; PHP sites are not covered by it yet.
 
-## Flow
+Not run on a real server yet: an SSH repository with a deploy key (GitHub, GitLab or another host), a deploy started by a webhook, the `dir` (subfolder) option, previews, an artifact activation of an app (the same check and put-back, unit-tested only), an app's processes after a deploy, and a server without `curl` (the check after the start then only asks systemd whether the service runs).
 
-1. **Connect the repo.** The panel generates a dedicated SSH key pair for that repo. The user adds the public key as a read-only *deploy key* on GitHub or GitLab.
-2. **Detect the project.** The panel reads files in the repo:
+### Found on the real server and fixed (2026-12-03)
 
-   | File | Runtime |
-   |---|---|
-   | `go.mod` | Go |
-   | `package.json` | Node.js |
-   | `composer.json` | PHP |
+- **Node.js and Python apps never started.** The app service's system call filter killed the process (SIGSYS) on a call it does not allow: Node.js 20 calls `pkey_alloc` on CPUs with memory protection keys (the Lightsail Xeon has them), Gunicorn's workers call `setgroups`. Both cope with a refused call, so app and process services now get `SystemCallErrorNumber=EPERM` (the call fails instead of killing). A deploy, a rollback and a restart write the service again, so apps made by an older version get the change on their next deploy or restart.
+- **A deploy said "live" for an app that did not run** (a program that exits at start, Node.js not installed, the two above): the site answered 502 and nothing was put back. A deploy, and an artifact activation, now wait for the app to run and answer on its port, and put the previous release back when it does not.
+- **A Node.js or Python app could be deployed without its runtime.** The deploy now says "install Node.js from Components first" (or Python) before downloading anything, and the component cannot be removed while such a site exists.
+- **Removing the Python component removed half the system.** It ran `apt-get remove python3 gunicorn`; on Debian that also removes everything that needs `python3` (certbot, cloud-init, netplan.io, unattended-upgrades, ...). `python3` is now kept, and a removal that apt says would take other packages with it is refused ([components.md](components.md)).
+- **A failed download said only "check the address, the branch and the deploy key".** It now adds git's own reason, for example `Remote branch nosuch not found in upstream origin` or `repository '...' not found`.
 
-3. **Build.** The panel clones the selected commit into a new release directory and runs that runtime's build step (for example `go build`). The build log is shown live.
-4. **Release.** The build output is stored in `releases/<timestamp>/`. The `current` directory is a symlink to the active release.
-5. **Run.** The service is restarted onto the new release, then a health check runs.
-6. **Failure or success.** If the health check fails, `current` is automatically reverted to the previous release.
+## Repository addresses
 
-## Directory layout per website
+- `https://host/owner/name` or `https://host/owner/name.git` (two to five path parts, an optional port, no user name or password in the address), or `git@host:owner/name.git` with the site's deploy key. `http://`, `file://`, local paths and anything else are refused.
+- The download is shallow (`git clone --depth 1`), so the server must speak git's **smart HTTP**, as GitHub, GitLab, Gitea, Forgejo and `git http-backend` do. A repository published as plain files ("dumb HTTP", `git update-server-info` behind a web server) fails with `dumb http transport does not support shallow capabilities`.
+- No host is refused: any name the server can reach works, including the server itself and private addresses. Only administrators with a fresh authenticator code can start a deploy.
+- Over SSH the host keys of github.com, gitlab.com and bitbucket.org are pinned and checked strictly; any other host is trusted on first use for that one download.
 
-```
-/srv/sites/<domain>/
-  releases/
-    20261201-091400/
-    20261201-103000/
-  current -> releases/20261201-103000
-  shared/
-    .env          (generated by the panel from encrypted env vars)
-    uploads/
-```
+## What a deploy does
 
-## Deploy triggers
+1. Checks the site (a static site or an app the panel manages), that Git is installed, and for a Node.js or Python app that its runtime is installed.
+2. Downloads the branch or tag with `git clone --depth 1 --single-branch` into `releases/<date>-<time>/`, in a throwaway systemd unit as `nobody` (no privileges, read-only system, 256 MB, 240 s, no hooks, no submodules, objects checked). Only the newest commit of that branch arrives.
+3. Gives the release to root (read-only for the web server and the app), deletes `.git`, and **removes every symbolic link** in it, without saying so (a committed `node_modules/.bin` loses its links; a layout made of links, like pnpm's, does not work: use npm's).
+4. For an app, checks the file the runtime starts: `app` (Go), the entry file (Node.js), `module.py` or `module/__init__.py` (Python). A release without it is removed and nothing changes.
+5. Switches `current` to the new release. For an app: writes the service again if this version renders it differently, restarts it, then checks for up to about 16 seconds that systemd reports it running and that `http://127.0.0.1:<port>/` answers with a status below 500. If not, `current` goes back to the previous release, the app is started there, and the new release is deleted; the error says so. A failed deploy of an app takes those 16 seconds.
+6. Keeps the five newest releases plus the live one and deletes the rest.
 
-| Trigger | Phase |
-|---|---|
-| Manual deploy button | MVP |
-| GitHub or GitLab webhook (verified with a secret) | MVP |
-| Per-branch preview | Built, see below |
+The job shows the result or the error; there is no build log. The app's own output is on its Logs card (`GET /api/v1/sites/{domain}/app/logs`). The list of releases records the repository, branch and time, not the commit. Release names have one-second precision.
+
+## What the runtimes need
+
+- **Go**: nothing. The program reads `PORT` and `HOST` (127.0.0.1) from its environment.
+- **Node.js**: install **Node.js** from Components (Debian's `nodejs`, 20.19 on Debian 13). The service runs `/usr/bin/node <entry>` from `current`; `require()` finds the committed `node_modules`. Packages with native add-ons must be built for the server's Node.js and architecture before they are committed.
+- **Python**: install **Python** from Components (`python3` and `gunicorn`). The entry is `module:callable` (for example `app.wsgi:application`); the service runs `python3 -m gunicorn --bind 127.0.0.1:<port> --workers 2 <entry>` from `current`, which is on the import path. Dependencies come from two places only: pure-Python packages committed as folders at the top of the repository (as `node_modules` for Node.js), and Debian packages (`python3-flask`, `python3-django`, ...) that an administrator installs outside the panel. There is no virtualenv and no `pip install`, so packages with compiled parts that Debian does not ship cannot be used. An import that fails stops the workers, the check after the start fails, and the previous release is put back.
+- Every app runs as its own user with a read-only release; it can write only to `/var/www/<domain>/data`. Python cannot write `__pycache__` there, which only costs start-up time.
 
 ## Rollback
 
-- Rollback means pointing the `current` symlink at the previous release and restarting. No rebuild is needed.
-- The panel keeps the last N releases (default 5) and deletes the rest.
+- Rollback points `current` at an earlier release that is still kept and restarts the app. Nothing is downloaded again. It does **not** run the check after the start (it must finish within 15 seconds): look at the site after a rollback.
+- The panel keeps the five newest releases and the live one.
 
 ## Environment variables
 
-- Stored encrypted, grouped per app.
-- Values are not shown in full in the UI (they can only be replaced or viewed after 2FA re-confirmation).
-- Written to `shared/.env` with `0600` permissions, readable only by that website's user.
-- Never enter the build log. Build output is filtered for known secret values.
+- Stored encrypted by the panel, per site.
+- Written to `shared/.env`, `0600`, owned by root. systemd reads it when it starts the app and hands the values to the app as environment variables; the site's user cannot read the file.
+- There is no build step and no build log, so values never pass through one.
 
-## Build security
+## Download security
 
-- Builds run as the website user, not root.
-- Builds run with CPU, RAM, and time limits.
-- Builds have no access to panel secrets or other websites' directories.
-- Option: build in a temporary container that is discarded afterward (see [decisions.md](decisions.md)).
+- The download runs as `nobody`, not root and not the site's user, in a throwaway sandboxed unit with memory, task and time limits, no access to home folders or panel secrets, and only the new release folder writable.
+- Nothing from the repository runs during a deploy: no hooks, no submodules, no build. The app runs the new code only when it is started, as the site's user, in its own sandbox.
 
 ## Open questions
 
 - How to handle PHP (no build, just file sync plus `composer install`).
-- Monorepo support (a subdirectory as the app root).
-- Whether builds use Docker or run natively.
+- Recording the commit of each release.
 
 ## Deploying a build from CI (artifact mode)
 
@@ -85,7 +79,7 @@ Building on the server costs memory and gives build tools access to the host. Th
 
 1. An administrator makes an **artifact key** for the site (Deployments tab, "Artifact keys", or `josjis artifacts key-new SITE --name github`), with a fresh authenticator code. It is shown once. It can do one thing: `PUT /api/v1/sites/{domain}/artifacts/{sha256}`. It cannot deploy, read anything or call another route, and it expires in 90 days unless you choose otherwise.
 2. CI uploads the build. The panel checks that the body's SHA-256 is the one in the address, that the file is a gzip tar of at most 256 MiB with only files and folders (no absolute names, `..`, links or device files), and keeps it **inert** in its own folder. The site keeps serving the old release.
-3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. An administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback.
+3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. An administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback. For an app, the same check as a Git deploy follows the start: an app that does not run and answer on its port is put back to the previous release.
 
 An API token can never start a deploy, and neither can an artifact key: the only way a build goes live is a person's code.
 
