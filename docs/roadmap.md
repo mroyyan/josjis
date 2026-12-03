@@ -67,7 +67,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
-- [ ] Per-branch preview (designed in [artifact-deploy-design.md](artifact-deploy-design.md), Caddy only; not built)
+- [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
 - [x] Full security checklist and permission review (the Hardening and Agent permissions pages)
 - [x] Dark UI version
 

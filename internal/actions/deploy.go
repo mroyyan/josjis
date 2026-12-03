@@ -206,6 +206,13 @@ var DeployRun = &Def{
 
 // runDeploy is the work behind deploy.run and deploy.auto.
 func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
+	return runDeployKey(ctx, env, p, p.Domain)
+}
+
+// runDeployKey is runDeploy with the deploy key of another site: a preview is
+// downloaded with the key of the live site it belongs to. keyDomain is never a
+// parameter of an action, only chosen by code.
+func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain string) (any, error) {
 	{
 		base, err := p.site()
 		if err != nil {
@@ -230,7 +237,7 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 		if _, ok := installedPackages(ctx, env)["git"]; !ok {
 			return nil, invalid("install Git from Components first")
 		}
-		keyPath := keysDir + "/" + p.Domain
+		keyPath := keysDir + "/" + keyDomain
 		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
 			return nil, invalid("create the deploy key first")
 		}

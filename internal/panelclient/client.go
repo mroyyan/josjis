@@ -245,14 +245,24 @@ func (c *Client) Login(ctx context.Context, user, password, code string) error {
 
 // WaitJob follows a background task until it ends and returns its result.
 func (c *Client) WaitJob(ctx context.Context, id string, tick func(state string)) (json.RawMessage, error) {
+	res, _, err := c.WaitJobSecret(ctx, id, tick)
+	return res, err
+}
+
+// WaitJobSecret is WaitJob that also returns the secret an administrator is
+// handed once when the task ends (the password of a new staging copy or
+// preview). The panel shows it on the first read of the finished task only, so
+// the caller that polls must keep it.
+func (c *Client) WaitJobSecret(ctx context.Context, id string, tick func(state string)) (json.RawMessage, json.RawMessage, error) {
 	for {
 		var j struct {
 			State  string          `json:"state"`
 			Error  string          `json:"error"`
 			Result json.RawMessage `json:"result"`
+			Secret json.RawMessage `json:"secret"`
 		}
 		if err := c.Do(ctx, "GET", "/api/v1/jobs/"+url.PathEscape(id), nil, &j); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if tick != nil {
 			tick(j.State)
@@ -261,16 +271,16 @@ func (c *Client) WaitJob(ctx context.Context, id string, tick func(state string)
 		case "running":
 			select {
 			case <-ctx.Done():
-				return nil, ctx.Err()
+				return nil, nil, ctx.Err()
 			case <-time.After(2 * time.Second):
 			}
 		case "ok":
-			return j.Result, nil
+			return j.Result, j.Secret, nil
 		default:
 			if j.Error == "" {
 				j.Error = "the task failed"
 			}
-			return nil, errors.New(j.Error)
+			return nil, nil, errors.New(j.Error)
 		}
 	}
 }

@@ -50,6 +50,10 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `DELETE /sites/{domain}/artifacts/{sha256}` | admin | discard a waiting build |
 | `POST /sites/{domain}/artifacts/{sha256}/activate` | admin | unpack a waiting build into a new release and switch the site to it: a job with fresh 2FA (never an API token, never an artifact key); the old release is kept for `rollback` |
 | `GET`/`POST /sites/{domain}/artifact-keys`, `DELETE .../artifact-keys/{id}` | admin | list, make (`name`, `expires_days`, fresh 2FA; the key is returned once) and revoke artifact keys |
+| `GET /sites/{domain}/previews` | operator (`deployments:read`) | the preview settings, whether this server can make previews (`caddy`, with a `caddy_note` that says why not), how many more app previews fit in memory (`app_room`), and this site's previews |
+| `POST /sites/{domain}/previews` | admin | make or refresh the preview of a branch: `branch`, and optionally `sha256` of a waiting build (left out: the site's own Git repository). A job with fresh 2FA; the password of a new preview comes once as `secret` on the first read of the finished task by an administrator. Never from a token, a key or a webhook |
+| `DELETE /sites/{domain}/previews/{preview}` | admin | remove one preview: a job with fresh 2FA |
+| `POST /previews/config` | admin | `domain` (empty turns previews off, only when none exist), `max`, `days`; fresh 2FA; Caddy only |
 | `GET`/`POST`/`DELETE /sites/{domain}/webhook` | operator (status), admin | turn on deploy-on-push; the secret is returned once |
 | `POST /hooks/{domain}` | none | called by GitHub or GitLab; signed, see [webhooks.md](webhooks.md) |
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |

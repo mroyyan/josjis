@@ -20,6 +20,9 @@ josjis sync SITE                  # one-way copy of a site on another server; "s
 josjis artifacts example.com      # builds from CI waiting for a site
 josjis artifacts upload example.com build.tar.gz --branch main   # CI: an artifact key from JOSJIS_ARTIFACT_KEY or --key-file, no sign-in
 josjis artifacts activate example.com SHA256   # asks for a code, follows the task; "discard", "keys", "key-new --name N [--days D]", "key-revoke ID" too
+josjis previews example.com       # per-branch previews (Caddy only): settings and this site's previews
+josjis previews config --preview-domain preview.example.com --max 3 --days 7   # once; "config --off" turns them off
+josjis previews create example.com feature/login [--artifact SHA256]   # a code; prints the preview's password once
 josjis export                     # sites and settings as josjis.json, no secrets (see iac.md)
 josjis apply                      # dry run of that file against the server; --dry-run=false applies
 josjis api GET /api/v1/system     # any API call, printed as JSON

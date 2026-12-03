@@ -37,7 +37,7 @@
 |---|---|
 | Manual deploy button | MVP |
 | GitHub or GitLab webhook (verified with a secret) | MVP |
-| Per-branch preview | Later |
+| Per-branch preview | Built, see below |
 
 ## Rollback
 
@@ -107,3 +107,13 @@ curl --fail-with-body -X PUT --data-binary @build.tar.gz \
 ```
 
 Never run a workflow that uses the key on a pull request from a fork: it would hand your key to an outsider's code. Use `on: push` (as above) or `pull_request` only from the same repository, and keep the key in an environment with required reviewers if you can.
+
+## Per-branch previews
+
+A preview is a temporary copy of a static site or app, built from one branch, under its own address (`feature-login-217d2b.preview.example.com`), protected by a password, hidden from search engines, with an empty environment and no database. It never touches the live site. **Caddy only**: Caddy gets a certificate for each preview name by itself; with Nginx or Apache the panel refuses and says why.
+
+1. Once: an administrator sets the **preview domain** (Deployments tab, Previews, Settings; or `josjis previews config --preview-domain preview.example.com`), after pointing a wildcard DNS record (`*.preview.example.com`) at the server. The most previews at once (3 by default, at most 10) and the days a preview lives (7 by default, at most 30) are set there too.
+2. Per branch: an administrator presses **Preview a branch** (the build comes from the site's own Git repository, the one auto-deploy or the last Git deploy used) or **Preview** on a waiting CI build tagged with a branch (`?branch=` or `--branch`). A fresh authenticator code is asked for, and the password of the preview is shown once.
+3. Pressing it again for the same branch refreshes the preview. It is removed by hand, when the branch is deleted (the signed webhook of [webhooks.md](webhooks.md)), or when its days are over.
+
+Nothing makes a preview without a person: pushes, uploads and pull requests (including those from forks) never do. There is no way to name another repository. On a small server an app preview is refused when free memory is low (about 96 MB each, with 192 MB kept in reserve); static previews cost no memory. See [artifact-deploy-design.md](artifact-deploy-design.md) for the details.

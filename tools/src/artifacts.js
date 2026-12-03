@@ -117,7 +117,15 @@
       go.addEventListener('click', function () { activate(a); });
       var no = el('button', 'fm-btn', 'Discard'); no.type = 'button';
       no.addEventListener('click', function () { discard(a); });
-      acts.appendChild(go); acts.appendChild(no);
+      acts.appendChild(go);
+      if (a.branch && window.JJPreview) {
+        // A build tagged with a branch can be tried on its own address first (Caddy only; the card below says if it cannot).
+        var pv = el('button', 'fm-btn', 'Preview'); pv.type = 'button';
+        pv.title = 'Make or refresh the preview of ' + a.branch + ' from this build; the live site is not touched';
+        pv.addEventListener('click', function () { window.JJPreview.create(a.branch, a.sha256); });
+        acts.appendChild(pv);
+      }
+      acts.appendChild(no);
       row.appendChild(acts);
       c.appendChild(row);
     });

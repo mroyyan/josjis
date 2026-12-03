@@ -39,7 +39,7 @@ const DefaultURL = "http://127.0.0.1:8888"
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
 	"servers": true, "replication": true, "sync": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
-	"users": true, "api": true, "mcp": true, "export": true, "apply": true, "artifacts": true,
+	"users": true, "api": true, "mcp": true, "export": true, "apply": true, "artifacts": true, "previews": true,
 }
 
 // Usage is the help text for the client commands.
@@ -56,6 +56,8 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
   josjis artifacts SITE             builds from CI waiting for a site; "artifacts upload SITE FILE.tar.gz [--branch B]" (an artifact key from
                                     JOSJIS_ARTIFACT_KEY or --key-file, no sign-in), "activate SITE SHA256" (asks for a code), "discard SITE SHA256",
                                     "keys SITE", "key-new SITE --name N [--days D]", "key-revoke SITE ID"
+  josjis previews SITE              per-branch previews (Caddy only): "previews create SITE BRANCH [--artifact SHA256]", "previews remove SITE PREVIEW",
+                                    "previews config --preview-domain preview.example.com [--max N] [--days N]" or "config --off"
   josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
@@ -90,7 +92,8 @@ type opts struct {
 	every                                      int
 	uploads, off, confirmOff                   bool
 	keyFile, branch, name                      string
-	days                                       int
+	days, max                                  int
+	previewDomain, artifact                    string
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -112,6 +115,9 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.branch, "branch", "", "artifacts upload: the branch the build was made from")
 	fs.StringVar(&o.name, "name", "", "artifacts key-new: a name for the key")
 	fs.IntVar(&o.days, "days", 0, "artifacts key-new: days until the key expires (default 90)")
+	fs.StringVar(&o.previewDomain, "preview-domain", "", "previews config: the name whose subdomains point at this server (for example preview.example.com)")
+	fs.IntVar(&o.max, "max", 0, "previews config: most previews at once (1 to 10, default 3)")
+	fs.StringVar(&o.artifact, "artifact", "", "previews create: build the preview from this waiting artifact (its SHA-256)")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -217,6 +223,8 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 		return e.siteSync(ctx, c, o, pos)
 	case "artifacts":
 		return e.artifacts(ctx, c, o, pos)
+	case "previews":
+		return e.previews(ctx, c, o, pos)
 	case "status":
 		return e.status(ctx, c, o)
 	case "sites":
@@ -248,7 +256,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days":
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact":
 		return true
 	}
 	return false

@@ -1086,10 +1086,10 @@ dialog.jj-dialog { scrollbar-gutter: auto; }
   .jj-acttime { grid-column: 1 / -1; }
 }
 
-/* Builds from CI, on the Deployments page */
-.jj-artifacts { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
-.jj-artifacts .jj-wptask { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.jj-artifacts .jj-act-sub { overflow-wrap: anywhere; }
+/* Builds from CI and previews, on the Deployments page */
+.jj-artifacts, .jj-previews { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.jj-artifacts .jj-wptask, .jj-previews .jj-wptask { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.jj-artifacts .jj-act-sub, .jj-previews .jj-act-sub { overflow-wrap: anywhere; }
 
 /* Certificates page (tools/src/certificates.js) and the HTTPS method choice in the site dialog. */
 .jj-certlist { margin-top: 14px; }

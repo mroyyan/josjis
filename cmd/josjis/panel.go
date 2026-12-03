@@ -161,6 +161,8 @@ func runPanel(args []string) error {
 	// Scheduled malware scans of sites, set on each site's Protection page.
 	go srv.ScanScheduler(ctx)
 	go srv.SyncScheduler(ctx)
+	// Removes per-branch previews that are past their time (set up on the Deployments tab).
+	go srv.PreviewScheduler(ctx)
 	go srv.ReplicationWatch(ctx)
 	// Optional, per service and off by default: restart a managed service that stopped (Server page).
 	go srv.AutoHeal(ctx)

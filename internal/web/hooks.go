@@ -297,10 +297,14 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 	var p struct {
 		Ref     string `json:"ref"`
 		Deleted bool   `json:"deleted"`
+		After   string `json:"after"` // a deleted branch has an all-zero id here
 	}
 	if json.Unmarshal(body, &p) != nil || p.Ref == "" {
 		writeError(w, http.StatusBadRequest, "invalid payload")
 		return
+	}
+	if p.After != "" && strings.Trim(p.After, "0") == "" {
+		p.Deleted = true
 	}
 	if !s.hooks.fresh(delivery, s.cfg.DB.Now()) {
 		writeJSON(w, http.StatusOK, map[string]string{"result": "duplicate"})
@@ -308,6 +312,13 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 	}
 	if ag == nil {
 		writeError(w, http.StatusServiceUnavailable, "the agent is not configured")
+		return
+	}
+	// A deleted branch takes its previews with it: only previews made for exactly
+	// this site and branch, by an administrator, and only on the site's own signed hook.
+	if branch, isBranch := strings.CutPrefix(p.Ref, "refs/heads/"); p.Deleted && isBranch {
+		n := s.previewBranchDeleted(r.Context(), ag, d, branch, ip)
+		writeJSON(w, http.StatusAccepted, map[string]any{"result": "deleted branch ignored", "previews_removed": n})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
