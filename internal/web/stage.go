@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -53,7 +54,12 @@ type pushRequest struct {
 	Keep     []string `json:"keep"`
 	Env      []string `json:"env"`
 	Database string   `json:"database"`
+	// SchemaToken is the token of the schema plan shown (GET .../push/schema);
+	// a "schema" push carries it and runs only that plan.
+	SchemaToken string `json:"schema_token"`
 }
+
+var schemaTokenRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 type undoRequest struct {
 	Database bool   `json:"database"`
@@ -416,8 +422,12 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	if !decodeLimit(w, r, &req, 64*1024) {
 		return
 	}
-	if req.Database != "" && req.Database != "replace" {
-		writeError(w, http.StatusBadRequest, "the database mode must be replace")
+	if req.Database != "" && req.Database != "replace" && req.Database != "schema" {
+		writeError(w, http.StatusBadRequest, "the database mode must be replace or schema")
+		return
+	}
+	if (req.Database == "schema") != (req.SchemaToken != "") || (req.SchemaToken != "" && !schemaTokenRe.MatchString(req.SchemaToken)) {
+		writeError(w, http.StatusBadRequest, "a schema-only push needs the token of the plan it was shown")
 		return
 	}
 	if !req.Files && len(req.Env) == 0 && req.Database == "" {
@@ -449,12 +459,15 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := map[string]any{"domain": d, "files": req.Files, "keep": nonNilStrings(req.Keep), "database": req.Database}
+	if req.Database == "schema" {
+		params["schema_token"] = req.SchemaToken
+	}
 	var after jobAfter
 	detail := ""
 	for _, p := range []struct {
 		on   bool
 		name string
-	}{{req.Files, "files"}, {len(req.Env) > 0, "environment"}, {req.Database != "", "database"}} {
+	}{{req.Files, "files"}, {len(req.Env) > 0, "environment"}, {req.Database == "replace", "database"}, {req.Database == "schema", "database structure"}} {
 		if p.on {
 			detail += p.name + " "
 		}
@@ -509,6 +522,20 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.startAgentJobWith(w, r, "site.push", d, params, detail, true, 56*time.Minute, after)
+}
+
+// handlePushSchema shows what a schema-only push from this staging site would
+// add to the live database, the statements, what it refuses, and the token a
+// push must carry. It only reads.
+func (s *Server) handlePushSchema(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.deploySite(w, r)
+	if !ok {
+		return
+	}
+	if res, ok := s.callAgent(w, r, "site.push.plan", map[string]string{"domain": d}); ok {
+		w.Header().Set("Cache-Control", "no-store")
+		writeRaw(w, res)
+	}
 }
 
 // ---- the undo --------------------------------------------------------------------
@@ -604,6 +631,7 @@ func init() {
 		mux.Handle("GET /api/v1/sites/{domain}/stage/plan", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleStagePlan)))
 		mux.Handle("POST /api/v1/sites/{domain}/stage", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleStage)))
 		mux.Handle("POST /api/v1/sites/{domain}/push", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePush)))
+		mux.Handle("GET /api/v1/sites/{domain}/push/schema", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePushSchema)))
 		mux.Handle("POST /api/v1/sites/{domain}/push/undo", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePushUndo)))
 		mux.Handle("POST /api/v1/sites/{domain}/stage/link", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleStageLink)))
 		mux.HandleFunc("GET /sites/{domain}/staging", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "staging.html") })
