@@ -92,3 +92,33 @@ func TestLoginPageHasWorkingFormFields(t *testing.T) {
 		}
 	}
 }
+
+// The theme is chosen before the first paint: every page loads theme.js in its
+// head, before any style sheet, and app.css defines the light colours.
+func TestEveryPageSetsTheThemeBeforeItsStyles(t *testing.T) {
+	all, _ := fs.Glob(staticFS, "static/*.html")
+	if len(all) < len(pages) {
+		t.Fatalf("only %d pages", len(all))
+	}
+	for _, name := range all {
+		b, _ := fs.ReadFile(staticFS, name)
+		head, _, ok := strings.Cut(string(b), "</head>")
+		if !ok {
+			t.Errorf("%s: no </head>", name)
+			continue
+		}
+		s := strings.Index(head, `<script src="/static/theme.js"></script>`)
+		css := strings.Index(head, `rel="stylesheet"`)
+		if s < 0 || css < 0 || s > css {
+			t.Errorf("%s: theme.js must come before the first style sheet in <head>", name)
+		}
+	}
+	app, _ := fs.ReadFile(staticFS, "static/app.css")
+	if !strings.Contains(string(app), `:root[data-theme="light"]{--jj-`) {
+		t.Error("app.css has no light theme colours")
+	}
+	js, err := fs.ReadFile(staticFS, "static/theme.js")
+	if err != nil || !strings.Contains(string(js), "prefers-color-scheme: light") || !strings.Contains(string(js), "localStorage") {
+		t.Error("theme.js is missing or does not follow the system setting")
+	}
+}

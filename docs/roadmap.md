@@ -70,6 +70,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
 - [x] Full security checklist and permission review (the Hardening and Agent permissions pages)
 - [x] Dark UI version
+- [x] Light theme: Dark (default), Light or Follow the system, chosen per browser under Settings → Account → Appearance; the public status page follows the system setting
 
 ## Phase 5: Multiple servers
 
