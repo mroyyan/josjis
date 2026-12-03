@@ -650,9 +650,9 @@ var SiteRemove = &Def{
 			if s.StagingOf == p.Domain {
 				s.StagingOf, s.StageDB, s.StageLiveOnly = "", nil, nil
 			}
-			if s.LastPush != nil && s.LastPush.Staging == p.Domain {
-				s.LastPush = nil
-			}
+			// The live site's last push (and the journal of an unfinished one)
+			// stays when its staging copy goes: it holds the way back (the
+			// backups, the previous files and environment), not the copy.
 			next = append(next, s)
 		}
 		if !found {

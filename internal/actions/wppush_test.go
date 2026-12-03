@@ -43,9 +43,14 @@ type pushRunner struct {
 	failOn  string
 	failNth int
 	seen    int
+	// onLog runs before every logged call (a crash point).
+	onLog func()
 }
 
 func (r *pushRunner) log(c string) error {
+	if r.onLog != nil {
+		r.onLog()
+	}
 	r.calls = append(r.calls, c)
 	if r.failOn != "" && strings.Contains(c, r.failOn) {
 		r.seen++

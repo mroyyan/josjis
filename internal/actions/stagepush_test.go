@@ -477,7 +477,7 @@ func TestPushFailureAtEveryStepPutsTheLiveSiteBack(t *testing.T) {
 			}}
 		}},
 		{"old environment kept", "", 0, func(w *stageWorld) {
-			w.e.Files = &writeFailFS{FS: w.pfs, fail: func(p string) bool { return p == stageEnvPrev(sLive) }}
+			w.e.Files = &writeFailFS{FS: w.pfs, fail: func(p string) bool { return p == stageEnvJournal(sLive) }}
 		}},
 		{"maintenance off", "caddy validate", 1, nil},
 	}
