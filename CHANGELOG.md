@@ -2,6 +2,29 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.34.0] - 2026-12-03
+
+Everything below was checked on a real server (Debian 13, systemd, real Redis) before this release; the notes in [docs/todo.md](docs/todo.md) say what was run.
+
+### Security
+- **Backups, WordPress clones, staging copies and site moves** read a PHP or app site's folder as that site's own user in a sandboxed unit, not as root. A single-site backup refuses a folder that is not a listed site. The all-sites backup reads each site separately and no longer includes quarantine or staging folders. A file the site cannot read now fails the backup with a clear message.
+- **SSH deploys** check the published host keys of github.com, gitlab.com and bitbucket.org strictly; other hosts are still trusted on first use inside the throwaway unit.
+- **Redis**: it starts with `busy-reply-threshold`, and a watchdog (`redis.unstick`, every minute, as the scheduler) sends `SCRIPT KILL` when a site's Lua script blocks Redis, with an audit entry and a `redis.stuck` / `redis.unstuck` notification. The tuning drop-in uses `allkeys-lru` with a memory cap.
+- **Passkeys**: an administrator can refuse synced passkeys for passwordless sign-in; turning passwordless sign-in on warns when the passkey is synced; a synced passkey whose counter does not rise is accepted and noted in the audit log.
+- `install.sh` skips the build-provenance check with a note when the GitHub CLI is missing, too old or signed out. Releases run `govulncheck` before building.
+
+### Added
+- **Auto-heal pause** per service (Pause / Resume on the card; saved across restarts); auto-heal also waits while a job is running.
+- `--trusted-proxy-hops N` for the status page and webhooks behind more than one proxy (default 1).
+- **Uptime "This server directly"** for a site monitor: the check connects to this server on port 80 or 443 with the site name, for sites whose DNS does not point here yet.
+- Site pages show five tabs; Tasks, Performance, Processes, Activity and SFTP sit behind "More".
+- `tools/build.mjs` (a robust UI build), `tools/e2e/` (opt-in browser and API tests) and an `e2e` workflow.
+
+### Changed
+- **`josjis apply`**: a key missing from the file means "leave it as it is"; an empty value ("access": {}, "aliases": []) means "clear it". The plan lists what is left untouched. `josjis export` writes every key.
+- The Access tab: "Block known scanners" is now "Block known attack tools".
+- Empty lists on Sites, Databases and Docker show a message and a next step.
+
 ## [0.33.1] - 2026-12-02
 
 Found by testing 0.33.0 on real servers and by an independent security review of everything added in 0.33.0. Nothing in it bypasses the password, the authenticator code, the lockout or the fresh-code rule.
