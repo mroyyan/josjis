@@ -453,6 +453,11 @@ func parsePGCatalog(raw []byte) (*schemaDB, error) {
 			it.Why = "it needs its own sequence, an identity or a generated value; add it on live by hand or use replace everything"
 		case !oneStatement(def):
 			it.Why = "its definition holds a ; or a line break"
+		case col.NN && col.Def == "":
+			// Only reached for a new column of a table live already has: a new
+			// table is made whole. Its rows are not counted; it would work on an
+			// empty table, but a push cannot know the table stays empty.
+			it.Why = "it is NOT NULL with no default, which PostgreSQL refuses on a table that has rows (it works only on an empty table); give it a default or allow NULL on staging, or add it on live by hand"
 		default:
 			it.Add = "ALTER TABLE ONLY " + pgQ(col.S) + "." + pgQ(col.T) + " ADD COLUMN " + pgQ(col.C) + " " + def + ";"
 		}

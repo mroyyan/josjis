@@ -79,6 +79,17 @@ func dumpError(err error, fallback string) *Error {
 	return &Error{Code: CodeFailed, Message: fallback}
 }
 
+// schemaLoadError is dumpError for the statements of a schema-only plan. They
+// hold no rows, only the structure the plan showed, so the database's own
+// reason (cut down by dbErrorText) is passed on as well.
+func schemaLoadError(err error, fallback string) *Error {
+	var l *loadFailed
+	if errors.As(err, &l) && l.reason != "" {
+		return &Error{Code: CodeFailed, Message: fallback + "; the database said: " + l.reason}
+	}
+	return dumpError(err, fallback)
+}
+
 // dbImport is one load being prepared, run and cleaned up. It is prepared
 // before a dump starts streaming (preparing runs commands of its own) and
 // closed after the dump has ended.
@@ -90,6 +101,7 @@ type dbImport struct {
 	temp    bool   // a throwaway account, dropped by close
 	definer string // MariaDB: the only DEFINER the guard lets through
 	file    string // the root-only file with the password
+	secret  string // that password, never let out in an error's text
 	sandbox bool
 }
 
@@ -155,7 +167,7 @@ func (d *dbImport) prepareMariaDB(ctx context.Context, own string) error {
 			return errors.New("the import account could not be made")
 		}
 	}
-	d.user = user
+	d.user, d.secret = user, pass
 	d.file = dbImportDir + "/" + user + ".cnf"
 	if err := d.env.Files.WriteAtomic(d.file, []byte("[client]\nuser="+user+"\npassword="+pass+"\n"), 0o600); err != nil {
 		return errors.New("the import account could not be written down")
@@ -169,7 +181,7 @@ func (d *dbImport) preparePostgres(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	d.user, d.temp = role, true
+	d.user, d.temp, d.secret = role, true, pass
 	now := time.Now()
 	if d.env.Now != nil {
 		now = d.env.Now()
@@ -209,7 +221,75 @@ func (d *dbImport) load(ctx context.Context, pr PipeRunner, rd io.Reader) error 
 	if gerr := g.Err(); gerr != nil {
 		return gerr
 	}
+	if err != nil {
+		var pf *pipeFailure
+		if errors.As(err, &pf) {
+			return &loadFailed{err: err, reason: dbErrorText(d.engine, pf.stderr, d.secret)}
+		}
+	}
 	return err
+}
+
+// loadFailed is a load the database refused, with the database's own reason
+// in a short, safe form (dbErrorText). Its text is the error alone; only a
+// caller whose statements hold no rows (the schema-only push) shows the reason.
+type loadFailed struct {
+	err    error
+	reason string
+}
+
+func (l *loadFailed) Error() string { return l.err.Error() }
+func (l *loadFailed) Unwrap() error { return l.err }
+
+const dbReasonMax = 160
+
+var (
+	mariaErrRe  = regexp.MustCompile(`^ERROR ([0-9]{1,5}) \(([0-9A-Z]{5})\)(?: at line [0-9]+)?: (.*)$`)
+	quotedRe    = regexp.MustCompile(`'[^']*'|"[^"]*"`)
+	plainNameRe = regexp.MustCompile(`^[A-Za-z0-9_$.]{1,64}$`)
+)
+
+// dbErrorText is the reason a database client gave for a failed load, from
+// its standard error, made safe to show: only the first ERROR line (never the
+// DETAIL, LINE or CONTEXT lines, which quote rows and statements), without
+// psql's file and line prefix, with the load's password taken out, every
+// quoted text that is not a plain name (a value of a row) replaced by "...",
+// printable ASCII only and at most dbReasonMax characters. "" when there is
+// no such line.
+func dbErrorText(engine string, stderr []byte, secrets ...string) string {
+	line := ""
+	text := strings.ReplaceAll(string(redact(stderr, secrets...)), "…", "...")
+	for _, l := range strings.Split(text, "\n") {
+		l = strings.TrimRight(l, "\r")
+		if engine == "postgresql" {
+			if i := strings.Index(l, "ERROR:"); i >= 0 {
+				line = l[i+len("ERROR:"):]
+				break
+			}
+			continue
+		}
+		if m := mariaErrRe.FindStringSubmatch(l); m != nil {
+			line = m[3] + " (error " + m[1] + ")"
+			break
+		}
+	}
+	line = strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e {
+			return -1
+		}
+		return r
+	}, line)
+	line = quotedRe.ReplaceAllStringFunc(line, func(q string) string {
+		if plainNameRe.MatchString(q[1 : len(q)-1]) {
+			return q
+		}
+		return q[:1] + "..." + q[:1]
+	})
+	line = strings.Join(strings.Fields(line), " ")
+	if len(line) > dbReasonMax {
+		line = line[:dbReasonMax] + "..."
+	}
+	return line
 }
 
 // close removes the password file and the throwaway account.

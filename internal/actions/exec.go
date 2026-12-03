@@ -156,11 +156,23 @@ func (SystemRunner) RunPipe(ctx context.Context, bin string, stdin io.Reader, ar
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C"}
 	cmd.Dir = "/"
 	cmd.Stdin = stdin
-	var out limitedBuffer
-	cmd.Stdout, cmd.Stderr = &out, &out
+	var out, errs limitedBuffer
+	cmd.Stdout, cmd.Stderr = &out, io.MultiWriter(&out, &errs)
 	err := cmd.Run()
 	if err != nil {
 		logFailure(bin, err, out.b.Bytes())
+		return &pipeFailure{err: err, stderr: errs.b.Bytes()}
 	}
 	return err
 }
+
+// pipeFailure is a failed RunPipe with what the program wrote on its standard
+// error. Its text is the error alone: the output reaches a caller only when it
+// asks for it (dbErrorText reads a database client's own reason from it).
+type pipeFailure struct {
+	err    error
+	stderr []byte
+}
+
+func (p *pipeFailure) Error() string { return p.err.Error() }
+func (p *pipeFailure) Unwrap() error { return p.err }

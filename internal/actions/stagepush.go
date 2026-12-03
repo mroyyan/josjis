@@ -348,7 +348,7 @@ func (r *stagePush) database() error {
 	if r.p.Database == "schema" {
 		// Only the statements of the plan: nothing is emptied, the live rows stay.
 		if err := dbLoad(r.ctx, r.env, r.pr, r.db.Engine, r.db.Live, strings.NewReader(r.schemaSQL), ""); err != nil {
-			return dumpError(err, "the structure of the live database could not be changed")
+			return schemaLoadError(err, "the structure of the live database could not be changed")
 		}
 		return nil
 	}
