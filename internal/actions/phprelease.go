@@ -718,6 +718,9 @@ func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta R
 	if prev != "" {
 		res["previous"] = prev
 	}
+	if meta.Commit != "" {
+		res["commit"] = meta.Commit
+	}
 	return res, nil
 }
 
@@ -823,6 +826,14 @@ func restoreReleaseLayout(ctx context.Context, env *Env, s Site) error {
 		return err
 	}
 	repairSiteTmp(env, s)
+	// tar unpacked releases/ and the records as root with the agent's umask
+	// (found on a real server: releases/ 0700 and the records 0600), so the web
+	// server got "File not found" and the next backup, made as the site's user,
+	// could not read them. releases/ is made root's and 0755 again, and each
+	// record is written again 0644.
+	if err := lockReleasesDir(env, base); err != nil {
+		return err
+	}
 	ids := releaseIDs(env, base)
 	live := ""
 	for _, id := range ids {
@@ -831,10 +842,15 @@ func restoreReleaseLayout(ctx context.Context, env *Env, s Site) error {
 		b, rerr := env.Files.ReadFile(dest + ".json")
 		if rerr != nil || json.Unmarshal(b, &m) != nil || !m.PHP || !metaLinksOK(m.Links, m.Writable) {
 			// No usable record: the site's own settings are the best guess.
-			m = ReleaseMeta{ID: id, PHP: true, Links: releaseLinksFor(s), Writable: phpReleasePresets[s.Preset].Writable, WebDir: s.WebDir}
+			m = ReleaseMeta{ID: id, Created: m.Created, PHP: true, Links: releaseLinksFor(s), Writable: phpReleasePresets[s.Preset].Writable, WebDir: s.WebDir}
 		}
+		m.ID = id
 		if err := preparePHPRelease(env, dest, m.Links, m.Writable, uid, webGID); err != nil {
 			return err
+		}
+		rec, _ := json.Marshal(m)
+		if err := env.Files.WriteAtomic(dest+".json", rec, 0o644); err != nil {
+			return fail
 		}
 	}
 	if len(ids) > 0 {
