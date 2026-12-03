@@ -62,6 +62,9 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
                                     "keys SITE", "key-new SITE --name N [--days D]", "key-revoke SITE ID"
   josjis previews SITE              per-branch previews (Caddy only): "previews create SITE BRANCH [--artifact SHA256]", "previews remove SITE PREVIEW",
                                     "previews config --preview-domain preview.example.com [--max N] [--days N]" or "config --off"
+  josjis releases SITE              release mode of a PHP site and its releases; "releases on SITE [--preset laravel|front-controller|plain]
+                                    [--web-dir public|root] [--link PATH]... [--health-path /up]" (a new or empty site; asks for a code),
+                                    "releases off SITE" (before the first release), "releases rollback SITE ID" (code only)
   josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
@@ -99,6 +102,8 @@ type opts struct {
 	keyFile, branch, name                      string
 	days, max                                  int
 	previewDomain, artifact                    string
+	preset, webDir, healthPath                 string
+	links                                      []string
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -124,6 +129,13 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.previewDomain, "preview-domain", "", "previews config: the name whose subdomains point at this server (for example preview.example.com)")
 	fs.IntVar(&o.max, "max", 0, "previews config: most previews at once (1 to 10, default 3)")
 	fs.StringVar(&o.artifact, "artifact", "", "previews create: build the preview from this waiting artifact (its SHA-256)")
+	fs.StringVar(&o.preset, "preset", "", "releases on: plain, laravel or front-controller")
+	fs.StringVar(&o.webDir, "web-dir", "", "releases on: the web folder of a release, public or root")
+	fs.Func("link", "releases on: a persistent path linked from data/ besides the preset's own (repeat for more, at most 5)", func(v string) error {
+		o.links = append(o.links, v)
+		return nil
+	})
+	fs.StringVar(&o.healthPath, "health-path", "", "releases on: the path the check after a switch asks for (for example /up)")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -231,6 +243,8 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 		return e.artifacts(ctx, c, o, pos)
 	case "previews":
 		return e.previews(ctx, c, o, pos)
+	case "releases":
+		return e.releases(ctx, c, o, pos)
 	case "status":
 		return e.status(ctx, c, o)
 	case "sites":
@@ -262,7 +276,8 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag":
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag",
+		"preset", "web-dir", "link", "health-path":
 		return true
 	}
 	return false
