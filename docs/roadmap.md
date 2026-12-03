@@ -148,6 +148,8 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] Python apps in Deploy from Git and in artifact mode that really work: define what a release holds (the code and a virtual environment that matches the server's Python and architecture, or wheels), check it, and run it on a real server. Today it is unit-tested only.
 - [ ] Run Node.js and Python deploys from Git on a real server, to see that what the docs list as supported works.
 
+- [ ] A Josjis mobile app that carries its own tunnel, so a phone can reach a panel that listens only on a private address without a separate VPN app. Planned shape: an SSH tunnel inside the app (a local forward to the panel's loopback port, no operating-system VPN permission), with the key kept in the Keychain or Keystore. On the server side a "mobile access key" feature: a dedicated account with no shell and a key restricted in `authorized_keys` (`restrict`, `permitopen` to the panel's address only); sign-in to the panel stays password plus second factor or passkey. A first version can be a thin app that loads the existing web UI (tested at 375 px) through the tunnel; a native app comes later. WireGuard inside the app is the alternative for many servers or users. Needs a design first, starting with the server-side key feature. Alerts to a closed phone still go through outgoing webhooks to a push service such as ntfy.
+
 ### Postponed
 - A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
 
