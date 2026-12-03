@@ -17,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -76,7 +77,15 @@ type syncMeta struct {
 	Count   int    `json:"count"`
 	Bytes   int64  `json:"bytes"`
 	Skipped int    `json:"skipped,omitempty"`
+	// Live is, for a static or app site, the release its "current" link
+	// pointed at ("releases/<id>"). The copy holds every kept release of the
+	// site but no links, so without this it would not say which one was
+	// served (seen on a real server).
+	Live string `json:"live,omitempty"`
 }
+
+// syncLiveRe is the only form a live release may have.
+var syncLiveRe = regexp.MustCompile(`^releases/(initial|[0-9]{8}-[0-9]{6})$`)
 
 // SyncRelease is one kept copy on the target.
 type SyncRelease struct {
@@ -87,6 +96,7 @@ type SyncRelease struct {
 	Tree    string `json:"tree_sha256"`
 	Uploads bool   `json:"uploads"`
 	Skipped int    `json:"skipped,omitempty"`
+	Live    string `json:"live,omitempty"`
 	Current bool   `json:"current"`
 }
 
@@ -390,6 +400,9 @@ var SiteSyncPack = &Def{
 		}
 		meta := syncMeta{Domain: site.Domain, Kind: site.Kind, Uploads: p.Uploads, Size: hw.n, SHA: hex.EncodeToString(hw.h.Sum(nil)),
 			Tree: sum.Tree, Count: sum.Count, Bytes: sum.Bytes, Skipped: sum.Skipped}
+		if l, err := env.Files.Readlink(webRoot + "/" + p.Domain + "/current"); err == nil && syncLiveRe.MatchString(l) {
+			meta.Live = l
+		}
 		mb, _ := json.Marshal(meta)
 		mp, _ := syncPartPath(id, "meta")
 		if err := env.Files.WriteAtomic(mp, mb, 0o600); err != nil {
@@ -542,7 +555,8 @@ var SiteSyncReceive = &Def{
 		}
 		var meta syncMeta
 		if json.Unmarshal(mb, &meta) != nil || meta.Domain != p.Domain || validate.Domain(meta.Domain) != nil ||
-			(meta.Kind != "php" && meta.Kind != "static" && meta.Kind != "app") || meta.Count < 0 || meta.Bytes < 0 || len(meta.Tree) != 64 {
+			(meta.Kind != "php" && meta.Kind != "static" && meta.Kind != "app") || meta.Count < 0 || meta.Bytes < 0 || len(meta.Tree) != 64 ||
+			(meta.Live != "" && !syncLiveRe.MatchString(meta.Live)) {
 			return nil, invalid("the pack does not match this site")
 		}
 		fp, _ := syncPartPath(p.ID, "files")
@@ -715,7 +729,7 @@ var SiteSyncList = &Def{
 				if json.Unmarshal(b, &rf) != nil || !rf.Verified {
 					continue
 				}
-				ci.Releases = append(ci.Releases, SyncRelease{ID: id, Created: rf.Created, Count: rf.Count, Bytes: rf.Bytes, Tree: rf.Tree, Uploads: rf.Uploads, Skipped: rf.Skipped, Current: id == cur})
+				ci.Releases = append(ci.Releases, SyncRelease{ID: id, Created: rf.Created, Count: rf.Count, Bytes: rf.Bytes, Tree: rf.Tree, Uploads: rf.Uploads, Skipped: rf.Skipped, Live: rf.Live, Current: id == cur})
 			}
 			if len(ci.Releases) > 0 || p.Domain != "" {
 				out = append(out, ci)

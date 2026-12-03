@@ -280,6 +280,38 @@ func TestSyncPackRefusesBadRequestsAndCleansUpAfterFailures(t *testing.T) {
 	}
 }
 
+// A static or app site keeps its releases side by side with a "current" link
+// the copy does not carry; the copy says which release was live (seen on a
+// real server: a copy of releases/ alone did not say which one was served).
+func TestSyncRecordsWhichReleaseOfAStaticSiteWasLive(t *testing.T) {
+	e, fs, _ := syncEnv(t, buildTar(t, tarEntry{name: "./releases/initial/index.html", body: "old"}, tarEntry{name: "./releases/20260101-000000/index.html", body: "new"}))
+	d, _ := peer(e)
+	fs.links[webRoot+"/static.example.com/current"] = "releases/20260101-000000"
+	if _, err := run(SiteSyncAccept, d, `{"domain":"static.example.com"}`); err != nil {
+		t.Fatal(err)
+	}
+	id, meta := pack(t, e, `{"domain":"static.example.com"}`)
+	if meta.Live != "releases/20260101-000000" {
+		t.Fatalf("live %q", meta.Live)
+	}
+	ship(t, e, d, id)
+	if _, err := run(SiteSyncReceive, d, `{"id":"`+id+`","domain":"static.example.com"}`); err != nil {
+		t.Fatal(err)
+	}
+	res, err := run(SiteSyncList, d, `{"domain":"static.example.com"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), `"live":"releases/20260101-000000"`) {
+		t.Fatalf("%s", b)
+	}
+	// A link that is not a release of the site is not passed on.
+	fs.links[webRoot+"/static.example.com/current"] = "/etc"
+	if _, meta := pack(t, e, `{"domain":"static.example.com"}`); meta.Live != "" {
+		t.Fatalf("live %q", meta.Live)
+	}
+}
+
 func TestSyncEndToEndVerifiesVersionsAndPrunes(t *testing.T) {
 	e, _, _ := syncEnv(t, buildTar(t, goodTar...))
 	d, dfs := peer(e)

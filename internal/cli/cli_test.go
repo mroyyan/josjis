@@ -137,7 +137,7 @@ func newPanel(t *testing.T) *fakePanel {
 			if r.Method == "GET" {
 				reply(w, 200, map[string]any{"plan": map[string]any{"enabled": true, "target": "db2", "every_hours": 6, "uploads": false},
 					"last": map[string]any{"at": 1780000000, "ok": true, "release": "20260101-000000", "files": 3, "verified": true},
-					"copy": map[string]any{"current": "20260101-000000", "releases": []any{map[string]any{"id": "20260101-000000", "files": 3, "bytes": 42}}}})
+					"copy": map[string]any{"current": "20260101-000000", "releases": []any{map[string]any{"id": "20260101-000000", "count": 3, "bytes": 42, "live": "releases/initial"}}}})
 				return
 			}
 			reply(w, 200, map[string]any{"plan": map[string]any{"target": "db2"}})
@@ -457,7 +457,7 @@ func TestMariaDBReplicationCommands(t *testing.T) {
 func TestSyncCommands(t *testing.T) {
 	p := newPanel(t)
 	r := newRun(t, p, map[string]string{"JOSJIS_TOKEN": "jj_testtoken"}, "", false)
-	if err := r.do("sync", "blog.example.com"); err != nil || !strings.Contains(r.out.String(), "Target    db2  every 6 h") || !strings.Contains(r.out.String(), "20260101-000000  3 files") {
+	if err := r.do("sync", "blog.example.com"); err != nil || !strings.Contains(r.out.String(), "Target    db2  every 6 h") || !strings.Contains(r.out.String(), "20260101-000000  3 files  42 bytes  served releases/initial") {
 		t.Fatalf("%v\n%s", err, r.out.String())
 	}
 	before := len(p.seen)

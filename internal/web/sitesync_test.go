@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"strings"
 	"sync"
 	"testing"
@@ -367,5 +368,23 @@ func TestSyncFailuresAreRecordedAndAlertOnlyOncePerStreak(t *testing.T) {
 	f.s.syncTick(ctx, now.Add(2*time.Hour))
 	if r := f.s.syncResults(ctx)["blog.example.com"]; !strings.Contains(r.Error, "not registered") {
 		t.Fatalf("%+v", r)
+	}
+}
+
+// The release rows use the names sitesync.list answers with: a real server
+// showed "undefined files" when the page read r.files instead of r.count.
+func TestSyncPageReadsTheListsOwnFieldNames(t *testing.T) {
+	b, err := fs.ReadFile(staticFS, "static/sitesync.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	for _, want := range []string{"r.count", "r.bytes", "r.live", "r.skipped"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("the page does not read %s", want)
+		}
+	}
+	if strings.Contains(js, "r.files") {
+		t.Error("the page reads r.files, which the list does not have")
 	}
 }

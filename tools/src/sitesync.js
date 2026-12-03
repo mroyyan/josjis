@@ -49,7 +49,9 @@
     if (!copy || !copy.releases || !copy.releases.length) { c.appendChild(el('div', 'jj-act-sub', 'The other server holds no copy yet.')); return; }
     copy.releases.forEach(function (r) {
       var row = el('div', 'jj-wptask');
-      row.textContent = r.id + (r.current ? ' (current)' : '') + ' · ' + r.files + ' files · ' + sizeText(r.bytes) + (r.uploads ? ' · with uploads' : '');
+      // The agent's list says "count" (a real server showed "undefined files").
+      row.textContent = r.id + (r.current ? ' (current)' : '') + ' · ' + r.count + ' files · ' + sizeText(r.bytes) + (r.uploads ? ' · with uploads' : '') +
+        (r.skipped ? ' · ' + r.skipped + ' links skipped' : '') + (r.live ? ' · the site served ' + r.live : '');
       c.appendChild(row);
     });
     c.appendChild(el('div', 'jj-act-sub', 'The newest three are kept, in a folder only root can read on that server. The copy is not served as a site; to use it, restore it into a site there.'));
