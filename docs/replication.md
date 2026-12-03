@@ -71,7 +71,7 @@ Every 30 seconds the panel looks at the primary from three places and writes the
 
 | Place | What it asks |
 |---|---|
-| The **replica's server** | its own receiver state (`pgrepl.status`) and a plain TCP connect to the primary's port 5432 (`pgrepl.probe`, which sends nothing and only takes a private IPv4 address) |
+| The **replica's server** | its own receiver state (`pgrepl.status`) and a plain TCP connect to the primary's port 5432 (`pgrepl.probe`, which sends nothing and only takes a private IPv4 address; the connection is made by a throwaway unit that reaches only that address, because the agent itself may only use Unix sockets) |
 | The **panel's server** | the same connect, from the panel process |
 | The **primary's own agent**, through its relay | is the host up, is PostgreSQL running there, does it say it is a primary |
 
@@ -134,13 +134,13 @@ On the primary, `josjis replication disable --yes` removes the user, the slot, t
 * The failover view needs the panel on a server that survives the primary's loss (the replica, or a third server). A panel on the primary cannot tell you the primary is gone, because it is gone with it.
 * The probes need the panel's server and the replica to reach the primary's private address on port 5432. A panel outside that network sees "does not answer" for a healthy primary; the other places keep the verdict honest ("signs disagree"), but you lose one vantage point.
 * Changing PostgreSQL's tuning file or its version on one side is not coordinated.
-* Not tested against two real servers: the detection, the fencing checks and the promote were tested against fake agents and fake probes (see [testing.md](testing.md)); the real PostgreSQL side of `pgrepl.promote` and `pgrepl.probe` has only been run through the same fakes.
+* Tested on two real servers on 2026-12-04 (setup, the watch, the refusals and one real promote; see [the last section](#tested-on-real-servers-2026-12-04)), which also found that the replica agent's probe never worked before. Not run there: the alert reaching a webhook, "signs disagree" and the partition cases.
 
 ## MariaDB replication
 
 One MariaDB **primary** feeds one read-only **replica** on another managed server, with MariaDB's own GTID replication. As for PostgreSQL, nothing switches by itself: the promote is **assisted, fenced and manual**, for the same reasons (see [Why there is no automatic mode](#why-there-is-no-automatic-mode)). Replication is not a backup.
 
-This section is the design and what was built. It was tested against fake runners and fake agents, and only partly on two real servers (see [Limits of MariaDB replication](#limits-of-mariadb-replication)).
+This section is the design and what was built. It was tested against fake runners and fake agents, and on two real servers on 2026-12-04 except the fenced promote (see [Limits of MariaDB replication](#limits-of-mariadb-replication)).
 
 ### What you need
 
@@ -228,10 +228,39 @@ On the primary, `josjis replication mariadb disable --yes` (`mdbrepl.disable`) d
 
 ### Limits of MariaDB replication
 
-* **Only partly tested on two real servers** (MariaDB 11.8 on Debian 13, 2026-12-03). Seen working there: `bind_address` with two addresses, `mariadb-dump --gtid --master-data=2 --single-transaction --routines --events` as `josjis_copy` with only its grants in the dynamic-user unit with `MYSQL_PWD` from its environment file, the `--sandbox` client on each cut part, and `disable`. Three faults found there are fixed (the binary log folder, triggers under a binary log, the view pass of the dump), but the replica server stopped answering before a setup ran to the end, so these are still not verified on a real MariaDB: the whole first copy, `ALTER USER ... IDENTIFIED BY PASSWORD`, `RESET MASTER` then `gtid_slave_pos`, `MASTER_SSL_VERIFY_SERVER_CERT` against an IP address in a self-signed certificate, `MASTER_GTID_WAIT` timings and both promote plans.
+* **Tested on two real servers** (MariaDB 11.8 on Debian 13, 2026-12-03 and 2026-12-04; see [the last section](#tested-on-real-servers-2026-12-04)): the whole first copy, the password hashes, `RESET MASTER` with `gtid_slave_pos`, TLS against an IP-only certificate, replication, the status and assisted view, the `down` plan executed, and `disable`. **Still not run:** the fenced (planned) promote, `MASTER_GTID_WAIT` timings, and MariaDB 10.11.
 * A setup that fails on the replica leaves the primary prepared (its settings file with the binary log and the private address, and the `josjis_repl` account; the copy account is always dropped). Run setup again or `disable` on the primary. `disable` leaves the old binary log files (`mariadb-bin.*`) in MariaDB's data folder.
 * One replica, one pair at a time. No background watch or webhook alert for MariaDB yet (the PostgreSQL watch covers PostgreSQL only); the verdict is computed when you look or promote.
 * Only panel-made databases; a view, trigger or routine whose definer is not the database's own account is refused by the loader, so such a database cannot be copied.
-* `read_only` does not stop `root` or the panel's own database actions (MariaDB has no `super_read_only`).
+* `read_only` is meant not to stop `root` or the panel's own database actions (MariaDB has no `super_read_only`); on MariaDB 11.8 the socket `root` was stopped too when tried by hand, the panel's own actions on a replica were not tried. Do not create databases on a replica.
 * Account changes made by hand on the primary can stop the replica (see Users and grants).
 * The panel's view needs the panel on a server that survives the primary's loss, as for PostgreSQL.
+
+## Tested on real servers, 2026-12-04
+
+Two Debian 13 servers on one private network (a 442 MB primary and a 939 MB replica), MariaDB 11.8.9 and PostgreSQL 17.12 from the Components page, driven through the panel's API. What ran and what was found:
+
+**MariaDB replication, primary to replica**
+* Setup with a full copy of the primary's four panel-made databases (about 8 MB, with a table, a view, a trigger, and 3000 rows of text): ran to the end in a few minutes. The replica server's memory stayed above 200 MB available the whole time (939 MB server).
+* Rows written on the primary arrived on the replica within 3 seconds; the trigger and the view are there; the replica refuses a write by a site's account (`ERROR 1290`, read-only). `root` through the socket could not write on a read-only server either (so the "root can still write" limit below is wider than what was seen on 11.8; the panel's own actions on a replica were not tried).
+* `ALTER USER ... IDENTIFIED BY PASSWORD`: the replica's hashes were identical to the primary's, and a password changed from the panel on the primary (a statement replicated like any other) arrived.
+* TLS: the replica pins the primary's IP-only certificate (`Master_SSL_Verify_Server_Cert: Yes`), and `josjis_repl` requires SSL (`ssl_type` ANY). `RESET MASTER` followed by `gtid_slave_pos` worked; the replica showed both threads running and zero seconds behind.
+* The status page, the assisted view (`plan: fence`, "healthy", the lag known) and the probe from the replica's server (after the fix below).
+* The `down` plan: with MariaDB stopped on the primary the verdict was "down", plan `down`, the lag unknown; the promote was refused without the confirmation and with a wrong typed name, then **executed** with both: the replica became writable, the old primary's settings file got `read_only = ON`, and when MariaDB was started again there it was read-only.
+* `disable` on the old primary and on the new one removed the accounts, the settings file and the certificate; neither server was left read-only, the binary log was off, no replication account remained, and data was intact.
+
+**Found and fixed on these servers (all unit-tested, see the changelog)**
+1. **Setup refused every real dump** ("it has no GTID position"). `mariadb-dump` writes the GTID position at the end of the dump and writes it empty when the primary has logged nothing since its binary log was switched on, which is the usual first setup. The tests had put the line in the header. It is now read from anywhere in the dump (the last one wins) and an empty position is accepted.
+2. **A replica's agent could not probe the primary at all** (PostgreSQL and MariaDB). The agent's unit allows only Unix sockets, so every probe said "unreachable" even while the replica streamed from that address. The failover verdict never had the replica's view, and the agent's last check before a promote could never refuse. The connection is now made by a throwaway unit (dynamic user, no capabilities, IPv4 only, one reachable address) that runs `josjis probe-tcp`. Re-run on the servers: "answered" while the primary was up, "refused" when it was stopped.
+3. The status of a MariaDB primary listed no replicas: MariaDB shows a replica by host name when it can resolve one.
+
+**PostgreSQL replication and assisted failover**
+* Setup with the second server as the empty replica: streaming over TLS (`pg_stat_ssl` true), rows written on the primary arrived, the three panel-made databases were copied.
+* The watch verdict was "healthy" with all three views; with PostgreSQL stopped on the primary it turned "down" within 70 seconds with the evidence (both probes "refused"); a promote while healthy was refused with 409 and the evidence; without the confirmation it was refused (400); with it the replica was promoted and could be written to, and the watch switched itself off.
+* `disable` on a primary that is stopped fails with a message that blames the replica ("is the replica still connected?"); start PostgreSQL there first, then it works. Both servers ended with no replication user, no slot and no settings file.
+
+**Not run, and why**
+* **The fenced MariaDB promote** (planned switch: `mdbrepl.fence`, `MASTER_GTID_WAIT`, `unfence`) was **not executed**: a second round needs an empty replica, which meant dropping the copied databases on the replica server first, and that was not done. Only its plan view was seen (healthy, `fence`, can promote). `MASTER_GTID_WAIT` timings, the unfence after a refusal, and putting the old primary back as a replica were not tried.
+* **The webhook alerts** (`replication.primary_down` and `primary_back`) need an https webhook on a public host; no such address was available, so the alert was not sent (the two-minute rule itself was not observed either).
+* The "signs disagree" refusals, a network partition, and a primary whose agent is silent while MariaDB or PostgreSQL still answers were not produced.
+* MariaDB 10.11, a copy of hundreds of megabytes, the two MariaDB cards and the failover card in a real browser, and a replica with a hand-made account were not tried.
