@@ -15,6 +15,7 @@ import (
 
 	"josjis/internal/actions"
 	"josjis/internal/agentclient"
+	"josjis/internal/store"
 )
 
 // jobs tracks package installs and removals, which take longer than a
@@ -37,6 +38,31 @@ type job struct {
 	Finished int64  `json:"finished,omitempty"`
 	// Result is what the action returned, for tasks whose answer is a report.
 	Result json.RawMessage `json:"result,omitempty"`
+	// secret is shown to an administrator once (the password of a staging copy)
+	// and is never part of the result, the event stream or the list.
+	secret json.RawMessage
+}
+
+// setSecret keeps what an administrator may read once.
+func (j *jobs) setSecret(id string, secret json.RawMessage) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if jb := j.byID[id]; jb != nil {
+		jb.secret = secret
+	}
+}
+
+// takeSecret hands the secret over and forgets it.
+func (j *jobs) takeSecret(id string) json.RawMessage {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	jb := j.byID[id]
+	if jb == nil {
+		return nil
+	}
+	s := jb.secret
+	jb.secret = nil
+	return s
 }
 
 const maxJobs = 50
@@ -242,6 +268,19 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		writeError(w, http.StatusNotFound, "no such task")
 		return
+	}
+	// A task may leave a secret for the administrator who asked for it (the
+	// password of a staging copy): shown on the first read of the finished task,
+	// then gone. Nobody else reads it, and it is never in the event stream.
+	if len(jb.secret) > 0 && jb.State == "ok" && userFrom(r).Role == store.RoleAdmin {
+		if sec := s.jobs.takeSecret(jb.ID); len(sec) > 0 {
+			w.Header().Set("Cache-Control", "no-store")
+			writeJSON(w, http.StatusOK, struct {
+				job
+				Secret json.RawMessage `json:"secret"`
+			}{jb, sec})
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, jb)
 }

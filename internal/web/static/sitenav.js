@@ -3,7 +3,7 @@
 // to move between its pages.
 (function () {
   'use strict';
-  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks|access|performance|activity|processes|sftp))?$/.exec(window.location.pathname);
+  var m = /^\/sites\/([^/]+)(?:\/(env|deployments|protect|files|wordpress|tasks|access|performance|activity|processes|sftp|staging))?$/.exec(window.location.pathname);
   if (m && m[1] === 'new') { return; }
   var header = document.querySelector('body > div > header');
   if (!m || !header) { return; }
@@ -23,12 +23,13 @@
     ['performance', 'Performance', base + '/performance'],
     ['processes', 'Processes', base + '/processes'],
     ['activity', 'Activity', base + '/activity'],
-    ['sftp', 'SFTP', base + '/sftp']
+    ['sftp', 'SFTP', base + '/sftp'],
+    ['staging', 'Staging', base + '/staging']
   ];
   var BY_KIND = {
-    static: ['overview', 'deployments', 'env', 'files', 'access', 'activity'],
-    php: ['overview', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity'],
-    app: ['overview', 'deployments', 'env', 'processes', 'access', 'protect', 'activity']
+    static: ['overview', 'deployments', 'env', 'files', 'access', 'activity', 'staging'],
+    php: ['overview', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity', 'staging'],
+    app: ['overview', 'deployments', 'env', 'processes', 'access', 'protect', 'activity', 'staging']
   };
 
   function el(tag, cls, text) {
@@ -53,7 +54,7 @@
   if (!bar.parentNode) { header.parentNode.insertBefore(bar, header.nextSibling); }
 
   // Pages that are used now and then sit behind "More", so a PHP site shows six tabs, not ten.
-  var RARE = ['tasks', 'processes', 'activity', 'performance', 'sftp'];
+  var RARE = ['tasks', 'processes', 'activity', 'performance', 'sftp', 'staging'];
   var openMore = RARE.indexOf(page) >= 0;
   function drawTabs(kind) {
     var keep = BY_KIND[kind] || ['overview'];

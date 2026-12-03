@@ -44,6 +44,9 @@ type BackupInfo struct {
 	Size    int64  `json:"size"`
 	// Remote says the backup has been copied to the remote storage.
 	Remote bool `json:"remote,omitempty"`
+	// PrePush marks a backup taken before a staging push: it is kept for at
+	// least a week whatever the retention is.
+	PrePush bool `json:"pre_push,omitempty"`
 }
 
 func backupKey(env *Env, create bool) ([]byte, error) {
@@ -239,9 +242,12 @@ func writeBackup(ctx context.Context, env *Env, name string, key []byte, produce
 
 func prune(env *Env, scope string) {
 	names, _ := env.Files.ReadDir(backupDir)
+	protected := prePushProtected(env)
 	var mine []string
 	for _, n := range names {
-		if m := backupNameRe.FindStringSubmatch(n); m != nil && m[1] == scope {
+		// A backup taken before a staging push is kept for prePushKeep whatever
+		// the normal retention is, and does not use up one of its places.
+		if m := backupNameRe.FindStringSubmatch(n); m != nil && m[1] == scope && !protected[n] {
 			mine = append(mine, n)
 		}
 	}
@@ -251,6 +257,81 @@ func prune(env *Env, scope string) {
 			_ = env.Files.Remove(backupDir + "/" + n)
 		}
 	}
+	forgetPrePush(env)
+}
+
+// forgetPrePush drops marks that have run out, or whose backup is gone.
+func forgetPrePush(env *Env) {
+	m := loadPrePush(env)
+	now := nowOf(env).Unix()
+	changed := false
+	for n, until := range m {
+		if until <= now || !env.Files.Exists(backupDir+"/"+n) {
+			delete(m, n)
+			changed = true
+		}
+	}
+	if changed {
+		if b, err := json.Marshal(m); err == nil {
+			_ = env.Files.WriteAtomic(prePushPath, b, 0o600)
+		}
+	}
+}
+
+// prePushKeep is how long a backup marked "pre-push" is kept at least. It is
+// the way back from a staging push, so normal retention must not remove it.
+const prePushKeep = 7 * 24 * time.Hour
+
+// prePushPath records the backups marked pre-push, name to the time until which
+// they are kept. It is not a backup name, so listings and restores ignore it.
+const prePushPath = backupDir + "/.pre-push.json"
+
+func loadPrePush(env *Env) map[string]int64 {
+	m := map[string]int64{}
+	if b, err := env.Files.ReadFile(prePushPath); err == nil {
+		_ = json.Unmarshal(b, &m)
+	}
+	return m
+}
+
+func nowOf(env *Env) time.Time {
+	if env.Now != nil {
+		return env.Now()
+	}
+	return time.Now()
+}
+
+// prePushProtected is the set of backup names that must not be pruned yet.
+func prePushProtected(env *Env) map[string]bool {
+	out := map[string]bool{}
+	now := nowOf(env).Unix()
+	for n, until := range loadPrePush(env) {
+		if until > now && backupNameRe.MatchString(n) {
+			out[n] = true
+		}
+	}
+	return out
+}
+
+// markPrePush keeps a backup for prePushKeep from now. Entries that have run
+// out, or whose file is gone, are dropped from the record.
+func markPrePush(env *Env, file string) error {
+	if !backupNameRe.MatchString(file) {
+		return errors.New("not a backup name")
+	}
+	m := loadPrePush(env)
+	now := nowOf(env).Unix()
+	for n, until := range m {
+		if until <= now || !env.Files.Exists(backupDir+"/"+n) {
+			delete(m, n)
+		}
+	}
+	m[file] = nowOf(env).Add(prePushKeep).Unix()
+	b, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return env.Files.WriteAtomic(prePushPath, b, 0o600)
 }
 
 // BackupCreate makes an encrypted backup of all sites or of one database the
@@ -370,13 +451,14 @@ var BackupList = &Def{
 		}
 		out := []BackupInfo{}
 		sent := loadSent(env)
+		pre := prePushProtected(env)
 		for _, n := range names {
 			m := backupNameRe.FindStringSubmatch(n)
 			if m == nil {
 				continue
 			}
 			size, _ := env.Files.Size(backupDir + "/" + n)
-			out = append(out, BackupInfo{File: n, Scope: m[1], Created: m[3], Size: size, Remote: sent[n]})
+			out = append(out, BackupInfo{File: n, Scope: m[1], Created: m[3], Size: size, Remote: sent[n], PrePush: pre[n]})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
 		_, keyErr := backupKey(env, false)

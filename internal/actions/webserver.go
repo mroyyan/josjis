@@ -312,7 +312,7 @@ func RenderNginxSite(s Site) string {
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	body := func() {
-		if s.Isolated {
+		if s.Isolated || s.Maintenance {
 			b.WriteString("\tdefault_type text/plain;\n\treturn 503 \"This site is offline for maintenance.\\n\";\n")
 			return
 		}
@@ -456,7 +456,7 @@ func RenderApacheSite(s Site) string {
 	root := webRoot + "/" + s.Domain
 	acme := root + "/acme"
 	inner := func() {
-		if s.Isolated {
+		if s.Isolated || s.Maintenance {
 			b.WriteString("\tErrorDocument 503 \"This site is offline for maintenance.\"\n\tRewriteEngine On\n\tRewriteRule ^ - [R=503,L]\n")
 			return
 		}

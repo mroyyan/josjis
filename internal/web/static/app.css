@@ -1179,6 +1179,25 @@ dialog.jj-dialog { scrollbar-gutter: auto; }
 textarea.jj-sftppaste { min-height: 96px; font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
 @media (max-width: 640px) { .jj-sftphint { grid-template-columns: minmax(0, 1fr); } }
 
+/* Staging tab of a website: copies, push, undo */
+.jj-ov.jj-staging { grid-template-columns: minmax(0, 1fr); }
+.jj-staging .jj-card .fm-btn { margin-top: 12px; }
+.jj-staging .jj-taskrow .fm-btn { margin-top: 0; }
+.jj-stagehead { margin-top: 18px; }
+.jj-stagevars { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; max-height: 280px; overflow: auto; }
+.jj-stagevar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 10px; border: 1px solid #2A2A30; border-radius: 10px; background: #0E0E10; }
+.jj-stagename { display: flex; flex-direction: column; min-width: 140px; flex: 1 1 140px; }
+.jj-stagename strong { font: 600 13px 'DM Mono', ui-monospace, monospace; color: #F2F2F4; word-break: break-all; }
+.jj-stagename small { font: 500 12px 'DM Sans', system-ui, sans-serif; }
+.jj-stagewarn { color: #E8B04A; }
+.jj-stagelo { display: flex; align-items: center; gap: 6px; font: 500 13px 'DM Sans', system-ui, sans-serif; color: #D8D8DC; cursor: pointer; }
+.jj-stagerep { flex: 2 1 180px; min-width: 0; }
+.jj-stagepick { cursor: pointer; }
+.jj-stagestate { font: 500 12px 'DM Sans', system-ui, sans-serif; color: #9A9AA2; }
+.jj-stagestate-diff { color: #E8B04A; }
+.jj-stagestate-lock { color: #9A9AA2; font-style: italic; }
+.jj-stagedb { margin: 4px 0 8px; padding-left: 12px; border-left: 2px solid #2A2A30; }
+
 /* Uptime page (tools/src/uptime.js). */
 .jj-up-list { margin-top: 6px; }
 .jj-up-row { padding: 16px 0; border-top: 1px solid #26262B; }

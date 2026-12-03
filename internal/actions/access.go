@@ -46,6 +46,9 @@ type SiteAccess struct {
 	Canonical string `json:"canonical,omitempty"`
 	// Hotlink refuses images to pages of other sites (an empty Referer is allowed).
 	Hotlink bool `json:"hotlink,omitempty"`
+	// NoIndex asks search engines to leave the site out (X-Robots-Tag). It is set
+	// on a staging copy (stage.go) and kept when the Access tab saves the policy.
+	NoIndex bool `json:"noindex,omitempty"`
 }
 
 // AccessAuth protects the whole site (Path "") or one path prefix with HTTP basic auth.
@@ -121,7 +124,7 @@ func (a *SiteAccess) empty() bool { return a == nil || a.equalZero() }
 
 func (a *SiteAccess) equalZero() bool {
 	return a.Auth == nil && a.IP == nil && a.RateLimit == 0 && !a.BlockBots && a.HSTS == "" && !a.HSTSSubdomains &&
-		a.FrameOptions == "" && !a.NoSniff && a.ReferrerPolicy == "" && a.CSP == "" && a.Canonical == "" && !a.Hotlink
+		a.FrameOptions == "" && !a.NoSniff && a.ReferrerPolicy == "" && a.CSP == "" && a.Canonical == "" && !a.Hotlink && !a.NoIndex
 }
 
 // cleanAccessPath checks a path prefix and returns it without a trailing slash;
@@ -366,6 +369,9 @@ func (a *SiteAccess) headers(https bool) [][2]string {
 	}
 	if a.CSP != "" {
 		h = append(h, [2]string{"Content-Security-Policy", cspPresets[a.CSP]})
+	}
+	if a.NoIndex {
+		h = append(h, [2]string{"X-Robots-Tag", "noindex, nofollow"})
 	}
 	return h
 }
@@ -738,6 +744,9 @@ func checkPassword(p string) error {
 func buildAccess(p accessParams, old *SiteAccess) (*SiteAccess, error) {
 	a := &SiteAccess{RateLimit: p.RateLimit, BlockBots: p.BlockBots, HSTS: p.HSTS, HSTSSubdomains: p.HSTSSubdomains,
 		FrameOptions: p.FrameOptions, NoSniff: p.NoSniff, ReferrerPolicy: p.ReferrerPolicy, CSP: p.CSP, Canonical: p.Canonical, Hotlink: p.Hotlink}
+	if old != nil {
+		a.NoIndex = old.NoIndex // set by a staging copy; not a field of the Access tab
+	}
 	if p.Auth != nil && len(p.Auth.Users) > 0 {
 		path, err := cleanAccessPath(p.Auth.Path)
 		if err != nil {
