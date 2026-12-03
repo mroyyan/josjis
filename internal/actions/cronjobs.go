@@ -181,7 +181,7 @@ func jobExec(env *Env, s Site, j CronJob) string {
 	if j.Kind == "wp" {
 		return strings.Join(append([]string{php, "-d", "memory_limit=256M", "-d", "display_errors=0", wpcliPath, "--path=" + root + "/public", "--no-color", "--skip-plugins", "--skip-themes"}, wpPresets[j.Preset].Args...), " ")
 	}
-	return strings.Join(append([]string{php, root + "/public/" + j.Script}, j.Args...), " ")
+	return strings.Join(append([]string{php, s.codeDir() + "/" + j.Script}, j.Args...), " ")
 }
 
 func jobTimer(j CronJob) string {
@@ -194,7 +194,7 @@ func jobTimer(j CronJob) string {
 // writeJob puts a task's service and timer in place and starts or stops the timer.
 func writeJob(ctx context.Context, env *Env, s Site, j CronJob) error {
 	unit := jobUnit(j.ID)
-	svc := sandboxedSiteService(s.Domain, "JosJis task: "+j.Name+" ("+s.Domain+")", jobExec(env, s, j), j.Timeout)
+	svc := sandboxedSiteServiceIn(s.Domain, "JosJis task: "+j.Name+" ("+s.Domain+")", jobExec(env, s, j), j.Timeout, s.codeDir())
 	if err := env.Files.WriteAtomic(unitsDir+"/"+unit+".service", []byte(svc), 0o644); err != nil {
 		return &Error{Code: CodeFailed, Message: "the task could not be written"}
 	}
@@ -311,7 +311,14 @@ var CronSave = &Def{
 		if j.Timeout == 0 {
 			j.Timeout = 300
 		}
-		if err := j.validate(); err != nil {
+		// artisan and bin/console are scripts by those exact names on a site in
+		// release mode; everything else about the task is checked as usual.
+		relScript := j.Kind == "php" && releaseScripts[j.Script]
+		chk := j
+		if relScript {
+			chk.Script = "release-script.php"
+		}
+		if err := chk.validate(); err != nil {
 			return nil, err
 		}
 		sitesMu.Lock()
@@ -319,6 +326,14 @@ var CronSave = &Def{
 		sitesMu.Unlock()
 		if err != nil {
 			return nil, err
+		}
+		if relScript && !s.Releases {
+			return nil, invalid("the script must be a .php file inside the site, named with letters, digits and . _ - / only, for example cron/daily.php")
+		}
+		if j.Kind == "wp" {
+			if err := releaseModeRefusal(s, "WordPress tasks"); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := phpVersionFor(env, s); err != nil {
 			return nil, err

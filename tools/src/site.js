@@ -53,8 +53,12 @@
     if (s.kind === 'php') {
       rows.push(['PHP isolation', s.isolation === 'service' ? 'its own PHP service' : s.isolation === 'pool' ? 'its own PHP pool' : 'shared pool']);
       rows.push(['PHP functions', s.allow_exec ? 'program execution allowed' : 'program execution blocked']);
-      rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']);
-      rows.push(['Code', s.readonly_code ? 'read-only for the site' : 'writable by the site']);
+      if (s.releases) {
+        rows.push(['Code', 'comes from deploys (release mode): ' + (s.release ? 'release ' + s.release + ' is live' : 'no release yet') + '; the site writes only data/']);
+      } else {
+        rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']);
+        rows.push(['Code', s.readonly_code ? 'read-only for the site' : 'writable by the site']);
+      }
     }
     if (s.egress) { rows.push(['Outgoing network', { smtp: 'mail and web only', strict: 'web only', off: 'unlimited' }[s.egress] || s.egress]); }
     rows.push(['State', s.isolated ? 'Isolated: offline for maintenance' : 'Online']);
@@ -87,7 +91,10 @@
     if (server && (s.tls || server === 'caddy')) {
       add(actionRow('Certificate', s.cert_source === 'custom' ? 'An uploaded certificate. Replace it before it expires, or go back to automatic ones.' : 'See when it expires, or use a certificate of your own.', 'Certificates', function () { J.go('/certificates'); }));
     }
-    if (s.kind === 'php') {
+    if (s.kind === 'php' && s.releases) {
+      add(actionRow('Deployments', 'Code comes from deploys: offer a build from CI or deploy a branch with vendor/ committed. The previous release is kept for rollback.', 'Deployments', function () { J.go('/sites/' + encodeURIComponent(s.domain) + '/deployments'); }));
+    }
+    if (s.kind === 'php' && !s.releases) {
       add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));
       if (window.JJApps) {
         add(actionRow('Joomla', 'Installs the pinned Joomla release into this empty site, with its database and your admin account. Needs PHP 8.3 or newer.', 'Install Joomla', function () { window.JJApps.install(s, 'joomla', reload); }));

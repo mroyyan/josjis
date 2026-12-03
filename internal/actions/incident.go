@@ -467,6 +467,12 @@ func restoreSiteTree(ctx context.Context, env *Env, pr PipeRunner, s Site, r io.
 		_ = env.Files.RemoveAll(staging)
 		return "", &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
 	}
+	// A site in release mode is restored only from a backup that holds a
+	// release; one of the old layout would leave it with nothing to serve.
+	if s.Kind == "php" && s.Releases && len(releaseIDs(env, staging)) == 0 {
+		_ = env.Files.RemoveAll(staging)
+		return "", invalid("this backup holds no release of the site (it was made before release mode); nothing was changed")
+	}
 	live := webRoot + "/" + domain
 	if err := env.Files.Rename(live, quarantine); err != nil {
 		_ = env.Files.RemoveAll(staging)
@@ -478,7 +484,14 @@ func restoreSiteTree(ctx context.Context, env *Env, pr PipeRunner, s Site, r io.
 	}
 	// The folder was swapped: SFTP bind mounts still show the old one.
 	restartSFTPMounts(ctx, env, domain)
-	if err := applyCodeMode(ctx, env, s, s.ReadOnlyCode); err != nil {
+	if s.Kind == "php" && s.Releases {
+		// Releases root's and read-only again, writable folders and data/ the
+		// site's, the links made again from each release's record, and the web
+		// server and current on the live release.
+		if err := restoreReleaseLayout(ctx, env, s); err != nil {
+			return "", err
+		}
+	} else if err := applyCodeMode(ctx, env, s, s.ReadOnlyCode); err != nil {
 		return "", err
 	}
 	ws, _ := activeServer(ctx, env)

@@ -188,7 +188,7 @@ func streamAllSites(ctx context.Context, env *Env, sr StreamRunner, w io.Writer)
 		done := make(chan error, 1)
 		go func() {
 			repairSiteTmp(env, s)
-			e := streamSiteTree(ctx, sr, s, wr, false)
+			e := streamSiteTree(ctx, sr, s, wr, false, releaseBackupExcludes(env, s)...)
 			wr.CloseWithError(e)
 			done <- e
 		}()
@@ -433,7 +433,12 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 			return nil, invalid("no such site")
 		}
 		scope, ext = "site-"+p.Name, "tar"
-		produce = func(w io.Writer) error { repairSiteTmp(env, site); return streamSiteTree(ctx, sr, site, w, true) }
+		// A PHP site in release mode keeps its live release only (the others
+		// are up to five more copies of vendor/); a restore makes its links again.
+		produce = func(w io.Writer) error {
+			repairSiteTmp(env, site)
+			return streamSiteTree(ctx, sr, site, w, true, releaseBackupExcludes(env, site)...)
+		}
 	case "database":
 		dp := dbParams{Engine: p.Engine, Name: p.Name}
 		if err := dp.validateAny(); err != nil {

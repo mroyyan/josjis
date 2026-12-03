@@ -34,6 +34,12 @@ func wpCronService(domain, php string) string {
 // own user, seeing only that site's folder, with no privileges. WordPress
 // cron and the site's scheduled tasks both use it.
 func sandboxedSiteService(domain, description, execStart string, timeoutSec int) string {
+	return sandboxedSiteServiceIn(domain, description, execStart, timeoutSec, webRoot+"/"+domain+"/public")
+}
+
+// sandboxedSiteServiceIn is sandboxedSiteService with its working folder: a
+// site in release mode runs its tasks in current/.
+func sandboxedSiteServiceIn(domain, description, execStart string, timeoutSec int, workDir string) string {
 	u := siteUser(domain)
 	root := webRoot + "/" + domain
 	var b strings.Builder
@@ -41,7 +47,7 @@ func sandboxedSiteService(domain, description, execStart string, timeoutSec int)
 	fmt.Fprintf(&b, "[Unit]\nDescription=%s\n\n[Service]\nType=oneshot\nUser=%s\nGroup=%s\nUMask=0027\n", description, u, u)
 	// WordPress expects a host name even when it is started from a timer.
 	fmt.Fprintf(&b, "Environment=\"HTTP_HOST=%s\" \"SERVER_NAME=%s\"\n", domain, domain)
-	fmt.Fprintf(&b, "WorkingDirectory=%s/public\nExecStart=%s\nTimeoutStartSec=%d\n", root, execStart, timeoutSec)
+	fmt.Fprintf(&b, "WorkingDirectory=%s\nExecStart=%s\nTimeoutStartSec=%d\n", workDir, execStart, timeoutSec)
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
 	b.WriteString("RestrictNamespaces=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nSystemCallArchitectures=native\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\n")

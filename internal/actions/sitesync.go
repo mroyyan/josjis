@@ -334,6 +334,9 @@ var SiteSyncPack = &Def{
 		if err != nil || (site.Kind != "php" && site.Kind != "static" && site.Kind != "app") || !env.Files.Exists(webRoot+"/"+p.Domain) {
 			return nil, invalid("only PHP, static and app sites can be synced")
 		}
+		if err := releaseModeRefusal(site, "Site sync"); err != nil {
+			return nil, err
+		}
 		var idb [16]byte
 		if _, err := rand.Read(idb[:]); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "no id could be made"}

@@ -20,6 +20,9 @@ import (
 // deploy_health_test.go put the real check back.
 func TestMain(m *testing.M) {
 	deployAppHealthy = func(context.Context, *Env, Site) error { return nil }
+	deployPHPHealthy = func(context.Context, *Env, Site, int) phpHealth {
+		return phpHealth{Checked: false, Note: "not checked in tests", passed: true}
+	}
 	real := guardTarStream
 	guardTarStream = func(r io.Reader, dest string) (io.Reader, func() error) {
 		br := bufio.NewReaderSize(r, 512)

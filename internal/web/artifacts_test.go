@@ -369,14 +369,23 @@ func TestAnAPITokenCanNeverActivateOrDiscardOrMakeKeys(t *testing.T) {
 		{"POST", "/api/v1/sites/example.com/artifact-keys"},
 		{"GET", "/api/v1/sites/example.com/artifact-keys"},
 		{"DELETE", "/api/v1/sites/example.com/artifact-keys/1"},
+		{"POST", "/api/v1/sites/example.com/releases"},
+		{"POST", "/api/v1/sites/example.com/rollback"},
+		{"POST", "/api/v1/sites/example.com/deploy"},
 	} {
 		if w := f.bearer(c[0], c[1], tok, "{}"); w.Code != 401 {
 			t.Errorf("a token got %d from %s %s", w.Code, c[0], c[1])
 		}
 	}
 	for _, c := range f.agent.calls {
-		if strings.HasPrefix(c, "artifact.activate") {
-			t.Fatalf("a token started an activation: %s", c)
+		if strings.HasPrefix(c, "artifact.activate") || strings.HasPrefix(c, "site.releases ") || strings.HasPrefix(c, "deploy.") {
+			t.Fatalf("a token reached a change: %s", c)
+		}
+	}
+	// An artifact key reaches neither release-mode route.
+	for _, c := range [][2]string{{"POST", "/api/v1/sites/example.com/releases"}, {"GET", "/api/v1/sites/example.com/releases"}} {
+		if w := f.bearer(c[0], c[1], key, "{}"); w.Code != 401 {
+			t.Errorf("an artifact key got %d from %s %s", w.Code, c[0], c[1])
 		}
 	}
 	// Reading the waiting list is allowed with the deployments scope.
@@ -562,4 +571,44 @@ func TestDiscardingAWaitingBuild(t *testing.T) {
 		t.Fatalf("traversal: %d", w.Code)
 	}
 	_ = http.StatusOK
+}
+
+// A PHP site in release mode takes builds from CI; one in the old layout does not.
+func TestAnArtifactKeyCanBeMadeForAPHPSiteInReleaseMode(t *testing.T) {
+	f, admin := artFixture(t)
+	f.agent.replies["site.list"] = `{"sites":[{"domain":"shop.example.com","kind":"php","releases":true},{"domain":"old.example.com","kind":"php"}]}`
+	if k := admin.makeArtifactKey("shop.example.com", "ci", 0); !strings.HasPrefix(k, "jja_") {
+		t.Fatal(k)
+	}
+	admin.reauth("owner")
+	if w := admin.do("POST", "/api/v1/sites/old.example.com/artifact-keys", map[string]any{"name": "ci"}); w.Code != 400 || !strings.Contains(body(w), "release mode") {
+		t.Fatalf("%d %s", w.Code, body(w))
+	}
+}
+
+func TestReleaseSettingsGoToTheAgentAsTyped(t *testing.T) {
+	f, admin := artFixture(t)
+	admin.reauth("owner")
+	w := admin.do("POST", "/api/v1/sites/shop.example.com/releases", map[string]any{"enabled": true, "preset": "laravel", "links": []string{"public/uploads"}, "health_path": "/up"})
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, body(w))
+	}
+	last := f.agent.calls[len(f.agent.calls)-1]
+	for _, want := range []string{"site.releases", `"enabled":true`, `"preset":"laravel"`, `"links":["public/uploads"]`, `"health_path":"/up"`} {
+		if !strings.Contains(last, want) {
+			t.Fatalf("%s: %s", want, last)
+		}
+	}
+	if strings.Contains(last, "web_dir") {
+		t.Fatalf("an absent web_dir was sent: %s", last)
+	}
+	if w := admin.do("POST", "/api/v1/sites/shop.example.com/releases", map[string]any{"enabled": true, "links": []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"}}); w.Code != 400 {
+		t.Fatalf("%d", w.Code)
+	}
+	if w := admin.do("POST", "/api/v1/sites/shop.example.com/releases", map[string]any{"enabled": true, "command": "migrate"}); w.Code != 400 {
+		t.Fatalf("an unknown field was accepted: %d", w.Code)
+	}
+	if w := admin.do("GET", "/api/v1/sites/shop.example.com/releases", nil); w.Code != 200 || !strings.Contains(f.agent.calls[len(f.agent.calls)-1], "site.releases.info") {
+		t.Fatalf("%d %v", w.Code, f.agent.calls)
+	}
 }

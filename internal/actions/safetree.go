@@ -374,6 +374,81 @@ func (f OSFS) ListFiles(dir string, limit int) ([]string, bool, error) {
 	return out, trunc, err
 }
 
+// TreeEntry is one entry ListTree found: its path below the folder that was
+// listed and what it is ('d' a folder, 'f' a regular file, 'l' a link, 'o'
+// anything else: a pipe, a socket or a device).
+type TreeEntry struct {
+	Path string
+	Kind byte
+}
+
+// listTreeAt adds every entry under fd to out. Unlike listFilesAt it reports a
+// folder it cannot read as an error: a check of a release must see everything.
+func listTreeAt(fd int, prefix string, limit int, out *[]TreeEntry, depth int) (bool, error) {
+	if depth > maxTreeDepth {
+		return false, errTreeTooDeep
+	}
+	names, err := readNames(fd)
+	if err != nil {
+		return false, err
+	}
+	for _, n := range names {
+		var st unix.Stat_t
+		if err := unix.Fstatat(fd, n, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+			if errors.Is(err, unix.ENOENT) {
+				continue
+			}
+			return false, err
+		}
+		if len(*out) >= limit {
+			return true, nil
+		}
+		kind := byte('o')
+		switch {
+		case isType(&st, unix.S_IFREG):
+			kind = 'f'
+		case isType(&st, unix.S_IFDIR):
+			kind = 'd'
+		case isType(&st, unix.S_IFLNK):
+			kind = 'l'
+		}
+		*out = append(*out, TreeEntry{Path: prefix + n, Kind: kind})
+		if kind != 'd' {
+			continue
+		}
+		sub, err := openDirFD(fd, n)
+		if err == errIsLink { // swapped for a link just now: report it as one
+			(*out)[len(*out)-1].Kind = 'l'
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		trunc, err := listTreeAt(sub, prefix+n+"/", limit, out, depth+1)
+		unix.Close(sub)
+		if trunc || err != nil {
+			return trunc, err
+		}
+	}
+	return false, nil
+}
+
+// ListTree returns every entry under dir (folders, files, links and anything
+// else, each with its kind), never following a link, up to limit entries.
+func (f OSFS) ListTree(dir string, limit int) ([]TreeEntry, bool, error) {
+	if err := f.check(dir); err != nil {
+		return nil, false, err
+	}
+	fd, err := f.openDir(dir)
+	if err != nil {
+		return nil, false, err
+	}
+	defer unix.Close(fd)
+	var out []TreeEntry
+	trunc, err := listTreeAt(fd, "", limit, &out, 0)
+	return out, trunc, err
+}
+
 func stripAt(fd int, n *int, depth int) error {
 	if depth > maxTreeDepth {
 		return errTreeTooDeep

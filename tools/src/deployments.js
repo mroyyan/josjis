@@ -25,7 +25,8 @@
     if (!row || !row.parentNode) { return; }
     var note = J.el('p', 'm', 'Deploy from Git downloads the files of a branch or tag and switches the site to them. It builds and installs nothing on the server. ' +
       'Works for: static sites (commit the finished files, for example the dist or build folder), Go apps (a compiled program named app), Node.js apps (the entry file, with node_modules committed) and Python apps (the module file). ' +
-      'Does not work for: PHP sites (use SFTP or the file manager), or anything that needs npm install, composer install, pip install, go build or database migrations on the server. ' +
+      'PHP sites work in release mode (Laravel, Symfony, plain PHP; commit vendor/ on a deploy branch, or offer a build from CI): see the Release mode card. ' +
+      'Does not work for: anything that needs npm install, composer install, pip install, go build or database migrations on the server. ' +
       'If your project needs a build, run it in CI and offer the result to this site as a build (the Builds from CI card).');
     row.parentNode.insertBefore(note, row);
   })();
@@ -43,6 +44,16 @@
     if (r.ref) { return r.ref + (r.commit ? ' @ ' + r.commit.slice(0, 7) : '') + (r.dir ? ' · /' + r.dir : ''); }
     if (r.artifact) { return 'build ' + r.artifact.slice(0, 12) + (r.branch ? ' · ' + r.branch : ''); }
     return 'Initial page';
+  }
+
+  // What the check after a PHP switch found, and processes that did not restart.
+  function healthLine(res) {
+    if (!res) { return; }
+    var h = res.health;
+    if (h && h.checked === false && h.note) { line('Check after the switch: ' + h.note + '.'); }
+    if (h && h.checked) { line('Check after the switch: HTTP ' + h.status + (h.note ? ' (' + h.note + ')' : '') + '.'); }
+    if (res.not_restarted && res.not_restarted.length) { line('These processes did not restart: ' + res.not_restarted.join(', ') + '.'); }
+    if (res.warning) { line('Warning: ' + res.warning + '.'); }
   }
 
   function loadReleases() {
@@ -77,7 +88,8 @@
     if (!c) { return; }
     withCode(c.trim(), function () { return J.post(base + '/rollback', { release: id }); }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not roll back.'); }
-      line('Rolled back to ' + id);
+      line('Rolled back to ' + id + (r.data && r.data.note ? '. ' + r.data.note : ''));
+      healthLine(r.data);
       return loadReleases();
     }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
@@ -160,6 +172,7 @@
       if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2000); return; }
       document.getElementById('go').disabled = false;
       line(j && j.state === 'ok' ? 'Done. The new release is live.' : 'Failed: ' + ((j && j.error) || 'the task did not finish.'));
+      healthLine(j && j.state === 'ok' ? j.result : null);
       loadReleases();
     });
   }

@@ -66,7 +66,13 @@ func (e *Env) siteFiles() SiteFiles {
 // fmOpen validates the common parameters and opens the site's public folder.
 // fmDir is the folder the file manager works in: a PHP site's public folder,
 // or the release a static site is serving now.
+//
+// A PHP site in release mode is opened at its own folder: its code is in
+// releases/ (root's, read-only here) and what may change is in data/.
 func fmDir(s Site) string {
+	if s.Kind == "php" && s.Releases {
+		return webRoot + "/" + s.Domain
+	}
 	if s.Kind == "static" {
 		return webRoot + "/" + s.Domain + "/current"
 	}
@@ -133,6 +139,12 @@ func canWrite(site Site, rel string) error {
 	}
 	if rel == readOnlyMarker || strings.HasSuffix(rel, "/"+readOnlyMarker) {
 		return invalid("that file belongs to the panel")
+	}
+	if site.Kind == "php" && site.Releases {
+		if strings.HasPrefix(rel, "data/") && rel != "data/" {
+			return nil
+		}
+		return invalid("code comes from deploys: in a site in release mode only data/ can be changed (releases are read-only)")
 	}
 	if !site.ReadOnlyCode {
 		return nil

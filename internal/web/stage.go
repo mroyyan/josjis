@@ -82,6 +82,8 @@ type stageSite struct {
 	StageLiveOnly []string        `json:"stage_live_only"`
 	LastPush      json.RawMessage `json:"last_push"`
 	Maintenance   bool            `json:"maintenance"`
+	// Releases says a PHP site is in release mode: it takes builds from CI.
+	Releases bool `json:"releases"`
 }
 
 func (st stageSite) locked() map[string]string {

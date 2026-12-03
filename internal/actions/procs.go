@@ -80,6 +80,9 @@ func (p Proc) validate(s Site) error {
 		if p.Script != "" {
 			return invalid("a process of a Go app runs the app itself; leave the script empty")
 		}
+	} else if rt == "php" && s.Releases && releaseScripts[p.Script] {
+		// A release-mode site runs Laravel's artisan or Symfony's bin/console by
+		// exactly those names, from current/ (no wrapper .php file needed).
 	} else {
 		ext := map[string][]string{"php": {".php"}, "node": {".js", ".mjs", ".cjs"}, "python": {".py"}}[rt]
 		okExt := false
@@ -138,7 +141,7 @@ func procExec(env *Env, s Site, p Proc) string {
 	var argv []string
 	switch procRuntime(s) {
 	case "php":
-		argv = []string{phpCLIFor(env, s), root + "/public/" + p.Script}
+		argv = []string{phpCLIFor(env, s), s.codeDir() + "/" + p.Script}
 	case "node":
 		argv = []string{nodeBin, root + "/current/" + p.Script}
 	case "python":
@@ -162,7 +165,7 @@ func procService(env *Env, s Site, p Proc) string {
 	fmt.Fprintf(&b, "[Service]\nType=simple\nUser=%s\nGroup=%s\nUMask=0027\n", u, u)
 	if rt == "php" {
 		fmt.Fprintf(&b, "Environment=\"HTTP_HOST=%s\" \"SERVER_NAME=%s\"\n", s.Domain, s.Domain)
-		fmt.Fprintf(&b, "WorkingDirectory=%s/public\n", root)
+		fmt.Fprintf(&b, "WorkingDirectory=%s\n", s.codeDir())
 	} else {
 		fmt.Fprintf(&b, "Environment=HOST=127.0.0.1\nEnvironmentFile=-%s/shared/.env\nWorkingDirectory=%s/current\n", root, root)
 	}
