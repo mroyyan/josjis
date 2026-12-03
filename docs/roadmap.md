@@ -156,10 +156,11 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 Free stays self-hosted, as it is today. A paid Pro plan would let people open their panel from a dashboard on the project's own domain, without an SSH tunnel or VPN, the way RunCloud works. Nothing is decided or built; what is known:
 - **Shape:** the server runs an outbound-only tunnel client to the hosted side, which forwards requests to the server's panel (the existing web UI is reused). Nothing on the server listens on a public address.
 - **Hosted side:** accounts and organisations, enrolling a server with a one-time key, billing, support, and keeping customers apart. This part is new code and can be commercial; the panel and agent stay AGPL-3.0 (the author holds the copyright).
-- **The trust problem is the real work:** sign-in, second factor and session cookies would pass through the hosted side, so a compromise of it would reach every customer's server. The mitigation to design first is that sensitive actions are signed on the user's own device (a passkey) and checked by the agent on the server, so the hosted side can forward but not forge them.
+- **Baseline (enough to launch, as other hosted panels do):** the stored data is encrypted in the database with authenticated encryption (for example AES-GCM) and the key is kept outside the database and outside its backups (a file readable only by the application's user), so a database dump or a stolen backup cannot be read; encrypted backups; no secrets in logs; 2FA for administrators; hardened, patched servers.
+- **Heavier layers, considered later if customers need them:** sign-in, second factor and session cookies pass through the hosted side, so a compromise of the application itself would reach customers' servers. Sensitive actions signed on the user's own device (a passkey) and checked by the agent, and keys in a key management service, would limit that. They are not a condition for launching.
 - **Passkeys are bound to a domain:** every server behind one dashboard domain needs a plan for that.
 - **Conflict with the terminal rule:** the terminal refuses to open when the panel is reachable from the public internet; in Pro mode it is reachable through the hosted side, so Pro needs its own rule for the terminal, or does not offer it.
-- **First step when it is time:** the design of the outbound tunnel and the signed-action protocol, before any hosted service.
+- **First step when it is time:** the design of the outbound tunnel, before any hosted service.
 
 ### Postponed
 - A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
