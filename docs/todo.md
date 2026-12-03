@@ -23,7 +23,7 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 
 - **Uptime: a "site" monitor uses public DNS**, so a site whose DNS is not pointed at this server yet shows as down. Offer "check this server directly" (connect to the local web server with the site's name), with the same address guard.
 - **Site tabs.** Ten tabs is a lot. Group them, or move rarely used ones (Tasks, Activity, Processes) under one.
-- **The Access tab is long** and has two things with nearly the same name: "Block known scanners" (by user agent) and the request filter group "Scanner paths" (by path). Rename one and put the request filter on its own tab.
+- **The Access tab is long** and had two things with nearly the same name; the user-agent one is now "Block known attack tools". Still to do: put the request filter on its own tab.
 - **Mobile**: the drawer, tiles and dialogs were checked at 375 px by script. Look at them on a real phone.
 - **The first request after a PHP setting changes** can answer 502 for a moment while the pool reloads. Check that the reload is graceful.
 - Light theme (the UI is dark only).

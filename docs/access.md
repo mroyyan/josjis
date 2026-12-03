@@ -25,7 +25,7 @@ One rule per site, for the whole site or one path prefix, with up to 30 IPv4 or 
 ## Traffic
 
 - **Rate limit** (Nginx only): 1 to 100 requests per second per client address, with a fixed burst of 20 (`limit_req ... burst=20 nodelay`, status 429). The zone (`limit_req_zone`, 1 MB) is written at the top of the site's own file in `/etc/nginx/conf.d/`, which Nginx includes in the `http` block, beside the site's `server` blocks. Apache has no stock per-request limiter (`mod_ratelimit` limits bandwidth) and Caddy has none either, so the panel says "not available" instead of faking it.
-- **Block known scanners**: a case-insensitive match of the User-Agent against a fixed list (sqlmap, nikto, masscan, zgrab, nmap, nuclei, dirbuster, gobuster, wfuzz, acunetix, netsparker, havij) answers 403. Tools that lie about their name are not caught.
+- **Block known attack tools**: a case-insensitive match of the User-Agent against a fixed list (sqlmap, nikto, masscan, zgrab, nmap, nuclei, dirbuster, gobuster, wfuzz, acunetix, netsparker, havij) answers 403. Tools that lie about their name are not caught.
 
 ## Security headers
 

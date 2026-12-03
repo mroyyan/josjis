@@ -242,7 +242,7 @@
       tx.appendChild(el('div', 'jj-act-sub', 'Not available on ' + (cur.webserver === 'apache' ? 'Apache' : 'Caddy') + ': it has no built-in request limit. It needs Nginx.'));
       r.appendChild(tx); c.appendChild(r);
     }
-    var bots = settingRow(c, 'Block known scanners', 'Refuses requests from attack tools that say who they are: ' + (cur.bad_bots || []).join(', ') + '.', ONOFF, onOff(a.block_bots));
+    var bots = settingRow(c, 'Block known attack tools', 'Refuses requests from attack tools that say who they are: ' + (cur.bad_bots || []).join(', ') + '.', ONOFF, onOff(a.block_bots));
     rows.push(bots);
     applyBar(c, rows, function () {
       var over = { block_bots: bots.pick.value() === 'on' };
