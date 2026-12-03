@@ -65,7 +65,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Checked on a real server (Redis 8: switch on, WordPress caching through the socket, a stuck script killed, switch off); no card on the System page shows the watchdog yet
 - [x] Apache
 - [x] MongoDB 9.0 from MongoDB's own repository as an explicit step with a pinned signing key, on Debian 12/13 amd64 and Ubuntu 24.04 amd64/arm64: install, locked-down configuration and sandbox, databases with their own users, encrypted backups and restores, tuning and the memory check ([mongodb-design.md](mongodb-design.md)). Unit-tested only, **not tested on a real system yet**
-- [ ] OpenLiteSpeed: planned (see "To build" below). It is not in the Debian and Ubuntu repositories, so it would be installed from the vendor's repository as an explicit step with a pinned signing key, the way MongoDB is (see [decisions.md](decisions.md))
+- [ ] OpenLiteSpeed: planned (see "To build" below). It is not in the Debian and Ubuntu repositories, so it would be installed from the vendor's repository as an explicit step with a pinned signing key, the way MongoDB is (see [decisions.md](decisions.md)). Design and open questions: [openlitespeed-design.md](openlitespeed-design.md)
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
@@ -139,7 +139,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 ### To build
 Decided to build, in no fixed order. Each one still needs a short design first.
 - [x] MongoDB, from the vendor's repository: built, not tested on a real system yet.
-- [ ] OpenLiteSpeed, from the vendor's repository (pinned key, explicit step); needs its own configuration and permission model.
+- [ ] OpenLiteSpeed, from the vendor's repository (pinned key, explicit step); needs its own configuration and permission model. Designed in [openlitespeed-design.md](openlitespeed-design.md), which recommends a one-day spike before deciding to build it.
 - [ ] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)).
 - [ ] More one-click apps: Nextcloud, Drupal, Laravel, Ghost.
 - [ ] MariaDB replication.
