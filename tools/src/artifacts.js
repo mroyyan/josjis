@@ -53,6 +53,26 @@
     }).catch(fail);
   }
 
+  // A PHP site in release mode can prepare a build without switching to it
+  // (phase 2): its commands run and the switch come afterwards, on the Release mode card.
+  function prepare(a) {
+    J.ask({
+      title: 'Prepare this build?',
+      text: 'It is unpacked, checked, made read-only and linked to data/, but not switched to. Nothing in it is run. Then run its commands (migrations, caches) and switch on the Prepared releases card.',
+      details: ['sha256 ' + a.sha256, a.files + ' files, ' + size(a.bytes) + ' unpacked', a.branch ? 'branch ' + a.branch : 'no branch given'],
+      confirm: 'Prepare'
+    }).then(function (yes) {
+      if (!yes) { return; }
+      return send('POST', '/artifacts/' + a.sha256 + '/activate', { prepare: true }).then(function (r) {
+        if (r.status !== 202) { throw new Error((r.data && r.data.error) || 'Could not start.'); }
+        J.toast('Unpacking…');
+        poll(r.data.job, function (j) {
+          if (j && j.state === 'ok') { J.toast('Prepared ' + ((j.result && j.result.release) || '') + '; it is not live.'); window.location.reload(); } else { J.toast((j && j.error) || 'The build was not prepared.', true); load(); }
+        });
+      });
+    }).catch(fail);
+  }
+
   function discard(a) {
     J.ask({ title: 'Discard this build?', text: 'The waiting file is deleted. The site is not touched.', details: ['sha256 ' + a.sha256], confirm: 'Discard', danger: true }).then(function (yes) {
       if (!yes) { return; }
@@ -118,6 +138,12 @@
       var no = el('button', 'fm-btn', 'Discard'); no.type = 'button';
       no.addEventListener('click', function () { discard(a); });
       acts.appendChild(go);
+      if (window.JJReleaseMode && window.JJReleaseMode.releases) {
+        var pr = el('button', 'fm-btn', 'Prepare'); pr.type = 'button';
+        pr.title = 'Unpack and check it without switching: run its commands first, then switch';
+        pr.addEventListener('click', function () { prepare(a); });
+        acts.appendChild(pr);
+      }
       if (a.branch && window.JJPreview) {
         // A build tagged with a branch can be tried on its own address first (Caddy only; the card below says if it cannot).
         var pv = el('button', 'fm-btn', 'Preview'); pv.type = 'button';
@@ -161,4 +187,6 @@
     });
   }
   load();
+  // The Release mode card says when the site is a PHP site in release mode.
+  window.addEventListener('jj-release-mode', load);
 })();

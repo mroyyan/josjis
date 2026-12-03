@@ -26,7 +26,8 @@
     var note = J.el('p', 'm', 'Deploy from Git downloads the files of a branch or tag and switches the site to them. It builds and installs nothing on the server. ' +
       'Works for: static sites (commit the finished files, for example the dist or build folder), Go apps (a compiled program named app), Node.js apps (the entry file, with node_modules committed) and Python apps (the module file). ' +
       'PHP sites work in release mode (Laravel, Symfony, plain PHP; commit vendor/ on a deploy branch, or offer a build from CI): see the Release mode card. ' +
-      'Does not work for: anything that needs npm install, composer install, pip install, go build or database migrations on the server. ' +
+      'Does not work for: anything that needs npm install, composer install, pip install or go build on the server, or database migrations as part of a deploy ' +
+      '(a PHP site in release mode runs its framework\'s migration as a separate step, after a backup: see Prepared releases). ' +
       'If your project needs a build, run it in CI and offer the result to this site as a build (the Builds from CI card).');
     row.parentNode.insertBefore(note, row);
   })();
@@ -72,10 +73,12 @@
         t.appendChild(J.el('div', 'm uc5cz4b', r.id));
         t.appendChild(J.el('div', 'u5aig9x', source(r)));
         row.appendChild(t);
-        row.appendChild(J.el('span', r.live ? 'u157t3k7' : 'udsyzcy', r.live ? 'Live' : 'Kept'));
-        var b = J.el('button', r.live ? 'uj6wsm7' : 'u1kqmo6m', 'Roll back');
+        // A prepared release (PHP release mode) was never live: it is switched
+        // to from the Prepared releases card, never rolled back to.
+        row.appendChild(J.el('span', r.live ? 'u157t3k7' : 'udsyzcy', r.live ? 'Live' : r.prepared ? (r.expired ? 'Prepared, expired' : 'Prepared') : 'Kept'));
+        var b = J.el('button', r.live || r.prepared ? 'uj6wsm7' : 'u1kqmo6m', 'Roll back');
         b.type = 'button';
-        b.disabled = r.live;
+        b.disabled = r.live || r.prepared;
         b.addEventListener('click', function () { rollback(r.id); });
         row.appendChild(b);
         box.appendChild(row);
@@ -171,7 +174,9 @@
     J.get('/api/v1/jobs/' + id).then(function (j) {
       if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2000); return; }
       document.getElementById('go').disabled = false;
-      line(j && j.state === 'ok' ? 'Done. The new release is live.' : 'Failed: ' + ((j && j.error) || 'the task did not finish.'));
+      var prepared = j && j.state === 'ok' && j.result && j.result.result === 'prepared';
+      line(prepared ? 'Done. Release ' + j.result.release + ' is prepared, not live: run its commands and switch on the Prepared releases card.'
+        : j && j.state === 'ok' ? 'Done. The new release is live.' : 'Failed: ' + ((j && j.error) || 'the task did not finish.'));
       healthLine(j && j.state === 'ok' ? j.result : null);
       loadReleases();
     });
@@ -181,12 +186,15 @@
     e.preventDefault();
     var go = document.getElementById('go');
     go.disabled = true;
+    var prep = document.getElementById('prepare-only');
+    var req = {
+      repo: document.getElementById('repo').value.trim(),
+      ref: document.getElementById('ref').value.trim(),
+      dir: document.getElementById('dir').value.trim()
+    };
+    if (prep && prep.checked) { req.prepare = true; }
     withCode(document.getElementById('code').value.trim(), function () {
-      return J.post(base + '/deploy', {
-        repo: document.getElementById('repo').value.trim(),
-        ref: document.getElementById('ref').value.trim(),
-        dir: document.getElementById('dir').value.trim()
-      });
+      return J.post(base + '/deploy', req);
     }).then(function (r) {
       if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the deployment.'); }
       document.getElementById('code').value = '';
