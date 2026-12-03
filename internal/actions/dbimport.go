@@ -256,6 +256,10 @@ var (
 // quoted text that is not a plain name (a value of a row) replaced by "...",
 // printable ASCII only and at most dbReasonMax characters. "" when there is
 // no such line.
+// rowValueRe finds a quoted value that follows the words a database uses for
+// row data: "entry", "value" or a colon.
+var rowValueRe = regexp.MustCompile(`(?i)((?:\bentry|\bvalue:?|:)\s+)(['"])[^'"]*['"]`)
+
 func dbErrorText(engine string, stderr []byte, secrets ...string) string {
 	line := ""
 	text := strings.ReplaceAll(string(redact(stderr, secrets...)), "…", "...")
@@ -279,6 +283,9 @@ func dbErrorText(engine string, stderr []byte, secrets ...string) string {
 		}
 		return r
 	}, line)
+	// A value from a row is data, not a name: "Duplicate entry 'alice'", "Incorrect
+	// integer value: 'abc'", `invalid input syntax for type integer: "abc"`.
+	line = rowValueRe.ReplaceAllString(line, "${1}${2}...${2}")
 	line = quotedRe.ReplaceAllStringFunc(line, func(q string) string {
 		if plainNameRe.MatchString(q[1 : len(q)-1]) {
 			return q

@@ -200,3 +200,20 @@ type loadPipeFunc func(in io.Reader) error
 func (f loadPipeFunc) RunPipe(ctx context.Context, bin string, in io.Reader, args ...string) error {
 	return f(in)
 }
+
+func TestDBErrorTextNeverShowsRowValues(t *testing.T) {
+	cases := []struct{ engine, in, want string }{
+		{"mariadb", "ERROR 1062 (23000) at line 1: Duplicate entry 'alice@example.com' for key 'users.email'", "alice"},
+		{"mariadb", "ERROR 1366 (22007) at line 1: Incorrect integer value: 'secret-abc' for column `d`.`t`.`n` at row 1", "secret-abc"},
+		{"postgresql", "psql:x:1: ERROR:  invalid input syntax for type integer: \"hunter2\"", "hunter2"},
+	}
+	for _, c := range cases {
+		got := dbErrorText(c.engine, []byte(c.in))
+		if strings.Contains(got, c.want) {
+			t.Errorf("%s: %q still shows the row value in %q", c.engine, c.want, got)
+		}
+		if got == "" {
+			t.Errorf("%s: no reason kept for %q", c.engine, c.in)
+		}
+	}
+}
