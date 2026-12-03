@@ -388,13 +388,28 @@ func (s *Server) handleArtifactActivate(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusNotFound, "no such build is waiting for this site")
 		return
 	}
+	// An optional body: {"prepare": true} stops a PHP release before its switch.
+	var req struct {
+		Prepare bool `json:"prepare"`
+	}
+	if r.ContentLength != 0 {
+		if !decode(w, r, &req) {
+			return
+		}
+	}
 	after := func(out json.RawMessage) (json.RawMessage, json.RawMessage, string) {
 		s.artifacts.mu.Lock()
 		s.removeArtifact(d, sha)
 		s.artifacts.mu.Unlock()
 		return out, nil, ""
 	}
-	s.startAgentJobWith(w, r, "artifact.activate", d, map[string]string{"domain": d, "sha256": sha}, sha, true, 16*time.Minute, after)
+	params := map[string]any{"domain": d, "sha256": sha}
+	detail := sha
+	if req.Prepare {
+		params["prepare"] = true
+		detail += " (prepare only)"
+	}
+	s.startAgentJobWith(w, r, "artifact.activate", d, params, detail, true, 16*time.Minute, after)
 }
 
 type artifactKeyView struct {

@@ -787,6 +787,10 @@ var ReleaseRun = &Def{
 	},
 }
 
+// BackupNameOK says whether s is the name of a backup file, for the panel's
+// audit line of a release command.
+func BackupNameOK(s string) bool { return backupNameRe.MatchString(s) }
+
 func joinNote(a, b string) string {
 	if a == "" {
 		return b

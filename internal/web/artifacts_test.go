@@ -372,18 +372,23 @@ func TestAnAPITokenCanNeverActivateOrDiscardOrMakeKeys(t *testing.T) {
 		{"POST", "/api/v1/sites/example.com/releases"},
 		{"POST", "/api/v1/sites/example.com/rollback"},
 		{"POST", "/api/v1/sites/example.com/deploy"},
+		{"POST", "/api/v1/sites/example.com/releases/20261201-110000/switch"},
+		{"POST", "/api/v1/sites/example.com/releases/20261201-110000/run"},
+		{"DELETE", "/api/v1/sites/example.com/releases/20261201-110000"},
 	} {
 		if w := f.bearer(c[0], c[1], tok, "{}"); w.Code != 401 {
 			t.Errorf("a token got %d from %s %s", w.Code, c[0], c[1])
 		}
 	}
 	for _, c := range f.agent.calls {
-		if strings.HasPrefix(c, "artifact.activate") || strings.HasPrefix(c, "site.releases ") || strings.HasPrefix(c, "deploy.") {
+		if strings.HasPrefix(c, "artifact.activate") || strings.HasPrefix(c, "site.releases ") || strings.HasPrefix(c, "deploy.") || strings.HasPrefix(c, "release.") {
 			t.Fatalf("a token reached a change: %s", c)
 		}
 	}
-	// An artifact key reaches neither release-mode route.
-	for _, c := range [][2]string{{"POST", "/api/v1/sites/example.com/releases"}, {"GET", "/api/v1/sites/example.com/releases"}} {
+	// An artifact key reaches no release-mode route.
+	for _, c := range [][2]string{{"POST", "/api/v1/sites/example.com/releases"}, {"GET", "/api/v1/sites/example.com/releases"},
+		{"POST", "/api/v1/sites/example.com/releases/20261201-110000/switch"}, {"POST", "/api/v1/sites/example.com/releases/20261201-110000/run"},
+		{"DELETE", "/api/v1/sites/example.com/releases/20261201-110000"}} {
 		if w := f.bearer(c[0], c[1], key, "{}"); w.Code != 401 {
 			t.Errorf("an artifact key got %d from %s %s", w.Code, c[0], c[1])
 		}
