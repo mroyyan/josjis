@@ -352,7 +352,7 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 	}
 	now := nowOf(env)
 	meta, _ := json.Marshal(ReleaseMeta{ID: id, Created: now.Unix(), Artifact: sha, Branch: branch})
-	if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, 0o600); err != nil {
+	if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, releaseRecordMode); err != nil {
 		cleanup()
 		return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
 	}
