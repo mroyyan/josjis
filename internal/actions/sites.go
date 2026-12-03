@@ -96,6 +96,16 @@ type Site struct {
 	// recorded by wp.clone (staging) or wp.link. Only a recorded pair can be
 	// pushed to live (wp.push); removing either site forgets the pair.
 	StagingOf string `json:"staging_of,omitempty"`
+	// StageDB and StageLiveOnly are kept on a staging site of a static, PHP or
+	// app pair (stage.go): the database pair and the environment variables that
+	// belong to staging and are never pushed. LastPush is kept on the LIVE site:
+	// what the last push changed, so it can be undone (stagepush.go).
+	StageDB       *StageDB  `json:"stage_db,omitempty"`
+	StageLiveOnly []string  `json:"stage_live_only,omitempty"`
+	LastPush      *LastPush `json:"last_push,omitempty"`
+	// Maintenance serves the web server's 503 page instead of the site while a
+	// push changes it. It is set and cleared by the push itself.
+	Maintenance bool `json:"maintenance,omitempty"`
 }
 
 const maxHosts = 10
@@ -205,6 +215,9 @@ func (s Site) validate() error {
 		return err
 	}
 	if err := s.validatePerf(); err != nil {
+		return err
+	}
+	if err := s.validateStage(); err != nil {
 		return err
 	}
 	if s.PHPVersion != "" {
@@ -379,7 +392,7 @@ func RenderCaddyfile(sites []Site) string {
 	for _, s := range list {
 		fmt.Fprintf(&b, "\n%s {\n", strings.Join(append([]string{s.Domain}, s.Aliases...), ", "))
 		b.WriteString(caddyTLS(s))
-		if s.Isolated {
+		if s.Isolated || s.Maintenance {
 			b.WriteString("\trespond \"This site is offline for maintenance.\" 503\n}\n")
 			caddyRedirects(&b, s)
 			continue
@@ -632,7 +645,10 @@ var SiteRemove = &Def{
 			}
 			// A new site with the removed one's name must not inherit its staging pair.
 			if s.StagingOf == p.Domain {
-				s.StagingOf = ""
+				s.StagingOf, s.StageDB, s.StageLiveOnly = "", nil, nil
+			}
+			if s.LastPush != nil && s.LastPush.Staging == p.Domain {
+				s.LastPush = nil
 			}
 			next = append(next, s)
 		}
