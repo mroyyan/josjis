@@ -38,7 +38,7 @@ Nginx keeps finished pages of a PHP site and answers repeat visits without runni
 - Every PHP answer carries `X-Josjis-Cache: HIT`, `MISS` or `BYPASS` (stale and revalidated answers count as HIT).
 - The zones are declared at http level in `/etc/nginx/conf.d/josjis-cache-zones.conf`, regenerated from the site list each time the configuration is written (and removed when no site uses the cache). Each site has its own zone and folder, `/var/cache/nginx/josjis/<domain>`, owned by the web server's user with mode 0700. The folder above it is created by systemd for the agent (`CacheDirectory=nginx/josjis` in its unit) and belongs to root.
 - **Empty cache** removes everything inside the site's folder through a handle that cannot leave it: links are removed as links and never followed, and a cache folder that is itself a link is refused.
-- Turning the cache off also empties it. Removing a site leaves its (inert) cache folder behind.
+- Turning the cache off also empties it. Removing a site leaves its (inert) cache folder behind, unless the removal also deletes the site's files (`delete_files`, [api.md](api.md)).
 - Apache and Caddy: not available ("not available on this web server"). A site that had the cache on simply serves without it there.
 
 API: `POST /api/v1/sites/{domain}/cache` `{"enabled":true,"ttl":600}` and `POST /api/v1/sites/{domain}/cache/purge`.

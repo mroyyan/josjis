@@ -30,7 +30,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /jobs/{id}`, `GET /jobs/{id}/events` | operator | state and result of a background task; the second is a server-sent event stream that ends with the task |
 | `GET /openapi.json` | viewer | **token** `system:read`; every route with its method, minimum role and token scope |
 | `GET /sites` | viewer | **token** `sites:read` |
-| `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance (optional `weights`, 1 to 100 per server, Nginx and Apache only) |
+| `POST /sites`, `DELETE /sites/{domain}` | admin | fresh 2FA; kinds: static, php, proxy, app, balance (optional `weights`, 1 to 100 per server, Nginx and Apache only). Delete takes an optional body `{"delete_files": true}` (a boolean, nothing else): see "Removing a site" below |
 | `POST /sites/{domain}/options` (also `php_version`: empty keeps it, `default` returns to the default, or `8.1` to `8.5`; `php_memory` 32 to 2048 MB, `php_upload` 1 to 1024 MB and `php_time` 5 to 600 s: left out keeps the value, 0 returns to the default). `POST /sites` also takes `php_version`, `/codemode`, `/wpcron`, `/isolate`, `/unisolate`, `/rotate`, `/tls` | admin | fresh 2FA |
 | `POST /sites/{domain}/wordpress`, `/wordpress/update` | admin | fresh 2FA; jobs. Install takes `title`, `admin_user`, `admin_password` (12 to 128 characters) and `admin_email`, and finishes the WordPress setup in the same step |
 | `GET /sites/{domain}/wp/{info,plugins,themes,users,updates}` | operator | the state of a WordPress site, read through WP-CLI as the site's user |
@@ -96,6 +96,16 @@ Token scopes today: `system:read`, `services:read`, `services:write`, `component
 `josjis export` and `josjis apply` ([iac.md](iac.md)) add no routes: they read `GET /sites`, `/sites/{domain}/tasks`, `/sites/{domain}/processes` and `/backups/schedule`, and change things only through the routes above, one call at a time.
 
 Errors are `{"error": "message"}` (some add `"code"`, for example `reauth_required`). Unknown fields in a request body are refused.
+
+**Removing a site.** `DELETE /sites/{domain}` with no body (or `{"delete_files": false}`) takes the site off the server (web server settings, services, scheduled tasks, processes, SFTP accounts, Redis user and instance, an uploaded certificate) and keeps its folder `/var/www/<domain>`, its system user and its logs; the answer is `{"domain", "result": "removed"}`. With `{"delete_files": true}` the agent then also deletes the parts below, and the answer lists each one under `files` as `deleted`, `nothing to delete` or `kept: <reason>`:
+
+* `folder`: `/var/www/<domain>` with everything in it (code, uploads, releases, `shared/.env`). Deleted by file descriptor, never following a link; a folder that is itself a link is kept.
+* `set_aside`: the folders set aside for the site in `/var/www` (`.quarantine-<domain>-<time>` of an incident restore, `.push-old-`, `.push-failed-` and `.push-undone-<domain>-<time>`, `.push-prev-<domain>`, `.restore-<domain>`, `.stage-<domain>`), matched by exact name.
+* `user`: its system user (`p` and ten hexadecimal digits) and group, after its processes are ended; kept while any of its files are still there, so they never pass to a new user given the same ID.
+* `logs`: its Nginx, Apache and Caddy log files, rotated ones included, matched by exact name.
+* `page_cache`: `/var/cache/nginx/josjis/<domain>`.
+
+Nothing is deleted while another site still uses the folder or the user. A part that fails never fails the removal (the site is already gone). Backups and databases are never deleted this way (`not_deleted` says so); a Let's Encrypt certificate is not deleted either ([todo.md](todo.md)). The panel waits up to six minutes for a removal with `delete_files`.
 
 ## Design notes (not all built)
 
