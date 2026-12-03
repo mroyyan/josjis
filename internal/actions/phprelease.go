@@ -645,6 +645,13 @@ func switchPHPRelease(ctx context.Context, env *Env, s Site, id string) (notRest
 // prepared, recorded, switched to and checked over HTTP. On any failure the
 // site is put back on the release it had and the new one is removed.
 func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta ReleaseMeta) (map[string]any, error) {
+	return phpRelease(ctx, env, domain, id, meta, false)
+}
+
+// phpRelease is activatePHPRelease, or with prepare the same steps up to the
+// switch: the release is checked, made root's, linked and recorded as
+// prepared, and waits for release.switch (docs/php-deploy-design.md, phase 2).
+func phpRelease(ctx context.Context, env *Env, domain, id string, meta ReleaseMeta, prepare bool) (map[string]any, error) {
 	phpReleaseMu.Lock()
 	defer phpReleaseMu.Unlock()
 	base := webRoot + "/" + domain
@@ -654,6 +661,17 @@ func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta R
 	if err != nil {
 		cleanup()
 		return nil, err
+	}
+	if err := releaseNotBusy(domain); err != nil {
+		cleanup()
+		return nil, err
+	}
+	if prepare {
+		dropExpiredPrepared(env, base, s.Release)
+		if n := len(preparedIDs(env, base)); n >= maxPrepared {
+			cleanup()
+			return nil, invalid("there are already %d prepared releases for this site: switch to one or discard one first", n)
+		}
 	}
 	if err := lockReleasesDir(env, base); err != nil {
 		cleanup()
@@ -679,16 +697,61 @@ func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta R
 		return nil, err
 	}
 	meta.ID, meta.PHP, meta.Links, meta.Writable, meta.WebDir = id, true, links, writable, s.WebDir
+	if prepare {
+		meta.Prepared, meta.PreparedUntil = true, nowOf(env).Add(preparedTTL).Unix()
+	}
 	b, _ := json.Marshal(meta)
 	// Readable by the site's user, so the site's backup (made as that user) holds it.
 	if err := env.Files.WriteAtomic(dest+".json", b, 0o644); err != nil {
 		cleanup()
 		return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
 	}
+	if prepare {
+		res := map[string]any{"release": id, "result": "prepared", "expires": meta.PreparedUntil, "live": s.Release,
+			"note": "The release is ready and not live. Run its commands if it needs them, then switch to it; it is removed if it is not switched to within " + strconv.Itoa(int(preparedTTL.Hours())) + " hours."}
+		if meta.Commit != "" {
+			res["commit"] = meta.Commit
+		}
+		return res, nil
+	}
+	res, err := goLive(ctx, env, s, id, false)
+	if err != nil {
+		return nil, err
+	}
+	if meta.Commit != "" {
+		res["commit"] = meta.Commit
+	}
+	return res, nil
+}
+
+// goLive is the switch of a PHP release and what follows it: the check
+// straight to PHP-FPM before the switch (a 500 there switches nothing), the
+// switch itself, the check over HTTP after it, and on failure the previous
+// release put back. A new release that fails is removed; a prepared one is
+// kept as prepared, so it can be discarded or mended and switched to again.
+// The caller holds phpReleaseMu.
+func goLive(ctx context.Context, env *Env, s Site, id string, wasPrepared bool) (map[string]any, error) {
+	base := webRoot + "/" + s.Domain
+	dest := base + "/releases/" + id
+	cleanup := func() {
+		if !wasPrepared {
+			_ = env.Files.RemoveAll(dest)
+			_ = env.Files.Remove(dest + ".json")
+		}
+	}
+	kept := ""
+	if wasPrepared {
+		kept = "; the release is kept as prepared (discard it, or mend it and switch again)"
+	}
+	pre := preSwitchCheck(ctx, env, s, id)
+	if !pre.passed {
+		cleanup()
+		return nil, &Error{Code: CodeFailed, Message: "the new release answered " + strconv.Itoa(pre.Status) + " through PHP-FPM before the switch; nothing was switched" + kept + " (see the site's error log)"}
+	}
 	prev := s.Release
 	notRestarted, err := switchPHPRelease(ctx, env, s, id)
 	if err != nil {
-		if s2, rerr := siteByDomain(env, domain); rerr == nil && s2.Release == id {
+		if s2, rerr := siteByDomain(env, s.Domain); rerr == nil && s2.Release == id {
 			_, _ = switchPHPRelease(ctx, env, s, prev)
 		}
 		cleanup()
@@ -706,20 +769,33 @@ func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta R
 		}
 		cleanup()
 		if prev == "" {
-			return nil, &Error{Code: CodeFailed, Message: why + "; the site was put back on its placeholder page and the release removed (see the site's error log)"}
+			msg := why + "; the site was put back on its placeholder page and the release removed"
+			if wasPrepared {
+				msg = why + "; the site was put back on its placeholder page" + kept
+			}
+			return nil, &Error{Code: CodeFailed, Message: msg + " (see the site's error log)"}
 		}
-		return nil, &Error{Code: CodeFailed, Message: why + "; the previous release was put back (see the site's error log)"}
+		return nil, &Error{Code: CodeFailed, Message: why + "; the previous release was put back" + kept + " (see the site's error log)"}
+	}
+	res := map[string]any{"release": id, "result": "live", "health": h, "precheck": pre, "not_restarted": nonNil(notRestarted)}
+	if wasPrepared {
+		// The release is live now: no longer prepared, so pruning and rollback
+		// treat it as any other.
+		var m ReleaseMeta
+		if b, err := env.Files.ReadFile(dest + ".json"); err == nil && json.Unmarshal(b, &m) == nil {
+			m.Prepared, m.PreparedUntil, m.Switched = false, 0, nowOf(env).Unix()
+			nb, _ := json.Marshal(m)
+			if env.Files.WriteAtomic(dest+".json", nb, 0o644) != nil {
+				res["warning"] = "the release is live but its record could not be updated; it is still listed as prepared"
+			}
+		}
 	}
 	if prev == "" {
 		dropPlaceholder(env, base)
 	}
 	pruneReleases(env, base, "releases/"+id)
-	res := map[string]any{"release": id, "result": "live", "health": h, "not_restarted": nonNil(notRestarted)}
 	if prev != "" {
 		res["previous"] = prev
-	}
-	if meta.Commit != "" {
-		res["commit"] = meta.Commit
 	}
 	return res, nil
 }
@@ -768,6 +844,9 @@ func rollbackPHPRelease(ctx context.Context, env *Env, domain, id string) (map[s
 	if err != nil {
 		return nil, err
 	}
+	if err := releaseNotBusy(domain); err != nil {
+		return nil, err
+	}
 	if id == "initial" {
 		return nil, invalid("no such release")
 	}
@@ -781,6 +860,10 @@ func rollbackPHPRelease(ctx context.Context, env *Env, domain, id string) (map[s
 	var m ReleaseMeta
 	if b, err := env.Files.ReadFile(dir + ".json"); err != nil || json.Unmarshal(b, &m) != nil || !m.PHP || m.WebDir != s.WebDir {
 		return nil, invalid("that release was not made for this site's current settings")
+	}
+	if m.Prepared {
+		// Its commands may not have run: it goes live through release.switch only.
+		return nil, invalid("that release was prepared and never live: switch to it (with its checks), or discard it")
 	}
 	if s.WebDir != "" && !env.Files.Exists(dir+"/"+s.WebDir) {
 		return nil, invalid("that release has no %s/ folder", s.WebDir)
@@ -1004,6 +1087,9 @@ var SiteReleases = &Def{
 		}
 		phpReleaseMu.Lock()
 		defer phpReleaseMu.Unlock()
+		if err := releaseNotBusy(p.Domain); err != nil {
+			return nil, err
+		}
 		cur, _, err := perfFindSite(env, p.Domain)
 		if err != nil {
 			return nil, err
@@ -1149,11 +1235,12 @@ var SiteReleasesInfo = &Def{
 			if id == "" {
 				web = ""
 			}
-			presets[presetName(id)] = map[string]any{"links": nonNil(r.Links), "writable": nonNil(r.Writable), "needs": nonNil(r.Need), "web_dir": web}
+			presets[presetName(id)] = map[string]any{"links": nonNil(r.Links), "writable": nonNil(r.Writable), "needs": nonNil(r.Need), "web_dir": web, "commands": releaseCmdList(id)}
 		}
 		return map[string]any{"domain": s.Domain, "releases": s.Releases, "release": s.Release, "preset": presetName(s.Preset), "web_dir": s.WebDir,
 			"links": nonNil(s.Links), "health_path": s.HealthPath, "can_enable": !s.Releases && why == "", "why_not": why, "presets": presets,
-			"max_extra_links": maxExtraLinks}, nil
+			"max_extra_links": maxExtraLinks, "commands": releaseCmdList(s.Preset), "max_prepared": maxPrepared, "prepared_hours": int(preparedTTL.Hours()),
+			"command_seconds": int(releaseRunLimit.Seconds())}, nil
 	},
 }
 

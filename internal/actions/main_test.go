@@ -23,6 +23,11 @@ func TestMain(m *testing.M) {
 	deployPHPHealthy = func(context.Context, *Env, Site, int) phpHealth {
 		return phpHealth{Checked: false, Note: "not checked in tests", passed: true}
 	}
+	// The check straight to PHP-FPM before a switch dials a socket; tests that
+	// are about it (phprun_test.go, fcgicheck_test.go) put it back.
+	preSwitchCheck = func(context.Context, *Env, Site, string) phpHealth {
+		return phpHealth{Checked: false, Note: "not checked in tests", passed: true}
+	}
 	real := guardTarStream
 	guardTarStream = func(r io.Reader, dest string) (io.Reader, func() error) {
 		br := bufio.NewReaderSize(r, 512)

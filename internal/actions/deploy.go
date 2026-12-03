@@ -51,6 +51,13 @@ type ReleaseMeta struct {
 	Links    []ReleaseLink `json:"links,omitempty"`
 	Writable []string      `json:"writable,omitempty"`
 	WebDir   string        `json:"web_dir,omitempty"`
+	// Phase 2 (prepared releases and release commands): a release that was
+	// prepared and not switched to yet, until when it may still be switched
+	// to, when it went live, and the commands run on it.
+	Prepared      bool             `json:"prepared,omitempty"`
+	PreparedUntil int64            `json:"prepared_until,omitempty"`
+	Switched      int64            `json:"switched,omitempty"`
+	Commands      []ReleaseCommand `json:"commands,omitempty"`
 }
 
 type deployParams struct {
@@ -59,6 +66,10 @@ type deployParams struct {
 	Ref     string `json:"ref"`
 	Dir     string `json:"dir"`
 	Release string `json:"release"`
+	// Prepare asks a deploy of a PHP site in release mode to stop before the
+	// switch: the release is checked, made root's and linked, and waits for
+	// release.switch. A webhook deploy never sets it.
+	Prepare bool `json:"prepare"`
 }
 
 func (p deployParams) site() (string, error) {
@@ -285,6 +296,11 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if site.Kind == "php" && p.Dir != "" {
 			return nil, invalid("a PHP site is deployed from the top of the repository: leave the folder empty (commit the built tree to a deploy branch instead)")
 		}
+		if p.Prepare {
+			if err := preparedRoom(env, site); err != nil {
+				return nil, err
+			}
+		}
 		pkgs := installedPackages(ctx, env)
 		if _, ok := pkgs["git"]; !ok {
 			return nil, invalid("install Git from Components first")
@@ -374,7 +390,7 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if site.Kind == "php" {
 			// Checked, prepared, recorded, switched and checked over HTTP; on any
 			// failure the new release is removed and the old one stays live.
-			return activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix(), Commit: cloneCommit(out)})
+			return phpRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix(), Commit: cloneCommit(out)}, p.Prepare)
 		}
 		if site.Kind == "app" {
 			root := dest
@@ -488,8 +504,26 @@ func pruneReleases(env *Env, base, live string) {
 		}
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(ids)))
-	for i, id := range ids {
-		if i < keepReleases || strings.HasPrefix(live, "releases/"+id) {
+	i := 0
+	now := nowOf(env).Unix()
+	for _, id := range ids {
+		isLive := strings.HasPrefix(live, "releases/"+id)
+		// A prepared release of a PHP site waits for its switch and is not one
+		// of the kept ones; once its time is over it goes.
+		if b, err := env.Files.ReadFile(base + "/releases/" + id + ".json"); err == nil && !isLive {
+			var m ReleaseMeta
+			if json.Unmarshal(b, &m) == nil && m.Prepared {
+				if m.PreparedUntil > now {
+					continue
+				}
+				_ = env.Files.RemoveAll(base + "/releases/" + id)
+				_ = env.Files.Remove(base + "/releases/" + id + ".json")
+				continue
+			}
+		}
+		pos := i
+		i++
+		if pos < keepReleases || isLive {
 			continue
 		}
 		_ = env.Files.RemoveAll(base + "/releases/" + id)
@@ -527,7 +561,10 @@ var DeployList = &Def{
 		type row struct {
 			ReleaseMeta
 			Live bool `json:"live"`
+			// Expired is a prepared release whose time to be switched to is over.
+			Expired bool `json:"expired,omitempty"`
 		}
+		now := nowOf(env).Unix()
 		out := []row{}
 		for _, n := range names {
 			if !releaseIDRe.MatchString(n) {
@@ -545,7 +582,7 @@ var DeployList = &Def{
 			if isPHP {
 				isLive = n == phpLive
 			}
-			out = append(out, row{m, isLive})
+			out = append(out, row{m, isLive, m.Prepared && m.PreparedUntil <= now})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
 		res := map[string]any{"releases": out}
@@ -571,7 +608,7 @@ var DeployRollback = &Def{
 		if err != nil {
 			return nil, err
 		}
-		if p.Repo != "" || p.Ref != "" || p.Dir != "" {
+		if p.Repo != "" || p.Ref != "" || p.Dir != "" || p.Prepare {
 			return nil, invalid("unexpected field")
 		}
 		if !releaseIDRe.MatchString(p.Release) {

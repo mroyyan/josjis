@@ -263,7 +263,11 @@ func (s *Server) process(req *wire.Request) wire.Response {
 		_ = s.audit(req, target, "error", "bad result")
 		return fail(id, actions.CodeFailed, "the action failed")
 	}
-	_ = s.audit(req, target, "ok", "")
+	detail := ""
+	if d, ok := result.(actions.AuditDetailer); ok {
+		detail = safeDetail(d)
+	}
+	_ = s.audit(req, target, "ok", detail)
 	return wire.Response{ID: id, OK: true, Result: raw}
 }
 
@@ -326,6 +330,20 @@ func safeTarget(def *actions.Def, params json.RawMessage) (t string) {
 		}
 	}()
 	return def.Target(params)
+}
+
+// safeDetail is a result's audit detail, bounded; a panic becomes nothing.
+func safeDetail(d actions.AuditDetailer) (out string) {
+	defer func() {
+		if recover() != nil {
+			out = ""
+		}
+	}()
+	out = d.AuditDetail()
+	if len(out) > 200 {
+		out = out[:200]
+	}
+	return out
 }
 
 // safeRun runs an action and turns a panic into an ordinary failure.

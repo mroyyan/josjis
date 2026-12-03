@@ -466,7 +466,7 @@ var PreviewCreate = &Def{
 		}
 		var derr error
 		if source == "artifact" {
-			_, derr = artifactRelease(ctx, env, live.Domain, p.SHA256, pre, p.Branch)
+			_, derr = artifactRelease(ctx, env, live.Domain, p.SHA256, pre, p.Branch, false)
 		} else {
 			_, derr = runDeployKey(ctx, env, deployParams{Domain: domain, Repo: repo, Ref: p.Branch, Dir: dir}, live.Domain)
 		}
