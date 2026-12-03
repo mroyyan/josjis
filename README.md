@@ -85,7 +85,7 @@ Updates come from **Settings → Updates**: the download is checked, test-starte
 - **Access.** An SSH tunnel is the simplest way in. A private network such as WireGuard or Tailscale also works; the panel refuses to listen on a public address.
 - **Lost authenticator.** Each account has single-use recovery codes. Keep them somewhere safe.
 - **Backups.** They are encrypted on the server. Keep a copy of the recovery key somewhere else: without it, backups cannot be read if the server is lost.
-- **What is installed.** Packages come from your distribution's own repositories, checked by apt. The one exception is optional: if you want several PHP versions side by side, you can add the third-party Sury repository from Components (explained there, with its signing key built into Josjis). WordPress comes from wordpress.org and WP-CLI from its official release, both verified before use.
+- **What is installed.** Packages come from your distribution's own repositories, checked by apt. The one exception is optional: if you want several PHP versions side by side, you can add the third-party Sury repository from Components (explained there, with its signing key built into Josjis). MongoDB, which no distribution packages, comes the same way from MongoDB's own repository, only on Debian 12/13 amd64 and Ubuntu 24.04 (not yet tested on a real system). WordPress comes from wordpress.org and WP-CLI from its official release, both verified before use.
 
 ## Help and more
 

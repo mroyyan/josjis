@@ -1,6 +1,6 @@
 # Component matrix
 
-> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, Git, certbot, nftables, ClamAV, CrowdSec and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL, and Redis gets a memory cap (1/16 of the RAM, at least 16 MB) with `noeviction`, so a full Redis refuses writes instead of silently deleting keys.
+> Status today: Caddy, Nginx, Apache, Go, Node.js, PHP-FPM, PostgreSQL, MariaDB, Redis, MongoDB (from MongoDB's own repository, as an explicit step; not tested on a real system yet, see [mongodb-design.md](mongodb-design.md)), Git, certbot, nftables, ClamAV, CrowdSec and Docker can be installed from Components; each is installed only when you click. The tuning notes below are the design; profiles by RAM are built for MariaDB and PostgreSQL, and Redis gets a memory cap (1/16 of the RAM, at least 16 MB) with `noeviction`, so a full Redis refuses writes instead of silently deleting keys.
 
 The panel is installed empty. **Every component below is the user's choice**; the panel installs none of them and defaults to none. The "Phase" column is the order in which drivers are built, not what ships in the installation.
 
@@ -37,7 +37,7 @@ Interface: create database and user, delete, backup, restore, size.
 |---|---|---|
 | PostgreSQL | MVP | `pg_dump` |
 | MySQL or MariaDB | Built | `mysqldump` |
-| MongoDB | Later | `mongodump` |
+| MongoDB | Built, not tested on a real system (9.0 from repo.mongodb.org, Debian 12/13 amd64 and Ubuntu 24.04 amd64/arm64 only; [mongodb-design.md](mongodb-design.md)) | `mongodump --archive` |
 | Redis | Built (install, memory cap, locked down: per-site ACL users for the WordPress object cache, no anonymous access) | RDB snapshot |
 
 ## Security
@@ -70,6 +70,6 @@ Each component declares the versions that can be installed and the options that 
 | Node.js and Go | Node 24, 22 LTS, 20, 18 (EOL), Go 1.23 | Default version, package manager, Corepack, per-app memory limit (`--max-old-space-size`, `GOMEMLIMIT`), restart policy, build cache | Per app |
 | Docker | 27.x | `data-root`, log limits, `live-restore`, `userns-remap`, scheduled cleanup, registry mirror | Daemon restart for some options |
 | CrowdSec | 1.6 | Detection scenarios, ban duration, bouncers, whitelist, community blocklists | Reload |
-| MongoDB | 8.0, 7.0, 6.0 (maintenance) | WiredTiger cache, authentication (always on), bind to localhost | Restart |
+| MongoDB | 9.0 only (8.0 and 7.0 are not served for Debian 13; 6.0 is end of life) | WiredTiger cache from the tuning profile; fixed: authentication always on, 127.0.0.1 and a unix socket only, server-side JavaScript off, journal every 100 ms | Restart |
 
 Options locked for security (cannot simply be changed): remote access to databases and Redis, MongoDB authentication. Opening them requires a firewall rule approved with 2FA.

@@ -64,7 +64,8 @@ Goal: deploy a Go application from Git, safely.
 - [x] Redis watchdog: `busy-reply-threshold`, `maxmemory` with `allkeys-lru`, and `redis.unstick` (SCRIPT KILL when Redis is BUSY) every minute with `redis.stuck`/`redis.unstuck` alerts
 - [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Not yet checked on a real server; no card on the System page shows the watchdog yet
 - [x] Apache
-- [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
+- [x] MongoDB 9.0 from MongoDB's own repository as an explicit step with a pinned signing key, on Debian 12/13 amd64 and Ubuntu 24.04 amd64/arm64: install, locked-down configuration and sandbox, databases with their own users, encrypted backups and restores, tuning and the memory check ([mongodb-design.md](mongodb-design.md)). Unit-tested only, **not tested on a real system yet**
+- [ ] OpenLiteSpeed: not planned. It is not in the Debian and Ubuntu repositories (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
