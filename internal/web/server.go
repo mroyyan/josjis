@@ -79,6 +79,7 @@ type Server struct {
 	prom       promCache
 	alertSnap  alertSnapshot
 	heal       healState
+	redisWatch redisWatchState
 	ceremonies *webauthn.Ceremonies // outstanding passkey challenges
 	uptime     uptimeRuntime
 }

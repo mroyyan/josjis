@@ -243,7 +243,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 
-Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal).
+Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal), and `redis.stuck` and `redis.unstuck` (the Redis watchdog: the agent action `redis.unstick`, operator role, run by the panel every minute as `scheduler`; it kills a runaway Lua script with `SCRIPT KILL` and has no API route of its own).
 ## Server health and operations
 
 Routes of the Monitoring (`/monitoring`) and System (`/server`) pages, under `/api/v1`.
