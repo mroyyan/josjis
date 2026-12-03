@@ -149,6 +149,9 @@ func TestTransferPackMakesAHashedPackAndRefusesWhatItCannotMove(t *testing.T) {
 	if !strings.Contains(strings.Join(r.calls, "\n"), "--exclude=./acme") {
 		t.Fatalf("calls %v", r.calls)
 	}
+	// The php site's files were read by its own user in a sandbox, never as root.
+	assertSandboxedAs(t, r.calls, "blog.example.com")
+	noRootSiteTar(t, r.calls)
 	// A static site has no database part.
 	res, err = run(TransferPack, e, `{"domain":"static.example.com"}`)
 	if err != nil || res.(map[string]any)["meta"].(transferMeta).DB != "" {

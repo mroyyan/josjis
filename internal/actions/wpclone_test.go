@@ -10,9 +10,10 @@ import (
 // cloneRunner can also stream and pipe, as the real runner does.
 type cloneRunner struct {
 	wpmRunner
-	fs     *memFS
-	piped  []string
-	failDB bool
+	fs      *memFS
+	piped   []string
+	failDB  bool
+	failTar bool
 }
 
 func (c *cloneRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
@@ -21,7 +22,10 @@ func (c *cloneRunner) Run(ctx context.Context, bin string, args ...string) ([]by
 
 func (c *cloneRunner) RunStream(ctx context.Context, bin string, w io.Writer, args ...string) error {
 	c.calls = append(c.calls, "stream "+bin+" "+strings.Join(args, " "))
-	if bin == tarBinary {
+	if bin == tarBinary || (bin == systemdRun && strings.Contains(strings.Join(args, " "), " "+tarBinary+" ")) {
+		if c.failTar {
+			return io.ErrUnexpectedEOF
+		}
 		cfg := c.fs.files["/var/www/blog.example.com/public/wp-config.php"]
 		_, err := w.Write(cfg)
 		return err
@@ -196,7 +200,7 @@ func TestWPSnapshotBacksUpFilesAndDatabase(t *testing.T) {
 		t.Fatalf("%v", m)
 	}
 	joined := strings.Join(c.calls, "\n")
-	if !strings.Contains(joined, "stream "+tarBinary) || !strings.Contains(joined, "stream "+mariadbDump) {
+	if !strings.Contains(joined, "stream "+systemdRun) || !strings.Contains(joined, " "+tarBinary+" --create") || !strings.Contains(joined, "stream "+mariadbDump) {
 		t.Fatalf("calls: %s", joined)
 	}
 	for _, bad := range []string{`{"domain":"other.example.com"}`, `{"domain":"blog.example.com","x":1}`, `{"domain":"../x"}`} {

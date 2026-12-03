@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"archive/tar"
 	"compress/gzip"
 	"context"
 	"crypto/rand"
@@ -9,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -97,6 +100,100 @@ func stamp(env *Env) string {
 
 // writeBackup runs a command whose output is the data, compresses it,
 // encrypts it, and stores it. The file only appears if the whole thing worked.
+// errSiteUnreadable is what a failed read of a site's files is reported as. The
+// reader is the site's own user, so a file that user cannot read (or a site
+// that is being changed while it is read) stops it; tar's own message is in the
+// agent's journal.
+var errSiteUnreadable = &Error{Code: CodeFailed, Message: "the site's files could not be read as the site's own user (a file or folder it cannot read, or the site changing while it was read); nothing was saved. The agent's log names the file"}
+
+// siteRunsCode says whether a kind of site has code that runs as its own user
+// (and so could rearrange its folder while it is read).
+func siteRunsCode(kind string) bool { return kind == "php" || kind == "app" }
+
+// streamSiteTree writes a tar of one site's folder to w. For a site that runs
+// code (PHP, an app) the tar is made by the site's own user in a sandboxed unit
+// that sees only that folder, read only (see siteTarArgv): root never walks a
+// tree the site can rearrange, so a folder swapped for a link mid-walk cannot
+// pull another site's files, or the panel's, into the archive. Static and proxy
+// sites run no code and only the panel writes there, so root reads them.
+func streamSiteTree(ctx context.Context, sr StreamRunner, s Site, w io.Writer, skipACME bool) error {
+	args := []string{"--create", "--file", "-", "--exclude=.josjis-tmp"}
+	if skipACME {
+		args = append(args, "--exclude=./acme")
+	}
+	args = append(args, "--warning=no-file-changed", "-C", webRoot+"/"+s.Domain, ".")
+	var err error
+	if siteRunsCode(s.Kind) {
+		err = sr.RunStream(ctx, systemdRun, w, siteTarArgv(s.Domain, args...)...)
+	} else {
+		err = sr.RunStream(ctx, tarBinary, w, args...)
+	}
+	if err != nil {
+		slog.Warn("a site's files could not be archived", "site", s.Domain, "err", err)
+		return errSiteUnreadable
+	}
+	return nil
+}
+
+// streamAllSites writes one tar with every site under ./<domain>/, each read
+// as in streamSiteTree and re-packed here, so no member can name a path outside
+// its own site's folder. Folders that are not sites (quarantines, staging
+// leftovers, the agent's own) are not included.
+func streamAllSites(ctx context.Context, env *Env, sr StreamRunner, w io.Writer) error {
+	sitesMu.Lock()
+	list, err := loadSites(env)
+	sitesMu.Unlock()
+	if err != nil {
+		return err
+	}
+	tw := tar.NewWriter(w)
+	for _, s := range list {
+		if !env.Files.Exists(webRoot + "/" + s.Domain) {
+			continue
+		}
+		rd, wr := io.Pipe()
+		done := make(chan error, 1)
+		go func() {
+			e := streamSiteTree(ctx, sr, s, wr, false)
+			wr.CloseWithError(e)
+			done <- e
+		}()
+		perr := repackSite(tw, tar.NewReader(rd), s.Domain)
+		_, _ = io.Copy(io.Discard, rd)
+		_ = rd.Close()
+		if rerr := <-done; rerr != nil {
+			return rerr
+		}
+		if perr != nil {
+			return perr
+		}
+	}
+	return tw.Close()
+}
+
+// repackSite copies the members of one site's tar into tw under ./<domain>/.
+func repackSite(tw *tar.Writer, tr *tar.Reader, domain string) error {
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		h.Name = "./" + domain + "/" + strings.TrimPrefix(h.Name, "./")
+		if h.Typeflag == tar.TypeLink {
+			h.Linkname = "./" + domain + "/" + strings.TrimPrefix(h.Linkname, "./")
+		}
+		if err := tw.WriteHeader(h); err != nil {
+			return err
+		}
+		if _, err := io.Copy(tw, tr); err != nil {
+			return err
+		}
+	}
+}
+
 func writeBackup(ctx context.Context, env *Env, name string, key []byte, produce func(io.Writer) error) error {
 	out, err := env.Files.Create(backupDir+"/"+name, 0o600)
 	if err != nil {
@@ -168,21 +265,17 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 			return nil, invalid("unexpected field")
 		}
 		scope, ext = "sites", "tar"
-		produce = func(w io.Writer) error {
-			return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--warning=no-file-changed", "-C", webRoot, ".")
-		}
+		produce = func(w io.Writer) error { return streamAllSites(ctx, env, sr, w) }
 	case "site":
 		if p.Engine != "" || validate.Domain(p.Name) != nil {
 			return nil, invalid("give the site's domain as the name")
 		}
-		if !env.Files.Exists(webRoot + "/" + p.Name) {
+		site, err := siteByDomain(env, p.Name)
+		if err != nil || !env.Files.Exists(webRoot+"/"+p.Name) {
 			return nil, invalid("no such site")
 		}
 		scope, ext = "site-"+p.Name, "tar"
-		dir := webRoot + "/" + p.Name
-		produce = func(w io.Writer) error {
-			return sr.RunStream(ctx, tarBinary, w, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", dir, ".")
-		}
+		produce = func(w io.Writer) error { return streamSiteTree(ctx, sr, site, w, true) }
 	case "database":
 		dp := dbParams{Engine: p.Engine, Name: p.Name}
 		if err := dp.validate(); err != nil {
@@ -232,6 +325,9 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 		return nil, invalid("that name cannot be backed up")
 	}
 	if err := writeBackup(ctx, env, name, key, produce); err != nil {
+		if errors.Is(err, errSiteUnreadable) {
+			return nil, errSiteUnreadable
+		}
 		return nil, &Error{Code: CodeFailed, Message: "the backup failed; nothing was saved"}
 	}
 	prune(env, scope)
