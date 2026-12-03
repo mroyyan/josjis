@@ -152,6 +152,15 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 
 - [ ] A terminal in the panel (and so in the mobile app, always through its tunnel). Decided 2026-12-03 after weighing the risk: a panel that listens only on a private address can only be reached from the private network or a tunnel, so a bug that bypasses sign-in is exposed only to someone already inside it. Conditions: off by default; administrators only; a fresh second factor every time a terminal is opened; the session ends after 5 minutes without input and after a maximum total time; opening, closing and the source address go to the audit log (not the keystrokes, unless recording is turned on); it runs as an unprivileged user without sudo by default, and root only through a separate step with a fresh second factor; and **it refuses to open whenever the panel is reachable from the public internet** (for example a reverse proxy or `--allow-host` that points at the panel's sign-in or API). Needs a design first (a pty owned by the agent, a closed action to start it, a WebSocket from the panel, limits on sessions and output, a kill switch).
 
+### Pro: a hosted dashboard (after 1.0 and a security audit)
+Free stays self-hosted, as it is today. A paid Pro plan would let people open their panel from a dashboard on the project's own domain, without an SSH tunnel or VPN, the way RunCloud works. Nothing is decided or built; what is known:
+- **Shape:** the server runs an outbound-only tunnel client to the hosted side, which forwards requests to the server's panel (the existing web UI is reused). Nothing on the server listens on a public address.
+- **Hosted side:** accounts and organisations, enrolling a server with a one-time key, billing, support, and keeping customers apart. This part is new code and can be commercial; the panel and agent stay AGPL-3.0 (the author holds the copyright).
+- **The trust problem is the real work:** sign-in, second factor and session cookies would pass through the hosted side, so a compromise of it would reach every customer's server. The mitigation to design first is that sensitive actions are signed on the user's own device (a passkey) and checked by the agent on the server, so the hosted side can forward but not forge them.
+- **Passkeys are bound to a domain:** every server behind one dashboard domain needs a plan for that.
+- **Conflict with the terminal rule:** the terminal refuses to open when the panel is reachable from the public internet; in Pro mode it is reachable through the hosted side, so Pro needs its own rule for the terminal, or does not offer it.
+- **First step when it is time:** the design of the outbound tunnel and the signed-action protocol, before any hosted service.
+
 ### Postponed
 - A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
 
