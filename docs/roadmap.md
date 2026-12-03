@@ -122,7 +122,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a replace-everything database push, with a pre-push backup and an undo). Not built: the schema-only push; not yet run on a real server.
 - [x] Malware scan on a schedule, with an alert.
-- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is still not offered (why: same file).
+- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is still not offered (why: same file). Design for an opt-in next to the filter (Apache on Debian 12/13 first, not built): [modsecurity-design.md](modsecurity-design.md).
 
 ### F. Team and automation
 - [x] Users with access to chosen sites only.
