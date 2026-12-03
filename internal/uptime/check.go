@@ -46,6 +46,10 @@ type Target struct {
 	Path         string
 	ExpectStatus int // 0 means any 2xx or 3xx
 	Keyword      string
+	// Local connects to this machine (port 80 or 443 only) instead of to what the
+	// name resolves to. The name is still the Host header and the TLS name, so
+	// the certificate is checked as a visitor would. For a site of this server.
+	Local bool
 }
 
 // Result is the outcome of one check. Err is one of a fixed set of phrases.
@@ -119,6 +123,17 @@ func (c *Checker) control(_, address string, _ syscall.RawConn) error {
 		return errors.New(ErrNonPublic)
 	}
 	return nil
+}
+
+// dialLocal connects to this machine's web ports, whatever the address asked
+// for; any other port is refused, so a redirect cannot probe other services.
+func dialLocal(ctx context.Context, network, address string) (net.Conn, error) {
+	_, port, err := net.SplitHostPort(address)
+	if err != nil || (port != "80" && port != "443") {
+		return nil, errors.New(ErrNonPublic)
+	}
+	d := &net.Dialer{Timeout: dialTimeout}
+	return d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", port))
 }
 
 func (c *Checker) dial(ctx context.Context, network, address string) (net.Conn, error) {
@@ -225,11 +240,15 @@ func (c *Checker) run(ctx context.Context, t Target) Result {
 	}
 	req.Header.Set("User-Agent", "Josjis-Uptime/1")
 	req.Header.Set("Accept", "*/*")
+	dialFn := c.dial
+	if t.Local {
+		dialFn = dialLocal
+	}
 	followRedirects := t.ExpectStatus < 300 || t.ExpectStatus > 399
 	client := &http.Client{
 		Timeout: checkTimeout,
 		Transport: &http.Transport{
-			Proxy: nil, DialContext: c.dial, DisableKeepAlives: true, DisableCompression: true,
+			Proxy: nil, DialContext: dialFn, DisableKeepAlives: true, DisableCompression: true,
 			TLSClientConfig: c.TLSConfig, TLSHandshakeTimeout: dialTimeout, ResponseHeaderTimeout: 8 * time.Second, MaxResponseHeaderBytes: maxHeaderSize,
 		},
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
@@ -243,6 +262,9 @@ func (c *Checker) run(ctx context.Context, t Target) Result {
 				return errors.New(ErrRedirect)
 			}
 			// Refuse early, with a clear reason; the dialer checks again.
+			if t.Local {
+				return nil
+			}
 			if _, err := c.resolve(r.Context(), r.URL.Hostname()); err != nil {
 				return errors.New(ErrRedirect + ": " + err.Error())
 			}

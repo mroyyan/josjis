@@ -212,7 +212,7 @@ func (s *Server) uptimeApply(ctx context.Context, now time.Time, outs []uptimeOu
 			}
 		}
 		// A monitor that was removed or pointed elsewhere while its check ran gets nothing.
-		if cur == nil || cur.Host != o.m.Host || cur.Type != o.m.Type || cur.Port != o.m.Port || cur.Scheme != o.m.Scheme || cur.Path != o.m.Path {
+		if cur == nil || cur.Host != o.m.Host || cur.Type != o.m.Type || cur.Port != o.m.Port || cur.Scheme != o.m.Scheme || cur.Direct != o.m.Direct || cur.Path != o.m.Path {
 			continue
 		}
 		ms := st[cur.ID]

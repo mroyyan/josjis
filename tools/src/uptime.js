@@ -66,6 +66,7 @@
       var port = input(m.port ? String(m.port) : '', 'default'); port.inputMode = 'numeric'; var rPort = row('Port', port, 'Empty means 80 or 443. A TCP check needs a port.');
       var path = input(m.path || '/', '/'); var rPath = row('Path', path, 'Starts with /. Fetched with GET; redirects are followed up to three times, to public addresses only.');
       var status = input(m.expect_status ? String(m.expect_status) : '', 'any 2xx or 3xx'); status.inputMode = 'numeric'; var rStatus = row('Expected status', status);
+      var direct = sel([{ value: 'dns', label: 'Through its public address (DNS)' }, { value: 'direct', label: 'This server directly' }], m.direct ? 'direct' : 'dns', 'Connect'); var rDirect = row('Connect', direct.host, 'For a website whose DNS does not point here yet. The request goes to this server on port 80 or 443 with the site name, so the certificate is still checked.');
       var kw = input(m.keyword, 'optional'); var rKw = row('Must contain', kw, 'Text that must appear in the first 64 KB of the page.');
       var iv = sel([1, 2, 5, 10, 15, 30, 60].map(function (n) { return { value: String(n), label: n === 1 ? 'Every minute' : 'Every ' + n + ' minutes' }; }), String(m.interval), 'Interval'); row('How often', iv.host, 'Down after two failed checks in a row; up again after one that passes.');
       var grp = input(m.group, 'Services'); row('Group', grp, 'How components are grouped on the status page.');
@@ -74,8 +75,9 @@
       function refresh() {
         var http = type.s.value() === 'http';
         [rScheme, rPath, rStatus, rKw].forEach(function (r) { r.hidden = !http; });
+        rDirect.hidden = !(http && src.s.value() === 'site');
       }
-      type.host.addEventListener('change', refresh); refresh();
+      type.host.addEventListener('change', refresh); src.host.addEventListener('change', refresh); refresh();
       var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
       var go = el('button', 'fm-btn fm-primary jj-addgo', edit ? 'Save' : 'Add monitor'); go.type = 'button';
       go.addEventListener('click', function () {
@@ -84,6 +86,7 @@
         if ((p && !/^[0-9]{1,5}$/.test(p)) || (st && !/^[0-9]{3}$/.test(st))) { msg.textContent = 'The port and the status are numbers.'; return; }
         var b = { name: name.value, type: type.s.value(), source: src.s.value(), host: host.value.trim().toLowerCase(), interval: parseInt(iv.s.value(), 10), enabled: en.s.value() === 'on', public: pub.s.value() === 'yes', group: grp.value };
         if (p) { b.port = parseInt(p, 10); }
+        if (http && b.source === 'site' && direct.s.value() === 'direct') { b.direct = true; }
         if (http) { b.scheme = scheme.s.value(); b.path = path.value || '/'; if (st) { b.expect_status = parseInt(st, 10); } if (kw.value) { b.keyword = kw.value; } }
         go.disabled = true; msg.textContent = '';
         send(edit ? 'PUT' : 'POST', '/api/v1/uptime/monitors' + (edit ? '/' + encodeURIComponent(m.id) : ''), b).then(function (r) {

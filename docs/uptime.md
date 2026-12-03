@@ -32,6 +32,8 @@ Checks are made from the panel, so an address typed into a form must never becom
 
 Consequence: a site of this server whose domain points to a private address (for example a name that resolves only inside your network) **cannot** be monitored from here, and a name that resolves to this server's own public address can be, if the server can reach its own public address (some providers do not allow that; the check then reports a timeout).
 
+**Connect: "This server directly"** (web checks of a site of this server only). The check goes to this machine on port 80 or 443 with the site name as the host name and TLS name, so a certificate is still verified like a visitor would, but DNS is not used. Use it for a site whose DNS does not point here yet, or that is only reachable inside your network, or on a provider that cannot reach its own public address. Any other port, and a redirect to another port, is refused, so the setting cannot be used to probe other services on the server. It is not offered for TCP checks or public host names.
+
 ## The public status page
 
 Off by default. On the Uptime page, turn it **On**, choose a title and an introduction, mark monitors **Public**, and write notes. The page is served at `/status` (and the same data as JSON at `/status.json`) without sign-in. It shows:

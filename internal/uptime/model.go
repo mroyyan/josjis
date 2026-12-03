@@ -45,12 +45,13 @@ type Monitor struct {
 	Interval     int    `json:"interval"` // minutes
 	Enabled      bool   `json:"enabled"`
 	Public       bool   `json:"public"`
+	Direct       bool   `json:"direct,omitempty"` // a site monitor connects to this server itself, not to what its DNS says
 	Group        string `json:"group,omitempty"`
 }
 
 // Target is what the checker connects to.
 func (m Monitor) Target() Target {
-	return Target{Type: m.Type, Host: m.Host, Scheme: m.Scheme, Port: m.Port, Path: m.Path, ExpectStatus: m.ExpectStatus, Keyword: m.Keyword}
+	return Target{Type: m.Type, Host: m.Host, Scheme: m.Scheme, Port: m.Port, Path: m.Path, ExpectStatus: m.ExpectStatus, Keyword: m.Keyword, Local: m.Direct && m.Source == "site" && m.Type == "http"}
 }
 
 var (
@@ -112,6 +113,9 @@ func (m *Monitor) Validate() error {
 	}
 	if m.Source != "site" && m.Source != "host" {
 		return errors.New("the source is a site of this server or a public host")
+	}
+	if m.Direct && (m.Source != "site" || m.Type != "http") {
+		return errors.New("checking this server directly is only for a web address of one of this server's websites")
 	}
 	if err := ValidHost(m.Host); err != nil {
 		return err

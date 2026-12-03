@@ -175,3 +175,35 @@ func TestBadTargetsFail(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalCheckOnlyReachesWebPorts(t *testing.T) {
+	for _, addr := range []string{"example.com:8888", "example.com:22", "example.com:6379", "example.com"} {
+		if c, err := dialLocal(context.Background(), "tcp", addr); err == nil {
+			c.Close()
+			t.Errorf("%s was dialled", addr)
+		}
+	}
+}
+
+func TestDirectIsOnlyForWebChecksOfOwnSites(t *testing.T) {
+	ok := Monitor{Name: "a", Type: "http", Source: "site", Host: "example.com", Scheme: "https", Path: "/", Interval: 5, Direct: true}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if !ok.Target().Local {
+		t.Error("a direct site monitor should be local")
+	}
+	for _, m := range []Monitor{
+		{Name: "a", Type: "http", Source: "host", Host: "example.com", Scheme: "https", Path: "/", Interval: 5, Direct: true},
+		{Name: "a", Type: "tcp", Source: "site", Host: "example.com", Port: 22, Interval: 5, Direct: true},
+	} {
+		if err := m.Validate(); err == nil {
+			t.Errorf("%+v was accepted", m)
+		}
+	}
+	m := ok
+	m.Direct = false
+	if m.Target().Local {
+		t.Error("not direct, but local")
+	}
+}

@@ -21,7 +21,7 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 
 ## Product
 
-- **Uptime: a "site" monitor uses public DNS**, so a site whose DNS is not pointed at this server yet shows as down. Offer "check this server directly" (connect to the local web server with the site's name), with the same address guard.
+- **Uptime "check this server directly"** is done (a site monitor can connect to this server on port 80/443 with the site name). Checked on the server: a name without DNS fails the normal way and passes the direct way in 3 ms.
 - **Site tabs** are grouped: Tasks, Performance, Processes, Activity and SFTP sit behind "More" (open by itself on one of those pages). Checked on the server at 1440 px; not yet at phone width.
 - **The Access tab is long** and had two things with nearly the same name; the user-agent one is now "Block known attack tools". Still to do: put the request filter on its own tab.
 - **Mobile**: the drawer, tiles and dialogs were checked at 375 px by script. Look at them on a real phone.
