@@ -16,6 +16,7 @@ josjis update check | update apply
 josjis servers | servers select db2   # other servers; later commands act on the selected one
 josjis replication ...            # PostgreSQL replication, see replication.md
 josjis replication failover       # the primary seen from several places; "failover set", "failover promote --confirm-primary-off"
+josjis replication mariadb        # MariaDB replication: "mariadb setup", "mariadb failover", "mariadb promote [--confirm-primary-off --accept-lag NAME]", "mariadb disable --yes"
 josjis sync SITE                  # one-way copy of a site on another server; "sync set|run|drop", see multi-server.md
 josjis artifacts example.com      # builds from CI waiting for a site
 josjis artifacts upload example.com build.tar.gz --branch main   # CI: an artifact key from JOSJIS_ARTIFACT_KEY or --key-file, no sign-in

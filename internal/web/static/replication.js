@@ -16,9 +16,11 @@
     var after = dbs.closest('section') || dbs;
     after.parentNode.insertBefore(host, after.nextSibling);
   }
-  var statusHost = el('div'), failHost = el('div');
+  var statusHost = el('div'), failHost = el('div'), mStatusHost = el('div'), mFailHost = el('div');
   host.appendChild(statusHost); host.appendChild(failHost);
+  host.appendChild(mStatusHost); host.appendChild(mFailHost);
   var FO = '/api/v1/replication/failover';
+  var MDB = '/api/v1/replication/mariadb';
 
   function fail(e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } }
   function bytesText(n) { return n == null ? '–' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
@@ -161,8 +163,117 @@
     });
   }
 
+  // ---- MariaDB ------------------------------------------------------------------
+  function drawMariaStatus(j) {
+    mStatusHost.textContent = '';
+    var c = J.card('MariaDB replication', 'MariaDB primary and replica on the server you are managing (GTID, TLS, read-only replica)');
+    if (!j || j.error && !j.role) { c.appendChild(el('div', 'jj-act-sub', 'MariaDB replication could not be read.')); mStatusHost.appendChild(c); return; }
+    if (j.role === 'none') { c.appendChild(el('div', 'jj-act-sub', 'MariaDB is not installed on this server.')); mStatusHost.appendChild(c); return; }
+    var line = el('div', 'jj-scanlast');
+    var good = j.running && (j.role !== 'replica' || (j.io_running === 'Yes' && j.sql_running === 'Yes'));
+    line.appendChild(el('span', 'jj-dstate jj-dstate-' + (good ? 'on' : 'off'), j.role === 'replica' ? 'Replica' : j.role === 'primary' ? 'Primary' : 'Standalone'));
+    line.appendChild(el('small', '', 'MariaDB ' + (j.version || '') + (j.running ? ' is running' : ' is not running') + (j.read_only ? ', read-only' : '')));
+    c.appendChild(line);
+    if (j.role === 'replica') {
+      c.appendChild(el('div', 'jj-act-sub', 'Following ' + (j.primary || 'the primary') + '. I/O thread: ' + (j.io_running || '–') + ', SQL thread: ' + (j.sql_running || '–') + '. Behind: ' + (j.seconds_behind != null ? j.seconds_behind + ' s' : 'unknown') + '.'));
+      c.appendChild(el('div', 'jj-wptask', 'GTID received ' + (j.gtid_io_pos || '–') + ' · applied ' + (j.gtid_slave_pos || '–') + (j.all_applied ? ' · everything received is applied' : '')));
+      if (j.last_io_error) { c.appendChild(el('div', 'jj-act-sub', 'Last I/O error: ' + j.last_io_error)); }
+      if (j.last_sql_error) { c.appendChild(el('div', 'jj-act-sub', 'Last SQL error: ' + j.last_sql_error)); }
+    } else if (j.role === 'primary') {
+      c.appendChild(el('div', 'jj-wptask', 'Binary log position ' + (j.gtid_binlog_pos || '–')));
+      if (!j.replicas || !j.replicas.length) { c.appendChild(el('div', 'jj-act-sub', 'No replica is connected.')); }
+      (j.replicas || []).forEach(function (r) { c.appendChild(el('div', 'jj-wptask', 'Replica connected from ' + r)); });
+      if (j.copy_account) { c.appendChild(el('div', 'jj-act-sub', 'The temporary copy account is still there; set up again or disable to remove it.')); }
+    } else {
+      c.appendChild(el('div', 'jj-act-sub', 'No replication here. Set it up with josjis replication mariadb setup (see docs/replication.md); replication is not a backup.'));
+    }
+    mStatusHost.appendChild(c);
+  }
+
+  function mariaNodeLine(label, n) {
+    if (!n || !n.name) { return null; }
+    if (!n.agent_answers) { return label + ' (' + name(n.name) + '): its agent does not answer'; }
+    var t = n.running ? 'MariaDB running as ' + n.role + (n.read_only ? ', read-only' : '') : 'MariaDB not running';
+    if (n.role === 'replica') { t += ', I/O ' + (n.io_running || '–') + ', SQL ' + (n.sql_running || '–'); }
+    return label + ' (' + name(n.name) + '): ' + t;
+  }
+
+  function drawMariaFailover(j) {
+    mFailHost.textContent = '';
+    if (!j || j.error && !j.configured) { return; }
+    var c = J.card('MariaDB promote', 'Assisted and fenced: a running primary is made read-only first; nothing promotes by itself');
+    if (!j.configured) {
+      c.appendChild(el('div', 'jj-act-sub', 'No MariaDB pair is set up. Use josjis replication mariadb setup --primary local --replica NAME --primary-addr IP --replica-addr IP.'));
+      mFailHost.appendChild(c); return;
+    }
+    var p = j.pair || {};
+    c.appendChild(el('div', 'jj-wptask', name(p.primary) + ' → ' + name(p.replica) + ' (primary at ' + p.primary_addr + ')'));
+    if (j.note) { c.appendChild(el('div', 'jj-act-sub', j.note)); mFailHost.appendChild(c); return; }
+    var a = j.assessment, ev = j.evidence;
+    if (j.error || !a) { c.appendChild(el('div', 'jj-act-sub', j.error || 'Not checked.')); mFailHost.appendChild(c); return; }
+    var line = el('div', 'jj-scanlast');
+    line.appendChild(el('span', 'jj-dstate jj-dstate-' + (a.verdict === 'healthy' ? 'on' : 'off'), { healthy: 'Healthy', down: 'Primary looks down', suspect: 'Signs disagree', unknown: 'Cannot tell' }[a.verdict] || a.verdict));
+    c.appendChild(line);
+    c.appendChild(el('div', 'jj-act-sub', a.summary));
+    [probeLine(ev.replica_probe), probeLine(ev.panel_probe), mariaNodeLine('The primary’s own agent', ev.primary), mariaNodeLine('The replica', ev.replica)].forEach(function (t) {
+      if (t) { c.appendChild(el('div', 'jj-wptask', t)); }
+    });
+    if (!a.can_promote) { (a.blockers || []).forEach(function (b) { c.appendChild(el('div', 'jj-act-sub', 'Not promotable: ' + b + '.')); }); }
+    (a.notes || []).forEach(function (n) { c.appendChild(el('div', 'jj-act-sub', n)); });
+    var acts = el('div', 'jj-wptools jj-hooktools');
+    var pb = el('button', 'fm-btn fm-danger', a.plan === 'fence' ? 'Switch to the replica…' : 'Promote the replica…');
+    pb.type = 'button'; pb.disabled = !a.can_promote;
+    pb.addEventListener('click', function () { mariaPromote(a, p); });
+    var refresh = el('button', 'fm-btn', 'Check now');
+    refresh.type = 'button';
+    refresh.addEventListener('click', load);
+    acts.appendChild(pb); acts.appendChild(refresh);
+    c.appendChild(acts);
+    mFailHost.appendChild(c);
+  }
+
+  function mariaPromote(a, p) {
+    J.modal(a.plan === 'fence' ? 'Switch to the replica?' : 'Promote the replica?', function (body, close) {
+      var box = null, typed = null;
+      if (a.plan === 'fence') {
+        body.appendChild(el('p', 'jj-dtext', 'The primary is made read-only, the replica waits until it has every change, then it becomes the writable primary. No writes are lost, but the sites cannot write until you point them at the new primary.'));
+      } else {
+        body.appendChild(el('p', 'jj-dtext', 'The primary does not answer. How far behind the replica is cannot be known: the old primary’s last writes may be lost. This cannot be undone without rebuilding the old primary as a replica.'));
+        var lab = el('label', 'jj-dtext');
+        box = el('input'); box.type = 'checkbox';
+        lab.appendChild(box);
+        lab.appendChild(document.createTextNode(' I have made sure the old primary is switched off, or cut off from everything that writes to it.'));
+        body.appendChild(lab);
+        body.appendChild(el('p', 'jj-dtext', 'Type the replica’s server name (' + p.replica + ') to accept that the last writes may be lost:'));
+        typed = el('input', 'field'); typed.autocomplete = 'off'; typed.spellcheck = false;
+        body.appendChild(typed);
+      }
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Promote now');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        var req = {};
+        if (a.plan !== 'fence') {
+          if (!box.checked) { msg.textContent = 'Confirm that the old primary is off first.'; return; }
+          if (typed.value.trim() !== p.replica) { msg.textContent = 'Type the replica’s server name exactly.'; return; }
+          req = { confirm_primary_off: true, confirm_unknown_lag: typed.value.trim() };
+        }
+        go.disabled = true; msg.textContent = '';
+        send('POST', MDB + '/promote', req).then(function (r) {
+          if (r.status !== 200) { throw new Error((r.data && r.data.error) || 'The replica was not promoted.'); }
+          close(); J.toast('Promoted.');
+          J.modal('The replica is now the primary', function (b2) { b2.appendChild(el('p', 'jj-dtext', (r.data && r.data.next) || 'Point your sites at it.')); });
+          load();
+        }).catch(function (e) { go.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+      });
+      body.appendChild(go);
+    });
+  }
+
   function load() {
     J.get('/api/v1/replication').then(drawStatus);
+    J.get(MDB).then(drawMariaStatus, function () { drawMariaStatus(null); });
+    J.get(MDB + '/failover').then(drawMariaFailover, function () { drawMariaFailover(null); });
     return J.get(FO).then(drawFailover);
   }
   load();

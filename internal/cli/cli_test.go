@@ -22,6 +22,7 @@ type fakePanel struct {
 	cookies  []string
 	reauthed bool
 	jobPolls int
+	lastBody map[string]any
 	srv      *httptest.Server
 }
 
@@ -115,6 +116,22 @@ func newPanel(t *testing.T) *fakePanel {
 				reply(w, 400, map[string]string{"error": "confirm"})
 				return
 			}
+			reply(w, 200, map[string]string{"result": "promoted"})
+		case "/api/v1/replication/mariadb":
+			if r.Method == "GET" {
+				reply(w, 200, map[string]any{"engine": "mariadb", "role": "replica", "version": "10.11.6-MariaDB", "running": true, "read_only": true, "primary": "10.0.0.2", "io_running": "Yes", "sql_running": "Yes", "seconds_behind": 0, "gtid_io_pos": "0-1-9", "gtid_slave_pos": "0-1-9", "all_applied": true})
+				return
+			}
+			reply(w, 202, map[string]string{"job": "j1"})
+		case "/api/v1/replication/mariadb/disable":
+			reply(w, 200, map[string]string{"result": "disabled"})
+		case "/api/v1/replication/mariadb/failover":
+			reply(w, 200, map[string]any{"configured": true, "pair": map[string]any{"primary": "local", "replica": "db2", "primary_addr": "10.0.0.2"},
+				"assessment": map[string]any{"verdict": "down", "plan": "down", "lag_known": false, "summary": "The primary does not answer.", "can_promote": true, "blockers": []any{}, "notes": []any{}}})
+		case "/api/v1/replication/mariadb/promote":
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			p.lastBody = b
 			reply(w, 200, map[string]string{"result": "promoted"})
 		case "/api/v1/sites/blog.example.com/sync":
 			if r.Method == "GET" {
@@ -398,6 +415,41 @@ func TestFailoverCommandNeverPromotesWithoutTheExplicitConfirmation(t *testing.T
 		t.Fatal(err)
 	}
 	if err := r.do("replication", "failover", "set", "--replica", "db2", "--primary-addr", "10.0.0.2", "--off"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMariaDBReplicationCommands(t *testing.T) {
+	p := newPanel(t)
+	r := newRun(t, p, map[string]string{"JOSJIS_TOKEN": "jj_testtoken"}, "", false)
+	if err := r.do("replication", "mariadb"); err != nil || !strings.Contains(r.out.String(), "Threads   I/O Yes, SQL Yes") || !strings.Contains(r.out.String(), "received 0-1-9, applied 0-1-9") {
+		t.Fatalf("%v\n%s", err, r.out.String())
+	}
+	if err := r.do("replication", "mariadb", "failover"); err != nil || !strings.Contains(r.out.String(), "Plan      down (lag known: false)") {
+		t.Fatalf("%v\n%s", err, r.out.String())
+	}
+	before := len(p.seen)
+	for _, args := range [][]string{{"replication", "mariadb", "disable"}, {"replication", "mariadb", "setup"}, {"replication", "mariadb", "setup", "--replica", "db2"}, {"replication", "mariadb", "bogus"}, {"replication", "mariadb", "promote", "--accept-lag", "db2"}} {
+		if err := r.do(args...); err == nil {
+			t.Errorf("%v was accepted", args)
+		}
+	}
+	if len(p.seen) != before {
+		t.Fatalf("a refused command reached the panel: %v", p.seen[before:])
+	}
+	if err := r.do("replication", "mariadb", "promote", "--confirm-primary-off", "--accept-lag", "db2"); err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	b := p.lastBody
+	p.mu.Unlock()
+	if b["confirm_primary_off"] != true || b["confirm_unknown_lag"] != "db2" {
+		t.Fatalf("%v", b)
+	}
+	if err := r.do("replication", "mariadb", "setup", "--replica", "db2", "--primary-addr", "10.0.0.2", "--replica-addr", "10.0.0.3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.do("replication", "mariadb", "disable", "--yes"); err != nil {
 		t.Fatal(err)
 	}
 }
