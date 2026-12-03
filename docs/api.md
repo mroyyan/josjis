@@ -75,6 +75,11 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /replication/failover` | operator | assisted failover: `{configured, plan, state, evidence, assessment{verdict,summary,can_promote,blockers,notes}}`; looks at the primary from the replica's server, the panel's server and the primary's agent |
 | `PUT /replication/failover` | admin | `{"enabled","primary","replica","primary_addr"}` (servers: `local` or a registered name; address private IPv4); fresh 2FA |
 | `POST /replication/failover/promote` | admin | `{"confirm_primary_off":true}`; fresh 2FA; 409 with the state while anything still answers as the old primary |
+| `GET /replication/mariadb` | operator | MariaDB replication on the managed server (`mdbrepl.status`): `{role, running, read_only, version, primary, io_running, sql_running, seconds_behind, last_io_error, last_sql_error, gtid_io_pos, gtid_slave_pos, all_applied, gtid_binlog_pos, replicas, copy_account}` |
+| `POST /replication/mariadb` | admin | `{"primary","replica","primary_addr","replica_addr"}` (servers: `local` or a registered name; private IPv4 addresses); fresh 2FA; runs as a job (`mdbrepl.primary`, `mdbrepl.replica`, always `mdbrepl.cleanup`); the replication password is kept sealed in the panel's settings |
+| `POST /replication/mariadb/disable` | admin | on a primary: removes the accounts, settings and TLS files; fresh 2FA |
+| `GET /replication/mariadb/failover` | operator | `{configured, servers, pair, evidence, assessment{verdict,summary,plan,can_promote,lag_known,needs_confirm_off,needs_typed_confirm,blockers,notes}}`; plan `fence` (the primary answers: made read-only first, the lag is known) or `down` (the lag is unknown) |
+| `POST /replication/mariadb/promote` | admin | `{}` for the `fence` plan; `{"confirm_primary_off":true,"confirm_unknown_lag":"<replica server name>"}` for the `down` plan; fresh 2FA; 409 with the state when refused (and the old primary made writable again when the replica refused after a fence) |
 | `POST /transfers` | admin | copy a site to another server, runs as a job; fresh 2FA |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |

@@ -1,16 +1,20 @@
-# PostgreSQL replication
+# Database replication
+
+PostgreSQL first; MariaDB is in [its own section](#mariadb-replication) further down.
+
+## PostgreSQL replication
 
 One PostgreSQL **primary** feeds one read-only **replica** on another server, using PostgreSQL's own streaming replication. Nothing switches by itself: you promote the replica yourself, by hand or with the assisted, fenced promote described below. The design and what is left for later are in [ha-design.md](ha-design.md).
 
 Replication is not a backup. A dropped table is dropped on the replica a moment later. Keep the [encrypted backups](features.md) as well.
 
-## What you need
+### What you need
 
 * Two servers on a **private network** (replication refuses public addresses), each with PostgreSQL installed from the Components page, and the second one added as a managed server ([multi-server.md](multi-server.md)).
 * The replica must be **empty**: no databases of its own. The setup refuses otherwise, because the copy replaces its data.
 * The primary's address must be reachable from the replica on port 5432.
 
-## Set it up
+### Set it up
 
 From the panel's server, signed in with `josjis login`:
 
@@ -33,15 +37,15 @@ On the **replica** it stops PostgreSQL, moves the old data folder aside (`main.j
 
 The password is made on the primary and handed straight to the replica. It is never stored by the panel, never in the audit log or the task result, and never in a command line (it goes through standard input and a `0600` password file owned by the postgres user; the standby's connection settings point at that file instead of holding the password).
 
-## Check it
+### Check it
 
 `josjis replication` on the primary lists each replica with its state and how many bytes it is behind. On the replica it shows the receiver state, the **backlog** (data received but not applied yet) and the seconds since the last change was applied. That last number grows while the primary is idle; it is not lag by itself.
 
-## Seeing it in the panel
+### Seeing it in the panel
 
 The **Databases** page has a Replication card for the server you are managing: the role, whether PostgreSQL runs, for a replica the receiver state and the backlog, for a primary each replica and how many bytes it is behind. Below it the **Assisted failover** card (next section) shows the primary as seen from several places.
 
-## Promote the replica by hand
+### Promote the replica by hand
 
 If the primary is lost and you want to decide everything yourself:
 
@@ -52,7 +56,7 @@ josjis replication promote --yes     # asks for a fresh code
 
 The replica becomes writable. Point your sites at it. **The old primary must not come back as a primary**: two writers would diverge. Rebuild it as a replica (see below) before using it again. This raw promote does no checks; the assisted one below does.
 
-## Assisted failover
+### Assisted failover
 
 Nothing switches by itself. What the panel adds is **detection**, a clear **alert** and a **promote that refuses to run while the old primary might still be writing**.
 
@@ -80,7 +84,7 @@ Those add up to one of four verdicts:
 
 When the verdict has been "down" without a break for **two minutes**, one alert goes to your webhook (`replication.primary_down`). When the primary is healthy again afterwards, one more (`replication.primary_back`). The alert changes nothing.
 
-### Promoting
+#### Promoting
 
 On the Databases page, **Promote the replica** is enabled only while the verdict is "down". From the command line:
 
@@ -92,7 +96,7 @@ The panel then checks again, right now, and **refuses** (HTTP 409, with the full
 
 After a successful promote the watch is switched off (it was watching a primary that no longer is one).
 
-### Why there is no automatic mode
+#### Why there is no automatic mode
 
 Automatic promotion was considered and **not built**. A safe automatic switch needs two things this design cannot provide:
 
@@ -101,7 +105,7 @@ Automatic promotion was considered and **not built**. A safe automatic switch ne
 
 A longer confirmation window does not fix either. If you have the third vote and a power or cloud fence, put them in a tool built for it (Patroni, repmgr with a witness) and use Josjis for the rest. The assisted flow above keeps the part a person is good at, "is it really off?", with a person.
 
-### Putting the old primary back as a replica
+#### Putting the old primary back as a replica
 
 After a failover the old primary has data the new one never saw (its last writes). That data cannot be merged; it is discarded when the old primary becomes a replica. If you need it, copy what you can out of it first (`pg_dump` of what you care about, while it is up and cut off from the sites).
 
@@ -116,16 +120,115 @@ josjis replication setup --primary db2 --replica local --primary-addr 10.0.0.3 -
 4. When it streams, you have a replica again. Switching back to the original roles is the same procedure in reverse, at a time you choose, not an emergency.
 5. Turn the failover watch on for the new pair on the Databases page.
 
-## Turn it off
+### Turn it off
 
 On the primary, `josjis replication disable --yes` removes the user, the slot, the address rule and the settings, and restarts PostgreSQL. Run it on a primary only; promote or rebuild a replica instead.
 
-## Limits
+### Limits
 
-* One replica per setup, PostgreSQL only. MariaDB is not covered.
+* One replica per setup. MariaDB has its own section below, with its own limits.
 * TLS uses `sslmode=require`: the link is encrypted, but the replica does not check the primary's certificate. The protection is the private network, the single allowed address, and the password. Do not run it across an untrusted network.
 * There is no automatic failover, on purpose; see "Why there is no automatic mode". A floating address ([multi-server.md](multi-server.md)) moves the web entry point, not the database. Pointing the sites at the new primary after a promote is yours to do.
 * The failover view needs the panel on a server that survives the primary's loss (the replica, or a third server). A panel on the primary cannot tell you the primary is gone, because it is gone with it.
 * The probes need the panel's server and the replica to reach the primary's private address on port 5432. A panel outside that network sees "does not answer" for a healthy primary; the other places keep the verdict honest ("signs disagree"), but you lose one vantage point.
 * Changing PostgreSQL's tuning file or its version on one side is not coordinated.
 * Not tested against two real servers: the detection, the fencing checks and the promote were tested against fake agents and fake probes (see [testing.md](testing.md)); the real PostgreSQL side of `pgrepl.promote` and `pgrepl.probe` has only been run through the same fakes.
+
+## MariaDB replication
+
+One MariaDB **primary** feeds one read-only **replica** on another managed server, with MariaDB's own GTID replication. As for PostgreSQL, nothing switches by itself: the promote is **assisted, fenced and manual**, for the same reasons (see [Why there is no automatic mode](#why-there-is-no-automatic-mode)). Replication is not a backup.
+
+This section is the design and what was built. It has only been tested against fake runners and fake agents, not on two real servers (see [Limits of MariaDB replication](#limits-of-mariadb-replication)).
+
+### What you need
+
+* Two servers on a **private network** (public addresses are refused), each with MariaDB **10.11 or newer** installed from the Components page (Debian 12 has 10.11, Debian 13 has 11.8), the second one added as a managed server.
+* On the primary, **only databases the panel made** (plus MariaDB's own `mysql`, `information_schema`, `performance_schema` and `sys`). A database made by hand would not be copied, and its first write would stop the replica ("unknown database"), so setup refuses.
+* The accounts of those databases must use `mysql_native_password` (what the panel makes). Another type (for example `ed25519`, set by hand) is refused: give the database a new password from the panel first.
+* The replica must be **empty**: no databases of its own, none in the panel's list. Nothing is moved aside as for PostgreSQL, because the copy only adds databases; if setup fails, what it added is dropped again.
+* The primary's address must be reachable from the replica on port 3306.
+
+### Set it up
+
+```sh
+josjis replication mariadb setup --primary local --replica db2 \
+  --primary-addr 10.0.0.2 --replica-addr 10.0.0.3
+josjis servers select db2 && josjis replication mariadb   # threads, lag, GTID positions, errors
+```
+
+In the API it is `POST /api/v1/replication/mariadb` (a task; fresh second factor). The panel runs three closed actions, in this order, and stops at the first failure:
+
+1. **`mdbrepl.primary`** on the primary:
+   * checks the version, that it is not a replica, and that it holds only panel-made databases;
+   * makes a TLS key and a self-signed certificate (ECDSA P-256, the primary's private address as its IP name) in `/etc/mysql/josjis-repl/` (key `0600`, owned by `mysql`);
+   * writes `/etc/mysql/mariadb.conf.d/98-josjis-replication.cnf`: `server_id` (the address as a number, so the two servers differ), `log_bin` in `/var/log/mysql`, `binlog_format = ROW`, `log_slave_updates`, `gtid_strict_mode`, seven days of binary logs, `bind_address = 127.0.0.1,<primary address>` and the TLS files;
+   * restarts MariaDB and waits until it answers (on failure the previous files are put back and it is restarted again);
+   * with `sql_log_bin = 0` (so these account changes never reach the replica), drops any earlier `josjis_repl` and `josjis_copy` accounts and makes two new ones, both only from the replica's address and both `REQUIRE SSL`:
+     * **`josjis_repl`**: `REPLICATION SLAVE` only, with a random 24-character password;
+     * **`josjis_copy`**, for the first copy only: `SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES` on each panel-made database, `SELECT` on `mysql.proc` (routine bodies), and the global `RELOAD` and `BINLOG MONITOR` that a consistent dump with its GTID position needs; at most two connections, another random password;
+   * reads, for each panel-made database, its account's password **hash** (`mysql_native_password`, checked against `^\*[0-9A-F]{40}$`).
+
+   It answers with the two passwords, the certificate (public) and the list of databases with their hashes. A hash is as good as a password to MariaDB, so the hashes are treated as passwords.
+2. **`mdbrepl.replica`** on the replica, with exactly those fields, each validated again (addresses private IPv4, passwords from the panel's alphabet, names like the panel's database names, hashes by pattern, the certificate parsed and its IP name checked):
+   * checks the version, that it is not a replica already, and that it is empty;
+   * writes the primary's certificate as the only trusted one (`primary-ca.pem`) and its own `98-josjis-replication.cnf` (`server_id`, a binary log for a later promote, `log_slave_updates`, `gtid_strict_mode`), restarts and waits;
+   * creates each database and its account with a **temporary random password** (what `db.create` does);
+   * **the first copy**: `mariadb-dump --single-transaction --gtid --master-data=2 --routines --events --triggers --databases <the list>` runs on the replica, in a throwaway `systemd-run` unit with a dynamic user, no capabilities, the `josjis_copy` password in a root-only environment file that systemd reads, TLS with the primary's certificate pinned and checked (`--ssl-verify-server-cert`), and **only the primary's address reachable**. One dump of all the databases is one consistent snapshot with one GTID position, read from the dump's header (`-- SET GLOBAL gtid_slave_pos='…'`, checked by pattern; it is never run as SQL);
+   * the dump is cut at mariadb-dump's own `-- Current Database:` lines, and each part (with the dump's header in front) goes through **the hardened loader** of `dbimport.go`: the `mariadb` client signs in as **that database's own account** (with the temporary password), with `--binary-mode`, `--local-infile=0` and `--sandbox` where available, and every statement passes the SQL guard (`sqlguard.go`), which refuses anything that reaches another database, an account, a server setting, a file or a client command. A part for a database that is not in the list, a second part for the same database, a missing part, or a dump that does not end with mariadb-dump's completion line stops the setup. **Nothing from the primary is ever run with more rights than one database's own account**: not as `root`, with no `SUPER` and no global privilege;
+   * gives each account the primary's password hash (`ALTER USER … IDENTIFIED BY PASSWORD '<hash>'`), so the sites' passwords work on the replica after a promote, and records the databases in the replica's panel list;
+   * `RESET MASTER` (its own binary log only holds the setup), `SET GLOBAL gtid_slave_pos` to the dump's position, `CHANGE MASTER TO … MASTER_USE_GTID = slave_pos, MASTER_SSL = 1, MASTER_SSL_CA = primary-ca.pem, MASTER_SSL_VERIFY_SERVER_CERT = 1`, `read_only = ON` (live and in the settings file), `START SLAVE`, then waits up to 40 seconds for both threads to run.
+
+   If anything fails before replication is configured, what it made is dropped (databases, accounts, list entries, settings file, certificate) and MariaDB is restarted.
+3. **`mdbrepl.cleanup`** on the primary, **always**, even after a failure: drops `josjis_copy`. (`mdbrepl.disable` and the next setup drop it too if the panel stopped in between; the status shows when it is still there.)
+
+**Users and grants.** Only the accounts of panel-made databases exist on the replica, each with the same password and its one-database grant. Nothing else of the `mysql` schema is copied (no `root` changes, no hand-made accounts, no other grants), because loading it would mean running the primary's data as a superuser. After setup, account statements on the primary replicate like everything else: a database or a password made from the panel on the primary appears on the replica. A statement about an account the replica does not have (for example dropping a hand-made one) stops the replica's SQL thread with an error the status shows. Databases made on the primary after setup exist on the replica but are not in its panel list.
+
+**The replication password** is made on the primary and handed straight to the replica. The panel keeps it **sealed** in its settings with the pair (`secretbox`, like the webhook address and the environment variables); it is never in the audit log, the task, a log line or a command line (statements go to the client on standard input, the copy password through a root-only environment file). MariaDB itself keeps it in `master.info` in the replica's data folder, as it always does, until a promote removes it.
+
+**TLS.** Replication and the first copy go straight between the two servers over the private network, not through the relay (the relay carries the panel's requests to agents, not database traffic). Both use TLS with the primary's own self-signed certificate, which the replica pins as its only trusted certificate and checks, address included. This is stronger than the PostgreSQL link (`sslmode=require`, no check).
+
+**Read-only on the replica.** `read_only = ON` stops every account without the `READ_ONLY ADMIN` privilege, which includes every panel-made account. MariaDB has no `super_read_only`: `root` (which has `READ_ONLY ADMIN`) can still write, and so can the panel's own database actions, which sign in as root. Do not create databases on a replica.
+
+**Trust.** A replica applies whatever its primary's binary log says, with the replication applier's rights: a compromised primary database can change anything on its replica, as with any replication. The hardened loader keeps the *first copy* to one database's rights; it is not a wall against a hostile primary afterwards.
+
+### Check it
+
+`josjis replication mariadb` (or the MariaDB card on the Databases page) shows the role and, on a replica: whether the I/O and SQL threads run, `Seconds_Behind_Master`, the last I/O and SQL errors, the GTID received (`Gtid_IO_Pos`) and applied (`gtid_slave_pos`), and whether everything received is applied. On a primary: its binary log position (`gtid_binlog_pos`), the connected replicas, `read_only` and whether the copy account is still there. `mdbrepl.probe` (operator, read) opens one TCP connection to port 3306 of one private IPv4 address and sends nothing.
+
+### Promote: assisted, fenced, manual
+
+```sh
+josjis replication mariadb failover                    # the evidence, the verdict and the plan
+josjis replication mariadb promote                     # the old primary answers: fence, wait, promote
+josjis replication mariadb promote --confirm-primary-off --accept-lag db2   # the old primary is gone
+```
+
+`POST /api/v1/replication/mariadb/promote`, fresh second factor. The panel looks at the pair from the same places as for PostgreSQL (the replica's own status, a TCP probe from the replica's server and one from the panel's server, the primary's agent), and a **pure function** (`assessMariaPromote`, kept apart from the handlers so a later optional automatic mode can reuse it) turns that into a verdict and a **plan**:
+
+* **Fence first** (the primary's agent answers, MariaDB runs there as a primary, and the replica is receiving): the panel makes the old primary **read-only** (`mdbrepl.fence`: `read_only = ON` live and in its settings file, so a restart keeps it), reads its final `gtid_binlog_pos`, and asks the replica to wait (`MASTER_GTID_WAIT`, 60 seconds) until it has applied exactly that position. The **lag is known** (zero) and nothing is lost. If the replica does not get there, it changes nothing and refuses, and the panel makes the old primary writable again (`mdbrepl.unfence`); it does that only when the replica refused, never when the promote failed half-way.
+* **Primary down** (nothing answers on port 3306 from either place, the replica's I/O thread is not connected, and the primary's agent is silent or says MariaDB is stopped): there is no position to wait for, so the **lag is unknown**: the last writes on the old primary may never have reached the replica. This is **refused** unless you confirm that the old primary is off (`confirm_primary_off`) **and** type the replica's server name (`confirm_unknown_lag`). If the old primary's agent still answers, it is fenced first anyway (its settings file gets `read_only = ON`, so it cannot come back writable).
+* **Refused** (HTTP 409, with the evidence): the signs disagree (the primary's port answers but it cannot be fenced through its agent, or the replica receives from something no probe sees); the replica's SQL thread has an error (promoting would drop what it could not apply); the replica's server does not answer or is not a replica; the primary answers but the replica is not receiving (fencing would stop the sites' writes with no replica able to catch up).
+
+The replica's own agent checks again (`mdbrepl.promote`): it must be a replica; in the fenced mode it waits for the given position; in the unknown-lag mode it needs `accept_unknown_lag` and refuses while the primary it follows (`Master_Host`) answers on 3306 from its side. Then it stops the I/O thread, waits until everything received is applied, runs `STOP SLAVE` and `RESET SLAVE ALL` (which also forgets the stored password), and sets `read_only = OFF` live and in its settings file. Every step is in the audit logs of the panel and of each agent.
+
+Afterwards, point the sites at the new primary. The old primary is read-only (fenced) or off; rebuild it as a replica of the new one (make it empty, then run setup the other way round) before using it again. There is no raw, unchecked promote for MariaDB.
+
+### Turn it off
+
+On the primary, `josjis replication mariadb disable --yes` (`mdbrepl.disable`) drops `josjis_repl` and `josjis_copy`, removes the settings file and the TLS files and restarts MariaDB (binary logging stops). It refuses on a replica: promote it or rebuild it.
+
+### What is refused
+
+* Public addresses, IPv6, host names, the same address twice; MariaDB older than 10.11; a primary with hand-made databases or with accounts that are not `mysql_native_password`; a replica that is not empty or is already a replica.
+* Any free-text SQL from the panel: every action has typed fields, and every value that ends up in SQL is checked by pattern first (addresses, names, hashes, GTID lists, passwords from a fixed alphabet).
+* Loading the copy as `root`, or as any account with more than one database's rights; a part of the dump for a database that is not in the list.
+* A promote while anything still answers as the old primary and it cannot be fenced; a promote with unknown lag without both confirmations; a promote of a replica whose SQL thread has an error.
+
+### Limits of MariaDB replication
+
+* **Not tested on two real servers.** Everything ran against fake runners, fake agents and fake probes. Not verified on a real MariaDB: `bind_address` with two addresses (10.11 and later), `mariadb-dump --gtid --master-data=2 --single-transaction` with only the `josjis_copy` grants, `MASTER_SSL_VERIFY_SERVER_CERT` against an IP address in a self-signed certificate, `MASTER_GTID_WAIT` timings, the dynamic-user dump unit, and the `--sandbox` client on a cut dump.
+* One replica, one pair at a time. No background watch or webhook alert for MariaDB yet (the PostgreSQL watch covers PostgreSQL only); the verdict is computed when you look or promote.
+* Only panel-made databases; a view, trigger or routine whose definer is not the database's own account is refused by the loader, so such a database cannot be copied.
+* `read_only` does not stop `root` or the panel's own database actions (MariaDB has no `super_read_only`).
+* Account changes made by hand on the primary can stop the replica (see Users and grants).
+* The panel's view needs the panel on a server that survives the primary's loss, as for PostgreSQL.

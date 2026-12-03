@@ -471,7 +471,12 @@ var replDial = func(ctx context.Context, addr string) error {
 // probePrimary reports whether something accepts connections on PostgreSQL's
 // port at a private address, and in one word why not.
 func probePrimary(ctx context.Context, addr netip.Addr) (bool, string) {
-	err := replDial(ctx, net.JoinHostPort(addr.String(), strconv.Itoa(replPort)))
+	return probePort(ctx, addr, replPort)
+}
+
+// probePort is probePrimary for a fixed database port.
+func probePort(ctx context.Context, addr netip.Addr, port int) (bool, string) {
+	err := replDial(ctx, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
 	if err == nil {
 		return true, ""
 	}

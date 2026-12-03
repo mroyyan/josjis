@@ -249,26 +249,33 @@ func (s *Server) gatherEvidence(ctx context.Context, plan FailoverPlan) Evidence
 	} else {
 		ev.Primary = NodeStatus{Name: plan.Primary}
 	}
-	ev.PanelProbe = ProbeResult{From: "the panel's server", Attempted: true}
+	ev.PanelProbe = panelProbe(ctx, plan.PrimaryAddr, 5432)
+	return ev
+}
+
+// panelProbe is one TCP connect from the panel's own server to a database
+// port; it sends nothing.
+func panelProbe(ctx context.Context, addr string, port int) ProbeResult {
+	p := ProbeResult{From: "the panel's server", Attempted: true}
 	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	err := panelDial(pctx, net.JoinHostPort(plan.PrimaryAddr, strconv.Itoa(5432)))
+	err := panelDial(pctx, net.JoinHostPort(addr, strconv.Itoa(port)))
 	cancel()
 	switch {
 	case err == nil:
-		ev.PanelProbe.Answered = true
+		p.Answered = true
 	case errors.Is(err, context.DeadlineExceeded):
-		ev.PanelProbe.Reason = "timeout"
+		p.Reason = "timeout"
 	default:
 		var ne net.Error
 		if errors.As(err, &ne) && ne.Timeout() {
-			ev.PanelProbe.Reason = "timeout"
+			p.Reason = "timeout"
 		} else if errors.Is(err, syscall.ECONNREFUSED) {
-			ev.PanelProbe.Reason = "refused"
+			p.Reason = "refused"
 		} else {
-			ev.PanelProbe.Reason = "unreachable"
+			p.Reason = "unreachable"
 		}
 	}
-	return ev
+	return p
 }
 
 func (s *Server) failoverPlan(ctx context.Context) (FailoverPlan, bool) {

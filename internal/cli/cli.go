@@ -51,7 +51,11 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
                                     "failover" shows the primary seen from several places, "failover set --primary local
                                     --replica NAME --primary-addr IP [--off]" watches it, "failover promote --confirm-primary-off"
                                     promotes the replica after fencing checks
-  josjis sync SITE                  copy of a site on another server: "sync set SITE --to NAME --every HOURS [--uploads] [--off]",
+  josjis replication mariadb        MariaDB replication on the selected server: "mariadb setup --primary local --replica NAME
+                                    --primary-addr IP --replica-addr IP", "mariadb failover" (evidence, verdict, plan),
+                                    "mariadb promote" (fences a running primary first) or, when the primary is gone,
+                                    "mariadb promote --confirm-primary-off --accept-lag REPLICA-NAME", "mariadb disable --yes"
+  josjis sync SITE                 copy of a site on another server: "sync set SITE --to NAME --every HOURS [--uploads] [--off]",
                                     "sync run SITE", "sync drop SITE --yes" (deletes the other server's copy)
   josjis artifacts SITE             builds from CI waiting for a site; "artifacts upload SITE FILE.tar.gz [--branch B]" (an artifact key from
                                     JOSJIS_ARTIFACT_KEY or --key-file, no sign-in), "activate SITE SHA256" (asks for a code), "discard SITE SHA256",
@@ -91,6 +95,7 @@ type opts struct {
 	to                                         string
 	every                                      int
 	uploads, off, confirmOff                   bool
+	acceptLag                                  string
 	keyFile, branch, name                      string
 	days, max                                  int
 	previewDomain, artifact                    string
@@ -111,6 +116,7 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.uploads, "uploads", false, "sync: include the uploads folders")
 	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set)")
 	fs.BoolVar(&o.confirmOff, "confirm-primary-off", false, "failover promote: you have made sure the old primary is switched off or cut off")
+	fs.StringVar(&o.acceptLag, "accept-lag", "", "mariadb promote: the replica's server name, typed, to accept that the lost primary's last writes may be lost")
 	fs.StringVar(&o.keyFile, "key-file", "", "artifacts upload: file holding an artifact key (or set JOSJIS_ARTIFACT_KEY)")
 	fs.StringVar(&o.branch, "branch", "", "artifacts upload: the branch the build was made from")
 	fs.StringVar(&o.name, "name", "", "artifacts key-new: a name for the key")
@@ -256,7 +262,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact":
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag":
 		return true
 	}
 	return false
@@ -741,6 +747,9 @@ func (e *Env) replication(ctx context.Context, c *panelclient.Client, o *opts, p
 	if len(pos) >= 1 && pos[0] == "failover" {
 		return e.failover(ctx, c, o, pos[1:])
 	}
+	if len(pos) >= 1 && pos[0] == "mariadb" {
+		return e.mariaReplication(ctx, c, o, pos[1:])
+	}
 	if len(pos) != 1 {
 		return usage
 	}
@@ -837,6 +846,102 @@ func (e *Env) failover(ctx context.Context, c *panelclient.Client, o *opts, pos 
 		}
 		var out any
 		if err := c.Do(ctx, "POST", path+"/promote", map[string]any{"confirm_primary_off": true}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	}
+	return usage
+}
+
+// mariaReplication shows MariaDB replication on the selected server, sets up a
+// pair, shows the promote evidence, runs the assisted promote or turns
+// replication off. A promote with unknown lag needs both confirmations.
+func (e *Env) mariaReplication(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	usage := errors.New("usage: josjis replication mariadb | mariadb setup --primary local --replica NAME --primary-addr IP --replica-addr IP | mariadb failover | mariadb promote [--confirm-primary-off --accept-lag REPLICA] | mariadb disable --yes")
+	const base = "/api/v1/replication/mariadb"
+	switch {
+	case len(pos) == 0:
+		var out map[string]any
+		if err := c.Do(ctx, "GET", base, nil, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		fmt.Fprintf(e.Stdout, "Role      %s\nVersion   %s\nRunning   %s\nRead-only %s\n", str(out["role"]), str(out["version"]), str(out["running"]), str(out["read_only"]))
+		if out["role"] == "replica" {
+			fmt.Fprintf(e.Stdout, "Primary   %s\nThreads   I/O %s, SQL %s\nBehind    %s s\nGTID      received %s, applied %s (all applied: %s)\n",
+				str(out["primary"]), str(out["io_running"]), str(out["sql_running"]), str(out["seconds_behind"]), str(out["gtid_io_pos"]), str(out["gtid_slave_pos"]), str(out["all_applied"]))
+			for _, k := range []string{"last_io_error", "last_sql_error"} {
+				if v, ok := out[k]; ok {
+					fmt.Fprintf(e.Stdout, "Error     %s\n", str(v))
+				}
+			}
+		}
+		if out["role"] == "primary" {
+			fmt.Fprintf(e.Stdout, "GTID      %s\n", str(out["gtid_binlog_pos"]))
+			if reps, ok := out["replicas"].([]any); ok {
+				for _, r := range reps {
+					fmt.Fprintf(e.Stdout, "Replica   %s\n", str(r))
+				}
+			}
+			if out["copy_account"] == true {
+				fmt.Fprintln(e.Stdout, "Note      the copy account josjis_copy is still there; disable or set up again to remove it")
+			}
+		}
+		return nil
+	case len(pos) == 1 && pos[0] == "setup":
+		if o.replica == "" || o.primaryAddr == "" || o.replicaAddr == "" {
+			return usage
+		}
+		return e.job(ctx, c, o, "POST", base, map[string]string{"primary": o.primary, "replica": o.replica, "primary_addr": o.primaryAddr, "replica_addr": o.replicaAddr})
+	case len(pos) == 1 && pos[0] == "failover":
+		var out map[string]any
+		if err := c.Do(ctx, "GET", base+"/failover", nil, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		if out["configured"] != true {
+			fmt.Fprintln(e.Stdout, "Not set up. Use: josjis replication mariadb setup --primary local --replica NAME --primary-addr IP --replica-addr IP")
+			return nil
+		}
+		pair, _ := out["pair"].(map[string]any)
+		fmt.Fprintf(e.Stdout, "Pair      %s -> %s (primary at %s)\n", str(pair["primary"]), str(pair["replica"]), str(pair["primary_addr"]))
+		if n, ok := out["note"]; ok {
+			fmt.Fprintf(e.Stdout, "Note      %s\n", str(n))
+		}
+		if a, ok := out["assessment"].(map[string]any); ok {
+			fmt.Fprintf(e.Stdout, "Verdict   %s\n%s\nPlan      %s (lag known: %s)\n", str(a["verdict"]), str(a["summary"]), str(a["plan"]), str(a["lag_known"]))
+			if bl, ok := a["blockers"].([]any); ok && a["can_promote"] != true {
+				for _, b := range bl {
+					fmt.Fprintf(e.Stdout, "Blocked   %s\n", str(b))
+				}
+			}
+			if ns, ok := a["notes"].([]any); ok {
+				for _, n := range ns {
+					fmt.Fprintf(e.Stdout, "Note      %s\n", str(n))
+				}
+			}
+			fmt.Fprintf(e.Stdout, "Can promote now: %s\n", str(a["can_promote"]))
+		}
+		return nil
+	case len(pos) == 1 && pos[0] == "promote":
+		if o.acceptLag != "" && !o.confirmOff {
+			return errors.New("--accept-lag is for a primary that is gone; add --confirm-primary-off once you have made sure it is off")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", base+"/promote", map[string]any{"confirm_primary_off": o.confirmOff, "confirm_unknown_lag": o.acceptLag}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	case len(pos) == 1 && pos[0] == "disable":
+		if !o.yes {
+			return errors.New("disable removes the replication accounts, settings and TLS files from this primary; run it again with --yes")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", base+"/disable", map[string]string{}, &out); err != nil {
 			return err
 		}
 		return e.printJSON(out)
