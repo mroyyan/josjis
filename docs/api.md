@@ -26,6 +26,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /sites/{domain}/stats?hours=`, `GET /sites/{domain}/logs?kind=&lines=`, `GET /traffic` | operator, operator, viewer | **token** `sites:read` / `system:read`. Requests per hour, busiest pages and visitors; the last lines of a site's access or error log; the last 24 hours of all sites |
 | `POST /databases/{engine}/{name}/adminer`, `POST /adminer/{token}/close` | admin | fresh 2FA. Opens a half-hour Adminer session for one database (returns an address under `/adminer/`) or closes it |
 | `POST /repos/sury/enable`, `/disable` | admin | fresh 2FA; runs as a job. Adds or removes the third-party Sury repository (needed for PHP versions the distribution does not ship) |
+| `POST /repos/mongodb/enable`, `/disable` | admin | fresh 2FA; runs as a job. Adds or removes MongoDB's own repository (needed for the `mongodb` component; refused on releases and machines the vendor does not build the server for) |
 | `GET /jobs/{id}`, `GET /jobs/{id}/events` | operator | state and result of a background task; the second is a server-sent event stream that ends with the task |
 | `GET /openapi.json` | viewer | **token** `system:read`; every route with its method, minimum role and token scope |
 | `GET /sites` | viewer | **token** `sites:read` |
@@ -60,7 +61,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
 | `GET /sites/{domain}/app`, `POST .../app/restart`, `GET .../app/logs` | operator, operator, admin | apps run as systemd services |
 | `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename,copy,chmod,zip,extract}`, `GET .../files/download` | admin | PHP and static sites, files up to 256 KB to edit; fresh 2FA except listing; a download needs fresh 2FA too |
-| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/password`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin, admin | create, a new password (shown once) and drop need fresh 2FA |
+| `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/password`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin, admin | engine `postgresql`, `mariadb` or `mongodb`; create, a new password (shown once) and drop need fresh 2FA. Adminer and staging copies are for the SQL engines only |
 | `GET /backups`, `POST /backups`, `POST /backups/{file}/verify`, `DELETE /backups/{file}`, `POST /backups/key`, `POST /backups/{file}/restore` | operator ... admin | the key, delete and restore need fresh 2FA |
 | `GET /tuning`, `POST /tuning/{component}/apply` | viewer, admin | database tuning profiles |
 | `GET /firewall`, `POST /firewall/rules`, `DELETE /firewall/rules/{id}`, `POST /firewall/{enable,disable,confirm,cancel}` | viewer, admin | changes revert after 90 s unless confirmed |

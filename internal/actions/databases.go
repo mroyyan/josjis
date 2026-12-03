@@ -26,7 +26,7 @@ const (
 // Database is a database the panel created. Only these can be dropped by the
 // panel: it never touches databases it did not make.
 type Database struct {
-	Engine  string `json:"engine"` // postgresql or mariadb
+	Engine  string `json:"engine"` // postgresql, mariadb or mongodb
 	Name    string `json:"name"`
 	User    string `json:"user"`
 	Created int64  `json:"created"`
@@ -38,6 +38,7 @@ var (
 	reservedDBNames = map[string]bool{
 		"postgres": true, "template0": true, "template1": true, "mysql": true, "root": true,
 		"information_schema": true, "performance_schema": true, "sys": true, "admin": true, "test": true,
+		"local": true, "config": true, // MongoDB's own
 	}
 )
 
@@ -47,10 +48,26 @@ type dbParams struct {
 	Confirm string `json:"confirm,omitempty"`
 }
 
+// validate accepts the SQL engines only. Everything that loads SQL, copies a
+// database for staging or opens Adminer uses it, so MongoDB never reaches
+// code written for SQL.
 func (p dbParams) validate() error {
 	if p.Engine != "postgresql" && p.Engine != "mariadb" {
 		return invalid("the engine must be postgresql or mariadb")
 	}
+	return p.validateName()
+}
+
+// validateAny also accepts MongoDB: for creating, listing, dropping, a new
+// password and backups, which have a MongoDB path of their own.
+func (p dbParams) validateAny() error {
+	if p.Engine != "postgresql" && p.Engine != "mariadb" && p.Engine != "mongodb" {
+		return invalid("the engine must be postgresql, mariadb or mongodb")
+	}
+	return p.validateName()
+}
+
+func (p dbParams) validateName() error {
 	if err := validate.Identifier(p.Name); err != nil || len(p.Name) > 32 || reservedDBNames[p.Name] {
 		return invalid("the name must be 2 to 32 lowercase letters, digits or underscores and not reserved")
 	}
@@ -62,7 +79,7 @@ func (p dbParams) validate() error {
 
 func dbTarget(raw json.RawMessage) string {
 	var p dbParams
-	if json.Unmarshal(raw, &p) != nil || p.validate() != nil {
+	if json.Unmarshal(raw, &p) != nil || p.validateAny() != nil {
 		return "invalid"
 	}
 	return p.Engine + "/" + p.Name
@@ -144,6 +161,14 @@ func createSQL(engine, name, pass string) []string {
 	}
 }
 
+// createSQLFor is createSQL for the SQL engines and nothing for MongoDB.
+func createSQLFor(engine, name, pass string) []string {
+	if engine == "mongodb" {
+		return nil
+	}
+	return createSQL(engine, name, pass)
+}
+
 func dropSQL(engine, name string) []string {
 	if engine == "postgresql" {
 		return []string{fmt.Sprintf("DROP DATABASE IF EXISTS %s;", name), fmt.Sprintf("DROP ROLE IF EXISTS %s;", name)}
@@ -191,7 +216,7 @@ var DBCreate = &Def{
 		if p.Confirm != "" {
 			return nil, invalid("unexpected field")
 		}
-		if err := p.validate(); err != nil {
+		if err := p.validateAny(); err != nil {
 			return nil, err
 		}
 		pass, err := createDatabase(ctx, env, p.Engine, p.Name)
@@ -224,7 +249,12 @@ func createDatabase(ctx context.Context, env *Env, engine, name string) (string,
 	if err != nil {
 		return "", &Error{Code: CodeFailed, Message: "could not create a password"}
 	}
-	for _, stmt := range createSQL(engine, name, pass) {
+	if engine == "mongodb" {
+		if err := mongoCreateDB(ctx, env, name, pass); err != nil {
+			return "", &Error{Code: CodeFailed, Message: "the database could not be created; is MongoDB installed and running?"}
+		}
+	}
+	for _, stmt := range createSQLFor(engine, name, pass) {
 		if err := runSQL(ctx, env, engine, stmt); err != nil {
 			// Undo what was made so a retry starts clean.
 			for _, d := range dropSQL(engine, name) {
@@ -252,7 +282,7 @@ var DBDrop = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if err := p.validate(); err != nil {
+		if err := p.validateAny(); err != nil {
 			return nil, err
 		}
 		if p.Confirm != p.Name {
@@ -276,9 +306,15 @@ var DBDrop = &Def{
 		if !found {
 			return nil, invalid("no such database created by the panel")
 		}
-		for _, stmt := range dropSQL(p.Engine, p.Name) {
-			if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+		if p.Engine == "mongodb" {
+			if err := mongoDropDB(ctx, env, p.Name, true); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the database could not be dropped"}
+			}
+		} else {
+			for _, stmt := range dropSQL(p.Engine, p.Name) {
+				if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+					return nil, &Error{Code: CodeFailed, Message: "the database could not be dropped"}
+				}
 			}
 		}
 		if err := saveDBs(env, next); err != nil {
@@ -303,6 +339,9 @@ func dbSizes(ctx context.Context, env *Env) map[string]int64 {
 				}
 			}
 		}
+	}
+	for name, n := range mongoSizes(c, env) {
+		out["mongodb/"+name] = n
 	}
 	if ir, ok := env.Run.(InputRunner); ok {
 		q := []byte("SELECT table_schema, COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables GROUP BY table_schema;")
@@ -331,7 +370,7 @@ var DBPassword = &Def{
 		if p.Confirm != "" {
 			return nil, invalid("unexpected field")
 		}
-		if err := p.validate(); err != nil {
+		if err := p.validateAny(); err != nil {
 			return nil, err
 		}
 		dbMu.Lock()
@@ -353,11 +392,15 @@ var DBPassword = &Def{
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "could not create a password"}
 		}
-		stmt := fmt.Sprintf("ALTER ROLE %s PASSWORD '%s';", p.Name, pass)
-		if p.Engine == "mariadb" {
-			stmt = fmt.Sprintf("ALTER USER '%s'@'localhost' IDENTIFIED BY '%s';", p.Name, pass)
+		switch p.Engine {
+		case "mongodb":
+			err = mongoSetPassword(ctx, env, p.Name, pass)
+		case "mariadb":
+			err = runSQL(ctx, env, p.Engine, fmt.Sprintf("ALTER USER '%s'@'localhost' IDENTIFIED BY '%s';", p.Name, pass))
+		default:
+			err = runSQL(ctx, env, p.Engine, fmt.Sprintf("ALTER ROLE %s PASSWORD '%s';", p.Name, pass))
 		}
-		if err := runSQL(ctx, env, p.Engine, stmt); err != nil {
+		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the password could not be changed; is the engine running?"}
 		}
 		return map[string]string{"engine": p.Engine, "name": p.Name, "user": p.Name, "password": pass}, nil

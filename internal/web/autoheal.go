@@ -50,7 +50,10 @@ var healActor = wire.Actor{User: "scheduler", Role: "operator"}
 func healServices() map[string]string {
 	out := map[string]string{}
 	for _, c := range actions.Catalog() {
-		if c.Service == "" {
+		// MongoDB is left out: it is the heaviest component, and the usual
+		// reason it stops on a small server is the kernel's out-of-memory
+		// killer, which restarting it in a loop would only feed.
+		if c.Service == "" || c.ID == "mongodb" {
 			continue
 		}
 		switch {

@@ -6,7 +6,8 @@
   if (!box) { return; }
   var KIND = { webserver: 'Web server', runtime: 'Runtime', database: 'Database', tool: 'Tool' };
   var GROUPS = [['webserver', 'Web servers'], ['runtime', 'Runtimes'], ['database', 'Databases'], ['tool', 'Tools']];
-  var TUNABLE = { mariadb: 1, postgresql: 1, redis: 1 };
+  var TUNABLE = { mariadb: 1, postgresql: 1, redis: 1, mongodb: 1 };
+  var REPO = { sury: 'The Sury repository', mongodb: 'MongoDB’s repository' };
   var all = [], repos = {}, server = null, filter = 'all', query = '', working = null;
   var gridHost = null, summaryHost = null;
   function el(tag, cls, text) { return J.el(tag, cls, text); }
@@ -44,19 +45,20 @@
     });
   }
 
-  // The Sury repository: a third-party source of PHP versions the distribution does not ship.
-  function repoTask(verb, then) {
+  // Third-party repositories: Sury (PHP versions the distribution does not
+  // ship) and MongoDB's own (the only source of MongoDB).
+  function repoTask(repo, verb, then) {
     if (working) { J.toast('Wait for ' + working.name + ' to finish first.'); return; }
     J.confirm2FA().then(function () {
-      working = { name: 'the repository', id: 'sury', verb: verb };
+      working = { name: 'the repository', id: repo, verb: verb };
       drawGrid();
-      return J.withCode(function () { return J.post('/api/v1/repos/sury/' + verb); });
+      return J.withCode(function () { return J.post('/api/v1/repos/' + repo + '/' + verb); });
     }).then(function (r) {
       if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the task.'); }
       return pollJob(r.data.job);
     }).then(function () {
       working = null;
-      J.toast(verb === 'enable' ? 'The Sury repository is added.' : 'The Sury repository is removed.');
+      J.toast(REPO[repo] + (verb === 'enable' ? ' is added.' : ' is removed.'));
       return load().then(function () { if (then) { then(); } });
     }).catch(function (e) {
       working = null; drawGrid();
@@ -70,13 +72,25 @@
       body.appendChild(el('p', 'jj-dtext', 'Josjis adds it with its signing key built into the program, trusts that key for this one source only, and gives it a low priority, so it is used only for packages your distribution does not have. One thing changes: the shared php-common package has to come from Sury, and with it the PHP packages already installed (and a few libraries such as PCRE and GD) may be replaced by Sury’s builds of the same version when apt upgrades them. The default PHP version number stays the same. You can remove the repository again here.'));
       var go = el('button', 'fm-btn jj-addgo fm-primary', 'Add the repository and install');
       go.type = 'button';
-      go.addEventListener('click', function () { close(); repoTask('enable', function () { run(c, 'install'); }); });
+      go.addEventListener('click', function () { close(); repoTask('sury', 'enable', function () { run(c, 'install'); }); });
+      body.appendChild(go);
+    });
+  }
+
+  function mongoDialog(c) {
+    J.modal('Add MongoDB’s repository?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'MongoDB is not packaged by Debian or Ubuntu. It comes from MongoDB’s own repository (repo.mongodb.org), run by MongoDB, Inc. It is a third party: its packages are not checked by your distribution.'));
+      body.appendChild(el('p', 'jj-dtext', 'Josjis adds it for MongoDB 9.0 with MongoDB’s signing key built into the program (fingerprint B3B4 2B6C 39E5 CDDE C0A2 7E3C F366 D55B 602E 502D), trusts that key for this one source only, and gives it a low priority, so it never replaces a package of your system. MongoDB is heavy: it needs about 450 MB of memory on a small server, more on a large one. It is set up to listen on this server only, with a login always required. You can remove the repository again here.'));
+      var go = el('button', 'fm-btn jj-addgo fm-primary', 'Add the repository and install');
+      go.type = 'button';
+      go.addEventListener('click', function () { close(); repoTask('mongodb', 'enable', function () { run(c, 'install'); }); });
       body.appendChild(go);
     });
   }
 
   function failure(c, verb, msg) {
     if (verb === 'install' && /Sury repository first/.test(msg)) { suryDialog(c); return; }
+    if (verb === 'install' && /MongoDB repository first/.test(msg)) { mongoDialog(c); return; }
     J.modal((verb === 'install' ? 'Could not install ' : 'Could not remove ') + c.name, function (body, close) {
       body.appendChild(el('p', 'jj-dtext', msg));
       if (verb === 'install' && /^not enough memory/.test(msg)) {
@@ -194,7 +208,10 @@
     var top = el('div', 'jj-wptop');
     var left = el('div', 'jj-wptitle');
     left.appendChild(el('h2', 'd jj-wpname', installed.length + (installed.length === 1 ? ' component installed' : ' components installed')));
-    left.appendChild(el('div', 'jj-fwsub', (repos.sury ? 'Packages come from your distribution’s own repositories and, for extra PHP versions, the Sury repository, checked by apt. ' : 'Packages come from your distribution’s own repositories, checked by apt. ') + 'Removing keeps configuration and data.'));
+    var extra = [];
+    if (repos.sury) { extra.push('for extra PHP versions, the Sury repository'); }
+    if (repos.mongodb) { extra.push('for MongoDB, MongoDB’s repository'); }
+    left.appendChild(el('div', 'jj-fwsub', (extra.length ? 'Packages come from your distribution’s own repositories and, ' + extra.join('; ') + ', checked by apt. ' : 'Packages come from your distribution’s own repositories, checked by apt. ') + 'Removing keeps configuration and data.'));
     top.appendChild(left);
     if (server && server.ram_mb) {
       var mem = el('div', 'jj-compmem');
@@ -208,15 +225,17 @@
       top.appendChild(mem);
     }
     summaryHost.appendChild(top);
-    if (repos.sury) {
+    [['sury', 'The Sury repository (third party) is added, for PHP versions the distribution does not ship. '],
+      ['mongodb', 'MongoDB’s repository (third party) is added, for MongoDB. ']].forEach(function (x) {
+      if (!repos[x[0]]) { return; }
       var rr = el('div', 'jj-fwsub jj-reporow');
-      rr.appendChild(document.createTextNode('The Sury repository (third party) is added, for PHP versions the distribution does not ship. '));
+      rr.appendChild(document.createTextNode(x[1]));
       var rb = el('button', 'fm-btn fm-small', 'Remove the repository');
       rb.type = 'button'; rb.disabled = !!working;
-      rb.addEventListener('click', function () { repoTask('disable'); });
+      rb.addEventListener('click', function () { repoTask(x[0], 'disable'); });
       rr.appendChild(rb);
       summaryHost.appendChild(rr);
-    }
+    });
   }
 
   function matches(c) {

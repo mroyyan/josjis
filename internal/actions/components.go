@@ -37,7 +37,8 @@ type Component struct {
 	// line into docker-cli; Ubuntu 24.04 ships it inside docker.io).
 	Optional []string `json:"-"`
 	Service  string   `json:"service,omitempty"` // key in serviceUnits
-	// Repo names a third-party repository the packages may need ("sury").
+	// Repo names a third-party repository the packages may need ("sury", or
+	// "mongodb", whose packages exist only there).
 	Repo string `json:"repo,omitempty"`
 }
 
@@ -58,6 +59,7 @@ var catalog = []Component{
 	{ID: "nodejs", Name: "Node.js", Desc: "Runs Node.js applications as services", Kind: KindRuntime, RAMMB: 0, Packages: []string{"nodejs"}},
 	{ID: "postgresql", Name: "PostgreSQL", Desc: "Relational database for applications", Kind: KindDatabase, RAMMB: 60, Packages: []string{"postgresql"}, Service: "postgresql"},
 	{ID: "mariadb", Name: "MariaDB", Desc: "MySQL-compatible database, the one WordPress uses", Kind: KindDatabase, RAMMB: 120, Packages: []string{"mariadb-server"}, Service: "mariadb"},
+	{ID: "mongodb", Name: "MongoDB", Desc: "Document database from MongoDB's own repository (third party); needs about 450 MB of memory or more", Kind: KindDatabase, RAMMB: 450, Packages: []string{"mongodb-org-server", "mongodb-mongosh", "mongodb-database-tools"}, Service: "mongodb", Repo: "mongodb"},
 	{ID: "redis", Name: "Redis", Desc: "In-memory cache and queue", Kind: KindDatabase, RAMMB: 10, Packages: []string{"redis-server"}, Service: "redis"},
 }
 
@@ -200,7 +202,7 @@ var ComponentList = &Def{
 			}
 			list = append(list, info)
 		}
-		return map[string]any{"components": list, "repos": map[string]bool{"sury": suryEnabled(env)}}, nil
+		return map[string]any{"components": list, "repos": map[string]bool{"sury": suryEnabled(env), "mongodb": mongoRepoEnabled(env)}}, nil
 	},
 }
 
@@ -222,6 +224,15 @@ var ComponentInstall = &Def{
 		defer installMu.Unlock()
 		if c.Repo == "sury" && !packageAvailable(ctx, env, c.Packages[0]) && !suryEnabled(env) {
 			return nil, invalid("%s is not in this system's own repositories. Add the Sury repository first", c.Name)
+		}
+		if c.Repo == "mongodb" {
+			// Never a repository line for a release or machine the vendor does not build for.
+			if _, _, why := mongoSupported(env); why != "" {
+				return nil, invalid("%s", why)
+			}
+			if !mongoRepoEnabled(env) {
+				return nil, invalid("MongoDB is not in this system's own repositories. Add the MongoDB repository first")
+			}
 		}
 		if msg := memoryShortfall(ctx, env, c); msg != "" && !fp.Force {
 			return nil, &Error{Code: CodeInvalidParams, Message: msg}
@@ -248,6 +259,14 @@ var ComponentInstall = &Def{
 					}
 				}
 			}
+		}
+		// MongoDB gets Josjis's configuration, its sandbox and an admin user
+		// right away: it never runs with the package's defaults.
+		if c.ID == "mongodb" {
+			if err := mongoSetup(ctx, env); err != nil {
+				return nil, err
+			}
+			res["secured"] = "yes"
 		}
 		// Redis is locked down right away: no site can use it without a login.
 		if c.ID == "redis" {

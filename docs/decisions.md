@@ -16,7 +16,7 @@
 | Pure-Go SQLite for panel data | No database server, binary stays static |
 | First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |
-| Components come only from the distribution's own repositories | Signed and patched by the distribution. So no MongoDB or OpenLiteSpeed (neither is packaged there) |
+| Components come from the distribution's own repositories; a third-party repository only as an explicit, confirmed step with a built-in key | Signed and patched by the distribution. The exceptions are Sury (extra PHP versions, decision 9) and MongoDB's own repository (decision 10). OpenLiteSpeed is still not offered |
 | An install that would not fit in memory is refused unless forced | A kernel out-of-memory kill takes the database down; a refusal costs nothing. Measured on 256 and 512 MB servers |
 | Installed services are tuned to the server's RAM | The panel must never feel heavy |
 | JSON REST API in the same binary and listener | No new process or port, no added footprint |
@@ -65,3 +65,9 @@ Decided: yes, through the Sury repository (packages.sury.org), as an explicit st
 Why it is acceptable: Josjis never adds it by itself. An administrator asks for it in Components, is told that it is a third party (run by Ondřej Surý, a PHP maintainer of Debian), and confirms with a fresh code. The signing key (fingerprint 1505 8500 A023 5D97 F5D1 0063 B188 E2B6 95BD 4743) is built into the program and trusted for that one source only. The repository has a low priority, so it is used only for packages the distribution does not have. One exception, which the dialog states: the shared `php-common` package must come from Sury, and with it the distribution's PHP packages of the same version can be replaced by Sury's builds when apt upgrades them. Installations that never add the repository are unchanged, and it can be removed again from the same page.
 
 How it works: each PHP version is a component ("PHP 8.2"), each PHP site has a version (default: the distribution's), pools, private services, WP-CLI and the WP-Cron timer follow the site's version, and a version that a site uses cannot be removed.
+
+### 10. MongoDB
+
+Decided: yes, from MongoDB's own repository (repo.mongodb.org), as an explicit step like Sury ([mongodb-design.md](mongodb-design.md)). Neither Debian nor Ubuntu packages MongoDB, so there is no other signed source.
+
+Only the current series (9.0) and only where the vendor builds the server: Debian 12 and 13 on amd64, Ubuntu 24.04 on amd64 and arm64. Debian on arm64 is refused with a plain message (the vendor's Debian repository has no arm64 server), and so is any other release: Josjis never writes a repository line for a system the vendor does not build for. The signing key (fingerprint B3B4 2B6C 39E5 CDDE C0A2 7E3C F366 D55B 602E 502D) is built into the program and checked against that fingerprint before it is installed. MongoDB is heavy (about 450 MB on a small server), so the usual memory check refuses it on small servers unless forced, and auto-heal does not restart it. Server-side JavaScript is off.
