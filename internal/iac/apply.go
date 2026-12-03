@@ -74,6 +74,9 @@ func WritePlan(w io.Writer, p *Plan, viaToken bool) {
 	for _, k := range p.Kept {
 		fmt.Fprintf(w, "= keep %s (on the server, not in the file; deleted only with --prune and only if managed)\n", k)
 	}
+	for _, k := range p.Untouched {
+		fmt.Fprintf(w, "= untouched %s (not in the file, left as the server has them; write an empty value such as \"access\": {} or \"aliases\": [] to clear one)\n", k)
+	}
 	for _, k := range p.Warnings {
 		fmt.Fprintf(w, "warning: %s\n", k)
 	}
@@ -133,4 +136,4 @@ func (p *Plan) Weakening() int {
 var ErrNeedYes = errors.New("this plan deletes things; add --yes to confirm")
 
 // ErrNeedYesWeaken is returned when a plan would remove protection and is run without confirmation.
-var ErrNeedYesWeaken = errors.New("this plan removes protection (a password, address rules or a limit) from a site; check the plan above and add --yes to confirm. A site that is left out of the file's \"access\" key counts as having none")
+var ErrNeedYesWeaken = errors.New("this plan removes protection (a password, address rules or a limit) from a site; check the plan above and add --yes to confirm. An explicit empty \"access\": {} counts as having none")

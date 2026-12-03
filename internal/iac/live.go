@@ -125,7 +125,15 @@ func Export(l *Live) *File {
 	sort.Strings(names)
 	for _, d := range names {
 		s := l.Sites[d].normalize()
-		// Written explicitly, so the file says what the server does.
+		// Every key is written, empty or not, so the file says what the server does
+		// and applying it back keeps meaning "make the server look like this".
+		s.Present = nil
+		s.Upstreams, s.Weights = nonNilList(s.Upstreams), nonNilList(s.Weights)
+		s.Aliases, s.Redirects = nonNilList(s.Aliases), nonNilList(s.Redirects)
+		if s.Access == nil {
+			s.Access = &Access{}
+		}
+		s.Tasks, s.Processes = nonNilList(s.Tasks), nonNilList(s.Processes)
 		f.Sites = append(f.Sites, s)
 		m.Sites = append(m.Sites, d)
 		for _, t := range s.Tasks {
@@ -139,4 +147,11 @@ func Export(l *Live) *File {
 	sc := l.Schedule
 	f.Backups = &Backups{Schedule: &sc}
 	return f
+}
+
+func nonNilList[T any](l []T) []T {
+	if l == nil {
+		return []T{}
+	}
+	return l
 }
