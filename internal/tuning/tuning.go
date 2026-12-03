@@ -196,6 +196,57 @@ func RedisInstanceWarning(s Server, totalFootprintMB int) string {
 	return ""
 }
 
+// MongoDBCacheMB is the WiredTiger cache for this server, in MB. MongoDB's
+// own default is half of (RAM - 1 GB), at least 256 MB, which assumes that
+// mongod is alone on the machine; here it shares the server with a web
+// server, PHP and maybe another database, so it gets less. The smallest
+// cache MongoDB accepts is 0.256 GB.
+func MongoDBCacheMB(s Server) int {
+	p := Detect(s)
+	return map[Profile]int{
+		Tiny:   MongoDBMinCacheMB,
+		Small:  clamp(s.RAMMB/6, MongoDBMinCacheMB, 512),
+		Medium: clamp(s.RAMMB/4, 512, 2048),
+		Large:  clamp(s.RAMMB*35/100, 2048, 16384),
+	}[p]
+}
+
+// MongoDBMinCacheMB is the smallest WiredTiger cache mongod starts with (0.256 GB, rounded up).
+const MongoDBMinCacheMB = 266
+
+// MongoDBOverheadMB is what mongod takes besides its cache: connections,
+// diagnostic data capture, the query engine and the allocator's slack.
+const MongoDBOverheadMB = 180
+
+// MongoDB returns the whole mongod configuration file. Only the settings
+// below are managed, and nothing in it is taken from a client: the server
+// listens on 127.0.0.1 and a unix socket only, every client must log in,
+// server-side JavaScript is off, and the journal (always on since MongoDB
+// 6.1) is written every 100 ms.
+func MongoDB(s Server) (string, []Setting) {
+	cache := MongoDBCacheMB(s)
+	// In hundredths of a GB, rounded up, so the smallest cache stays at 0.26.
+	h := (cache*100 + 1023) / 1024
+	gb := fmt.Sprintf("%d.%02d", h/100, h%100)
+	kv := []Setting{
+		{"storage.wiredTiger.engineConfig.cacheSizeGB", gb},
+		{"storage.journal.commitIntervalMs", "100"},
+		{"net.bindIp", "127.0.0.1"},
+		{"net.unixDomainSocket.pathPrefix", "/run/mongodb"},
+		{"security.authorization", "enabled"},
+		{"security.javascriptEnabled", "false"},
+	}
+	var b strings.Builder
+	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n")
+	b.WriteString("# Listens on 127.0.0.1 and a unix socket only; every client must log in.\n")
+	b.WriteString("storage:\n  dbPath: /var/lib/mongodb\n  journal:\n    commitIntervalMs: 100\n  wiredTiger:\n    engineConfig:\n      cacheSizeGB: " + gb + "\n")
+	b.WriteString("systemLog:\n  destination: file\n  path: /var/log/mongodb/mongod.log\n  logAppend: true\n")
+	b.WriteString("net:\n  port: 27017\n  bindIp: 127.0.0.1\n  ipv6: false\n  unixDomainSocket:\n    enabled: true\n    pathPrefix: /run/mongodb\n    filePermissions: 0700\n")
+	b.WriteString("security:\n  authorization: enabled\n  javascriptEnabled: false\n")
+	b.WriteString("processManagement:\n  timeZoneInfo: /usr/share/zoneinfo\n")
+	return b.String(), kv
+}
+
 // PHPPool returns the process manager settings for one PHP-FPM pool. Pools are
 // "ondemand": no worker runs until a request arrives, and idle ones exit.
 func PHPPool(s Server) []Setting {
@@ -234,6 +285,8 @@ func Estimate(component string, s Server) int {
 		return map[Profile]int{Tiny: 90, Small: 200, Medium: 500, Large: 1200}[p]
 	case "redis":
 		return 10
+	case "mongodb":
+		return MongoDBCacheMB(s) + MongoDBOverheadMB
 	case "crowdsec":
 		return 100
 	case "keepalived":
@@ -252,7 +305,7 @@ func Estimate(component string, s Server) int {
 
 // Names lists the components Estimate knows, for tests and the wizard.
 func Names() []string {
-	n := []string{"nginx", "caddy", "apache", "postgresql", "mariadb", "redis", "php", "nodejs", "golang", "git"}
+	n := []string{"nginx", "caddy", "apache", "postgresql", "mariadb", "mongodb", "redis", "php", "nodejs", "golang", "git"}
 	sort.Strings(n)
 	return n
 }

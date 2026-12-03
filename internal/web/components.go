@@ -182,7 +182,8 @@ func (s *Server) componentJob(action string) http.Handler {
 		repo := strings.HasPrefix(action, "repo.")
 		ext := strings.HasPrefix(action, "php.ext.")
 		if repo {
-			id = "sury"
+			// The repository's name comes from the fixed action, never the request.
+			id = strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(action, "repo."), ".enable"), ".disable")
 		} else if ext {
 			id = "php" + r.PathValue("version") + "-" + r.PathValue("ext")
 			if len(id) > 40 {

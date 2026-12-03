@@ -188,6 +188,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/php/{version}/extensions/{ext}/remove", s.authed(store.RoleAdmin, s.componentJob("php.ext.remove")))
 	mux.Handle("POST /api/v1/repos/sury/enable", s.authed(store.RoleAdmin, s.componentJob("repo.sury.enable")))
 	mux.Handle("POST /api/v1/repos/sury/disable", s.authed(store.RoleAdmin, s.componentJob("repo.sury.disable")))
+	mux.Handle("POST /api/v1/repos/mongodb/enable", s.authed(store.RoleAdmin, s.componentJob("repo.mongodb.enable")))
+	mux.Handle("POST /api/v1/repos/mongodb/disable", s.authed(store.RoleAdmin, s.componentJob("repo.mongodb.disable")))
 	mux.Handle("GET /api/v1/jobs/{id}", s.authed(store.RoleOperator, http.HandlerFunc(s.handleJob)))
 	mux.Handle("GET /api/v1/jobs/{id}/events", s.authed(store.RoleOperator, http.HandlerFunc(s.handleJobEvents)))
 	mux.Handle("GET /api/v1/sites", s.api(store.RoleViewer, "sites:read", http.HandlerFunc(s.handleSites)))

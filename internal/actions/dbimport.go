@@ -99,6 +99,9 @@ func newDBImport(ctx context.Context, env *Env, engine, db, own string) (*dbImpo
 	if !sqlTableRe.MatchString(db) || reservedDBNames[db] {
 		return nil, invalid("that database cannot be loaded")
 	}
+	if engine != "postgresql" && engine != "mariadb" {
+		return nil, invalid("only SQL can be loaded this way")
+	}
 	if err := env.Files.MkdirAll(dbImportDir, 0o700); err != nil {
 		return nil, errors.New("the import folder could not be made")
 	}

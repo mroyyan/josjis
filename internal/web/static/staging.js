@@ -81,7 +81,8 @@
         if (plan.kind !== 'static') {
           dbSel = el('select', 'field');
           var none = el('option', '', 'No database'); none.value = ''; dbSel.appendChild(none);
-          list.forEach(function (d) { var o = el('option', '', d.name + ' (' + (d.engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL') + ')'); o.value = d.engine + '/' + d.name; dbSel.appendChild(o); });
+          // Staging copies SQL databases only; a MongoDB database is not offered.
+          list.filter(function (d) { return d.engine !== 'mongodb'; }).forEach(function (d) { var o = el('option', '', d.name + ' (' + (d.engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL') + ')'); o.value = d.engine + '/' + d.name; dbSel.appendChild(o); });
           row(body, 'Database to copy', dbSel, 'It is copied into a new database with its own user and password. Only tables and data are copied.');
           dbHost = el('div', 'jj-stagedb'); dbHost.hidden = true;
           dbHost.appendChild(el('p', 'jj-fhint', 'Which variables hold the connection? They are pointed at the copy; nothing is guessed. At least one is needed.'));

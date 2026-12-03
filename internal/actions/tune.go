@@ -70,6 +70,14 @@ func tuneTargets(ctx context.Context, env *Env) ([]tuneTarget, tuning.Server) {
 	}
 	_, redisOK := have["redis-server"]
 	out = append(out, withCurrent(env, tuneTarget{Component: "redis", Path: redisDropIn, Profile: profile, Desired: redisText, Installed: redisOK}))
+
+	// MongoDB's whole configuration file is Josjis's (mongodb.go); it is read
+	// through the system reader because it lives outside the agent's folders.
+	mongoText, _ := tuning.MongoDB(srv)
+	_, mongoOK := have["mongodb-org-server"]
+	mt := tuneTarget{Component: "mongodb", Path: mongodConf, Profile: profile, Desired: mongoText, Installed: mongoOK, Current: mongoCurrentConf(env)}
+	mt.Changed = mt.Current != mt.Desired
+	out = append(out, mt)
 	return out, srv
 }
 
@@ -112,6 +120,9 @@ var TunePlan = &Def{
 	},
 }
 
+// tunable are the components tune.apply writes settings for.
+var tunable = map[string]bool{"mariadb": true, "postgresql": true, "redis": true, "mongodb": true}
+
 type tuneParams struct {
 	Component string `json:"component"`
 }
@@ -121,7 +132,7 @@ func tuneTargetName(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &p) != nil {
 		return ""
 	}
-	if p.Component == "mariadb" || p.Component == "postgresql" || p.Component == "redis" {
+	if tunable[p.Component] {
 		return p.Component
 	}
 	return "invalid"
@@ -136,7 +147,7 @@ var TuneApply = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if p.Component != "mariadb" && p.Component != "postgresql" && p.Component != "redis" {
+		if !tunable[p.Component] {
 			return nil, invalid("unknown component")
 		}
 		targets, _ := tuneTargets(ctx, env)
@@ -166,6 +177,9 @@ var TuneApply = &Def{
 // writeTuning writes one component's tuning file and restarts it, putting the
 // previous file back if the restart fails.
 func writeTuning(ctx context.Context, env *Env, component string, t tuneTarget) error {
+	if component == "mongodb" {
+		return mongoApplyConf(ctx, env, t)
+	}
 	if component == "redis" {
 		if err := env.Files.MkdirAll("/etc/systemd/system/redis-server.service.d", 0o755); err != nil {
 			return &Error{Code: CodeFailed, Message: "the tuning folder could not be created"}

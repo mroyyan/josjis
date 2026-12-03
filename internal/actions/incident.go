@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -402,6 +403,20 @@ var BackupRestore = &Def{
 			}
 			if !found {
 				return nil, invalid("that database was not created by the panel")
+			}
+			// A MongoDB archive goes to mongorestore only, and SQL never does.
+			if (parts[0] == "mongodb") != (m[4] == "archive") {
+				return nil, invalid("that backup does not match its database engine")
+			}
+			if parts[0] == "mongodb" {
+				if rerr := mongoRestore(ctx, env, pr, parts[1], r); rerr != nil {
+					var ae *Error
+					if errors.As(rerr, &ae) {
+						return nil, ae
+					}
+					return nil, &Error{Code: CodeFailed, Message: "the database could not be restored"}
+				}
+				return map[string]string{"restored": scope}, nil
 			}
 			// The backup was written from what the database's own account put
 			// in it, so it is loaded with that account's rights and no more

@@ -33,7 +33,8 @@ const (
 )
 
 // A backup file name says what it holds, so nothing else has to be recorded.
-var backupNameRe = regexp.MustCompile(`^(sites|site-[a-z0-9][a-z0-9.-]{2,252}|db-(mariadb|postgresql)-[a-z][a-z0-9_]{1,31})-([0-9]{8}-[0-9]{6})\.(tar|sql)\.gz\.jjbk$`)
+// A MongoDB backup is a mongodump archive (.archive), the others SQL or tar.
+var backupNameRe = regexp.MustCompile(`^(sites|site-[a-z0-9][a-z0-9.-]{2,252}|db-(mariadb|postgresql|mongodb)-[a-z][a-z0-9_]{1,31})-([0-9]{8}-[0-9]{6})\.(tar|sql|archive)\.gz\.jjbk$`)
 
 var backupMu sync.Mutex
 
@@ -435,7 +436,7 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 		produce = func(w io.Writer) error { repairSiteTmp(env, site); return streamSiteTree(ctx, sr, site, w, true) }
 	case "database":
 		dp := dbParams{Engine: p.Engine, Name: p.Name}
-		if err := dp.validate(); err != nil {
+		if err := dp.validateAny(); err != nil {
 			return nil, err
 		}
 		dbMu.Lock()
@@ -454,7 +455,10 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 			return nil, invalid("no such database created by the panel")
 		}
 		scope, ext = "db-"+p.Engine+"-"+p.Name, "sql"
-		if p.Engine == "mariadb" {
+		if p.Engine == "mongodb" {
+			ext = "archive"
+			produce = func(w io.Writer) error { return mongoDump(ctx, env, sr, p.Name, w) }
+		} else if p.Engine == "mariadb" {
 			produce = func(w io.Writer) error {
 				return sr.RunStream(ctx, mariadbDump, w, "--single-transaction", "--quick", "--routines", "--databases", p.Name)
 			}
