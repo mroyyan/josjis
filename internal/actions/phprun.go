@@ -743,6 +743,9 @@ var ReleaseRun = &Def{
 		start := releaseRunNow()
 		out, rerr := env.Run.Run(rctx, systemdRun, argv...)
 		elapsed := releaseRunNow().Sub(start)
+		// Read the context before cancel: afterwards its error is always set
+		// ("canceled"), which made every failing command look timed out.
+		ctxDone := rctx.Err() != nil
 		cancel()
 		if rerr != nil {
 			res.ExitCode = -1
@@ -750,7 +753,7 @@ var ReleaseRun = &Def{
 			if errors.As(rerr, &ec) && ec.ExitCode() >= 0 {
 				res.ExitCode = ec.ExitCode()
 			}
-			if rctx.Err() != nil || elapsed >= releaseRunLimit-5*time.Second {
+			if ctxDone || elapsed >= releaseRunLimit-5*time.Second {
 				res.TimedOut = true
 			}
 		}

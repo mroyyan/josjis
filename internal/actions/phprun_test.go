@@ -460,6 +460,9 @@ func TestACommandsOutputIsCappedFilteredAndItsExitCodeKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if res.TimedOut || strings.Contains(res.Note, "stopped at its limit") || strings.Contains(res.AuditDetail(), "timed-out") {
+		t.Fatalf("a command that failed at once is reported as timed out: %+v", res)
+	}
 	if res.OK || res.ExitCode != 1 || !res.OutputCut || len(res.Output) > releaseRunShow+100 {
 		t.Fatalf("ok %v exit %d cut %v len %d", res.OK, res.ExitCode, res.OutputCut, len(res.Output))
 	}

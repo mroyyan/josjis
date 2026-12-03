@@ -4,6 +4,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Fixed (found on a real server, 2026-12-04)
+- **A release command that failed was always reported as "stopped at its time limit"** (`timed_out`, the note and the audit line), whatever its exit code: the runner read its context after cancelling it. A failing `migrate` now shows its own exit code and no time-limit note.
+
 ## [0.37.0] - 2026-12-04
 
 New features, and fixes found by running the 0.36.0 features on two real servers (Debian 13, 442 MB and 939 MB). What ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md); read it before relying on a new feature.
