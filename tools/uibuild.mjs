@@ -13,7 +13,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const SRC = 'design/source';
-const OUT = 'design/build';
+const OUT = process.env.JJ_UI_OUT || 'design/build'; // tools/build.mjs builds into a staging folder
 
 const VOID = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source', 'wbr']);
 

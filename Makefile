@@ -1,10 +1,17 @@
-.PHONY: build ui test vuln fuzz fmt memcheck
+.PHONY: build ui ui-check e2e test vuln fuzz fmt memcheck
 
-# Regenerates the embedded web UI from design/source (needs Node 20+, network for fonts).
+# Regenerates the embedded web UI from design/source (needs Node 20+; network only
+# the first time, for the fonts: `node tools/build.mjs --fonts` downloads them again).
 ui:
-	node tools/uibuild.mjs
-	node tools/fonts.mjs design/build
-	node tools/livepages.mjs
+	node tools/build.mjs
+
+# Builds the UI twice and checks the output is byte-identical with no stray file.
+ui-check:
+	node --test tools/build.test.mjs
+
+# Opt-in browser tests against a running panel (see tools/e2e/README.md).
+e2e:
+	node tools/e2e/run.mjs
 
 build:
 	go build -trimpath -o josjis ./cmd/josjis
