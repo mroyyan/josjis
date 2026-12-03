@@ -7,16 +7,15 @@
   var COLUMNS = [
     { title: 'Web server', ids: ['caddy', 'nginx', 'apache'], single: true },
     { title: 'Runtime and tools', ids: ['golang', 'nodejs', 'php', 'git', 'docker', 'certbot', 'nftables', 'crowdsec'], single: false },
-    { title: 'Database', ids: ['postgresql', 'mariadb', 'redis', 'mongodb'], single: false }
+    { title: 'Database', ids: ['postgresql', 'mariadb', 'redis'], single: false }
   ];
-  var comps = {}, est = {}, chosen = {}, ram = 512, repos = {};
+  var comps = {}, est = {}, chosen = {}, ram = 512;
 
   function load() {
     return Promise.all([J.get('/api/v1/components'), J.get('/api/v1/tuning')]).then(function (r) {
       if (!r[0] || !r[1]) { return; }
       if (r[0].error || r[1].error) { say('Could not read the server. Is the agent running?', true); return; }
       r[0].components.forEach(function (c) { comps[c.id] = c; });
-      repos = r[0].repos || {};
       est = r[1].estimates || {};
       ram = r[1].ram_mb;
       document.getElementById('profile').textContent = r[1].profile.charAt(0).toUpperCase() + r[1].profile.slice(1);
@@ -109,29 +108,7 @@
     });
   }
 
-  // MongoDB comes only from MongoDB's own repository, a third party: it is
-  // added after the administrator says yes to it here, never by itself.
-  function mongoRepo() {
-    if (repos.mongodb) { return Promise.resolve(); }
-    return J.ask({
-      title: 'Add MongoDB’s repository?',
-      text: 'MongoDB is not packaged by Debian or Ubuntu. It comes from MongoDB’s own repository (repo.mongodb.org), a third party whose packages your distribution does not check. Josjis adds it with MongoDB’s signing key built into the program, for that one source only and at a low priority.',
-      confirm: 'Add the repository'
-    }).then(function (ok) {
-      if (!ok) { throw new Error('MongoDB was not installed: its repository was not added.'); }
-      say('Adding MongoDB’s repository...');
-      return (function add() {
-        return J.post('/api/v1/repos/mongodb/enable').then(function (r) {
-          if (r.status === 403 && r.data.code === 'reauth_required') { return reauth().then(add); }
-          if (r.status !== 202) { throw new Error(r.data.error || 'Could not add the repository.'); }
-          return waitJob(r.data.job);
-        });
-      })();
-    }).then(function () { repos.mongodb = true; });
-  }
-
   function installOne(id) {
-    if (id === 'mongodb' && !repos.mongodb) { return mongoRepo().then(function () { return installOne(id); }); }
     say('Installing ' + comps[id].name + '...');
     return J.post('/api/v1/components/' + id + '/install').then(function (r) {
       if (r.status === 403 && r.data.code === 'reauth_required') { return reauth().then(function () { return installOne(id); }); }
