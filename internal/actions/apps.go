@@ -41,6 +41,10 @@ type oneClick struct {
 	// leading folders of every name (a release that unpacks into nextcloud/).
 	Format string
 	Strip  int
+	// CopyLinks replaces links in the release that name a small file in the
+	// same folder with a copy of it (FS.CopySiblingLinks); every other link is
+	// removed as always. The release matched its pinned checksum first.
+	CopyLinks bool
 	// MinPHP is the oldest PHP version the release runs on.
 	MinPHP string
 	// MemMB is what the app needs on top of the installed components; the
@@ -84,11 +88,13 @@ var oneClicks = map[string]*oneClick{
 	"nextcloud": {
 		ID: "nextcloud", Name: "Nextcloud", Version: "35.0.3",
 		// The SHA-512 Nextcloud publishes beside the file, copied from
-		// https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2.sha512
-		// (the release itself was not downloaded here to compare).
+		// https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2.sha512;
+		// a real download matched it on 2026-12-03 (a test server and a second machine).
+		// The release has 121 links "x.js.map.license -> x.js.license" in the same
+		// folder; Nextcloud's integrity check reports them missing if they are removed.
 		URL:      "https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2",
 		SHA512:   "d2dd90baed39495bf9c3df711238f05669a4c5e56fd6c096974802c55fb214dbafb07d3a4ba11421762f0c8e8d568fbfa9e5f8d9a6fb9347434fe4cd9f82ae9f",
-		MaxBytes: 400_000_000, Format: "tar.bz2", Strip: 1, MinPHP: "8.3", MemMB: 512,
+		MaxBytes: 400_000_000, Format: "tar.bz2", Strip: 1, CopyLinks: true, MinPHP: "8.3", MemMB: 512,
 		DBPrefix: "nc", Marker: "config/config.php", DataDir: nextcloudDataDir, Preset: "nextcloud",
 		Install: nextcloudInstall, Finish: func(*Env, string, string) error { return nil }, Login: "/index.php/login",
 	},
@@ -502,6 +508,11 @@ var AppInstall = &Def{
 			return nil, &Error{Code: CodeFailed, Message: app.Name + " could not be unpacked"}
 		}
 		_ = env.Files.Remove(archive)
+		if app.CopyLinks {
+			if _, err := env.Files.CopySiblingLinks(extract); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
+			}
+		}
 		if _, err := env.Files.StripSymlinks(extract); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the unpacked files could not be checked"}
 		}

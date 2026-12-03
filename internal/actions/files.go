@@ -28,6 +28,9 @@ type FS interface {
 	RemoveAll(path string) error
 	// StripSymlinks deletes every symlink under dir and reports how many.
 	StripSymlinks(dir string) (int, error)
+	// CopySiblingLinks replaces every symlink under dir that names a small
+	// regular file in its own folder with a copy of that file, and reports how many.
+	CopySiblingLinks(dir string) (int, error)
 	Chown(path string, uid, gid int) error
 	// ChownTree gives every file and folder under dir (not following links) to uid:gid.
 	ChownTree(dir string, uid, gid int) error

@@ -23,6 +23,8 @@ type memFS struct {
 	modes map[string]os.FileMode
 	// symlinksInTree is what StripSymlinks pretends to find.
 	symlinksInTree int
+	// copiedLinks are the folders CopySiblingLinks was called on.
+	copiedLinks []string
 	// trees records SetTree calls as "dir uid:gid dirmode/filemode", and
 	// specs the whole spec of each.
 	trees []string
@@ -79,6 +81,10 @@ func (m *memFS) RemoveAll(p string) error {
 	return nil
 }
 func (m *memFS) StripSymlinks(string) (int, error) { return m.symlinksInTree, nil }
+func (m *memFS) CopySiblingLinks(dir string) (int, error) {
+	m.copiedLinks = append(m.copiedLinks, dir)
+	return 0, nil
+}
 
 type memWriter struct {
 	m    *memFS

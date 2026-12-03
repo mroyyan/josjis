@@ -26,6 +26,9 @@ type phpAppRules struct {
 	WellKnown bool
 	// BodyMB is the request size limit when the site has none of its own.
 	BodyMB int
+	// Headers are response headers the app's own checks expect from the web
+	// server (constants; the Access tab adds the configurable ones).
+	Headers [][2]string
 }
 
 var phpAppPresets = map[string]phpAppRules{
@@ -41,6 +44,9 @@ var phpAppPresets = map[string]phpAppRules{
 		},
 		WellKnown: true,
 		BodyMB:    512,
+		// Nextcloud's "Security & setup warnings" asks for these two; the
+		// Access tab has no switch for them (checked on a real server, 2026-12-03).
+		Headers: [][2]string{{"X-Robots-Tag", "noindex, nofollow"}, {"X-Permitted-Cross-Domain-Policies", "none"}},
 	},
 }
 
@@ -65,6 +71,9 @@ func nginxAppBody(s Site, r phpAppRules) string {
 		body = s.PHPUpload + 1
 	}
 	fmt.Fprintf(&b, "\tclient_max_body_size %dm;\n", body)
+	for _, h := range r.Headers {
+		fmt.Fprintf(&b, "\tadd_header %s \"%s\" always;\n", h[0], h[1])
+	}
 	for _, d := range r.Redirects {
 		fmt.Fprintf(&b, "\tlocation = %s {\n\t\treturn 301 %s;\n\t}\n", d[0], d[1])
 	}
@@ -81,7 +90,10 @@ func nginxAppBody(s Site, r phpAppRules) string {
 	// JavaScript modules and WebAssembly need their own types, which older
 	// mime.types files lack.
 	b.WriteString("\tlocation ~* \\.(mjs|wasm)$ {\n\t\ttypes {\n\t\t\ttext/javascript mjs;\n\t\t\tapplication/wasm wasm;\n\t\t}\n\t\ttry_files $uri /index.php$request_uri;\n\t}\n")
-	b.WriteString("\tlocation / {\n\t\ttry_files $uri /index.php$request_uri;\n\t}\n")
+	// $uri/ lets a folder's index.php answer (/ocs-provider/, /updater/), as in
+	// Nextcloud's own Nginx rules; without it Nextcloud's setup check reports
+	// that /ocs-provider/ does not resolve (real server, 2026-12-03).
+	b.WriteString("\tlocation / {\n\t\ttry_files $uri $uri/ /index.php$request_uri;\n\t}\n")
 	return b.String()
 }
 
@@ -99,6 +111,9 @@ func apacheAppBody(s Site, r phpAppRules) string {
 	}
 	fmt.Fprintf(&b, "\tLimitRequestBody %d\n", int64(body)*1024*1024)
 	b.WriteString("\tAddType text/javascript .mjs\n\tAddType application/wasm .wasm\n")
+	for _, h := range r.Headers {
+		fmt.Fprintf(&b, "\tHeader always set %s \"%s\"\n", h[0], h[1])
+	}
 	b.WriteString("\tRewriteEngine On\n")
 	for _, d := range r.Redirects {
 		fmt.Fprintf(&b, "\tRewriteRule ^%s$ %s [R=301,L]\n", strings.ReplaceAll(d[0], ".", "\\."), d[1])
@@ -125,6 +140,9 @@ func caddyAppBody(s Site, r phpAppRules) string {
 	}
 	if r.WellKnown {
 		b.WriteString("\t@jjwellknown {\n\t\tpath /.well-known/*\n\t\tnot path /.well-known/acme-challenge/*\n\t}\n\tredir @jjwellknown /index.php{uri} 301\n")
+	}
+	for _, h := range r.Headers {
+		fmt.Fprintf(&b, "\theader %s \"%s\"\n", h[0], h[1])
 	}
 	fmt.Fprintf(&b, "\t@jjdeny path_regexp (?i)%s\n\trespond @jjdeny 404\n", r.Deny)
 	fmt.Fprintf(&b, "\t@phpother {\n\t\tpath_regexp (?i)\\.(php|phtml|phar)(/|$)\n\t\tnot path_regexp %s\n\t}\n\trespond @phpother 404\n", r.scriptRe())

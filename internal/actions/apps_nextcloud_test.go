@@ -95,6 +95,11 @@ func TestNextcloudIsInstalledWithItsDataOutsideTheWebRootAndItsOwnRules(t *testi
 	if fs.modes[base+"/.josjis-app/config/config.php"] != 0o600 {
 		t.Errorf("config.php is %o", fs.modes[base+"/.josjis-app/config/config.php"])
 	}
+	// Its same-folder links (x.js.map.license -> x.js.license) are copied,
+	// before every other link is removed (found on a real server, 2026-12-03).
+	if len(fs.copiedLinks) != 1 || fs.copiedLinks[0] != "/var/www/.josjis-work-cms.example.com/x" {
+		t.Errorf("links copied in %v", fs.copiedLinks)
+	}
 	if s := siteNamed(t, e, "cms.example.com"); s.Preset != "nextcloud" {
 		t.Errorf("preset %q", s.Preset)
 	}
@@ -260,6 +265,10 @@ func TestNextcloudPresetRulesOnEveryWebServer(t *testing.T) {
 		"location ~* \\.(php|phtml|phar)(/|$) {\n\t\treturn 404;",
 		"client_max_body_size 512m;",
 		"location ^~ /.well-known/acme-challenge/",
+		// A folder's index.php answers (/ocs-provider/), as Nextcloud's setup check wants.
+		"location / {\n\t\ttry_files $uri $uri/ /index.php$request_uri;",
+		// The two headers Nextcloud's setup check wants that the Access tab cannot set.
+		"add_header X-Robots-Tag \"noindex, nofollow\" always;", "add_header X-Permitted-Cross-Domain-Policies \"none\" always;",
 	} {
 		if !strings.Contains(ng, want) {
 			t.Errorf("nginx lacks %q\n%s", want, ng)
@@ -271,13 +280,14 @@ func TestNextcloudPresetRulesOnEveryWebServer(t *testing.T) {
 	}
 	ap := RenderApacheSite(s)
 	for _, want := range []string{"RewriteRule ^/\\.well-known/carddav$ /remote.php/dav/ [R=301,L]", "- [NC,R=404,L]", "<FilesMatch \"\\.(php|phtml|phar)$\">\n\t\tRequire all denied",
-		"<LocationMatch \"^/(index|remote|", "AcceptPathInfo On", "LimitRequestBody 536870912"} {
+		"<LocationMatch \"^/(index|remote|", "AcceptPathInfo On", "LimitRequestBody 536870912",
+		"Header always set X-Permitted-Cross-Domain-Policies \"none\""} {
 		if !strings.Contains(ap, want) {
 			t.Errorf("apache lacks %q\n%s", want, ap)
 		}
 	}
 	cd := RenderCaddyfile([]Site{s})
-	for _, want := range []string{"redir /.well-known/carddav /remote.php/dav/ 301", "@jjdeny path_regexp (?i)^/(build|", "respond @jjdeny 404", "not path_regexp ^/(index|remote|", "max_size 512MB"} {
+	for _, want := range []string{"redir /.well-known/carddav /remote.php/dav/ 301", "@jjdeny path_regexp (?i)^/(build|", "respond @jjdeny 404", "not path_regexp ^/(index|remote|", "max_size 512MB", "header X-Robots-Tag \"noindex, nofollow\""} {
 		if !strings.Contains(cd, want) {
 			t.Errorf("caddy lacks %q\n%s", want, cd)
 		}
