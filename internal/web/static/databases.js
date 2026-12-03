@@ -158,8 +158,17 @@
     return J.get('/api/v1/databases').then(function (j) {
       if (!j) { return; }
       box.textContent = '';
-      if (j.error) { box.appendChild(J.el('div', 'uz70www empty', j.error === 403 ? 'Only operators and administrators can see databases.' : 'Could not load databases. Is the agent running?')); return; }
-      if (!j.databases.length) { box.appendChild(J.el('div', 'uz70www empty', 'No databases created by the panel yet.')); }
+      if (j.error) {
+        J.listState(box, true);
+        box.appendChild(J.emptyState(j.error === 403 ? 'Only operators and administrators can see databases' : 'Databases could not be loaded', j.error === 403 ? '' : 'Is the agent running, and is a database installed (Components)?', j.error === 403 ? null : { label: 'Open Components', href: '/components' }));
+        return;
+      }
+      if (!j.databases.length) {
+        J.listState(box, true);
+        box.appendChild(J.emptyState('No databases yet', 'Create one for a website or an app. The panel makes a user with a random password.', { label: 'Add database', onClick: function () { var b = document.getElementById('open-create'); if (b) { b.click(); } } }));
+        return;
+      }
+      J.listState(box, false);
       J.paginate(box, j.databases, function (d) { return row(d); }, { rowHeight: 60 });
     });
   }

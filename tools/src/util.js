@@ -541,6 +541,28 @@ window.JJ = (function () {
     return Promise.resolve(legacy());
   }
 
+  // An empty list: a centred message with what to do next. action: { label, href } or { label, onClick }.
+  function emptyState(title, text, action) {
+    var w = el('div', 'jj-dempty');
+    w.appendChild(el('strong', '', title));
+    if (text) { w.appendChild(el('span', 'jj-dsub', text)); }
+    if (action) {
+      var b = el(action.href ? 'a' : 'button', 'fm-btn fm-primary', action.label);
+      if (action.href) { b.href = action.href; } else { b.type = 'button'; b.addEventListener('click', action.onClick); }
+      w.appendChild(b);
+    }
+    return w;
+  }
+
+  // The card of a list stops filling the screen, and its column headings go, while the list is empty.
+  function listState(box, empty) {
+    var card = box.closest ? box.closest('section') : null;
+    if (card) { card.classList.toggle('jj-isempty', !!empty); }
+    var head = box.previousElementSibling;
+    if (head) { head.hidden = !!empty; }
+    if (box._jjPager) { box._jjPager.hidden = !!empty; }
+  }
+
   // A confirmation like the others. o: { title, text, details: [lines], confirm: 'Delete', cancel: 'Cancel',
   // danger: bool, type: 'text the person must type first' }. Resolves true when confirmed, false when not.
   function ask(o) {
@@ -609,5 +631,5 @@ window.JJ = (function () {
     return dlg;
   }
 
-  return { card: card, copy: copy, reveal: reveal, tile: tile, tiles: tiles, ask: ask, copyText: copyText, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
+  return { card: card, copy: copy, reveal: reveal, tile: tile, tiles: tiles, emptyState: emptyState, listState: listState, ask: ask, copyText: copyText, modal: modal, select: select, get: get, post: post, el: el, when: when, askCode: askCode, confirm2FA: confirm2FA, go: go, paginate: paginate, menu: menu, isMenuOpenIn: isMenuOpenIn, toast: toast, enhance: enhance, withCode: withCode, csrf: function () { return csrf; } };
 })();

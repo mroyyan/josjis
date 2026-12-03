@@ -223,15 +223,9 @@
         ready = false;
         runBtn.disabled = true;
         if (head) { head.hidden = true; }
-        var note = el('div', 'jj-empty jj-dnote');
-        note.appendChild(el('strong', '', j.error === 403 ? 'Only administrators can manage containers.' : 'Docker is not ready.'));
-        if (j.error !== 403) {
-          note.appendChild(el('span', '', 'Install it from Components, then come back.'));
-          var a = el('a', 'fm-btn fm-primary', 'Open Components');
-          a.href = '/components';
-          note.appendChild(a);
-        }
-        list.appendChild(note);
+        card.classList.add('jj-isempty');
+        list.appendChild(J.emptyState(j.error === 403 ? 'Only administrators can manage containers' : 'Docker is not installed yet',
+          j.error === 403 ? '' : 'Install it from Components, then come back here to run containers.', j.error === 403 ? null : { label: 'Open Components', href: '/components' }));
         return;
       }
       ready = true;

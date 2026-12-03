@@ -14,7 +14,6 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 
 ## Not tested on a real system yet
 
-- **Wildcard certificates through Cloudflare** (needs a Cloudflare token).
 - **SFTP**: the clean-up after a half-failed removal only ran against fakes (the restart of the bind mounts after a restore is now verified, see below).
 - **S3 through the panel itself.** The client was tested against a real S3 server (rclone), but the panel refuses loopback and private endpoints, so a full "back up and see it in the bucket" run needs a bucket on a public address (Backblaze B2 or Cloudflare R2 will do).
 - **Apache and Caddy with the newest features** (SFTP, the filter on Apache with real traffic, staging push on a server that uses Caddy).
@@ -45,6 +44,7 @@ Kept here so it is not tested twice. Everything below ran against the public int
 - **Public status page** behind an nginx proxy that forwards only `/status` and `/status.json`: everything else answers 404, the page shows display names only, the rate limit holds, and a forged `X-Forwarded-For` does not get around it. The uptime monitor of kind "site" works with real DNS.
 - **In-panel update** 0.33.0 to 0.33.1 and 0.32.0 to 0.33.1, with the audit chain intact and the site still answering.
 - **Rollback after a migration**: the old program restores the copy of the database taken before the update, keeps the newer one as `panel.db.newer`, and the panel starts. Starting the old program on a database that was migrated earlier than the last snapshot fails with a clear message and a restart loop; that is safe (nothing is written) but it does not recover by itself.
+- **Wildcard certificate through Cloudflare** (DNS-01, a token limited to one zone with `Zone: DNS: Edit`): `*.uji.pigo.my.id` and `uji.pigo.my.id` issued, chain valid, no `_acme-challenge` record left in DNS afterwards, and `certbot renew --dry-run` with the stored token succeeds.
 - **SFTP on the public sshd**: login from the internet, locked in the site folder, no shell, password login off, other keys refused; after a **restore** the mount is restarted, so a new session sees the restored folder.
 
 ## Gaps found by that run
@@ -52,3 +52,4 @@ Kept here so it is not tested twice. Everything below ran against the public int
 - **Publishing the status page is only documented for Caddy.** With nginx managed by Josjis there is no supported way to forward only `/status`; the test used a hand-edited server block and a systemd drop-in for `--allow-host`, which Josjis overwrites at the next change. Add a supported option (for example a "status page" host that Josjis itself renders with the two exact locations), or document an nginx example.
 - **A downgrade that was not preceded by an update restart-loops the panel.** If someone puts an older program on a newer database by hand, the panel exits with "the database is newer than this program" and systemd restarts it for ever. Add a back-off or a `josjis rollback`-like repair command, and say what to do in the update docs.
 - **Backups of the site take a name, not a site**: `POST /api/v1/backups` wants `{"scope":"site","name":"<domain>"}`. The error for a wrong field is only "invalid request"; name the field.
+- **Empty lists** (Sites, Databases, Docker) wrote their message and then `paginate` erased it, and the card stretched over the whole screen. They now show a centred message with the next step (fixed after 0.33.1; Sites on a fresh install was one of them). The other lists already handled it.

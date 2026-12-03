@@ -166,7 +166,7 @@ button.u1vprjqd { border: 0; cursor: pointer; font-family: inherit; }
 .jj-dstate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .jj-dstate-on { color: #CFFF4A; } .jj-dstate-bad { color: #FF8A7A; }
 .jj-dstate-pull { color: #CFFF4A; } .jj-dstate-pull::before { width: 11px; height: 11px; background: none; border: 2px solid #3A3A42; border-top-color: #CFFF4A; animation: jj-spin .7s linear infinite; } .jj-dstate-off { color: #8C8C94; }
-.uql69ik#dockercard.jj-isempty { flex: none; }
+.uql69ik#dockercard.jj-isempty, .uql69ik.jj-isempty { flex: none; }
 .uql69ik:has(.fm-morewrap) { overflow: visible; }
 .jj-dempty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 44px 8px 36px; }
 .jj-dempty strong { color: #F4F2EC; font: 700 22px 'DM Sans', system-ui, sans-serif; letter-spacing: -.01em; }

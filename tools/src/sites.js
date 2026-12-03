@@ -52,15 +52,19 @@
     if (https) { https.textContent = server === 'caddy' ? 'Automatic' : sites.filter(function (s) { return s.tls; }).length + ' of ' + sites.length; }
     document.getElementById('n-static').textContent = String(sites.filter(function (s) { return s.kind === 'static'; }).length);
     if (!sites.length) {
-      box.appendChild(J.el('div', 'u1qazhe3 empty', 'No websites yet. Add one to get started.'));
+      box.textContent = '';
+      J.listState(box, true);
+      box.appendChild(J.emptyState('No websites yet', 'Add your first website. It shows up here once it exists.', { label: 'Add website', onClick: function () { if (window.JJAddSite) { window.JJAddSite.open(); } } }));
+      return;
     }
+    J.listState(box, false);
     J.paginate(box, sites, function (s, i) { return row(s, i); }, { rowHeight: 56 });
   }
 
   function load() {
     J.get('/api/v1/sites').then(function (j) {
       if (!j) { return; }
-      if (j.error) { box.textContent = ''; box.appendChild(J.el('div', 'u1qazhe3 empty', 'Could not load websites. Is Caddy installed and the agent running?')); return; }
+      if (j.error) { box.textContent = ''; J.listState(box, true); box.appendChild(J.emptyState('Websites could not be loaded', 'Is a web server installed and the agent running? Look at Components.', { label: 'Open Components', href: '/components' })); return; }
       server = j.webserver || '';
       render(j.sites || []);
     });
