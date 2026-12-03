@@ -145,7 +145,7 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] MariaDB replication.
 - [ ] ICMP ping in uptime monitors (needs raw sockets).
 - [ ] Light theme.
-- [ ] Automatic database failover, only with conditions: off by default, a third vantage point, a long threshold, so that split-brain cannot happen (see [replication.md](replication.md#why-there-is-no-automatic-mode)). Design first.
+- [ ] Automatic database failover, only with conditions: off by default, a witness server, a long threshold, so that split-brain cannot happen (see [replication.md](replication.md#why-there-is-no-automatic-mode)). Design written: [failover-auto-design.md](failover-auto-design.md) (self-fencing by lease, dry-run first; not built).
 - [ ] Previews made by a push without a person, with a cap on how many and how long they live. Design: [preview-auto-design.md](preview-auto-design.md) (opt-in per site, branch prefixes only, static sites first).
 - [ ] ModSecurity with the Core Rule Set, as an opt-in next to the fixed request filter (watch false positives and memory on small servers).
 
