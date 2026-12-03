@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -456,13 +458,84 @@ var PgReplStatus = &Def{
 	},
 }
 
+// replDial tries one TCP connection; tests replace it. It sends nothing.
+var replDial = func(ctx context.Context, addr string) error {
+	d := net.Dialer{Timeout: 3 * time.Second}
+	c, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return err
+	}
+	return c.Close()
+}
+
+// probePrimary reports whether something accepts connections on PostgreSQL's
+// port at a private address, and in one word why not.
+func probePrimary(ctx context.Context, addr netip.Addr) (bool, string) {
+	err := replDial(ctx, net.JoinHostPort(addr.String(), strconv.Itoa(replPort)))
+	if err == nil {
+		return true, ""
+	}
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return false, "refused"
+	case errors.Is(err, context.DeadlineExceeded), os.IsTimeout(err):
+		return false, "timeout"
+	}
+	return false, "unreachable"
+}
+
+type replProbeParams struct {
+	Addr string `json:"addr"`
+}
+
+// PgReplProbe checks from this server whether a primary's PostgreSQL port
+// answers. It is one fixed port on a private address and sends no data, so it
+// cannot be used to scan or to talk to anything.
+var PgReplProbe = &Def{
+	Name: "pgrepl.probe", MinRole: RoleOperator, Timeout: 15 * time.Second,
+	Target: func(raw json.RawMessage) string {
+		var p replProbeParams
+		if json.Unmarshal(raw, &p) != nil {
+			return "invalid"
+		}
+		if _, err := privateV4(p.Addr); err != nil {
+			return "invalid"
+		}
+		return p.Addr
+	},
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var p replProbeParams
+		if err := Decode(raw, &p); err != nil {
+			return nil, err
+		}
+		a, err := privateV4(p.Addr)
+		if err != nil {
+			return nil, err
+		}
+		ok, why := probePrimary(ctx, a)
+		out := map[string]any{"addr": p.Addr, "reachable": ok}
+		if why != "" {
+			out["reason"] = why
+		}
+		return out, nil
+	},
+}
+
+var primaryHostRe = regexp.MustCompile(`(?:^|\s)host=([0-9.]+)(?:\s|$)`)
+
+type replPromoteParams struct {
+	// Fence makes the replica refuse while the primary it follows still answers
+	// on its PostgreSQL port, as seen from this server.
+	Fence bool `json:"fence"`
+}
+
 // PgReplPromote makes a replica a writable primary. It cannot be undone
 // without rebuilding the old primary as a replica, so it needs a fresh code.
 var PgReplPromote = &Def{
 	Name: "pgrepl.promote", MinRole: RoleAdmin, Sensitive: true, Timeout: 2 * time.Minute,
 	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
-		var none struct{}
-		if err := Decode(raw, &none); err != nil {
+		var p replPromoteParams
+		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
 		pgReplMu.Lock()
@@ -473,6 +546,21 @@ var PgReplPromote = &Def{
 		}
 		if !rec {
 			return nil, invalid("this server is not a replica")
+		}
+		if p.Fence {
+			// Two writers would diverge: do not promote while the old one answers.
+			out, err := pgQuery(ctx, env, "SHOW primary_conninfo;")
+			m := primaryHostRe.FindStringSubmatch(out)
+			if err != nil || m == nil {
+				return nil, &Error{Code: CodeFailed, Message: "the primary this replica follows could not be read, so it cannot be checked; promote by hand only when you are sure it is off"}
+			}
+			a, perr := privateV4(m[1])
+			if perr != nil {
+				return nil, perr
+			}
+			if up, _ := probePrimary(ctx, a); up {
+				return nil, invalid("the old primary at %s still answers on port %d from this server; stop it (or cut it off) first. Two primaries would diverge", m[1], replPort)
+			}
 		}
 		if _, err := pgQuery(ctx, env, "SELECT pg_promote(true, 60);"); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the promotion failed"}

@@ -133,10 +133,13 @@ func repairSiteTmp(env *Env, s Site) {
 	}
 }
 
-func streamSiteTree(ctx context.Context, sr StreamRunner, s Site, w io.Writer, skipACME bool) error {
+func streamSiteTree(ctx context.Context, sr StreamRunner, s Site, w io.Writer, skipACME bool, exclude ...string) error {
 	args := []string{"--create", "--file", "-", "--exclude=.josjis-tmp"}
 	if skipACME {
 		args = append(args, "--exclude=./acme")
+	}
+	for _, e := range exclude {
+		args = append(args, "--exclude="+e)
 	}
 	args = append(args, "--warning=no-file-changed", "-C", webRoot+"/"+s.Domain, ".")
 	var err error

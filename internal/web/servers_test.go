@@ -38,6 +38,12 @@ func (f *fixture) remoteServer(t *testing.T, label string) (addr, fp string) {
 					return
 				}
 				res, _ := json.Marshal(map[string]string{"server": label, "action": req.Action, "hostname": label + "-host"})
+				f.remoteMu.Lock()
+				f.remoteCalls = append(f.remoteCalls, label+": "+req.Action+" "+string(req.Params)+" by "+req.Actor.User+"/"+req.Actor.Role)
+				f.remoteMu.Unlock()
+				if a, ok := f.remoteAnswers[req.Action]; ok {
+					res = json.RawMessage(a)
+				}
 				_ = wire.WriteFrame(c, wire.Response{ID: req.ID, OK: true, Result: res})
 			}()
 		}

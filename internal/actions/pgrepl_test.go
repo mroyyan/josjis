@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -52,6 +54,8 @@ func (r *replRunner) RunInput(ctx context.Context, bin string, in []byte, args .
 		return []byte(r.rows["receiver"]), nil
 	case strings.Contains(sql, "pg_stat_replication"):
 		return []byte(r.rows["repl"]), nil
+	case strings.Contains(sql, "SHOW primary_conninfo"):
+		return []byte(r.rows["conninfo"] + "\n"), nil
 	case strings.Contains(sql, "pg_promote"):
 		r.recovery = "f"
 	}
@@ -303,5 +307,76 @@ func TestDisableRemovesTheAccessAndOnlyWhereItWasSetUp(t *testing.T) {
 	}
 	if _, ok := fs.files["/etc/postgresql/17/main/conf.d/98-josjis-replication.conf"]; ok {
 		t.Fatal("settings were left behind")
+	}
+}
+
+func TestProbeOnlyDialsPostgresPortOnAPrivateAddress(t *testing.T) {
+	var dialed []string
+	old := replDial
+	defer func() { replDial = old }()
+	replDial = func(ctx context.Context, addr string) error {
+		dialed = append(dialed, addr)
+		if strings.HasPrefix(addr, "10.0.0.9") {
+			return &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}
+		}
+		return nil
+	}
+	e, _, _ := replEnv("t", "0")
+	for _, b := range []string{`{}`, `{"addr":"8.8.8.8"}`, `{"addr":"example.com"}`, `{"addr":"10.0.0.2:22"}`, `{"addr":"010.0.0.2"}`, `{"addr":"::1"}`, `{"addr":"10.0.0.2","port":22}`, `{"addr":"169.254.169.254"}`} {
+		if _, err := PgReplProbe.Run(context.Background(), e, json.RawMessage(b)); err == nil {
+			t.Errorf("accepted %s", b)
+		}
+	}
+	if len(dialed) != 0 {
+		t.Fatalf("dialed %v", dialed)
+	}
+	res, err := PgReplProbe.Run(context.Background(), e, json.RawMessage(`{"addr":"10.0.0.2"}`))
+	if err != nil || res.(map[string]any)["reachable"] != true || dialed[0] != "10.0.0.2:5432" {
+		t.Fatalf("%v %v %v", res, err, dialed)
+	}
+	res, _ = PgReplProbe.Run(context.Background(), e, json.RawMessage(`{"addr":"10.0.0.9"}`))
+	if m := res.(map[string]any); m["reachable"] != false || m["reason"] != "refused" {
+		t.Fatalf("%v", m)
+	}
+	if PgReplProbe.Sensitive || PgReplProbe.MinRole != RoleOperator {
+		t.Fatal("the probe is a read")
+	}
+}
+
+func TestFencedPromoteRefusesWhileTheOldPrimaryAnswers(t *testing.T) {
+	old := replDial
+	defer func() { replDial = old }()
+	answers := true
+	replDial = func(ctx context.Context, addr string) error {
+		if answers {
+			return nil
+		}
+		return &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}
+	}
+	e, _, r := replEnv("t", "0")
+	r.rows["conninfo"] = "user=josjis_repl passfile=/x host=10.0.0.2 port=5432 sslmode=require"
+	if _, err := PgReplPromote.Run(context.Background(), e, json.RawMessage(`{"fence":true}`)); err == nil || !strings.Contains(err.Error(), "still answers") {
+		t.Fatalf("%v", err)
+	}
+	if r.recovery != "t" || strings.Contains(r.all(), "pg_promote") {
+		t.Fatal("promoted while the old primary answered")
+	}
+	// Without a readable primary there is nothing to check against: refuse, do not guess.
+	r.rows["conninfo"] = ""
+	answers = false
+	if _, err := PgReplPromote.Run(context.Background(), e, json.RawMessage(`{"fence":true}`)); err == nil {
+		t.Fatal("promoted without knowing the primary")
+	}
+	// A public address in the settings is not dialed.
+	r.rows["conninfo"] = "host=8.8.8.8 port=5432"
+	if _, err := PgReplPromote.Run(context.Background(), e, json.RawMessage(`{"fence":true}`)); err == nil {
+		t.Fatal("a public primary was probed")
+	}
+	r.rows["conninfo"] = "user=x host=10.0.0.2 port=5432"
+	if _, err := PgReplPromote.Run(context.Background(), e, json.RawMessage(`{"fence":true}`)); err != nil || r.recovery != "f" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := PgReplPromote.Run(context.Background(), e, json.RawMessage(`{"fence":"yes"}`)); err == nil {
+		t.Fatal("a bad flag was accepted")
 	}
 }
