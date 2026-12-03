@@ -39,6 +39,6 @@ ExecStart=
 ExecStart=/usr/local/bin/josjis panel --listen 127.0.0.1:8888 --data /var/lib/josjis --agent-socket /run/josjis/agent.sock --allow-host deploy.example.com
 ```
 
-The proxy must pass the sender's address in `X-Forwarded-For` (Caddy does); the panel uses the last entry of that header, and only for requests that arrive from this machine, to rate limit each sender separately.
+The proxy must pass the sender's address in `X-Forwarded-For` (Caddy does); the panel uses the last entry of that header, and only for requests that arrive from this machine, to rate limit each sender separately. With a CDN or a second proxy in front of the local one, start the panel with `--trusted-proxy-hops N` (N proxies between the sender and the panel, default 1, from 1 to 10): the sender is then the N-th entry from the right. The same setting is used for the public status page ([uptime.md](uptime.md)).
 
 Nothing but the webhook path is reachable that way: sign-in, the API and the pages stay private.

@@ -45,6 +45,7 @@ func runPanel(args []string) error {
 	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
 	var extra listFlag
 	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
+	proxyHops := fs.Int("trusted-proxy-hops", 1, "reverse proxies in front of the panel (1 to 10); the address of a visitor to /hooks and /status is that many entries from the right of X-Forwarded-For (1 = the last, a CDN plus a local proxy = 2)")
 	publicOrigin := fs.String("public-origin", "", "address people open the panel at, for example https://panel.example.com; passkeys are bound to it (default: the Host of the request)")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
@@ -101,6 +102,10 @@ func runPanel(args []string) error {
 		hosts = append(hosts, "localhost:"+port)
 	}
 	hosts = append(hosts, extra...)
+	hops, err := web.ParseTrustedProxyHops(*proxyHops)
+	if err != nil {
+		return usageError(err.Error())
+	}
 	origin := ""
 	if *publicOrigin != "" {
 		o, err := web.ParsePublicOrigin(*publicOrigin)
@@ -119,7 +124,7 @@ func runPanel(args []string) error {
 	}
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, PublicOrigin: origin, Version: version.Current(), Remote: rm,
+		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, PublicOrigin: origin, TrustedProxyHops: hops, Version: version.Current(), Remote: rm,
 	})
 	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
 	// would otherwise keep for minutes. Give it back right away.

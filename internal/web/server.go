@@ -52,6 +52,9 @@ type Config struct {
 	// https://panel.example.com. Passkeys are bound to it. Empty derives it from
 	// the Host header (checked against AllowedHosts) and CookieSecure.
 	PublicOrigin string
+	// TrustedProxyHops is how many reverse proxies stand between visitors and the panel; the visitor's
+	// address for rate limits is that many entries from the right of X-Forwarded-For. 0 means 1.
+	TrustedProxyHops int
 	// Version is shown to signed-in users.
 	Version string
 	// Notifier sends alerts to the webhook; nil builds one from the stored setting.

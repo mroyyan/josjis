@@ -64,6 +64,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /account/passkeys` | viewer | own passkeys (name, times, `usable` at the current address; never key material), `max` (5), `login` (passwordless on), `available` and a `reason` when the address cannot use passkeys |
 | `POST /account/passkeys/register/options`, `POST /account/passkeys/register` | viewer | add a passkey: fresh 2FA and `{"password","name"}` for `options`; the second call sends `client_data`, `attestation`, `transports`. Up to five; 409 beyond that |
 | `POST /account/passkeys/{id}/delete`, `POST /account/passkeys/login` | viewer | fresh 2FA and `{"password"}` to delete; `{"enabled":bool,"password"}` for passwordless sign-in (fresh 2FA and password only to turn it on) |
+| `PUT /account/passkeys/policy` | admin | `{"refuse_synced":bool}`: refuse synced passkeys for passwordless sign-in. See [passkeys.md](passkeys.md) |
 | `GET /account` (also `passkeys` and `passkey_login`), `POST /account/password`, `/account/recovery`, `GET /account/sessions`, `DELETE /account/sessions/{id}`, `POST /account/sessions/revoke-others` | viewer | own account |
 | `GET /audit?limit=N&before=SEQ` | admin | newest first; `next` in the answer is the `before` for the following page |
 
@@ -254,7 +255,7 @@ Routes of the Monitoring (`/monitoring`) and System (`/server`) pages, under `/a
 | `GET /metrics/alerts`, `POST /metrics/alerts` | viewer, admin | **token** `system:read` for the read. `{"cpu_percent":90,"cpu_minutes":10,"mem_percent":90,"disk_percent":0}`; 0 turns an alert off. Sends `metric.cpu`, `metric.memory`, `metric.disk` |
 | `GET /metrics/prometheus` | viewer | **token** `metrics:read` only: a browser session or any other token is refused. Prometheus text format 0.0.4; 404 until an administrator turns it on. See [prometheus.md](prometheus.md) |
 | `GET /metrics/prometheus/settings`, `PUT /metrics/prometheus/settings` | admin | session only. `{"enabled":true}` |
-| `GET /autoheal`, `PUT /autoheal` | operator, admin | session only. Per-service auto-heal rules: `{"services":{"nginx":true}}`. See [autoheal.md](autoheal.md) |
+| `GET /autoheal`, `PUT /autoheal`, `PUT /autoheal/pause` | operator, admin, admin | session only. Per-service auto-heal rules: `{"services":{"nginx":true}}`. `{"service":"nginx","paused":true}` puts a service in maintenance. See [autoheal.md](autoheal.md) |
 | `GET /os/updates`, `POST /os/updates/check` | operator | **token** `update:read` for the read. Upgradable packages (`name`, `current`, `version`, `security`), `reboot_required`; check refreshes the package lists first and runs as a job |
 | `POST /os/updates/apply` | admin | fresh 2FA; runs as a job. `{"security_only":true}` or all updates. Never reboots |
 | `GET /os/unattended`, `POST /os/unattended` | operator, admin | **token** `update:read` for the read; the change needs a fresh 2FA and runs as a job. `{"enabled":true}` installs unattended-upgrades if needed and writes `20auto-upgrades` |

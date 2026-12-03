@@ -89,6 +89,28 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/account/passkeys/policy": {
+      "put": {
+        "operationId": "put_account_passkeys_policy",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/account/passkeys/register": {
       "post": {
         "operationId": "post_account_passkeys_register",

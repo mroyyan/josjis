@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/netip"
@@ -168,19 +169,43 @@ func (g *hookGuard) fresh(id string, now time.Time) bool {
 	return true
 }
 
-// hookClientIP is the address of whoever sent the webhook. The documented
-// setup puts a reverse proxy on this machine in front, so every request
-// arrives from loopback; in that case the address the proxy appended to
-// X-Forwarded-For (its last entry) is used, which a sender cannot forge. From
-// anywhere else the header is ignored. Without this, one noisy sender would
-// use up the shared rate limit and block real deliveries.
-func hookClientIP(r *http.Request) string {
+// MaxTrustedProxyHops is the largest value --trusted-proxy-hops accepts.
+const MaxTrustedProxyHops = 10
+
+// ParseTrustedProxyHops validates the --trusted-proxy-hops flag.
+func ParseTrustedProxyHops(n int) (int, error) {
+	if n < 1 || n > MaxTrustedProxyHops {
+		return 0, fmt.Errorf("--trusted-proxy-hops must be a number from 1 to %d, got %d", MaxTrustedProxyHops, n)
+	}
+	return n, nil
+}
+
+// hookClientIP is the address of whoever sent the webhook or opened the status page. The documented
+// setup puts a reverse proxy on this machine in front, so every request arrives from loopback; in
+// that case the visitor is taken from X-Forwarded-For, counting from the right: with the default of
+// one trusted hop it is the last entry (the address the local proxy saw), with N hops it is the Nth
+// from the right, which is how it works behind a CDN plus a local proxy (client, CDN) with N=2. The
+// entries to the right of that were added by proxies the administrator trusts, so a sender cannot
+// forge the one picked; entries further left are never used. When the header has fewer entries than
+// that, or the entry is not an address, the connection's own address is used. From anywhere that is
+// not loopback the header is ignored. Without this, one noisy sender would use up the shared rate
+// limit and block real deliveries.
+func (s *Server) hookClientIP(r *http.Request) string {
+	return hookClientIPHops(r, s.cfg.TrustedProxyHops)
+}
+
+func hookClientIPHops(r *http.Request, hops int) string {
+	if hops < 1 {
+		hops = 1
+	}
 	ip := clientIP(r)
 	if a, err := netip.ParseAddr(ip); err == nil && a.IsLoopback() {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		if xff := strings.Join(r.Header.Values("X-Forwarded-For"), ","); xff != "" {
 			parts := strings.Split(xff, ",")
-			if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
-				return v.String()
+			if len(parts) >= hops {
+				if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-hops])); err == nil {
+					return v.String()
+				}
 			}
 		}
 	}
@@ -210,7 +235,7 @@ func verifyGitLab(secret, header string) bool {
 // checks out, and every failure looks like "no such site". A valid push to the
 // configured branch redeploys exactly what the administrator set up.
 func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
-	ip := hookClientIP(r)
+	ip := s.hookClientIP(r)
 	if !s.hookLimit.Allow(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many requests")
