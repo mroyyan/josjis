@@ -257,8 +257,9 @@ func TestOneClickInstallRefusesHostileInput(t *testing.T) {
 
 func TestPinnedReleasesAreHTTPSAndSHA512(t *testing.T) {
 	for id, a := range oneClicks {
-		if !strings.HasPrefix(a.URL, "https://") || len(a.SHA512) != 128 || strings.Trim(a.SHA512, "0123456789abcdef") != "" {
-			t.Errorf("%s: %s %s", id, a.URL, a.SHA512)
+		// An image is pinned by digest; a release by https and its checksum.
+		if (a.Image == "" && !strings.HasPrefix(a.URL, "https://")) || !a.pinned() {
+			t.Errorf("%s: %s %s %s", id, a.URL, a.SHA512, a.Image)
 		}
 	}
 	if fmt.Sprint(versionAtLeast("8.4", "8.3"), versionAtLeast("8.2", "8.3"), versionAtLeast("8.3", "8.3"), versionAtLeast("10.0", "8.3"), versionAtLeast("8.10", "8.3")) != "true false true true true" {

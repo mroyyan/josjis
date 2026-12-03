@@ -1,13 +1,17 @@
 package actions
 
 import (
+	"compress/bzip2"
 	"context"
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"hash"
 	"io"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,14 +32,35 @@ import (
 type oneClick struct {
 	ID, Name, Version string
 	URL               string
-	SHA512            string
-	MaxBytes          int64
+	// Exactly one checksum is pinned: the one the project itself publishes
+	// (SHA-512, or SHA-256 when that is all it publishes), copied by hand.
+	// pinPending makes the install refuse until someone pins the release.
+	SHA512, SHA256 string
+	MaxBytes       int64
+	// Format is "tar.gz" (the default) or "tar.bz2"; Strip drops that many
+	// leading folders of every name (a release that unpacks into nextcloud/).
+	Format string
+	Strip  int
 	// MinPHP is the oldest PHP version the release runs on.
 	MinPHP string
+	// MemMB is what the app needs on top of the installed components; the
+	// install is refused when the server's memory budget has less.
+	MemMB int
 	// DBPrefix starts the name of the app's database and user.
 	DBPrefix string
-	// Marker is a file that only an installed copy has.
+	// Marker is a file that only an installed copy has (relative path).
 	Marker string
+	// DataDir is a folder beside the public one (never served) that the app
+	// keeps its users' files in; it is made empty and removed on failure.
+	DataDir string
+	// Preset is the web server preset the app needs (perf.go, apppresets.go).
+	// It is set before the files go live and put back if anything fails.
+	Preset string
+	// Image is a container image named by digest (apps_n8n.go); such an app
+	// goes behind a reverse-proxy site instead of into a PHP site. ContainerMB
+	// is its memory limit.
+	Image       string
+	ContainerMB int
 	// Install runs the app's own installer in the staging folder and returns
 	// its output (for an error message).
 	Install func(ctx context.Context, env *Env, s Site, stage string, p appInstallParams, db, dbPass string) ([]byte, error)
@@ -56,6 +81,55 @@ var oneClicks = map[string]*oneClick{
 		MaxBytes: 60_000_000, MinPHP: "8.3", DBPrefix: "jm", Marker: "configuration.php",
 		Install: joomlaInstall, Finish: joomlaFinish, Login: "/administrator/",
 	},
+	"nextcloud": {
+		ID: "nextcloud", Name: "Nextcloud", Version: "35.0.3",
+		// The SHA-512 Nextcloud publishes beside the file, copied from
+		// https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2.sha512
+		// (the release itself was not downloaded here to compare).
+		URL:      "https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2",
+		SHA512:   "d2dd90baed39495bf9c3df711238f05669a4c5e56fd6c096974802c55fb214dbafb07d3a4ba11421762f0c8e8d568fbfa9e5f8d9a6fb9347434fe4cd9f82ae9f",
+		MaxBytes: 400_000_000, Format: "tar.bz2", Strip: 1, MinPHP: "8.3", MemMB: 512,
+		DBPrefix: "nc", Marker: "config/config.php", DataDir: nextcloudDataDir, Preset: "nextcloud",
+		Install: nextcloudInstall, Finish: func(*Env, string, string) error { return nil }, Login: "/index.php/login",
+	},
+	"n8n": {
+		ID: "n8n", Name: "n8n", Version: "3.4.3",
+		// The digest Docker Hub lists for n8nio/n8n:3.4.3 (also "stable" and "latest"
+		// on 2026-12-03), a multi-architecture index for amd64 and arm64:
+		// https://hub.docker.com/v2/repositories/n8nio/n8n/tags/3.4.3 ("digest").
+		// It was read from the registry, not pulled here.
+		Image:       "docker.io/n8nio/n8n@sha256:ea94f42e49abeab5071e578052090c82d408d7aa993552b037a768f28d3f61b3",
+		ContainerMB: 1024, MemMB: 640, Login: "/signin",
+	},
+}
+
+// pinPending is the placeholder of a checksum nobody has copied from the
+// project's published list yet (TODO-PIN): such an app is never installed.
+const pinPending = "TODO-PIN"
+
+// nextcloudDataDir is Nextcloud's data folder, beside the public one.
+const nextcloudDataDir = "nextcloud-data"
+
+// pinned tells whether exactly one well-formed checksum is set.
+func (a *oneClick) pinned() bool {
+	hexOK := func(s string, n int) bool { return len(s) == n && strings.Trim(s, "0123456789abcdef") == "" }
+	if a.Image != "" {
+		return a.URL == "" && a.SHA512 == "" && a.SHA256 == "" && pinnedImageRe.MatchString(a.Image)
+	}
+	switch {
+	case a.SHA512 != "" && a.SHA256 == "":
+		return hexOK(a.SHA512, 128)
+	case a.SHA256 != "" && a.SHA512 == "":
+		return hexOK(a.SHA256, 64)
+	}
+	return false
+}
+
+func (a *oneClick) newHash() (hash.Hash, string) {
+	if a.SHA512 != "" {
+		return sha512.New(), a.SHA512
+	}
+	return sha256.New(), a.SHA256
 }
 
 type appInstallParams struct {
@@ -119,9 +193,13 @@ func versionAtLeast(have, want string) bool {
 }
 
 // fetchPinned downloads url into file as the unprivileged user, in a sandbox
-// that can write only work, and checks the SHA-512 while reading it back in
-// pieces (a release can be larger than the server's free memory).
-func fetchPinned(ctx context.Context, env *Env, work, file, url, want string, max int64) error {
+// that can write only work, and checks the pinned checksum while reading it
+// back in pieces (a release can be larger than the server's free memory).
+func fetchPinned(ctx context.Context, env *Env, work, file string, app *oneClick) error {
+	url, max := app.URL, app.MaxBytes
+	if !app.pinned() {
+		return &Error{Code: CodeFailed, Message: app.Name + " " + app.Version + " has no pinned checksum in this build (TODO-PIN), so it is not installed"}
+	}
 	if !strings.HasPrefix(url, "https://") {
 		return &Error{Code: CodeFailed, Message: "the download address is not https"}
 	}
@@ -135,7 +213,7 @@ func fetchPinned(ctx context.Context, env *Env, work, file, url, want string, ma
 		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
 	}
 	defer in.Close()
-	h := sha512.New()
+	h, want := app.newHash()
 	if _, err := io.Copy(h, io.LimitReader(in, max+1)); err != nil {
 		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
 	}
@@ -144,6 +222,48 @@ func fetchPinned(ctx context.Context, env *Env, work, file, url, want string, ma
 		return &Error{Code: CodeFailed, Message: "the download did not match its pinned checksum, so it was discarded"}
 	}
 	return nil
+}
+
+// decompressBzip2 writes the bzip2-decompressed form of a release that has
+// already matched its pinned checksum, stopping at max bytes.
+func decompressBzip2(env *Env, from, to string, max int64) error {
+	in, err := env.Files.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := env.Files.Create(to, 0o644)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(out, io.LimitReader(bzip2.NewReader(in), max+1))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil && n > max {
+		err = ErrTooBig
+	}
+	if err != nil {
+		_ = env.Files.Remove(to)
+	}
+	return err
+}
+
+// appMemoryShortfall says why the app would not fit in the server's memory
+// next to the installed components (the same estimates and reserve as the
+// component installer), or "" when it fits or needs nothing of its own.
+func appMemoryShortfall(ctx context.Context, env *Env, app *oneClick) string {
+	if app.MemMB <= 0 {
+		return ""
+	}
+	srv := serverFacts(env)
+	used := componentsUsedMB(ctx, env, srv, "")
+	budget := srv.RAMMB - systemReserveMB
+	if used+app.MemMB <= budget {
+		return ""
+	}
+	return "not enough memory: " + app.Name + " needs about " + strconv.Itoa(app.MemMB) + " MB on top of the components already installed (about " +
+		strconv.Itoa(used) + " MB), but this server has about " + strconv.Itoa(budget) + " MB to give (" + strconv.Itoa(srv.RAMMB) + " MB in total). Add memory first"
 }
 
 func itoa64(n int64) string {
@@ -179,6 +299,55 @@ func runSiteCLI(ctx context.Context, env *Env, domain, php, stdin string, args .
 		return nil, &Error{Code: CodeFailed, Message: "this runner cannot pass input"}
 	}
 	return ir.RunInput(ctx, systemdRun, []byte(stdin), siteCLIArgv(domain, php, args...)...)
+}
+
+// runSiteCLIAt is runSiteCLI with the staging folder mounted over the public
+// one inside the sandbox, so every path the installer writes down (in its
+// configuration, its caches, its database) is already the final one and
+// nothing has to be rewritten when the folders are swapped.
+func runSiteCLIAt(ctx context.Context, env *Env, domain, php, stage, stdin string, args ...string) ([]byte, error) {
+	ir, ok := env.Run.(InputRunner)
+	if !ok {
+		return nil, &Error{Code: CodeFailed, Message: "this runner cannot pass input"}
+	}
+	root := webRoot + "/" + domain
+	a := siteCLIArgv(domain, php, args...)
+	out := make([]string, 0, len(a)+1)
+	for _, x := range a {
+		out = append(out, x)
+		if x == "--property=BindPaths="+root {
+			out = append(out, "--property=BindPaths="+stage+":"+root+"/public")
+		}
+	}
+	return ir.RunInput(ctx, systemdRun, []byte(stdin), out...)
+}
+
+// nextcloudInstall runs Nextcloud's own installer (occ maintenance:install)
+// with the staging folder seen at the public folder's path. The database
+// password and then the admin password are the answers to its two hidden
+// questions; every other value is an option. Then the site's own domain
+// becomes the trusted one and the address used for links from the command line.
+func nextcloudInstall(ctx context.Context, env *Env, s Site, stage string, p appInstallParams, db, dbPass string) ([]byte, error) {
+	base := webRoot + "/" + s.Domain
+	occ := base + "/public/occ"
+	php := phpCLIFor(env, s)
+	out, err := runSiteCLIAt(ctx, env, s.Domain, php, stage, dbPass+"\n"+p.AdminPassword+"\n",
+		occ, "maintenance:install", "--no-ansi",
+		"--database=mysql", "--database-name="+db, "--database-host=localhost", "--database-user="+db,
+		"--admin-user="+p.AdminUser, "--admin-email="+p.AdminEmail, "--data-dir="+base+"/"+nextcloudDataDir)
+	if err != nil {
+		return out, err
+	}
+	for _, set := range [][]string{
+		{"trusted_domains", "0", "--value=" + s.Domain},
+		{"overwrite.cli.url", "--value=https://" + s.Domain},
+	} {
+		args := append([]string{occ, "config:system:set", "--no-ansi"}, set...)
+		if o, err := runSiteCLIAt(ctx, env, s.Domain, php, stage, "", args...); err != nil {
+			return o, err
+		}
+	}
+	return out, nil
 }
 
 // joomlaInstall runs Joomla's own installer (installation/joomla.php). Every
@@ -217,6 +386,9 @@ var AppInstall = &Def{
 			return nil, err
 		}
 		app := oneClicks[p.App]
+		if app.Image != "" {
+			return n8nInstall(ctx, env, p, app)
+		}
 		sitesMu.Lock()
 		list, lerr := loadSites(env)
 		sitesMu.Unlock()
@@ -258,6 +430,22 @@ var AppInstall = &Def{
 				return nil, invalid("%s", msg)
 			}
 		}
+		if !app.pinned() {
+			return nil, invalid("%s %s has no pinned checksum in this build (TODO-PIN), so it cannot be installed", app.Name, app.Version)
+		}
+		if msg := appMemoryShortfall(ctx, env, app); msg != "" {
+			return nil, invalid("%s", msg)
+		}
+		data := ""
+		if app.DataDir != "" {
+			data = base + "/" + app.DataDir
+			if env.Files.Exists(data) {
+				return nil, invalid("%s already exists; move it away first, it is never overwritten", data)
+			}
+			if _, err := env.Files.Readlink(data); err == nil {
+				return nil, invalid("%s already exists; move it away first, it is never overwritten", data)
+			}
+		}
 		uid, ugid, err := lookupUser(env, siteUser(p.Domain))
 		if err != nil {
 			return nil, invalid("the site has no user yet")
@@ -284,10 +472,30 @@ var AppInstall = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
 		}
 		archive := work + "/release.tar.gz"
-		if err := fetchPinned(ctx, env, work, archive, app.URL, app.SHA512, app.MaxBytes); err != nil {
+		if app.Format == "tar.bz2" {
+			archive = work + "/release.tar.bz2"
+		}
+		if err := fetchPinned(ctx, env, work, archive, app); err != nil {
 			return nil, err
 		}
-		if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(work, false, tarBin, "-xzf", archive, "--no-same-owner", "--no-same-permissions", "-C", extract)...); err != nil {
+		untar := []string{tarBin, "-xzf", archive}
+		if app.Format == "tar.bz2" {
+			// The file matched its pinned checksum, so it is the project's own
+			// release; only bzip2 is undone here (Go's reader, no bzip2 program
+			// needed), and tar still runs in the sandbox with no network.
+			plain := work + "/release.tar"
+			if err := decompressBzip2(env, archive, plain, 4*app.MaxBytes); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: app.Name + " could not be unpacked"}
+			}
+			_ = env.Files.Remove(archive)
+			archive = plain
+			untar = []string{tarBin, "-xf", archive}
+		}
+		if app.Strip > 0 {
+			untar = append(untar, "--strip-components="+strconv.Itoa(app.Strip))
+		}
+		untar = append(untar, "--no-same-owner", "--no-same-permissions", "-C", extract)
+		if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(work, false, untar...)...); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: app.Name + " could not be unpacked"}
 		}
 		_ = env.Files.Remove(archive)
@@ -301,11 +509,21 @@ var AppInstall = &Def{
 		db := appDBName(app.DBPrefix, p.Domain)
 		undo := func() {
 			_ = env.Files.RemoveAll(stage)
+			if data != "" {
+				_ = env.Files.RemoveAll(data)
+			}
 			removeDatabase(ctx, env, "mariadb", db)
 		}
 		if err := env.Files.ChownTreeMode(stage, uid, webGID, 0o750, 0o640); err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the files could not be handed to the site user"}
+		}
+		if data != "" {
+			// The site's own, never the web server's: 0750 with the site's group.
+			if env.Files.MkdirAll(data, 0o750) != nil || env.Files.Chown(data, uid, ugid) != nil || env.Files.Chmod(data, 0o750) != nil {
+				undo()
+				return nil, &Error{Code: CodeFailed, Message: "the data folder could not be made"}
+			}
 		}
 		dbPass, err := createDatabase(ctx, env, "mariadb", db)
 		if err != nil {
@@ -349,15 +567,33 @@ var AppInstall = &Def{
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the configuration could not be protected"}
 		}
+		// The app's web server rules go in before its files go live (the
+		// placeholder is served the same under any preset).
+		undoPreset := func() {}
+		if app.Preset != "" && s.Preset != app.Preset {
+			prev := s.Preset
+			if _, err := changeSite(ctx, env, p.Domain, false, func(x *Site) error {
+				x.Preset, x.PageCache = app.Preset, false
+				return nil
+			}, nil); err != nil {
+				undo()
+				return nil, &Error{Code: CodeFailed, Message: "the web server rules for " + app.Name + " could not be applied, so everything was undone"}
+			}
+			undoPreset = func() {
+				_, _ = changeSite(ctx, env, p.Domain, false, func(x *Site) error { x.Preset = prev; return nil }, nil)
+			}
+		}
 		// Swap the placeholder for the installed app.
 		old := base + "/.josjis-placeholder"
 		_ = env.Files.RemoveAll(old)
 		if err := env.Files.Rename(pub, old); err != nil {
+			undoPreset()
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the site folder could not be swapped"}
 		}
 		if err := env.Files.Rename(stage, pub); err != nil {
 			_ = env.Files.Rename(old, pub)
+			undoPreset()
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the site folder could not be swapped"}
 		}
@@ -378,7 +614,8 @@ var AppCatalog = &Def{
 		}
 		out := []map[string]string{}
 		for _, a := range oneClicks {
-			out = append(out, map[string]string{"id": a.ID, "name": a.Name, "version": a.Version, "min_php": a.MinPHP})
+			out = append(out, map[string]string{"id": a.ID, "name": a.Name, "version": a.Version, "min_php": a.MinPHP,
+				"pinned": strconv.FormatBool(a.pinned()), "preset": a.Preset})
 		}
 		sort.Slice(out, func(i, k int) bool { return out[i]["name"] < out[k]["name"] })
 		return map[string]any{"apps": out}, nil
@@ -387,7 +624,7 @@ var AppCatalog = &Def{
 
 func init() {
 	RegisterDefs(AppInstall, AppCatalog)
-	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app (Joomla) into an empty PHP site: a pinned release checked against its SHA-512, a new database, and the app's own installer run as the site's user with the admin account chosen in the panel."}
+	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app. Joomla or Nextcloud into an empty PHP site: a pinned release checked against the checksum built into the program, a new database, the app's own installer run as the site's user with the admin account chosen in the panel, and for Nextcloud a data folder outside the web root and the site's Nextcloud web server preset. n8n behind a reverse-proxy site: the Docker image pinned by digest, published on 127.0.0.1 at the site's port only, a data volume of its own, an encryption key kept by the agent, and the owner account set from the panel."}
 	permissionDocs["oneclick.list"] = permissionInfo{EffectRead, "Lists the one-click apps and the release of each that the panel installs."}
 }
 

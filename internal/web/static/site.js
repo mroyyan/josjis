@@ -91,7 +91,11 @@
       add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));
       if (window.JJApps) {
         add(actionRow('Joomla', 'Installs the pinned Joomla release into this empty site, with its database and your admin account. Needs PHP 8.3 or newer.', 'Install Joomla', function () { window.JJApps.install(s, 'joomla', reload); }));
+        add(actionRow('Nextcloud', 'Installs the pinned Nextcloud release into this empty site, with its database, a data folder outside the web root, its web server rules and your admin account. Needs PHP 8.3 or newer and about 512 MB of free memory.', 'Install Nextcloud', function () { window.JJApps.install(s, 'nextcloud', reload); }));
       }
+    }
+    if (s.kind === 'proxy' && window.JJApps) {
+      add(actionRow('n8n', 'Runs the pinned n8n Docker image behind this site, on 127.0.0.1 at port ' + s.port + ' only, with its own data volume and your owner account. Needs Docker from Components.', 'Install n8n', function () { window.JJApps.install(s, 'n8n', reload); }));
     }
     if (s.kind === 'app') {
       add(actionRow('Restart', 'Restarts the application service. It is unavailable for a moment.', 'Restart app', function () { Ops.restartApp(s); }));
