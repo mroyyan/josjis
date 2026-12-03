@@ -17,13 +17,13 @@
     ['env', 'Environment', base + '/env'],
     ['wordpress', 'WordPress', base + '/wordpress'],
     ['files', 'Files', base + '/files'],
-    ['tasks', 'Tasks', base + '/tasks'],
     ['access', 'Access', base + '/access'],
+    ['protect', 'Protection', base + '/protect'],
+    ['tasks', 'Tasks', base + '/tasks'],
     ['performance', 'Performance', base + '/performance'],
-    ['activity', 'Activity', base + '/activity'],
     ['processes', 'Processes', base + '/processes'],
-    ['sftp', 'SFTP', base + '/sftp'],
-    ['protect', 'Protection', base + '/protect']
+    ['activity', 'Activity', base + '/activity'],
+    ['sftp', 'SFTP', base + '/sftp']
   ];
   var BY_KIND = {
     static: ['overview', 'deployments', 'env', 'files', 'access', 'activity'],
@@ -52,16 +52,33 @@
   bar.appendChild(back); bar.appendChild(head); bar.appendChild(tabs);
   if (!bar.parentNode) { header.parentNode.insertBefore(bar, header.nextSibling); }
 
+  // Pages that are used now and then sit behind "More", so a PHP site shows six tabs, not ten.
+  var RARE = ['tasks', 'processes', 'activity', 'performance', 'sftp'];
+  var openMore = RARE.indexOf(page) >= 0;
   function drawTabs(kind) {
     var keep = BY_KIND[kind] || ['overview'];
     tabs.textContent = '';
+    var rare = [];
     ALL.forEach(function (t) {
       if (keep.indexOf(t[0]) < 0 && t[0] !== page) { return; }
       var a = el('a', 'jj-sitetab' + (t[0] === page ? ' on' : ''), t[1]);
       a.href = t[2];
       if (t[0] === page) { a.setAttribute('aria-current', 'page'); }
+      if (RARE.indexOf(t[0]) >= 0) { a.classList.add('jj-sitetab-rare'); rare.push(a); }
       tabs.appendChild(a);
     });
+    if (rare.length > 1) {
+      var more = el('button', 'jj-sitetab jj-sitetab-more', '');
+      more.type = 'button';
+      var paint = function () {
+        more.textContent = openMore ? 'Less \u2039' : 'More \u203A';
+        more.setAttribute('aria-expanded', openMore ? 'true' : 'false');
+        rare.forEach(function (a) { a.hidden = !openMore; });
+      };
+      more.addEventListener('click', function () { openMore = !openMore; paint(); });
+      paint();
+      tabs.insertBefore(more, rare[0]);
+    }
     // A site with no other pages has nothing to switch to.
     tabs.hidden = tabs.children.length <= 1;
   }

@@ -311,6 +311,8 @@ body > div:not(.ux5eptu) > div:not(:has(> h1)) h1.d { font-size: clamp(42px, 4vw
 .jj-chip.jj-warn { border-color: #7A2E27; color: #FF8A7A; }
 .jj-sitetabs { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: #1E1E22; flex-wrap: wrap; }
 .jj-sitetab { display: inline-flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 999px; color: #E6E6E6; font: 700 13px 'DM Sans', system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+.jj-sitetab-more { border: 0; background: transparent; cursor: pointer; opacity: .75; }
+.jj-sitetab-rare[hidden] { display: none; }
 .jj-sitetab:hover { color: #CFFF4A; }
 .jj-sitetab.on { background: #CFFF4A; color: #111; }
 /* The page's own title becomes a quieter heading under that frame. */
