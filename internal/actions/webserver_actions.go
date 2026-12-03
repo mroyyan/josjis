@@ -324,9 +324,8 @@ func leRenewalConf(domain string) string {
 //
 // The certificate is the site's when tls.issue made it: it is named after the
 // site's domain (--cert-name), the site has HTTPS recorded, and the
-// certificate lists that domain. It is kept when any name on it (an old alias
-// or redirect, say) is now a domain, alias or redirect of a site that still
-// exists, or when certbot is not installed.
+// certificate lists that domain. It is kept when certbot is not installed or
+// cannot delete it. A name on it that another site now uses does not keep it.
 func removeLECert(ctx context.Context, env *Env, removed Site, remaining []Site) string {
 	d := removed.Domain
 	if validate.Domain(d) != nil {
@@ -353,11 +352,10 @@ func removeLECert(ctx context.Context, env *Env, removed Site, remaining []Site)
 			return "kept: the Let's Encrypt certificate " + d + " does not cover " + d
 		}
 	}
-	for _, n := range names {
-		if owner := hostOwner(remaining, n, ""); owner != "" {
-			return "kept: the Let's Encrypt certificate " + d + " also covers " + n + ", which " + owner + " uses"
-		}
-	}
+	// Another site that now uses one of the names on this certificate (an old
+	// alias that moved) has a certificate of its own, named after its own
+	// domain: nothing else uses this one, so it goes (kept, it could never renew,
+	// because its web root is gone).
 	if _, ok := installedPackages(ctx, env)["certbot"]; !ok {
 		return "kept: certbot is not installed, so the certificate " + d + " was left as it is"
 	}

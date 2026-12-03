@@ -62,25 +62,26 @@ func TestRemovingASiteDeletesItsLetsEncryptCertificate(t *testing.T) {
 	}
 }
 
-func TestACertificateThatAnotherSiteStillNamesIsKept(t *testing.T) {
+func TestACertificateIsDeletedEvenWhenAnotherSiteUsesANameOnIt(t *testing.T) {
 	p := newPKI(t)
 	e, fs, r := certEnv("nginx")
 	// a's certificate still lists shop.example.org, an alias a had before; it
-	// is now an alias of b.
+	// is now an alias of b. b has a certificate of its own, so nothing uses a's
+	// and it could never renew once a's web root is gone: it is deleted.
 	leSite(t, fs, p, `[{"domain":"a.example.com","kind":"static","tls":true},{"domain":"b.example.com","kind":"static","aliases":["shop.example.org"]}]`,
 		"a.example.com", "a.example.com", "shop.example.org")
 	res, err := removeSite(e, "a.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(certbotCalls(r)) != 0 || !strings.Contains(res["certificate"], "kept") || !strings.Contains(res["certificate"], "b.example.com") {
+	if len(certbotCalls(r)) != 1 || res["certificate"] != "deleted" {
 		t.Fatalf("%v %q", res, r.calls)
 	}
-	// The main domain of a remaining site counts too.
+	// The main domain of a remaining site on the certificate does not keep it either.
 	e, fs, r = certEnv("nginx")
 	leSite(t, fs, p, `[{"domain":"a.example.com","kind":"static","tls":true},{"domain":"c.example.com","kind":"static"}]`,
 		"a.example.com", "a.example.com", "c.example.com")
-	if res, err := removeSite(e, "a.example.com"); err != nil || len(certbotCalls(r)) != 0 || !strings.Contains(res["certificate"], "c.example.com") {
+	if res, err := removeSite(e, "a.example.com"); err != nil || len(certbotCalls(r)) != 1 || res["certificate"] != "deleted" {
 		t.Fatalf("%v %v %q", res, err, r.calls)
 	}
 }
