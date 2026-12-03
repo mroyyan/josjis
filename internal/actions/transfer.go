@@ -159,9 +159,9 @@ var TransferPack = &Def{
 		hw := &hashWriter{w: out, h: sha256.New()}
 		gz := gzip.NewWriter(hw)
 		dir := webRoot + "/" + site.Domain
-		if err := sr.RunStream(ctx, tarBinary, gz, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", dir, "."); err != nil {
+		if err := streamSiteTree(ctx, sr, site, gz, true); err != nil {
 			_ = out.Close()
-			return fail("the site's files could not be packed")
+			return fail(err.(*Error).Message)
 		}
 		if err := gz.Close(); err != nil {
 			_ = out.Close()

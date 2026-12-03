@@ -19,6 +19,8 @@ type streamRunner struct {
 	calls  []string
 	data   string
 	failOn string
+	// tars, when set, is what a tar of /var/www/<domain> produces.
+	tars map[string][]byte
 }
 
 func (s *streamRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
@@ -35,6 +37,14 @@ func (s *streamRunner) RunStream(ctx context.Context, bin string, w io.Writer, a
 	if s.failOn != "" && strings.Contains(c, s.failOn) {
 		_, _ = w.Write([]byte("partial output"))
 		return errors.New("boom")
+	}
+	if s.tars != nil {
+		for d, b := range s.tars {
+			if strings.Contains(c, " -C "+webRoot+"/"+d+" .") {
+				_, err := w.Write(b)
+				return err
+			}
+		}
 	}
 	_, err := w.Write([]byte(s.data))
 	return err
@@ -75,6 +85,9 @@ func decrypt(t *testing.T, e *Env, fs *memFS, name string) string {
 
 func TestSiteBackupIsCompressedEncryptedAndReadable(t *testing.T) {
 	e, fs, r := backupEnv()
+	fs.dirs["/var/www/blog.example.com"] = true
+	fs.files[sitesPath] = []byte(`[{"domain":"blog.example.com","kind":"php"}]`)
+	r.tars = map[string][]byte{"blog.example.com": mkTar(map[string]string{"public/index.php": strings.Repeat("site data ", 50000)})}
 	res, err := bcall(BackupCreate, e, `{"scope":"sites"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -83,17 +96,18 @@ func TestSiteBackupIsCompressedEncryptedAndReadable(t *testing.T) {
 	if name != "sites-20261201-030000.tar.gz.jjbk" {
 		t.Fatalf("name %q", name)
 	}
-	if !strings.HasSuffix(r.calls[0], "/usr/bin/tar --create --file - --exclude=.josjis-tmp --warning=no-file-changed -C /var/www .") {
+	if !strings.Contains(r.calls[0], "--exclude=.josjis-tmp --warning=no-file-changed -C /var/www/blog.example.com .") {
 		t.Fatalf("argv %s", r.calls[0])
 	}
 	raw := fs.files[backupDir+"/"+name]
 	if bytes.Contains(raw, []byte("site data")) {
 		t.Fatal("the backup holds readable data")
 	}
-	if got := decrypt(t, e, fs, name); got != r.data {
-		t.Fatal("the backup does not decrypt to the original")
+	got := decrypt(t, e, fs, name)
+	if m := readTar(t, got); len(m) != 2 || !strings.HasPrefix(m["./blog.example.com/public/index.php"], "site data") {
+		t.Fatalf("members %d", len(m))
 	}
-	if len(raw) >= len(r.data) {
+	if len(raw) >= len(got) {
 		t.Error("the backup is not compressed")
 	}
 }
@@ -121,6 +135,8 @@ func TestDatabaseBackupsUseTheRightDumpers(t *testing.T) {
 
 func TestAFailedBackupLeavesNoFile(t *testing.T) {
 	e, fs, r := backupEnv()
+	fs.dirs["/var/www/blog.example.com"] = true
+	fs.files[sitesPath] = []byte(`[{"domain":"blog.example.com","kind":"php"}]`)
 	r.failOn = "tar"
 	// The writer is only finalised on success, so a failure must not be stored as a backup.
 	if _, err := bcall(BackupCreate, e, `{"scope":"sites"}`); err == nil {

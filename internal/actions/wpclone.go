@@ -99,7 +99,7 @@ var WPClone = &Def{
 		// Files: the whole site folder, streamed straight into the new one.
 		rd, wr := io.Pipe()
 		go func() {
-			wr.CloseWithError(sr.RunStream(ctx, tarBinary, wr, "--create", "--file", "-", "--exclude=.josjis-tmp", "--exclude=./acme", "--warning=no-file-changed", "-C", srcDir, "."))
+			wr.CloseWithError(streamSiteTree(ctx, sr, src, wr, true))
 		}()
 		_, err = restoreSiteTree(ctx, env, pr, dst, rd, false)
 		_ = rd.Close()
