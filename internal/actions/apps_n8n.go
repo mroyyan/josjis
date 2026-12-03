@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -92,6 +93,10 @@ func n8nInstall(ctx context.Context, env *Env, p appInstallParams, app *oneClick
 	if msg := appMemoryShortfall(ctx, env, app); msg != "" {
 		return nil, invalid("%s", msg)
 	}
+	limits, msg := containerLimitsFor(app, memoryNow(env))
+	if msg != "" {
+		return nil, invalid("%s", msg)
+	}
 	name, vol := n8nNames(p.Domain)
 	containers, err := listContainers(ctx, env)
 	if err != nil {
@@ -122,8 +127,11 @@ func n8nInstall(ctx context.Context, env *Env, p appInstallParams, app *oneClick
 		return nil, &Error{Code: CodeFailed, Message: "the pinned " + app.Name + " image could not be pulled"}
 	}
 	undo := func() {
-		_, _ = env.Run.Run(ctx, systemdRun, dockerArgs("rm", "-f", "--", name)...)
-		_, _ = env.Run.Run(ctx, systemdRun, dockerArgs("volume", "rm", "-f", "--", vol)...)
+		// Also when the action's own time is up (a start watch that ran out).
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		_, _ = env.Run.Run(uctx, systemdRun, dockerArgs("rm", "-f", "--", name)...)
+		_, _ = env.Run.Run(uctx, systemdRun, dockerArgs("volume", "rm", "-f", "--", vol)...)
 		_ = env.Files.Remove(n8nKeyFile(name))
 	}
 	// The key is kept by the agent alone (root, 0600), so the container can be
@@ -137,12 +145,7 @@ func n8nInstall(ctx context.Context, env *Env, p appInstallParams, app *oneClick
 		undo()
 		return nil, &Error{Code: CodeFailed, Message: "the data volume could not be created"}
 	}
-	args := []string{"run", "-d", "--name", name, "--label", dockerLabel, "--restart", "unless-stopped",
-		"--memory", strconv.Itoa(app.ContainerMB) + "m", "--memory-swap", strconv.Itoa(app.ContainerMB) + "m", "--cpus", "1", "--pids-limit", "512",
-		"--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--pull", "never",
-		"-p", "127.0.0.1:" + strconv.Itoa(s.Port) + ":5678/tcp",
-		"-v", vol + ":/home/node/.n8n",
-		"--env-file", "/dev/stdin", "--", app.Image}
+	args := n8nRunArgs(name, vol, s.Port, app.Image, limits)
 	ir, ok := env.Run.(InputRunner)
 	if !ok {
 		undo()
@@ -152,11 +155,94 @@ func n8nInstall(ctx context.Context, env *Env, p appInstallParams, app *oneClick
 		undo()
 		return nil, &Error{Code: CodeFailed, Message: app.Name + " could not be started (is port " + strconv.Itoa(s.Port) + " free?), so everything was undone"}
 	}
-	out, err := env.Run.Run(ctx, systemdRun, dockerArgs("inspect", "--format", "{{.State.Running}}", "--", name)...)
-	if err != nil || strings.TrimSpace(string(out)) != "true" {
+	if why := containerStartWatch(ctx, env, name, s.Port, "/healthz", limits.MemoryMB); why != "" {
 		undo()
-		return nil, &Error{Code: CodeFailed, Message: app.Name + " stopped right after it started, so everything was undone"}
+		return nil, &Error{Code: CodeFailed, Message: app.Name + " " + why + ", so the container was stopped and everything was undone"}
 	}
 	return map[string]string{"domain": p.Domain, "app": app.ID, "version": app.Version, "url": "https://" + p.Domain + "/",
-		"login": "https://" + p.Domain + app.Login, "container": name, "volume": vol, "admin_user": p.AdminEmail}, nil
+		"login": "https://" + p.Domain + app.Login, "container": name, "volume": vol, "admin_user": p.AdminEmail,
+		"memory_mb": strconv.Itoa(limits.MemoryMB)}, nil
+}
+
+// n8nRunArgs is the docker run argument vector of the n8n container. The
+// memory limit is hard (--memory-swap equal to --memory: no swap), so using
+// too much kills the container early instead of pushing the whole server into
+// swapping or the kernel's global OOM; --oom-score-adj makes it the kernel's
+// first choice if the server runs out of memory anyway; and the restart
+// policy gives up after three failures, so a crash loop ends as a stopped
+// container the panel shows, not as an endless cycle of starts.
+func n8nRunArgs(name, vol string, port int, image string, l containerLimits) []string {
+	mem := strconv.Itoa(l.MemoryMB) + "m"
+	return []string{"run", "-d", "--name", name, "--label", dockerLabel, "--restart", "on-failure:3",
+		"--memory", mem, "--memory-swap", mem, "--memory-reservation", strconv.Itoa(l.ReservationMB) + "m",
+		"--oom-score-adj", strconv.Itoa(containerOOMScoreAdj),
+		"--cpus", "1", "--pids-limit", "512",
+		"--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--pull", "never",
+		"-p", "127.0.0.1:" + strconv.Itoa(port) + ":5678/tcp",
+		"-v", vol + ":/home/node/.n8n",
+		"--env-file", "/dev/stdin", "--", image}
+}
+
+// The startup watch: how often and how long a new container app is given to
+// answer. n8n's first start creates its database, which takes a while on a
+// small server. Tests shorten the pause.
+var (
+	containerWatchSleep = time.Sleep
+	containerWatchEvery = 2 * time.Second
+	containerWatchTries = 90 // three minutes
+)
+
+// containerWatchStable is how many checks in a row a running container must
+// pass when there is no curl to ask it over HTTP.
+const containerWatchStable = 5
+
+// containerStartWatch waits until a container that was just started answers
+// on 127.0.0.1:port (any HTTP status below 500 on path, asked by curl in a
+// sandbox as nobody, as for deployed apps). It fails at once when Docker
+// reports that the container was killed for memory, restarted or stopped,
+// and when the time is up. The error completes a sentence that starts with
+// the app's name; "" means it answers.
+func containerStartWatch(ctx context.Context, env *Env, name string, port int, path string, limitMB int) string {
+	haveCurl := env.Files.Exists(curlBin)
+	running := 0
+	for i := 0; i < containerWatchTries; i++ {
+		containerWatchSleep(containerWatchEvery)
+		if ctx.Err() != nil {
+			break
+		}
+		out, err := env.Run.Run(ctx, systemdRun, dockerArgs("inspect", "--format", "{{.State.Status}} {{.State.OOMKilled}} {{.RestartCount}}", "--", name)...)
+		if err != nil {
+			running = 0
+			continue
+		}
+		f := strings.Fields(string(out))
+		for len(f) < 3 {
+			f = append(f, "")
+		}
+		switch {
+		case f[1] == "true":
+			return "used up its " + strconv.Itoa(limitMB) + " MB memory limit while starting and was killed"
+		case f[2] != "" && f[2] != "0", f[0] == "restarting":
+			return "crashed while starting (Docker had to restart it)"
+		case f[0] == "exited" || f[0] == "dead":
+			return "stopped right after it started"
+		case f[0] != "running":
+			running = 0
+			continue
+		}
+		running++
+		if !haveCurl {
+			if running >= containerWatchStable {
+				return ""
+			}
+			continue
+		}
+		code, err := env.Run.Run(ctx, systemdRun, sandboxArgv("", true, curlBin, "--silent", "--output", "/dev/null", "--write-out", "%{http_code}", "--max-time", "5",
+			"http://127.0.0.1:"+strconv.Itoa(port)+path)...)
+		if n, aerr := strconv.Atoi(strings.TrimSpace(string(code))); err == nil && aerr == nil && n >= 100 && n < 500 {
+			return ""
+		}
+	}
+	secs := int((time.Duration(containerWatchTries) * containerWatchEvery).Seconds())
+	return "did not answer on port " + strconv.Itoa(port) + " within " + strconv.Itoa(secs) + " seconds"
 }

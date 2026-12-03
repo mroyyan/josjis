@@ -58,7 +58,8 @@ type oneClick struct {
 	Preset string
 	// Image is a container image named by digest (apps_n8n.go); such an app
 	// goes behind a reverse-proxy site instead of into a PHP site. ContainerMB
-	// is its memory limit.
+	// is the most memory its container is given; on a server with less
+	// headroom the limit is lower, never below MemMB (containerLimitsFor).
 	Image       string
 	ContainerMB int
 	// Install runs the app's own installer in the staging folder and returns
@@ -264,6 +265,67 @@ func appMemoryShortfall(ctx context.Context, env *Env, app *oneClick) string {
 	}
 	return "not enough memory: " + app.Name + " needs about " + strconv.Itoa(app.MemMB) + " MB on top of the components already installed (about " +
 		strconv.Itoa(used) + " MB), but this server has about " + strconv.Itoa(budget) + " MB to give (" + strconv.Itoa(srv.RAMMB) + " MB in total). Add memory first"
+}
+
+// appLiveReserveMB is the memory a container app leaves free when it is
+// installed: for the system, the panel, the agent and the growth of the
+// databases and caches that MemAvailable does not show yet.
+const appLiveReserveMB = 256
+
+// memNow is what /proc/meminfo says is available now.
+type memNow struct {
+	AvailMB, SwapFreeMB int
+	Known               bool // MemAvailable was read
+}
+
+func memoryNow(env *Env) memNow {
+	b, err := env.Proc.ReadFile("/proc/meminfo")
+	if err != nil {
+		return memNow{}
+	}
+	m := parseMeminfo(b)
+	avail, ok := m["MemAvailable"]
+	if !ok || avail <= 0 {
+		return memNow{}
+	}
+	return memNow{AvailMB: int(avail / 1024), SwapFreeMB: int(m["SwapFree"] / 1024), Known: true}
+}
+
+// containerLimits are the memory settings of a container app.
+type containerLimits struct {
+	// MemoryMB is --memory and --memory-swap (the container never swaps): the
+	// headroom the server has now, less the reserve, between the app's own
+	// need (the floor) and its ContainerMB (the most it is given).
+	MemoryMB int
+	// ReservationMB is --memory-reservation. Docker makes it memory.low on
+	// cgroup v2, which shields that much of the container's memory from
+	// reclaim, so it is kept at a quarter of the limit: the container gets a
+	// little protection, never at the cost of the database or the panel.
+	ReservationMB int
+}
+
+// containerOOMScoreAdj makes the container's processes the kernel's first
+// choice when the whole server runs out of memory (the panel, the agent and
+// the databases keep their default scores).
+const containerOOMScoreAdj = 1000
+
+// containerLimitsFor checks what is available now (free memory and swap
+// from /proc/meminfo, not only the estimates) against the app's need plus the
+// reserve, and works out the container's limits. A non-empty string is the
+// reason to refuse.
+func containerLimitsFor(app *oneClick, m memNow) (containerLimits, string) {
+	if !m.Known {
+		return containerLimits{}, "the server's available memory could not be read from /proc/meminfo, so " + app.Name + " was not installed"
+	}
+	need := app.MemMB + appLiveReserveMB
+	if have := m.AvailMB + m.SwapFreeMB; have < need {
+		return containerLimits{}, "not enough free memory right now: " + app.Name + " needs about " + strconv.Itoa(app.MemMB) + " MB and " +
+			strconv.Itoa(appLiveReserveMB) + " MB is kept free for the system, the panel and the databases, but only about " + strconv.Itoa(have) +
+			" MB is available (" + strconv.Itoa(m.AvailMB) + " MB of memory and " + strconv.Itoa(m.SwapFreeMB) + " MB of swap). Stop something, add memory or swap, and try again"
+	}
+	// The container may not swap, so its limit comes from memory alone.
+	limit := min(app.ContainerMB, max(app.MemMB, m.AvailMB-appLiveReserveMB))
+	return containerLimits{MemoryMB: limit, ReservationMB: limit / 4}, ""
 }
 
 func itoa64(n int64) string {
@@ -624,7 +686,7 @@ var AppCatalog = &Def{
 
 func init() {
 	RegisterDefs(AppInstall, AppCatalog)
-	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app. Joomla or Nextcloud into an empty PHP site: a pinned release checked against the checksum built into the program, a new database, the app's own installer run as the site's user with the admin account chosen in the panel, and for Nextcloud a data folder outside the web root and the site's Nextcloud web server preset. n8n behind a reverse-proxy site: the Docker image pinned by digest, published on 127.0.0.1 at the site's port only, a data volume of its own, an encryption key kept by the agent, and the owner account set from the panel."}
+	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app. Joomla or Nextcloud into an empty PHP site: a pinned release checked against the checksum built into the program, a new database, the app's own installer run as the site's user with the admin account chosen in the panel, and for Nextcloud a data folder outside the web root and the site's Nextcloud web server preset. n8n behind a reverse-proxy site: the Docker image pinned by digest, published on 127.0.0.1 at the site's port only, a data volume of its own, an encryption key kept by the agent, and the owner account set from the panel; refused when the memory free now is short, the container gets a hard memory limit that fits it and at most three restarts, and the install is undone if n8n does not answer within three minutes."}
 	permissionDocs["oneclick.list"] = permissionInfo{EffectRead, "Lists the one-click apps and the release of each that the panel installs."}
 }
 
