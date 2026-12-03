@@ -54,7 +54,7 @@ func TestMonitorValidation(t *testing.T) {
 		"status 600":      func(m *Monitor) { m.ExpectStatus = 600 },
 		"keyword control": func(m *Monitor) { m.Keyword = "a\x01" },
 		"keyword long":    func(m *Monitor) { m.Keyword = strings.Repeat("k", 101) },
-		"type ping":       func(m *Monitor) { m.Type = "ping" },
+		"type icmp":       func(m *Monitor) { m.Type = "icmp" },
 		"type empty":      func(m *Monitor) { m.Type = "" },
 	}
 	for name, mut := range bad {

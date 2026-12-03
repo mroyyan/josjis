@@ -9,9 +9,9 @@ A monitor is one check, set by an administrator (operators and administrators ca
 | Field | Meaning |
 |---|---|
 | Name | Up to 60 characters, no control characters or `<` `>`. Shown on the status page when the monitor is public |
-| Check | **Web address**: a GET request; or **TCP port**: a connection is opened and closed (no data is sent, no banner is read). There is no ICMP ping: it needs raw sockets, which the unprivileged panel does not have |
+| Check | **Web address**: a GET request; **TCP port**: a connection is opened and closed (no data is sent, no banner is read); or **Ping**: three ICMP echo requests (see [Ping](#ping-icmp-echo)) |
 | Target | **A website on this server** (its domain or an alias, from the agent's site list) or **a public host name** you type. Always a lower-case DNS name, never an address, never with a port or path in it |
-| Scheme, port, path | HTTP only. Port empty means 80 or 443. The path starts with `/` and may use letters, digits and `. _ ~ ! $ & ' ( ) * + , ; = : @ % / ? -`, up to 200 characters |
+| Scheme, port, path | HTTP only (a TCP check has a port and nothing else, a ping has none of them). Port empty means 80 or 443. The path starts with `/` and may use letters, digits and `. _ ~ ! $ & ' ( ) * + , ; = : @ % / ? -`, up to 200 characters |
 | Expected status | Empty: any 2xx or 3xx counts as up. Or one exact code (100 to 599); with a 3xx code redirects are not followed |
 | Must contain | Optional text (up to 100 characters) that has to appear in the first 64 KB of the page |
 | How often | 1, 2, 5, 10, 15, 30 or 60 minutes |
@@ -20,9 +20,9 @@ A monitor is one check, set by an administrator (operators and administrators ca
 
 Up to 30 monitors. A new monitor is checked within a minute.
 
-**When is it down?** After two checks in a row fail; it is up again after one check that passes. Each change sends one alert to the webhook under Settings, Notifications: `monitor.down` (with the monitor's name, its address and the reason) and `monitor.up` (with how long it was down). The notifier holds back the same event for the same monitor for five minutes, so a flapping monitor cannot flood the channel. The first successful check of a new monitor says nothing.
+**When is it down?** After two checks in a row fail (a ping check fails when all three echo requests are lost); it is up again after one check that passes. Each change sends one alert to the webhook under Settings, Notifications: `monitor.down` (with the monitor's name, its address and the reason) and `monitor.up` (with how long it was down). The notifier holds back the same event for the same monitor for five minutes, so a flapping monitor cannot flood the channel. The first successful check of a new monitor says nothing.
 
-**What is kept.** In the panel's settings: for each monitor the last 100 checks (time, result, milliseconds, status code, reason) and a count of passed and total checks for each of the last 90 days (UTC). The uptime percentage is passed checks divided by all checks; the time the panel itself was not running is not counted either way, so it never shows as downtime. Changing a monitor's target (host, type, port, scheme or path) starts its history over; renaming does not. Deleting a monitor deletes its history.
+**What is kept.** In the panel's settings: for each monitor the last 100 checks (time, result, milliseconds, status code, reason, and for a ping the number of lost echo requests) and a count of passed and total checks for each of the last 90 days (UTC). The uptime percentage is passed checks divided by all checks; the time the panel itself was not running is not counted either way, so it never shows as downtime. Changing a monitor's target (host, type, port, scheme or path) starts its history over; renaming does not. Deleting a monitor deletes its history.
 
 **A site that was removed** from this server is not reported as down: its checks are skipped and the page says why. The same happens while the agent cannot tell which sites exist.
 
@@ -33,6 +33,19 @@ Checks are made from the panel, so an address typed into a form must never becom
 Consequence: a site of this server whose domain points to a private address (for example a name that resolves only inside your network) **cannot** be monitored from here, and a name that resolves to this server's own public address can be, if the server can reach its own public address (some providers do not allow that; the check then reports a timeout).
 
 **Connect: "This server directly"** (web checks of a site of this server only). The check goes to this machine on port 80 or 443 with the site name as the host name and TLS name, so a certificate is still verified like a visitor would, but DNS is not used. Use it for a site whose DNS does not point here yet, or that is only reachable inside your network, or on a provider that cannot reach its own public address. Any other port, and a redirect to another port, is refused, so the setting cannot be used to probe other services on the server. It is not offered for TCP checks or public host names.
+
+### Ping (ICMP echo)
+
+A ping check resolves the name like the other checks (every answer must be a public address, see above), then sends **3 echo requests** to one of those addresses, at least half a second apart, and waits **2 seconds** for each reply. Nothing about this can be set: not the count, the wait, the size (16 random bytes) nor the address family. The result:
+
+* **passed** when at least one reply came back. The time shown is the mean round trip of the replies, and the history says how many of the three were lost (`lost 1/3`);
+* **failed** ("no reply to any of the echo requests") when all three were lost; two such checks in a row make the monitor **down** and send `monitor.down`, as for any other check. A name that does not resolve, or an address that cannot be sent to at all (for example IPv6 on a server without IPv6; the next address of the name is tried first), fails too.
+
+A ping can target one of this server's sites or a public host name, never an address, and is not offered with "This server directly" (that would only ping this machine). Many hosts and cloud firewalls drop ICMP: a host that never answers a ping can still be up, so prefer a web or TCP check when the service has one.
+
+**How the panel pings without privileges.** It does not use raw sockets and does not run `ping`. Linux has *ICMP datagram sockets* (`socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)` and the IPv6 twin) for unprivileged programs: such a socket can only send echo requests and receive the replies the kernel matches to it, it cannot forge headers, read other traffic or send other ICMP types. The kernel allows them to the groups in `net.ipv4.ping_group_range` (the same setting covers IPv6). systemd (243 and newer) sets that range to every group in its default sysctl file, which Debian and Ubuntu ship (it is `0 2147483647` on a stock Debian 13), so it normally works as installed. The panel's unit needs nothing new: `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX` already covers these sockets, `socket(2)` is in `@system-service`, it keeps no capability (`CapabilityBoundingSet=` is empty), and it shares the host's network namespace, where the setting is read. The agent is not involved and has no ping action.
+
+**When the system does not allow it** (`cat /proc/sys/net/ipv4/ping_group_range` shows `1 0`, or a range that leaves out the `josjis` group), the panel says so: the type is not offered for new monitors, the API answers `400` with the reason, and an existing ping monitor is not checked and shows a note instead of failing (no `monitor.down`). To allow it, as root: `sysctl -w net.ipv4.ping_group_range="0 2147483647"` and the same line in a file under `/etc/sysctl.d/`, or a range that contains only the `josjis` group's id. Josjis does not change this setting itself.
 
 ## The public status page
 
@@ -68,5 +81,5 @@ Turn the page off and it answers `404` again at once.
 ## Limits and things not built
 
 * Checks run from the server they monitor. An outage of this server (or of its network) is not seen from outside; for that use a service elsewhere, or monitor this server from a second Josjis server.
-* No ICMP ping, no maintenance windows, no e-mail or SMS subscribers, no per-incident links to monitors; the overall line comes only from the monitors.
+* Ping needs ICMP datagram sockets (Linux, `net.ipv4.ping_group_range`); there is no fallback through the agent or a raw socket. No maintenance windows, no e-mail or SMS subscribers, no per-incident links to monitors; the overall line comes only from the monitors.
 * Uptime and incident data are kept in the panel's database (settings `uptime.config` and `uptime.state`, about 10 KB per monitor) and are included in nothing else.

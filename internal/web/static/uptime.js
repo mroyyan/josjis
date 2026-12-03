@@ -21,6 +21,7 @@
   function pct(v) { return v < 0 ? 'no data' : (Math.round(v * 100) / 100).toFixed(2) + '%'; }
   function target(m) {
     if (m.type === 'tcp') { return 'TCP ' + m.host + ':' + m.port; }
+    if (m.type === 'ping') { return 'Ping ' + m.host; }
     return m.scheme + '://' + m.host + (m.port ? ':' + m.port : '') + m.path;
   }
   var STATUS = { up: ['Up', 'jj-chk-ok'], down: ['Down', 'jj-chk-bad'], unknown: ['Waiting', 'jj-chk-info'], paused: ['Paused', 'jj-chk-info'] };
@@ -57,7 +58,11 @@
       function input(v, ph) { var i = el('input', 'field'); i.type = 'text'; i.value = v == null ? '' : v; i.autocomplete = 'off'; i.spellcheck = false; if (ph) { i.placeholder = ph; } return i; }
       function sel(options, value, label) { var h = el('div', 'scopes'); var s = J.select(h, { options: options, value: value, label: label }); return { host: h, s: s }; }
       var name = input(m.name, 'Website'); row('Name', name, 'Shown on the status page when the monitor is public. Up to 60 characters.');
-      var type = sel([{ value: 'http', label: 'Web address (HTTP or HTTPS)' }, { value: 'tcp', label: 'TCP port' }], m.type, 'Type'); row('Check', type.host);
+      var ping = (data && data.ping) || { available: false, count: 3 };
+      var types = [{ value: 'http', label: 'Web address (HTTP or HTTPS)' }, { value: 'tcp', label: 'TCP port' }];
+      // A ping monitor can always be edited; a new one only where the system allows it.
+      if (ping.available || m.type === 'ping') { types.push({ value: 'ping', label: 'Ping (ICMP echo)' }); }
+      var type = sel(types, m.type, 'Type'); row('Check', type.host, ping.available ? '' : 'Ping is not offered: ' + (ping.reason || 'this system does not allow it') + '. See docs/uptime.md.');
       var src = sel([{ value: 'site', label: 'A website on this server' }, { value: 'host', label: 'A public host name' }], m.source, 'What to check'); row('Target', src.host, 'Only this server’s websites, or a public host name you type. Addresses, private networks and this machine are refused, and again whenever the check connects.');
       var dl = el('datalist'); dl.id = 'jj-up-sites';
       sites.forEach(function (d) { var o = el('option'); o.value = d; dl.appendChild(o); });
@@ -68,13 +73,15 @@
       var status = input(m.expect_status ? String(m.expect_status) : '', 'any 2xx or 3xx'); status.inputMode = 'numeric'; var rStatus = row('Expected status', status);
       var direct = sel([{ value: 'dns', label: 'Through its public address (DNS)' }, { value: 'direct', label: 'This server directly' }], m.direct ? 'direct' : 'dns', 'Connect'); var rDirect = row('Connect', direct.host, 'For a website whose DNS does not point here yet. The request goes to this server on port 80 or 443 with the site name, so the certificate is still checked.');
       var kw = input(m.keyword, 'optional'); var rKw = row('Must contain', kw, 'Text that must appear in the first 64 KB of the page.');
+      var rPing = row('Ping', el('div', 'jj-fhint', ping.count + ' echo requests, each waited for 2 seconds. The check fails only when none of them is answered; the time shown is the mean round trip, and lost requests are kept in the history.'));
       var iv = sel([1, 2, 5, 10, 15, 30, 60].map(function (n) { return { value: String(n), label: n === 1 ? 'Every minute' : 'Every ' + n + ' minutes' }; }), String(m.interval), 'Interval'); row('How often', iv.host, 'Down after two failed checks in a row; up again after one that passes.');
       var grp = input(m.group, 'Services'); row('Group', grp, 'How components are grouped on the status page.');
       var pub = sel([{ value: 'no', label: 'Private (only here)' }, { value: 'yes', label: 'Shown on the public status page' }], m.public ? 'yes' : 'no', 'Public'); row('Public', pub.host);
       var en = sel([{ value: 'on', label: 'On' }, { value: 'off', label: 'Paused' }], m.enabled ? 'on' : 'off', 'Checking'); row('Checking', en.host);
       function refresh() {
-        var http = type.s.value() === 'http';
+        var http = type.s.value() === 'http', isPing = type.s.value() === 'ping';
         [rScheme, rPath, rStatus, rKw].forEach(function (r) { r.hidden = !http; });
+        rPort.hidden = isPing; rPing.hidden = !isPing;
         rDirect.hidden = !(http && src.s.value() === 'site');
       }
       type.host.addEventListener('change', refresh); src.host.addEventListener('change', refresh); refresh();
@@ -85,7 +92,7 @@
         var p = port.value.trim(), st = status.value.trim();
         if ((p && !/^[0-9]{1,5}$/.test(p)) || (st && !/^[0-9]{3}$/.test(st))) { msg.textContent = 'The port and the status are numbers.'; return; }
         var b = { name: name.value, type: type.s.value(), source: src.s.value(), host: host.value.trim().toLowerCase(), interval: parseInt(iv.s.value(), 10), enabled: en.s.value() === 'on', public: pub.s.value() === 'yes', group: grp.value };
-        if (p) { b.port = parseInt(p, 10); }
+        if (p && b.type !== 'ping') { b.port = parseInt(p, 10); }
         if (http && b.source === 'site' && direct.s.value() === 'direct') { b.direct = true; }
         if (http) { b.scheme = scheme.s.value(); b.path = path.value || '/'; if (st) { b.expect_status = parseInt(st, 10); } if (kw.value) { b.keyword = kw.value; } }
         go.disabled = true; msg.textContent = '';
@@ -104,7 +111,7 @@
       var list = (m.checks || []).slice().reverse();
       if (!list.length) { body.appendChild(el('p', 'jj-dtext', 'No checks yet.')); return; }
       var pre = el('pre', 'jj-logbox');
-      pre.textContent = list.map(function (c) { return stamp(c.t) + '  ' + (c.ok ? 'OK    ' : 'FAILED') + '  ' + c.ms + ' ms' + (c.code ? '  HTTP ' + c.code : '') + (c.err ? '  ' + c.err : ''); }).join('\n');
+      pre.textContent = list.map(function (c) { return stamp(c.t) + '  ' + (c.ok ? 'OK    ' : 'FAILED') + '  ' + c.ms + ' ms' + (c.code ? '  HTTP ' + c.code : '') + (m.type === 'ping' ? '  lost ' + (c.lost || 0) + '/' + ((data.ping && data.ping.count) || 3) : '') + (c.err ? '  ' + c.err : ''); }).join('\n');
       body.appendChild(pre);
     });
   }
