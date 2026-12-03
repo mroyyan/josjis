@@ -109,6 +109,17 @@ type Site struct {
 	// Maintenance serves the web server's 503 page instead of the site while a
 	// push changes it. It is set and cleared by the push itself.
 	Maintenance bool `json:"maintenance,omitempty"`
+	// Release mode of a PHP site (phprelease.go, docs/php-deploy-design.md):
+	// its code comes from deploys into root-owned releases/<id>/, Release is
+	// the live one (the web server names it directly), WebDir is the folder
+	// of a release the web server serves ("" the release itself, or
+	// "public"), and Links are the persistent paths every new release links
+	// into the site's data/ folder. HealthPath (shared with balanced sites)
+	// is what the check after a switch asks for.
+	Releases bool     `json:"releases,omitempty"`
+	Release  string   `json:"release,omitempty"`
+	WebDir   string   `json:"web_dir,omitempty"`
+	Links    []string `json:"links,omitempty"`
 }
 
 const maxHosts = 10
@@ -255,8 +266,11 @@ func (s Site) validate() error {
 	if s.Egress != "" && s.Kind != "php" && s.Kind != "app" {
 		return invalid("network limits are for PHP sites and apps")
 	}
-	if s.Kind != "balance" && (len(s.Upstreams) != 0 || s.LB != "" || s.HealthPath != "" || len(s.Weights) != 0) {
+	if s.Kind != "balance" && (len(s.Upstreams) != 0 || s.LB != "" || (s.HealthPath != "" && !s.Releases) || len(s.Weights) != 0) {
 		return invalid("only a balanced site has servers to share traffic")
+	}
+	if err := s.validateReleases(); err != nil {
+		return err
 	}
 	switch s.Kind {
 	case "balance":

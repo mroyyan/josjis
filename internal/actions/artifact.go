@@ -331,6 +331,14 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 		cleanup()
 		return nil, err
 	}
+	if site.Kind == "php" {
+		res, err := activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Created: nowOf(env).Unix(), Artifact: sha, Branch: branch})
+		if err != nil {
+			return nil, err
+		}
+		res["sha256"], res["files"], res["bytes"] = sha, sum.Files, sum.Bytes
+		return res, nil
+	}
 	// The release is root's; the web server and the app only read it.
 	if err := releaseModes(env, dest); err != nil {
 		cleanup()
@@ -411,5 +419,5 @@ var ArtifactActivate = &Def{
 
 func init() {
 	RegisterDefs(ArtifactActivate)
-	permissionDocs["artifact.activate"] = permissionInfo{EffectChange, "Unpacks a build that CI offered (a waiting artifact, checked against its hash) into a new release of a static site or app and switches the site to it. Nothing in the archive is run; absolute names, \"..\", links and device files are refused, and the old release is kept for rollback."}
+	permissionDocs["artifact.activate"] = permissionInfo{EffectChange, "Unpacks a build that CI offered (a waiting artifact, checked against its hash) into a new release of a static site, an app or a PHP site in release mode and switches the site to it. Nothing in the archive is run; absolute names, \"..\", links and device files are refused, and the old release is kept for rollback. A PHP release is refused if it holds .git or the site's own data (storage/, .env, ...), gets the site's data/ linked in, and is put back if the site answers 500 or not at all after the switch."}
 }

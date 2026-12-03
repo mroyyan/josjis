@@ -23,8 +23,10 @@ type memFS struct {
 	modes map[string]os.FileMode
 	// symlinksInTree is what StripSymlinks pretends to find.
 	symlinksInTree int
-	// trees records SetTree calls as "dir uid:gid dirmode/filemode".
+	// trees records SetTree calls as "dir uid:gid dirmode/filemode", and
+	// specs the whole spec of each.
 	trees []string
+	specs map[string]TreeSpec
 }
 
 func newMemFS() *memFS {
@@ -59,6 +61,11 @@ func (m *memFS) Readlink(p string) (string, error) {
 }
 func (m *memFS) Symlink(t, l string) error { m.links[l] = t; return nil }
 func (m *memFS) RemoveAll(p string) error {
+	for k := range m.links {
+		if k == p || strings.HasPrefix(k, p+"/") {
+			delete(m.links, k)
+		}
+	}
 	for k := range m.files {
 		if k == p || strings.HasPrefix(k, p+"/") {
 			delete(m.files, k)
@@ -134,6 +141,10 @@ func (m *memFS) SetTree(p string, s TreeSpec) error {
 		m.modes[p+"/**"] = s.DirMode
 	}
 	m.trees = append(m.trees, fmt.Sprintf("%s %d:%d %o/%o", p, s.UID, s.GID, s.DirMode, s.FileMode))
+	if m.specs == nil {
+		m.specs = map[string]TreeSpec{}
+	}
+	m.specs[p] = s
 	return nil
 }
 func (m *memFS) Chmod(p string, mode os.FileMode) error { m.modes[p] = mode; return nil }
@@ -165,6 +176,28 @@ func (m *memFS) ListFiles(dir string, limit int) ([]string, bool, error) {
 	}
 	return out, false, nil
 }
+func (m *memFS) ListTree(dir string, limit int) ([]TreeEntry, bool, error) {
+	var out []TreeEntry
+	add := func(k string, kind byte) {
+		if strings.HasPrefix(k, dir+"/") {
+			out = append(out, TreeEntry{Path: strings.TrimPrefix(k, dir+"/"), Kind: kind})
+		}
+	}
+	for k := range m.files {
+		add(k, 'f')
+	}
+	for k := range m.dirs {
+		add(k, 'd')
+	}
+	for k := range m.links {
+		add(k, 'l')
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	if len(out) > limit {
+		return out[:limit], true, nil
+	}
+	return out, false, nil
+}
 func (m *memFS) ReadFile(p string) ([]byte, error) {
 	b, ok := m.files[p]
 	if !ok {
@@ -180,7 +213,7 @@ func (m *memFS) WriteAtomic(p string, d []byte, mode os.FileMode) error {
 	return nil
 }
 func (m *memFS) MkdirAll(p string, _ os.FileMode) error { m.dirs[p] = true; return nil }
-func (m *memFS) Remove(p string) error                  { delete(m.files, p); return nil }
+func (m *memFS) Remove(p string) error                  { delete(m.files, p); delete(m.links, p); return nil }
 func (m *memFS) Exists(p string) bool {
 	_, ok := m.files[p]
 	return ok || m.dirs[p]

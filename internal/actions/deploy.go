@@ -41,6 +41,13 @@ type ReleaseMeta struct {
 	// Branch the branch name it was tagged with (docs/artifact-deploy-design.md).
 	Artifact string `json:"artifact,omitempty"`
 	Branch   string `json:"branch,omitempty"`
+	// A release of a PHP site in release mode (phprelease.go): the links it was
+	// made with, its writable folders and the web folder, so a rollback and a
+	// restore find it as it was.
+	PHP      bool          `json:"php,omitempty"`
+	Links    []ReleaseLink `json:"links,omitempty"`
+	Writable []string      `json:"writable,omitempty"`
+	WebDir   string        `json:"web_dir,omitempty"`
 }
 
 type deployParams struct {
@@ -66,7 +73,8 @@ func deployTarget(raw json.RawMessage) string {
 	return p.Domain
 }
 
-// deployableSite finds a static site or an app the panel manages.
+// deployableSite finds a static site, an app or a PHP site in release mode the
+// panel manages.
 func deployableSite(env *Env, domain string) (Site, error) {
 	sitesMu.Lock()
 	defer sitesMu.Unlock()
@@ -75,11 +83,19 @@ func deployableSite(env *Env, domain string) (Site, error) {
 		return Site{}, &Error{Code: CodeFailed, Message: "the site list could not be read"}
 	}
 	for _, s := range list {
-		if s.Domain == domain && (s.Kind == "static" || s.Kind == "app") {
+		if s.Domain != domain {
+			continue
+		}
+		switch {
+		case s.Kind == "static" || s.Kind == "app":
 			return s, nil
+		case s.Kind == "php" && s.Releases:
+			return s, nil
+		case s.Kind == "php":
+			return Site{}, invalid("a PHP site takes deployments in release mode only: turn it on in the Deployments tab (for a new or empty site)")
 		}
 	}
-	return Site{}, invalid("deployments are for static sites and apps the panel manages")
+	return Site{}, invalid("deployments are for static sites, apps and PHP sites in release mode the panel manages")
 }
 
 // requireStaticSite is kept for callers that only need the check.
@@ -234,6 +250,9 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if err != nil {
 			return nil, err
 		}
+		if site.Kind == "php" && p.Dir != "" {
+			return nil, invalid("a PHP site is deployed from the top of the repository: leave the folder empty (commit the built tree to a deploy branch instead)")
+		}
 		pkgs := installedPackages(ctx, env)
 		if _, ok := pkgs["git"]; !ok {
 			return nil, invalid("install Git from Components first")
@@ -292,6 +311,11 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 				return nil, invalid("that folder does not exist in the repository")
 			}
 			link += "/" + p.Dir
+		}
+		if site.Kind == "php" {
+			// Checked, prepared, recorded, switched and checked over HTTP; on any
+			// failure the new release is removed and the old one stays live.
+			return activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix()})
 		}
 		if site.Kind == "app" {
 			root := dest
@@ -430,6 +454,12 @@ var DeployList = &Def{
 			}
 		}
 		live, _ := env.Files.Readlink(base + "/current")
+		// A PHP site in release mode is served from the release its record names;
+		// current is written after the switch, for processes and tasks.
+		phpLive, isPHP := "", false
+		if s, err := siteByDomain(env, p.Domain); err == nil && s.Kind == "php" && s.Releases {
+			phpLive, isPHP = s.Release, true
+		}
 		type row struct {
 			ReleaseMeta
 			Live bool `json:"live"`
@@ -444,16 +474,27 @@ var DeployList = &Def{
 				_ = json.Unmarshal(b, &m)
 				m.ID = n
 			}
-			out = append(out, row{m, live == "releases/"+n || strings.HasPrefix(live, "releases/"+n+"/")})
+			isLive := live == "releases/"+n || strings.HasPrefix(live, "releases/"+n+"/")
+			if isPHP {
+				isLive = n == phpLive
+			}
+			out = append(out, row{m, isLive})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
-		return map[string]any{"releases": out}, nil
+		res := map[string]any{"releases": out}
+		if isPHP {
+			res["php"] = true
+			// The record is the truth; a current link that disagrees (the agent
+			// stopped between the two) is put right by the next deploy or rollback.
+			res["current_differs"] = phpLive != "" && live != "releases/"+phpLive
+		}
+		return res, nil
 	},
 }
 
 // DeployRollback points the site at an earlier release.
 var DeployRollback = &Def{
-	Name: "deploy.rollback", MinRole: RoleAdmin, Sensitive: true, Timeout: 15 * time.Second, Target: deployTarget,
+	Name: "deploy.rollback", MinRole: RoleAdmin, Sensitive: true, Timeout: 2 * time.Minute, Target: deployTarget,
 	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 		var p deployParams
 		if err := Decode(raw, &p); err != nil {
@@ -472,6 +513,9 @@ var DeployRollback = &Def{
 		site, err := deployableSite(env, p.Domain)
 		if err != nil {
 			return nil, err
+		}
+		if site.Kind == "php" {
+			return rollbackPHPRelease(ctx, env, site.Domain, p.Release)
 		}
 		dir := base + "/releases/" + p.Release
 		if !env.Files.Exists(dir) {

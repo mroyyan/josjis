@@ -47,12 +47,17 @@ func actorOf(r *http.Request) wire.Actor {
 
 // callAgent maps agent failures to safe HTTP answers.
 func (s *Server) callAgent(w http.ResponseWriter, r *http.Request, action string, params any) (json.RawMessage, bool) {
+	return s.callAgentFor(w, r, action, params, 30*time.Second)
+}
+
+// callAgentFor is callAgent with another bound on how long the call may take.
+func (s *Server) callAgentFor(w http.ResponseWriter, r *http.Request, action string, params any, limit time.Duration) (json.RawMessage, bool) {
 	ag, ok := s.agentFor(w, r)
 	if !ok {
 		return nil, false
 	}
 	// Quick calls are bounded here; long package jobs use runJob instead.
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
 	res, err := ag.Do(ctx, action, params, actorOf(r), sessionFrom(r).ReauthAt)
 	if err == nil {

@@ -59,7 +59,9 @@ func (s *Server) handleDeployRollback(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	res, ok := s.callAgent(w, r, "deploy.rollback", map[string]string{"domain": d, "release": req.Release})
+	// A PHP site in release mode is checked over HTTP after a rollback, which
+	// takes longer than the usual quick call (the server writes for 60 s at most).
+	res, ok := s.callAgentFor(w, r, "deploy.rollback", map[string]string{"domain": d, "release": req.Release}, 55*time.Second)
 	if !ok {
 		return
 	}

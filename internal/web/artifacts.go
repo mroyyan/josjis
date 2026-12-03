@@ -458,7 +458,8 @@ func (s *Server) handleArtifactKeyCreate(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "expiry must be between 1 and "+strconv.Itoa(maxArtifactKeyDays)+" days")
 		return
 	}
-	// Only a static site or an app takes a build; ask the agent, as the staging pages do.
+	// Only a static site, an app or a PHP site in release mode takes a build;
+	// ask the agent, as the staging pages do.
 	ag, ok := s.agentFor(w, r)
 	if !ok {
 		return
@@ -473,8 +474,8 @@ func (s *Server) handleArtifactKeyCreate(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "no such site")
 		return
 	}
-	if site.Kind != "static" && site.Kind != "app" {
-		writeError(w, http.StatusBadRequest, "builds from CI are for static sites and apps")
+	if site.Kind != "static" && site.Kind != "app" && !(site.Kind == "php" && site.Releases) {
+		writeError(w, http.StatusBadRequest, "builds from CI are for static sites, apps and PHP sites in release mode")
 		return
 	}
 	if n, err := s.cfg.DB.CountActiveArtifactKeys(r.Context(), d); err != nil || n >= maxArtifactKeysSite {

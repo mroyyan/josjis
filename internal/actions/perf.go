@@ -147,7 +147,16 @@ func (s Site) frontController() bool {
 
 // phpDocRoot is the folder the web server serves a PHP site from. Laravel's
 // web root is the public/ folder of the app, which lives in the site's public/.
+//
+// A site in release mode is served from its live release by name, never
+// through the current link: the first request after a switch then has paths
+// PHP's realpath cache and OPcache have never seen (phprelease.go). The values
+// are checked again here, so a hand-edited site list cannot point the web
+// server anywhere else.
 func phpDocRoot(s Site) string {
+	if dir, ok := s.releaseDocRoot(); ok {
+		return dir
+	}
 	if s.Kind == "php" && s.Preset == "laravel" {
 		return webRoot + "/" + s.Domain + "/public/public"
 	}
@@ -269,6 +278,12 @@ func nginxPHPBody(s Site) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\troot %s;\n\tindex index.php index.html;\n", phpDocRoot(s))
+	if _, ok := s.releaseDocRoot(); ok {
+		// The agent's links in a release (public/storage) belong to the site's
+		// user, as does what they point at in data/; a link the site's code
+		// planted to a file it does not own is not followed.
+		b.WriteString("\tdisable_symlinks if_not_owner;\n")
+	}
 	// nginx refuses bodies over 1 MB and gives up on a slow PHP after 60 s unless told otherwise.
 	if s.PHPUpload > 0 {
 		fmt.Fprintf(&b, "\tclient_max_body_size %dm;\n", s.PHPUpload+1)
@@ -599,6 +614,9 @@ var SitePreset = &Def{
 		s, err := changeSite(ctx, env, p.Domain, false, func(s *Site) error {
 			if !presetKnown(s.Kind, p.Preset) {
 				return invalid("unknown preset for this kind of site")
+			}
+			if s.Releases {
+				return invalid("the preset of a site in release mode is set with its release settings (Deployments), before the first release")
 			}
 			s.Preset = p.Preset
 			if p.Preset == "plain" {

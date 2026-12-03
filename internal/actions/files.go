@@ -43,6 +43,9 @@ type FS interface {
 	// ListFiles returns the regular files under dir as relative paths, never
 	// following links, up to limit; truncated reports if there were more.
 	ListFiles(dir string, limit int) (paths []string, truncated bool, err error)
+	// ListTree returns every entry under dir with its kind (folder, file, link
+	// or other), never following a link, up to limit entries.
+	ListTree(dir string, limit int) (entries []TreeEntry, truncated bool, err error)
 	// Create opens a file for streaming writes; it appears at path only when closed.
 	Create(path string, mode os.FileMode) (io.WriteCloser, error)
 	Open(path string) (io.ReadCloser, error)

@@ -152,6 +152,9 @@ var TransferPack = &Def{
 		if !found {
 			return nil, invalid("only PHP and static sites can be moved")
 		}
+		if err := releaseModeRefusal(site, "Moving a site to another server"); err != nil {
+			return nil, err
+		}
 		var idb [16]byte
 		if _, err := rand.Read(idb[:]); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "no id could be made"}

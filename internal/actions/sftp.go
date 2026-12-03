@@ -55,12 +55,12 @@ const (
 	// folder (one level up) is reachable as it is for the site's own PHP.
 	sftpStartDir = "/site/public"
 	// Symlinks and hard links are refused: the web server outside the chroot
-	// would follow a link to wherever it points (see the design note).
-	sftpForceCommand = "internal-sftp -u 0027 -d " + sftpStartDir + " -P symlink,hardlink"
-	sftpMarker       = "# Managed by JosJis. Changes made here are overwritten.\n# SFTP-only accounts of websites (docs/sftp-design.md). Only Match blocks for users JosJis made.\n"
-	maxSFTPSite      = 10
-	maxSFTPAll       = 50
-	maxSFTPKeys      = 5
+	// would follow a link to wherever it points (see the design note). The
+	// line of each account is sftpAccount.forceCommand.
+	sftpMarker  = "# Managed by JosJis. Changes made here are overwritten.\n# SFTP-only accounts of websites (docs/sftp-design.md). Only Match blocks for users JosJis made.\n"
+	maxSFTPSite = 10
+	maxSFTPAll  = 50
+	maxSFTPKeys = 5
 )
 
 var (
@@ -123,6 +123,25 @@ type sftpAccount struct {
 	Keys      []sftpKey `json:"keys"`
 	Updated   string    `json:"updated"`
 	Suspended bool      `json:"suspended,omitempty"`
+	// Start is where the account lands: "" the site's public/ folder, "data"
+	// its data/ folder (a PHP site in release mode, whose code is read-only).
+	Start string `json:"start,omitempty"`
+}
+
+// sftpDataDir is where an account of a PHP site in release mode lands.
+const sftpDataDir = "/site/data"
+
+// startDir is the folder the account lands in.
+func (a sftpAccount) startDir() string {
+	if a.Start == "data" {
+		return sftpDataDir
+	}
+	return sftpStartDir
+}
+
+// forceCommand is the account's internal-sftp line.
+func (a sftpAccount) forceCommand() string {
+	return "internal-sftp -u 0027 -d " + a.startDir() + " -P symlink,hardlink"
 }
 
 type sftpState struct {
@@ -133,7 +152,8 @@ type sftpState struct {
 // changed state file cannot smuggle anything into sshd's configuration.
 func (a sftpAccount) check() error {
 	if validate.Domain(a.Domain) != nil || !sitePathRe.MatchString(webRoot+"/"+a.Domain) || !sftpNameRe.MatchString(a.Name) ||
-		a.User != sftpUser(a.Domain, a.Name) || !sftpUserRe.MatchString(a.User) || len(a.Keys) == 0 || len(a.Keys) > maxSFTPKeys {
+		a.User != sftpUser(a.Domain, a.Name) || !sftpUserRe.MatchString(a.User) || len(a.Keys) == 0 || len(a.Keys) > maxSFTPKeys ||
+		(a.Start != "" && a.Start != "data") {
 		return errors.New("actions: a stored SFTP account is not valid")
 	}
 	for _, k := range a.Keys {
@@ -245,7 +265,7 @@ func renderSFTPConf(st sftpState) (string, error) {
 		}
 		b.WriteString("\nMatch User " + a.User + "\n")
 		b.WriteString("\tChrootDirectory " + sftpChroot(a.User) + "\n")
-		b.WriteString("\tForceCommand " + sftpForceCommand + "\n")
+		b.WriteString("\tForceCommand " + a.forceCommand() + "\n")
 		b.WriteString("\tAuthenticationMethods publickey\n\tPubkeyAuthentication yes\n")
 		b.WriteString("\tAuthorizedKeysFile " + keys + "\n\tAuthorizedKeysCommand none\n")
 		b.WriteString("\tPasswordAuthentication no\n\tKbdInteractiveAuthentication no\n")
@@ -363,7 +383,7 @@ func checkEffective(ctx context.Context, env *Env, st sftpState) ([]string, erro
 	allow := false
 	for _, a := range st.Accounts {
 		want := map[string]string{
-			"chrootdirectory": sftpChroot(a.User), "forcecommand": sftpForceCommand, "authorizedkeysfile": sftpKeyFile(a.User),
+			"chrootdirectory": sftpChroot(a.User), "forcecommand": a.forceCommand(), "authorizedkeysfile": sftpKeyFile(a.User),
 			"authenticationmethods": "publickey", "passwordauthentication": "no", "permittty": "no", "allowtcpforwarding": "no",
 			"x11forwarding": "no", "permittunnel": "no",
 		}
@@ -926,7 +946,11 @@ var SFTPList = &Def{
 			}
 			out = append(out, v)
 		}
-		res := map[string]any{"domain": p.Domain, "accounts": out, "max": maxSFTPSite, "max_keys": maxSFTPKeys, "path": sftpStartDir,
+		start := sftpStartDir
+		if s.Kind == "php" && s.Releases {
+			start = sftpDataDir
+		}
+		res := map[string]any{"domain": p.Domain, "accounts": out, "max": maxSFTPSite, "max_keys": maxSFTPKeys, "path": start,
 			"isolated": s.Isolated, "readonly_code": s.ReadOnlyCode}
 		if text, err := sshdReady(env); err == nil {
 			res["port"] = sshdPort(text)
@@ -999,6 +1023,9 @@ var SFTPSave = &Def{
 			}
 			a := sftpAccount{Domain: p.Domain, Name: p.Name, User: sftpUser(p.Domain, p.Name), Updated: now,
 				Keys: []sftpKey{{Line: line, Type: key.Type, Bits: key.Bits, Fingerprint: key.Fingerprint, Comment: key.Comment, Added: now}}}
+			if s.Kind == "php" && s.Releases {
+				a.Start = "data" // the code is read-only; the site's data is what changes
+			}
 			for _, o := range st.Accounts {
 				if o.User == a.User {
 					return nil, invalid("choose another name")

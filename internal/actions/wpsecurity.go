@@ -50,6 +50,9 @@ func wordPressSite(env *Env, domain string) (Site, error) {
 	}
 	for _, s := range list {
 		if s.Domain == domain && s.Kind == "php" {
+			if err := releaseModeRefusal(s, "WordPress"); err != nil {
+				return Site{}, err
+			}
 			if !env.Files.Exists(webRoot + "/" + domain + "/public/wp-config.php") {
 				return Site{}, invalid("there is no WordPress in this site")
 			}

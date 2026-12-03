@@ -189,6 +189,9 @@ func stageEligible(env *Env, s Site) error {
 	default:
 		return invalid("%s is a %s site: it owns no files or data, so it has no staging", s.Domain, s.Kind)
 	}
+	if s.Kind == "php" && s.Releases {
+		return invalid("%s is a PHP site in release mode: staging, previews and pushes of such sites are not built yet", s.Domain)
+	}
 	if isWordPressSite(env, s) {
 		return invalid("%s is a WordPress site: use the WordPress copy and push, which know its tables", s.Domain)
 	}

@@ -152,6 +152,9 @@ var WordPressInstall = &Def{
 		for _, s := range list {
 			if s.Domain == p.Domain && s.Kind == "php" {
 				isPHP = true
+				if err := releaseModeRefusal(s, "Installing WordPress"); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if !isPHP {

@@ -408,6 +408,9 @@ var AppInstall = &Def{
 		if s.Isolated {
 			return nil, invalid("the site is isolated")
 		}
+		if err := releaseModeRefusal(s, "A one-click install"); err != nil {
+			return nil, err
+		}
 		base := webRoot + "/" + p.Domain
 		pub := base + "/public"
 		stage := base + "/.josjis-app"

@@ -75,8 +75,12 @@ var DeployAutoSet = &Def{
 		if validate.Domain(p.Domain) != nil {
 			return nil, invalid("the domain is not valid")
 		}
-		if _, err := deployableSite(env, p.Domain); err != nil {
+		site, err := deployableSite(env, p.Domain)
+		if err != nil {
 			return nil, err
+		}
+		if site.Kind == "php" && p.Enabled && p.Dir != "" {
+			return nil, invalid("a PHP site is deployed from the top of the repository: leave the folder empty")
 		}
 		autoDeployMu.Lock()
 		defer autoDeployMu.Unlock()
@@ -110,7 +114,14 @@ var DeployAutoSet = &Def{
 		if err := saveAutoDeploy(env, m); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the setting could not be saved"}
 		}
-		return map[string]any{"domain": p.Domain, "enabled": p.Enabled}, nil
+		res := map[string]any{"domain": p.Domain, "enabled": p.Enabled}
+		if site.Kind == "php" && p.Enabled {
+			// A push deploys and switches; nothing runs on the server, so a
+			// release that needs a migration runs on the old schema until
+			// someone runs it.
+			res["warning"] = "a pushed release goes live without its database migrations: nothing runs on the server, so run them yourself (a scheduled task or process on artisan or bin/console) before or right after a push that needs them"
+		}
+		return res, nil
 	},
 }
 
