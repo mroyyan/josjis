@@ -116,6 +116,23 @@ func siteRunsCode(kind string) bool { return kind == "php" || kind == "app" }
 // tree the site can rearrange, so a folder swapped for a link mid-walk cannot
 // pull another site's files, or the panel's, into the archive. Static and proxy
 // sites run no code and only the panel writes there, so root reads them.
+// repairSiteTmp gives a code-running site's own temp folder back to the site's
+// user. A site made by an older build can have it owned by root, which the
+// archive (run as the site) could not open. It is best effort and does nothing
+// when the folder or the user is missing.
+func repairSiteTmp(env *Env, s Site) {
+	if env == nil || env.Files == nil || !siteRunsCode(s.Kind) {
+		return
+	}
+	tmp := webRoot + "/" + s.Domain + "/tmp"
+	if !env.Files.Exists(tmp) {
+		return
+	}
+	if uid, gid, err := lookupUser(env, siteUser(s.Domain)); err == nil {
+		_ = env.Files.ChownTreeMode(tmp, uid, gid, 0o700, 0o600)
+	}
+}
+
 func streamSiteTree(ctx context.Context, sr StreamRunner, s Site, w io.Writer, skipACME bool) error {
 	args := []string{"--create", "--file", "-", "--exclude=.josjis-tmp"}
 	if skipACME {
@@ -154,6 +171,7 @@ func streamAllSites(ctx context.Context, env *Env, sr StreamRunner, w io.Writer)
 		rd, wr := io.Pipe()
 		done := make(chan error, 1)
 		go func() {
+			repairSiteTmp(env, s)
 			e := streamSiteTree(ctx, sr, s, wr, false)
 			wr.CloseWithError(e)
 			done <- e
@@ -275,7 +293,7 @@ func createBackupLocked(ctx context.Context, env *Env, p backupParams) (map[stri
 			return nil, invalid("no such site")
 		}
 		scope, ext = "site-"+p.Name, "tar"
-		produce = func(w io.Writer) error { return streamSiteTree(ctx, sr, site, w, true) }
+		produce = func(w io.Writer) error { repairSiteTmp(env, site); return streamSiteTree(ctx, sr, site, w, true) }
 	case "database":
 		dp := dbParams{Engine: p.Engine, Name: p.Name}
 		if err := dp.validate(); err != nil {

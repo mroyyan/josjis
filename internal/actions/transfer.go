@@ -159,6 +159,7 @@ var TransferPack = &Def{
 		hw := &hashWriter{w: out, h: sha256.New()}
 		gz := gzip.NewWriter(hw)
 		dir := webRoot + "/" + site.Domain
+		repairSiteTmp(env, site)
 		if err := streamSiteTree(ctx, sr, site, gz, true); err != nil {
 			_ = out.Close()
 			return fail(err.(*Error).Message)
