@@ -257,12 +257,13 @@
     function show(v) { on = v; state.textContent = on ? 'On.' : 'Off.'; btn.textContent = on ? 'Turn off' : 'Turn on'; btn.disabled = role !== 'admin'; if (role !== 'admin') { msg.textContent = 'Only administrators can change this.'; } }
     btn.addEventListener('click', function () {
       btn.disabled = true; msg.textContent = '';
-      fetch('/api/v1/metrics/prometheus/settings', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify({ enabled: !on }) })
-        .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); })
-        .then(function (r) {
+      J.withCode(function () {
+        return fetch('/api/v1/metrics/prometheus/settings', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify({ enabled: !on }) })
+          .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+      }).then(function (r) {
           if (r.status !== 200) { msg.textContent = (r.data && r.data.error) || 'Could not save.'; btn.disabled = false; return; }
           show(r.data.enabled); J.toast(r.data.enabled ? 'Prometheus endpoint is on.' : 'Prometheus endpoint is off.');
-        });
+        }).catch(function (e) { btn.disabled = false; if (e && e.message !== 'Cancelled.') { msg.textContent = e.message; } });
     });
     return { card: c, load: function () { J.get('/api/v1/metrics/prometheus/settings').then(function (j) { if (j && !j.error) { show(!!j.enabled); } else { state.textContent = 'Only administrators can see this.'; } }); } };
   }

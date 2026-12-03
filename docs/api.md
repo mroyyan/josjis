@@ -302,3 +302,5 @@ Routes of the Uptime page (`/uptime`) under `/api/v1`, added from `internal/web/
 | `POST /uptime/incidents`, `PUT /uptime/incidents/{id}`, `DELETE /uptime/incidents/{id}` | admin | `{"title","body","status":"investigating"\|"identified"\|"monitoring"\|"resolved"}`; plain text, no `<` or `>`; up to 50 notes |
 
 The public page is not an API route: `GET /status` (HTML) and `GET /status.json` need no session and answer `404` while the page is off. Webhook alerts gain `monitor.down` and `monitor.up`.
+
+Review of 0.35.0: `PUT /account/passkeys/policy` with `refuse_synced: false`, `PUT /metrics/prometheus/settings` with `enabled: true` and `PUT /uptime/page` with `enabled: true` answer 403 `reauth_required` without a fresh second factor. Per-address limits and audit addresses follow the visitor behind a local proxy, see [security.md](security.md#behind-a-reverse-proxy-review-of-0350).

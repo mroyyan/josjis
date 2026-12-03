@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"strings"
 	"sync/atomic"
@@ -44,8 +45,9 @@ type Config struct {
 	// "127.0.0.1:8888" and "localhost:8888". Requests with any other Host are
 	// refused, which defeats DNS rebinding.
 	AllowedHosts []string
-	// CookieSecure marks cookies Secure and adds HSTS. Set it when the panel is
-	// served over HTTPS.
+	// CookieSecure marks cookies Secure (with the __Host- prefix) and adds HSTS. Set it when visitors
+	// reach the panel over HTTPS: served with --tls-cert, or behind a proxy that ends TLS
+	// (a --public-origin that starts with https://).
 	CookieSecure bool
 	Issuer       string
 	// PublicOrigin is the address people open the panel at, for example
@@ -368,19 +370,79 @@ func (s *Server) Handler() http.Handler {
 		add(s, mux)
 	}
 
-	return s.recoverer(s.headers(s.hostCheck(s.pageGate(mux))))
+	return s.recoverer(s.withVisitor(s.headers(s.hostCheck(s.pageGate(mux)))))
 }
 
 // extraRoutes are routes that files of their own add in init(), so a feature
 // does not have to edit the long route table above.
 var extraRoutes []func(s *Server, mux *http.ServeMux)
 
-func clientIP(r *http.Request) string {
+// connIP is the address of the TCP peer.
+func connIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+type visitorKey struct{}
+
+// proxyHeaders are the headers a reverse proxy adds. A request from loopback that carries one came
+// through a proxy; one without comes straight from this machine (an SSH tunnel, curl).
+var proxyHeaders = []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "X-Forwarded-Proto", "X-Forwarded-Host"}
+
+// proxiedUnknown is the key of requests that came through a proxy but whose visitor address cannot
+// be told (too few entries or not an address). They share one bucket of their own, never the one of
+// the direct loopback users.
+const proxiedUnknown = "proxied-unknown"
+
+// visitorAddr is the address rate limits and the audit log use for a request. From a non-loopback
+// peer it is the peer itself and every proxy header is ignored. From loopback with a proxy header it
+// is the visitor the trusted proxies saw (see hookClientIP), or proxiedUnknown. From loopback
+// without one it is the loopback address: an SSH-tunnel user or a local tool, who must not share a
+// bucket with strangers on the internet.
+func visitorAddr(r *http.Request, hops int) string {
+	ip := connIP(r)
+	a, err := netip.ParseAddr(ip)
+	if err != nil || !a.IsLoopback() {
+		return ip
+	}
+	proxied := false
+	for _, h := range proxyHeaders {
+		if len(r.Header.Values(h)) > 0 {
+			proxied = true
+			break
+		}
+	}
+	if !proxied {
+		return ip
+	}
+	if hops < 1 {
+		hops = 1
+	}
+	if parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ","); len(parts) >= hops {
+		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-hops])); err == nil {
+			return v.Unmap().String()
+		}
+	}
+	return proxiedUnknown
+}
+
+// withVisitor computes the visitor address once per request.
+func (s *Server) withVisitor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitorAddr(r, s.cfg.TrustedProxyHops))))
+	})
+}
+
+// clientIP is the visitor's address: see visitorAddr. Outside the server's handler chain it is the
+// connection's own address.
+func clientIP(r *http.Request) string {
+	if v, ok := r.Context().Value(visitorKey{}).(string); ok {
+		return v
+	}
+	return connIP(r)
 }
 
 // releaseSoon hands memory back to the system a few seconds after a request

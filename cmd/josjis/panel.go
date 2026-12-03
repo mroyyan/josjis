@@ -122,13 +122,17 @@ func runPanel(args []string) error {
 		}
 	}
 
+	// An https public origin means a reverse proxy ends TLS for the browser: the session cookie must then
+	// be Secure with the __Host- prefix and the panel must send HSTS, even though it listens on plain http.
+	secure := cookieSecure(useTLS, origin)
+
 	rm, err := remote.New(db, *data)
 	if err != nil {
 		return fmt.Errorf("remote identity: %w", err)
 	}
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, PublicOrigin: origin, TrustedProxyHops: hops, Version: version.Current(), Remote: rm,
+		Log: log, AllowedHosts: hosts, CookieSecure: secure, PublicOrigin: origin, TrustedProxyHops: hops, Version: version.Current(), Remote: rm,
 		DataDir: *data, ArtifactMaxBytes: int64(*artifactMB) << 20,
 	})
 	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
@@ -212,4 +216,10 @@ func runPanel(args []string) error {
 		return hs.Shutdown(sctx)
 	}
 	return nil
+}
+
+// cookieSecure reports whether visitors reach the panel over https: it serves TLS itself, or the public
+// origin it is told is https (a proxy in front ends TLS). Plain http on localhost keeps working without.
+func cookieSecure(useTLS bool, origin string) bool {
+	return useTLS || strings.HasPrefix(origin, "https://")
 }

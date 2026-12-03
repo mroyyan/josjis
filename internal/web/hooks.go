@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -187,30 +186,14 @@ func ParseTrustedProxyHops(n int) (int, error) {
 // from the right, which is how it works behind a CDN plus a local proxy (client, CDN) with N=2. The
 // entries to the right of that were added by proxies the administrator trusts, so a sender cannot
 // forge the one picked; entries further left are never used. When the header has fewer entries than
-// that, or the entry is not an address, the connection's own address is used. From anywhere that is
+// that, or the entry is not an address, the request shares the "proxied-unknown" bucket. From anywhere that is
 // not loopback the header is ignored. Without this, one noisy sender would use up the shared rate
 // limit and block real deliveries.
 func (s *Server) hookClientIP(r *http.Request) string {
 	return hookClientIPHops(r, s.cfg.TrustedProxyHops)
 }
 
-func hookClientIPHops(r *http.Request, hops int) string {
-	if hops < 1 {
-		hops = 1
-	}
-	ip := clientIP(r)
-	if a, err := netip.ParseAddr(ip); err == nil && a.IsLoopback() {
-		if xff := strings.Join(r.Header.Values("X-Forwarded-For"), ","); xff != "" {
-			parts := strings.Split(xff, ",")
-			if len(parts) >= hops {
-				if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-hops])); err == nil {
-					return v.String()
-				}
-			}
-		}
-	}
-	return ip
-}
+func hookClientIPHops(r *http.Request, hops int) string { return visitorAddr(r, hops) }
 
 func verifyGitHub(secret string, body []byte, header string) bool {
 	const p = "sha256="
@@ -306,7 +289,11 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 	if p.After != "" && strings.Trim(p.After, "0") == "" {
 		p.Deleted = true
 	}
-	if !s.hooks.fresh(delivery, s.cfg.DB.Now()) {
+	// The delivery id is a header the signature does not cover, so a replayed body could carry a new one.
+	// The body itself is signed (GitHub) or at least identical (GitLab): it is what is remembered.
+	sum := sha256.Sum256(body)
+	now := s.cfg.DB.Now()
+	if !s.hooks.fresh(delivery, now) || !s.hooks.fresh("body:"+key+":"+hex.EncodeToString(sum[:]), now) {
 		writeJSON(w, http.StatusOK, map[string]string{"result": "duplicate"})
 		return
 	}

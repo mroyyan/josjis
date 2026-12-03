@@ -197,6 +197,7 @@ func TestPrometheusIsOffUntilAnAdminTurnsItOn(t *testing.T) {
 	}
 	adm := f.browser()
 	adm.signIn("owner")
+	adm.reauthed("owner")
 	if w := adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": true}); w.Code != 200 {
 		t.Fatalf("enable: %d %s", w.Code, body(w))
 	}
@@ -215,6 +216,7 @@ func TestPrometheusOutputParsesAndHasTheExpectedSeries(t *testing.T) {
 	f, tok := promFixture(t)
 	adm := f.browser()
 	adm.signIn("owner")
+	adm.reauthed("owner")
 	adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": true})
 	f.s.alertSnap.set(alertState{cpuOn: true})
 	w := f.bearer("GET", "/api/v1/metrics/prometheus", tok, "")
@@ -272,6 +274,7 @@ func TestPrometheusServiceDownAndAgentDown(t *testing.T) {
 	f, tok := promFixture(t)
 	adm := f.browser()
 	adm.signIn("owner")
+	adm.reauthed("owner")
 	adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": true})
 	f.agent.replies["service.status"] = `{"service":"x","state":"failed"}`
 	ss := parseProm(t, f.bearer("GET", "/api/v1/metrics/prometheus", tok, "").Body.String())
@@ -290,6 +293,7 @@ func TestMetricsTokenIsIsolated(t *testing.T) {
 	f, tok := promFixture(t)
 	adm := f.browser()
 	adm.signIn("owner")
+	adm.reauthed("owner")
 	adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": true})
 
 	// The token reaches nothing but the scrape route.
@@ -346,5 +350,28 @@ func TestMetricsScopeCannotBeMixed(t *testing.T) {
 	}
 	if w := adm.do("POST", "/api/v1/tokens", map[string]any{"name": "ok", "scopes": []string{"metrics:read"}}); w.Code != 201 {
 		t.Errorf("plain: %d %s", w.Code, body(w))
+	}
+}
+
+// Opening the metrics endpoint or the public status page is an exposure and needs a fresh second factor;
+// closing them does not.
+func TestExposingSettingsNeedAFreshSecondFactor(t *testing.T) {
+	f, _ := promFixture(t)
+	adm := f.browser()
+	adm.signIn("owner")
+	if w := adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": true}); w.Code != 403 || !strings.Contains(body(w), "reauth_required") {
+		t.Fatalf("prometheus on without reauth: %d %s", w.Code, body(w))
+	}
+	if f.s.promEnabled(t.Context()) {
+		t.Fatal("switched on without reauth")
+	}
+	if w := adm.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "T"}); w.Code != 403 {
+		t.Fatalf("status page on without reauth: %d %s", w.Code, body(w))
+	}
+	if w := adm.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": false, "title": "T"}); w.Code != 200 {
+		t.Fatalf("status page off needs no reauth: %d %s", w.Code, body(w))
+	}
+	if w := adm.do("PUT", "/api/v1/metrics/prometheus/settings", map[string]bool{"enabled": false}); w.Code != 200 {
+		t.Fatalf("prometheus off needs no reauth: %d", w.Code)
 	}
 }

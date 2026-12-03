@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -205,5 +206,27 @@ func TestDirectIsOnlyForWebChecksOfOwnSites(t *testing.T) {
 	m.Direct = false
 	if m.Target().Local {
 		t.Error("not direct, but local")
+	}
+}
+
+// A direct check dials this machine whatever the name says, so a redirect to another name could reach
+// another virtual host or a loopback-only location: only the monitored host (any scheme) is followed.
+func TestLocalCheckFollowsRedirectsOnlyOnTheSameHost(t *testing.T) {
+	for _, c := range []struct {
+		to   string
+		want bool
+	}{
+		{"https://example.com/login", true},
+		{"http://EXAMPLE.com:80/x", true},
+		{"https://example.com./x", true},
+		{"https://admin.internal.example.com/", false},
+		{"http://127.0.0.1/", false},
+		{"http://localhost/", false},
+		{"https://www.example.com/", false},
+	} {
+		u, _ := url.Parse(c.to)
+		if got := sameHost(u, "example.com"); got != c.want {
+			t.Errorf("%s: %v", c.to, got)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"testing"
+	"time"
 
 	"josjis/internal/webauthn"
 	"josjis/internal/webauthn/webauthntest"
@@ -23,6 +24,13 @@ func addSyncedPasskey(t *testing.T, f *fixture, b *browser, user string, a *weba
 	}
 }
 
+// syncedGood is a good assertion from a synced passkey: such an authenticator always reports BE=1.
+func syncedGood(o optionsOut, t *testing.T) webauthntest.Params {
+	p := good(o, t)
+	p.Flags = webauthntest.FlagUP | webauthntest.FlagUV | webauthntest.FlagBE
+	return p
+}
+
 func TestSyncedPasskeyMayReportACounterThatDoesNotRise(t *testing.T) {
 	f := setup(t, false)
 	a := webauthntest.New(webauthn.AlgES256)
@@ -32,7 +40,7 @@ func TestSyncedPasskeyMayReportACounterThatDoesNotRise(t *testing.T) {
 	signIn := func() int {
 		b := f.pkBrowser()
 		o := pendingOptions(t, f, b, "ops")
-		return b.do("POST", "/api/v1/auth/passkey", assertionBody(a, good(o, t), "")).Code
+		return b.do("POST", "/api/v1/auth/passkey", assertionBody(a, syncedGood(o, t), "")).Code
 	}
 	for i := 0; i < 3; i++ {
 		if c := signIn(); c != 200 {
@@ -93,7 +101,11 @@ func TestRefuseSyncedPasskeysPolicy(t *testing.T) {
 	discoverable := func(a *webauthntest.Authenticator) int {
 		b := f.pkBrowser()
 		o, _ := getOptions(t, b, "/api/v1/auth/passkey/login/options", nil)
-		return b.do("POST", "/api/v1/auth/passkey/login", assertionBody(a, good(o, t), handle)).Code
+		p := good(o, t)
+		if a == synced {
+			p = syncedGood(o, t)
+		}
+		return b.do("POST", "/api/v1/auth/passkey/login", assertionBody(a, p, handle)).Code
 	}
 	if c := discoverable(synced); c != 200 {
 		t.Fatalf("synced passwordless with the policy off: %d", c)
@@ -112,7 +124,7 @@ func TestRefuseSyncedPasskeysPolicy(t *testing.T) {
 	// The ordinary second step still takes it.
 	b := f.pkBrowser()
 	o := pendingOptions(t, f, b, "ops")
-	if w := b.do("POST", "/api/v1/auth/passkey", assertionBody(synced, good(o, t), "")); w.Code != 200 {
+	if w := b.do("POST", "/api/v1/auth/passkey", assertionBody(synced, syncedGood(o, t), "")); w.Code != 200 {
 		t.Fatalf("second-step use of a synced passkey: %d", w.Code)
 	}
 	// Turning passwordless sign-in on is refused while every passkey is synced.
@@ -149,5 +161,26 @@ func TestRefuseSyncedPasskeysPolicy(t *testing.T) {
 	}
 	if !audited {
 		t.Fatal("policy change not audited")
+	}
+}
+
+func TestTurningTheSyncedPolicyOffNeedsAFreshSecondFactor(t *testing.T) {
+	f := setup(t, false)
+	admin := f.pkBrowser()
+	admin.signIn("owner")
+	// Turning it on is not gated.
+	if w := admin.do("PUT", "/api/v1/account/passkeys/policy", map[string]bool{"refuse_synced": true}); w.Code != 200 {
+		t.Fatalf("on: %d %s", w.Code, body(w))
+	}
+	*f.now = f.now.Add(6 * time.Minute)
+	if w := admin.do("PUT", "/api/v1/account/passkeys/policy", map[string]bool{"refuse_synced": false}); w.Code != 403 {
+		t.Fatalf("off without a fresh second factor: %d %s", w.Code, body(w))
+	}
+	if !f.s.refuseSynced(t.Context()) {
+		t.Fatal("policy was switched off")
+	}
+	admin.reauthed("owner")
+	if w := admin.do("PUT", "/api/v1/account/passkeys/policy", map[string]bool{"refuse_synced": false}); w.Code != 200 {
+		t.Fatalf("off after reauth: %d %s", w.Code, body(w))
 	}
 }

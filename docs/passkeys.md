@@ -86,3 +86,5 @@ Chrome and Edge have a virtual authenticator (DevTools, More tools, WebAuthn) th
 - Resident-key-only policies: registration asks for a discoverable key when the device can ("preferred"). Passwordless sign-in works only with such keys.
 - Per-passkey renaming; remove and add again.
 - A panel-wide requirement to use passkeys.
+
+**The synced flag is the authenticator's own word.** Whether a passkey counts as "synced" is read from its backup-eligible (BE) flag when it is added; the panel cannot check it any other way, so an authenticator that lies at registration is believed (a hostile authenticator could call itself device-bound, which only makes the panel stricter about its counter, or synced, which the policy then refuses for passwordless sign-in). The flag cannot change afterwards (WebAuthn): an assertion whose BE flag differs from the stored one is refused and counted as a failed attempt, and the counter rule uses the stored classification only. Before this was fixed a device-bound credential could set BE=1 to switch off clone detection. Turning off "Refuse synced passkeys" needs a fresh second factor.

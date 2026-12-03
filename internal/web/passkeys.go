@@ -573,7 +573,13 @@ func (s *Server) verifyPasskey(r *http.Request, req *passkeyAssertRequest, user 
 	if err != nil {
 		return user, err.Error(), err
 	}
-	synced := pk.Synced || a.BackupEligible
+	// The backup-eligible flag is fixed for a credential's life (WebAuthn 6.3.3). One that differs from
+	// what was stored at registration is a different or tampered authenticator, and letting it
+	// through would let a device-bound credential switch its own clone detection off.
+	if a.BackupEligible != pk.Synced {
+		return user, "the passkey's backup flag changed since it was added", errors.New("backup flag")
+	}
+	synced := pk.Synced
 	if discoverable && synced && s.refuseSynced(r.Context()) {
 		return user, "synced passkeys are refused for passwordless sign-in", errUncounted
 	}
@@ -678,6 +684,10 @@ func (s *Server) handlePasskeyPolicy(w http.ResponseWriter, r *http.Request) {
 		RefuseSynced bool `json:"refuse_synced"`
 	}
 	if !decode(w, r, &req) {
+		return
+	}
+	// Turning the policy off weakens sign-in, so it needs a fresh second factor; turning it on does not.
+	if !req.RefuseSynced && !s.needReauth(w, r) {
 		return
 	}
 	var err error

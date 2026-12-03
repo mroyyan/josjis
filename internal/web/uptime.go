@@ -556,6 +556,10 @@ func (s *Server) handleUptimePagePut(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// A public status page is an exposure: switching it on (or saving it on) needs a fresh second factor.
+	if p.Enabled && !s.needReauth(w, r) {
+		return
+	}
 	s.uptime.mu.Lock()
 	defer s.uptime.mu.Unlock()
 	cfg, _ := s.loadUptime(r.Context())

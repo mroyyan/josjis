@@ -71,6 +71,10 @@ func (s *Server) handlePromSet(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	// Opening the metrics endpoint is an exposure: it needs a fresh second factor (turning it off does not).
+	if req.Enabled && !s.needReauth(w, r) {
+		return
+	}
 	var err error
 	if req.Enabled {
 		err = s.cfg.DB.SetSetting(r.Context(), promEnabledKey, []byte("1"))
