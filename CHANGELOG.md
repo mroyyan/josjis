@@ -4,7 +4,29 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
-### Fixed
+## [0.37.0] - 2026-12-04
+
+New features, and fixes found by running the 0.36.0 features on two real servers (Debian 13, 442 MB and 939 MB). What ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md); read it before relying on a new feature.
+
+### Added
+- **PHP sites in release mode** (phases 1 and 2 of docs/php-deploy-design.md): a new or empty PHP site can take builds from CI or Git into `releases/<id>` with a persistent `data/` folder, a switch with a health check and a put-back, and a rollback. Phase 2 adds Prepare (stop at a prepared release), switch, discard, and a closed list of release commands for Laravel and Symfony run as the site's own user (migrations need a fresh backup). Nothing runs as part of a deploy. Phase 1 ran on a real server with Nginx; phase 2 only with fakes. API, CLI (`josjis releases`) and Deployments tab included.
+- **Removing a site can delete its files** too (an unticked box in the removal dialog, `delete_files`): the folder, the site's user and group, logs and page cache. Never backups or databases. Only tested with fakes.
+- **Site file sync copies say which release the site served** (the page and the CLI show it).
+
+### Changed
+- Removing a site deletes the Let's Encrypt certificate even when another site now uses a name on it (it could never renew).
+- Database error text shown after a failed schema push no longer carries row values.
+- Removing Docker also removes containerd, runc and tini when apt lists them as no longer needed.
+- Remote servers: CPU, system and disk come from that server's own agent.
+
+### Fixed (found on real servers)
+- **n8n could freeze a small server** (a 939 MB server hung for 30 minutes and later hit the kernel's out-of-memory kill). The install now checks the memory free now, sizes the container's hard limit to it, and restarts only a few times. The id "n8n" was also refused by the panel.
+- Nextcloud: the release's 121 same-folder links were removed and failed the integrity check; they are copied now.
+- MongoDB: the install said "Add the MongoDB repository first" although it was added, and removal left `mongod` running.
+- Redis watchdog: no agent call (and no audit entries) on a server without Redis.
+- Backups of apps with a deployed release failed (release records were 0600); PHP release-mode Git deploys failed as `nobody` and left `releases/` too closed.
+- MariaDB replication: the binary log goes in the data folder (Debian 13 has no `/var/log/mysql`), triggers work under a binary log, and the dump's second pass for views is accepted.
+- Site file sync showed "undefined files" on the card and in the CLI.
 - **MariaDB replication setup refused every real dump** ("it has no GTID position"): `mariadb-dump` writes the position at the end of the dump, not in its header, and writes it empty (`''`) when the primary has logged nothing since the binary log was switched on (the normal first setup). Found on two real servers.
 
 - **The probe from a replica's agent always said "unreachable"** (PostgreSQL and MariaDB). The agent's unit allows only Unix sockets, so it could not open a TCP connection at all: the replica's view of the primary in the failover verdict was blind, and the agent's last check before a promote (does the old primary still answer?) could never refuse. The connection is now made by a throwaway unit (dynamic user, no capabilities, IPv4 only, only that one address reachable) running `josjis probe-tcp`. Found on two real servers.
