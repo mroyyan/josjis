@@ -1024,6 +1024,8 @@ dialog.jj-dialog { scrollbar-gutter: stable; }
 /* Confirmation dialog (J.ask). */
 .jj-confirm .jj-dtitle { margin-bottom: 8px; }
 .jj-confirm-list { margin: 10px 0 0; padding-left: 20px; color: #C9C9CE; font: 500 14px/1.5 'DM Sans', system-ui, sans-serif; }
+.jj-ask-check { margin: 16px 0 0; align-items: flex-start; }
+.jj-ask-check span { line-height: 1.45; }
 .jj-confirm-type { display: block; margin-top: 18px; color: #D8D8DC; font: 500 14px 'DM Sans', system-ui, sans-serif; }
 .jj-confirm-type strong { font-family: 'DM Mono', monospace; color: #F4F2EC; background: #26262B; padding: 1px 6px; border-radius: 6px; }
 .jj-confirm .field { margin-top: 8px; }

@@ -54,7 +54,7 @@ var permissionDocs = map[string]permissionInfo{
 	"component.remove":     {EffectDestructive, "Removes one package set."},
 	"site.list":            {EffectRead, "Lists the sites the panel manages."},
 	"site.add":             {EffectChange, "Creates a site: folder, system user, web server config and, for PHP, a pool."},
-	"site.remove":          {EffectDestructive, "Removes a site's configuration, service, scheduled tasks, SFTP accounts and the Let's Encrypt certificate certbot got for it (certbot delete). The site's folder under /var/www, its system user and its logs stay on the server until an administrator deletes them."},
+	"site.remove":          {EffectDestructive, "Removes a site: its web server config, services, processes, SFTP accounts, Redis user and the Let's Encrypt certificate certbot got for it (certbot delete). Its folder, system user and logs are kept, unless delete_files is set: then the folder (never following a link), the folders set aside for it, its system user and group, its log files and its page cache are deleted too. Backups and databases are never deleted."},
 	"site.options":         {EffectChange, "Changes a site's isolation, command execution and outgoing network policy."},
 	"site.codemode":        {EffectChange, "Makes WordPress code read-only or writable for the site."},
 	"site.scan":            {EffectRead, "Scans a site's files for known malware patterns (and ClamAV if installed)."},

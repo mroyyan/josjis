@@ -1,9 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"time"
 )
 
 func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
@@ -73,8 +77,39 @@ func (s *Server) handleSiteOptions(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(res)
 }
 
+// siteRemoveRequest is the optional body of a site's removal. Without a body,
+// or with delete_files false, the site's folder, user and logs are kept.
+type siteRemoveRequest struct {
+	DeleteFiles bool `json:"delete_files"`
+}
+
 func (s *Server) handleSiteRemove(w http.ResponseWriter, r *http.Request) {
-	res, ok := s.callAgent(w, r, "site.remove", map[string]string{"domain": r.PathValue("domain")})
+	var req siteRemoveRequest
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if len(bytes.TrimSpace(raw)) > 0 {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request")
+			return
+		}
+		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+			writeError(w, http.StatusBadRequest, "invalid request")
+			return
+		}
+	}
+	params := map[string]any{"domain": r.PathValue("domain")}
+	limit := 30 * time.Second
+	if req.DeleteFiles {
+		// The agent allows five minutes to delete a large site's files.
+		params["delete_files"] = true
+		limit = 6 * time.Minute
+	}
+	res, ok := s.callAgentFor(w, r, "site.remove", params, limit)
 	if !ok {
 		return
 	}

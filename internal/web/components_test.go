@@ -182,6 +182,45 @@ func TestSitesNeedAdminAndForwardOnlyTypedFields(t *testing.T) {
 	}
 }
 
+// A site's removal passes delete_files to the agent only when it is a true
+// boolean; without a body the call is the one it always was.
+func TestSiteRemoveForwardsDeleteFilesOnlyAsABoolean(t *testing.T) {
+	f := setup(t, false)
+	op, admin := f.browser(), f.browser()
+	op.signIn("ops")
+	admin.signIn("owner")
+	if w := op.do("DELETE", "/api/v1/sites/example.com", `{"delete_files":true}`); w.Code != 403 {
+		t.Fatalf("operator remove: %d", w.Code)
+	}
+	for _, bad := range []string{`{"delete_files":"true"}`, `{"delete_files":1}`, `{"delete_files":true,"path":"/etc"}`, `{"delete_files":true}{}`, `[true]`, `not json`} {
+		if w := admin.do("DELETE", "/api/v1/sites/example.com", bad); w.Code != 400 {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
+	}
+	if strings.Contains(f.agentCalls(), "site.remove") {
+		t.Fatalf("a malformed request reached the agent: %s", f.agentCalls())
+	}
+	for _, c := range []struct {
+		body any
+		want string
+	}{
+		{nil, `site.remove {"domain":"example.com"} by owner/admin`},
+		{`{}`, `site.remove {"domain":"example.com"} by owner/admin`},
+		{`{"delete_files":false}`, `site.remove {"domain":"example.com"} by owner/admin`},
+		{`{"delete_files":true}`, `site.remove {"delete_files":true,"domain":"example.com"} by owner/admin`},
+	} {
+		f.agent.mu.Lock()
+		f.agent.calls = nil
+		f.agent.mu.Unlock()
+		if w := admin.do("DELETE", "/api/v1/sites/example.com", c.body); w.Code != 200 {
+			t.Fatalf("%v: %d %s", c.body, w.Code, body(w))
+		}
+		if got := f.agentCalls(); !strings.Contains(got, c.want) {
+			t.Errorf("%v: calls %s", c.body, got)
+		}
+	}
+}
+
 func TestDatabasesNeedRolesAndNoSecretIsCached(t *testing.T) {
 	f := setup(t, false)
 	viewer, op, admin := f.browser(), f.browser(), f.browser()

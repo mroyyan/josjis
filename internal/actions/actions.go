@@ -87,7 +87,9 @@ type Env struct {
 	WebServer string
 	// LookupUser finds a system user's ids; nil means the real system.
 	LookupUser func(name string) (uid, gid int, err error)
-	Now        func() time.Time
+	// LookupGroup finds a system group's id; nil means the real system.
+	LookupGroup func(name string) (gid int, err error)
+	Now         func() time.Time
 	// Sites opens a site's folder for the file manager; nil means the real file system.
 	Sites SiteFiles
 	// Logs reads the end of a site's web server log; nil means the real files.

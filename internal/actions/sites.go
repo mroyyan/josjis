@@ -630,16 +630,31 @@ var SiteAdd = &Def{
 	},
 }
 
-// SiteRemove removes a website from the configuration. Its files are kept.
+// siteRemoveTarget names the site, and says so when its files go too.
+func siteRemoveTarget(raw json.RawMessage) string {
+	t := siteTarget(raw)
+	var p struct {
+		DeleteFiles bool `json:"delete_files"`
+	}
+	if t != "invalid" && json.Unmarshal(raw, &p) == nil && p.DeleteFiles {
+		return t + " (and its files)"
+	}
+	return t
+}
+
+// SiteRemove removes a website from the configuration. Its files are kept,
+// unless delete_files asks for them to be deleted too (site_purge.go).
 var SiteRemove = &Def{
 	Name:      "site.remove",
 	MinRole:   RoleAdmin,
 	Sensitive: true,
-	Timeout:   60 * time.Second,
-	Target:    siteTarget,
+	// Deleting a large site's files takes a while.
+	Timeout: 5 * time.Minute,
+	Target:  siteRemoveTarget,
 	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
 		var p struct {
-			Domain string `json:"domain"`
+			Domain      string `json:"domain"`
+			DeleteFiles bool   `json:"delete_files"`
 		}
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
@@ -703,7 +718,17 @@ var SiteRemove = &Def{
 				}
 			}
 		}
-		return res, nil
+		if !p.DeleteFiles {
+			return res, nil
+		}
+		// The site is gone from the list and nothing of it runs any more;
+		// sitesMu is still held, so no site can take its name meanwhile.
+		out := map[string]any{"files": purgeSite(ctx, env, p.Domain, next),
+			"not_deleted": "backups and databases are never deleted with a site"}
+		for k, v := range res {
+			out[k] = v
+		}
+		return out, nil
 	},
 }
 
