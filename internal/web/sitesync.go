@@ -345,6 +345,18 @@ func (s *Server) handleSyncPut(w http.ResponseWriter, r *http.Request) {
 	if !s.needReauth(w, r) {
 		return
 	}
+	// The target takes copies of a site only after an administrator accepted it there.
+	if p.Enabled {
+		dst, ok := s.agentByName(r.Context(), p.Target)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "that server is not registered")
+			return
+		}
+		if _, err := dst.Do(r.Context(), "sitesync.accept", map[string]string{"domain": d}, actorOf(r), sessionFrom(r).ReauthAt); err != nil {
+			writeError(w, http.StatusBadGateway, "the target server did not accept copies of this site: "+err.Error())
+			return
+		}
+	}
 	syncMu.Lock()
 	plans := s.syncPlans(r.Context())
 	if _, had := plans[d]; !had && len(plans) >= maxSyncSites {
