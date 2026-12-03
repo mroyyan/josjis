@@ -311,3 +311,60 @@ var SiteHosts = &Def{
 		return map[string]any{"domain": p.Domain, "aliases": next.Aliases, "redirects": next.Redirects, "needs_certificate": uncovered}, nil
 	},
 }
+
+// leRenewalConf is certbot's renewal file of a certificate named after a domain.
+func leRenewalConf(domain string) string {
+	return "/etc/letsencrypt/renewal/" + domain + ".conf"
+}
+
+// removeLECert deletes the Let's Encrypt certificate that tls.issue got for a
+// removed site, with its renewal file, so certbot does not keep trying to
+// renew it (the webroot is gone, so every renewal fails). It never fails the
+// removal: it says what it did, or why the certificate was kept.
+//
+// The certificate is the site's when tls.issue made it: it is named after the
+// site's domain (--cert-name), the site has HTTPS recorded, and the
+// certificate lists that domain. It is kept when any name on it (an old alias
+// or redirect, say) is now a domain, alias or redirect of a site that still
+// exists, or when certbot is not installed.
+func removeLECert(ctx context.Context, env *Env, removed Site, remaining []Site) string {
+	d := removed.Domain
+	if validate.Domain(d) != nil {
+		return ""
+	}
+	full, _ := certPaths(d)
+	if !env.Files.Exists(leRenewalConf(d)) && !env.Files.Exists(full) {
+		return "" // certbot has no certificate of this name
+	}
+	if !removed.TLS && len(removed.CertNames) == 0 {
+		return "kept: the Let's Encrypt certificate " + d + " was not issued through Josjis"
+	}
+	names := removed.CertNames
+	if b, err := readCertFile(env, full); err == nil {
+		chain, err := parseCertChain(b)
+		if err != nil {
+			return "kept: the Let's Encrypt certificate " + d + " could not be read"
+		}
+		names = nil
+		for _, n := range chain[0].DNSNames {
+			names = append(names, strings.ToLower(n))
+		}
+		if !contains(names, d) {
+			return "kept: the Let's Encrypt certificate " + d + " does not cover " + d
+		}
+	}
+	for _, n := range names {
+		if owner := hostOwner(remaining, n, ""); owner != "" {
+			return "kept: the Let's Encrypt certificate " + d + " also covers " + n + ", which " + owner + " uses"
+		}
+	}
+	if _, ok := installedPackages(ctx, env)["certbot"]; !ok {
+		return "kept: certbot is not installed, so the certificate " + d + " was left as it is"
+	}
+	// certbot delete removes the live, archive and renewal files of that one name.
+	if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=120",
+		certbotBin, "delete", "--cert-name", d, "--non-interactive"); err != nil {
+		return "kept: certbot could not delete the certificate " + d + "; run certbot delete --cert-name " + d
+	}
+	return "deleted"
+}

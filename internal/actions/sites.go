@@ -680,7 +680,16 @@ var SiteRemove = &Def{
 		// An uploaded private key is not kept for a site that is gone.
 		_ = env.Files.RemoveAll(customCertDir + "/" + p.Domain)
 		_, _ = applyEgress(ctx, env, next)
-		return map[string]string{"domain": p.Domain, "result": "removed"}, nil
+		res := map[string]string{"domain": p.Domain, "result": "removed"}
+		// Nor is its Let's Encrypt certificate, which certbot would fail to renew.
+		for _, s := range cur {
+			if s.Domain == p.Domain {
+				if note := removeLECert(ctx, env, s, next); note != "" {
+					res["certificate"] = note
+				}
+			}
+		}
+		return res, nil
 	},
 }
 
