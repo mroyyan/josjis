@@ -145,8 +145,8 @@ type healSvc struct {
 type healState struct {
 	tick    sync.Mutex // one pass at a time
 	pauseMu sync.Mutex // serialises changes to the maintenance list
-	mu   sync.Mutex
-	svc  map[string]*healSvc
+	mu      sync.Mutex
+	svc     map[string]*healSvc
 	// restarts remembers when each service was restarted, also after it came back, so a service that
 	// keeps stopping cannot be restarted more than healMaxAttempts times in healWindow.
 	restarts map[string][]time.Time
