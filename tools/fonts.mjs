@@ -17,7 +17,8 @@ const families = [
   'family=DM+Mono:wght@400;500',
 ];
 const url = `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`;
-const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } });
+const fail = (e) => { console.error(`fonts: cannot download the typefaces (${e.message}). The build needs network the first time; later builds reuse the copy in design/build or internal/web/static/ui.`); process.exit(1); };
+const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' } }).catch(fail);
 if (!res.ok) throw new Error(`css: ${res.status}`);
 const css = await res.text();
 

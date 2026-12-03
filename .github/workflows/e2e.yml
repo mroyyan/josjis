@@ -1,0 +1,92 @@
+name: e2e
+
+# Starts by hand only (Actions tab, "Run workflow"), like ci.yml. It installs the
+# released binary on the runner exactly as a user would (install.sh), creates an
+# administrator, starts the services and runs the end-to-end tests in tools/e2e
+# against them. The runner is thrown away afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to install (for example v0.33.1); empty means the latest"
+        required: false
+        default: ""
+      browser:
+        description: "Also run the browser tests (passkey, dialogs, mobile) with the runner's Chrome"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PANEL_URL: http://127.0.0.1:8888
+      JJ_USER: ci-admin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install the released binary
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 -o install.sh https://github.com/mroyyan/josjis/releases/latest/download/install.sh
+          # VERSION goes through the environment and is checked, never pasted into the command line.
+          case "$VERSION" in ""|v[0-9]*) ;; *) echo "bad version: $VERSION" >&2; exit 1 ;; esac
+          sudo sh install.sh $VERSION
+          josjis version
+
+      # `josjis init-admin` reads the password only from a terminal, so the helper
+      # gives it a pseudo-terminal. The password is random and masked; the
+      # authenticator secret goes to the job environment, not to the log.
+      - name: Create the administrator
+        run: |
+          PW="$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          echo "JJ_PASSWORD=$PW" >> "$GITHUB_ENV"
+          sudo env JJ_PASSWORD="$PW" python3 tools/e2e/init-admin.py \
+            --josjis /usr/local/bin/josjis --data /var/lib/josjis --user "$JJ_USER" \
+            --run-as josjis --env-file "$GITHUB_ENV"
+
+      - name: Mask the authenticator secret
+        run: echo "::add-mask::$JJ_TOTP_SECRET"
+
+      - name: Start the services
+        run: |
+          sudo systemctl enable --now josjis-agent josjis-panel
+          for i in $(seq 1 30); do
+            curl -fsS "$PANEL_URL/healthz" >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          sudo systemctl status josjis-agent josjis-panel --no-pager || true
+          sudo journalctl -u josjis-agent -u josjis-panel --no-pager -n 80 || true
+          exit 1
+
+      - name: API tests
+        run: node tools/e2e/run.mjs api
+
+      - name: Browser tests
+        if: ${{ inputs.browser }}
+        env:
+          JJ_E2E_OUT: ${{ runner.temp }}/e2e-out
+        run: node tools/e2e/run.mjs passkey dialogs mobile
+
+      - name: Screenshots
+        if: ${{ always() && inputs.browser }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e-out
+          if-no-files-found: ignore
+
+      - name: Service logs on failure
+        if: ${{ failure() }}
+        run: sudo journalctl -u josjis-agent -u josjis-panel --no-pager -n 200 || true

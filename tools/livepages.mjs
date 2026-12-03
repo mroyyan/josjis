@@ -10,8 +10,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SRC = 'design/build';
-const DST = 'internal/web/static';
+// tools/build.mjs points these at staging folders; by hand they are the real ones.
+const SRC = process.env.JJ_UI_SRC || 'design/build';
+const DST = process.env.JJ_STATIC_OUT || 'internal/web/static';
+for (const f of ['ui.css', 'fonts.css']) {
+  if (!fs.existsSync(path.join(SRC, f))) {
+    console.error(`livepages: ${path.join(SRC, f)} is missing. Run tools/uibuild.mjs and tools/fonts.mjs first, or use node tools/build.mjs.`);
+    process.exit(1);
+  }
+}
 fs.mkdirSync(path.join(DST, 'ui', 'fonts'), { recursive: true });
 
 for (const f of ['ui.css', 'fonts.css']) fs.copyFileSync(path.join(SRC, f), path.join(DST, 'ui', f));
