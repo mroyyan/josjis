@@ -143,10 +143,12 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] MariaDB replication.
 - [ ] ICMP ping in uptime monitors (needs raw sockets).
 - [ ] Light theme.
-- [ ] Automatic database failover, as an option that is off by default (needs a third vantage point to avoid split-brain; see [replication.md](replication.md#why-there-is-no-automatic-mode)).
+- [ ] Automatic database failover, only with conditions: off by default, a third vantage point, a long threshold, so that split-brain cannot happen (see [replication.md](replication.md#why-there-is-no-automatic-mode)). Design first.
 - [ ] Previews made by a push without a person, with a cap on how many and how long they live.
-- [ ] A built-in mail server (needs a design first: IP reputation, SPF, DKIM, DMARC, spam, and a closed list of actions).
 - [ ] ModSecurity with the Core Rule Set, as an opt-in next to the fixed request filter (watch false positives and memory on small servers).
+
+### Postponed
+- A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
 
 ### Not planned
 A shell in the browser and free-text web server configuration: each one gives a stolen session too much. Also not planned: PHP settings that weaken the sandbox, and fail2ban (CrowdSec already does that job).
