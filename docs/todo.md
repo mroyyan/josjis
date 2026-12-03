@@ -24,7 +24,7 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 - **Uptime "check this server directly"** is done (a site monitor can connect to this server on port 80/443 with the site name). Checked on the server: a name without DNS fails the normal way and passes the direct way in 3 ms.
 - **The e2e scripts** (`tools/e2e`, `api` and `mobile`) ran against the Lightsail panel through the tunnel: 14/14 API checks and 29/29 pages at 375 px with no sideways scroll, including the new site tabs. The `passkey` and `dialogs` scripts and `e2e.yml` on GitHub have not run against a real server.
 - **Site tabs** are grouped: Tasks, Performance, Processes, Activity and SFTP sit behind "More" (open by itself on one of those pages). Checked on the server at 1440 px; not yet at phone width.
-- **The Access tab is long** and had two things with nearly the same name; the user-agent one is now "Block known attack tools". Still to do: put the request filter on its own tab.
+- **The Access tab** no longer has two things with the same name: the user-agent filter is "Block known attack tools" (tile "Attack tools"). The path-based request filter ("Scanner paths") lives on the Protection tab, not on Access, so nothing needs moving.
 - **Mobile**: the drawer, tiles and dialogs were checked at 375 px by script. Look at them on a real phone.
 - **The first request after a PHP setting changes** can answer 502 for a moment while the pool reloads. Check that the reload is graceful.
 - Light theme (the UI is dark only).
