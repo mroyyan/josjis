@@ -572,6 +572,28 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/autoheal/pause": {
+      "put": {
+        "operationId": "put_autoheal_pause",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/backups": {
       "get": {
         "operationId": "get_backups",

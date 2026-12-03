@@ -26,6 +26,7 @@ import (
 
 const (
 	healKey         = "autoheal.rules"
+	healPausedKey   = "autoheal.paused"
 	healMaxAttempts = 3
 	healWindow      = 15 * time.Minute
 	healEvery       = time.Minute
@@ -61,6 +62,55 @@ func healServices() map[string]string {
 	return out
 }
 
+// loadPaused returns the services an administrator put in maintenance: auto-heal leaves them alone until
+// they are started again from the panel or resumed. Only names on the fixed list count.
+func (s *Server) loadPaused(ctx context.Context) map[string]bool {
+	var c healConfig
+	if b, err := s.cfg.DB.GetSetting(ctx, healPausedKey); err == nil {
+		_ = json.Unmarshal(b, &c)
+	}
+	out := map[string]bool{}
+	list := healServices()
+	for k, v := range c.Services {
+		if _, ok := list[k]; ok && v {
+			out[k] = true
+		}
+	}
+	return out
+}
+
+func (s *Server) savePaused(ctx context.Context, m map[string]bool) error {
+	b, _ := json.Marshal(healConfig{Services: m})
+	return s.cfg.DB.SetSetting(ctx, healPausedKey, b)
+}
+
+// healSetPaused puts a service in maintenance or takes it out; it reports whether anything changed.
+func (s *Server) healSetPaused(ctx context.Context, name string, paused bool) (bool, error) {
+	s.heal.pauseMu.Lock()
+	defer s.heal.pauseMu.Unlock()
+	m := s.loadPaused(ctx)
+	if m[name] == paused {
+		return false, nil
+	}
+	if paused {
+		m[name] = true
+	} else {
+		delete(m, name)
+	}
+	return true, s.savePaused(ctx, m)
+}
+
+// healResumeAfterStart is called when a service was started or restarted from the panel: that ends its
+// maintenance state.
+func (s *Server) healResumeAfterStart(ctx context.Context, user, name string) {
+	if _, ok := healServices()[name]; !ok {
+		return
+	}
+	if changed, err := s.healSetPaused(ctx, name, false); err == nil && changed {
+		s.audit(ctx, user, "autoheal.resume", name, "", "ok", "service started from the panel")
+	}
+}
+
 type healConfig struct {
 	Services map[string]bool `json:"services"`
 }
@@ -93,7 +143,8 @@ type healSvc struct {
 }
 
 type healState struct {
-	tick sync.Mutex // one pass at a time
+	tick    sync.Mutex // one pass at a time
+	pauseMu sync.Mutex // serialises changes to the maintenance list
 	mu   sync.Mutex
 	svc  map[string]*healSvc
 	// restarts remembers when each service was restarted, also after it came back, so a service that
@@ -186,6 +237,11 @@ func (s *Server) healTick(ctx context.Context, now time.Time) {
 	if len(cfg.Services) == 0 {
 		return
 	}
+	// A package install or removal is in flight: services are stopped and started on purpose.
+	if s.jobs.busy() {
+		return
+	}
+	paused := s.loadPaused(ctx)
 	installed, ok := s.healInstalled(ctx)
 	if !ok {
 		return
@@ -193,6 +249,13 @@ func (s *Server) healTick(ctx context.Context, now time.Time) {
 	list := healServices()
 	names := make([]string, 0, len(cfg.Services))
 	for n := range cfg.Services {
+		if paused[n] {
+			s.heal.mu.Lock()
+			delete(s.heal.svc, n) // resuming starts over
+			delete(s.heal.restarts, n)
+			s.heal.mu.Unlock()
+			continue
+		}
 		if installed[list[n]] {
 			names = append(names, n)
 		}
@@ -200,6 +263,9 @@ func (s *Server) healTick(ctx context.Context, now time.Time) {
 	sort.Strings(names)
 	for _, n := range names {
 		if ctx.Err() != nil {
+			return
+		}
+		if s.jobs.busy() {
 			return
 		}
 		s.healOne(ctx, n, now)
@@ -340,6 +406,7 @@ func init() {
 	extraRoutes = append(extraRoutes, func(s *Server, mux *http.ServeMux) {
 		mux.Handle("GET /api/v1/autoheal", s.authed(store.RoleOperator, http.HandlerFunc(s.handleHealGet)))
 		mux.Handle("PUT /api/v1/autoheal", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHealSet)))
+		mux.Handle("PUT /api/v1/autoheal/pause", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleHealPause)))
 	})
 }
 
@@ -348,6 +415,7 @@ type healRow struct {
 	Component   string `json:"component"`
 	Installed   bool   `json:"installed"`
 	Enabled     bool   `json:"enabled"`
+	Paused      bool   `json:"paused"`
 	State       string `json:"state,omitempty"`
 	Down        bool   `json:"down"`
 	GaveUp      bool   `json:"gave_up"`
@@ -386,10 +454,11 @@ func (s *Server) handleHealGet(w http.ResponseWriter, r *http.Request) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	paused := s.loadPaused(r.Context())
 	rows := []healRow{}
 	s.heal.mu.Lock()
 	for _, n := range names {
-		row := healRow{Service: n, Component: list[n], Installed: inst[list[n]], Enabled: cfg.Services[n]}
+		row := healRow{Service: n, Component: list[n], Installed: inst[list[n]], Enabled: cfg.Services[n], Paused: paused[n]}
 		if st := s.heal.svc[n]; st != nil {
 			row.State, row.Down, row.GaveUp, row.Attempts, row.LastResult = st.state, st.down, st.gaveUp, len(st.attempts), st.lastResult
 			if len(st.attempts) > 0 {
@@ -399,7 +468,7 @@ func (s *Server) handleHealGet(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, row)
 	}
 	s.heal.mu.Unlock()
-	writeJSON(w, http.StatusOK, map[string]any{"services": rows, "max_attempts": healMaxAttempts, "window_minutes": int(healWindow / time.Minute)})
+	writeJSON(w, http.StatusOK, map[string]any{"services": rows, "max_attempts": healMaxAttempts, "window_minutes": int(healWindow / time.Minute), "job_running": s.jobs.busy()})
 }
 
 func (s *Server) handleHealSet(w http.ResponseWriter, r *http.Request) {
@@ -432,4 +501,33 @@ func (s *Server) handleHealSet(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r.Context(), userFrom(r).Username, "autoheal.set", "", clientIP(r), "ok", strings.Join(on, ","))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": on})
+}
+
+// handleHealPause puts one service in maintenance (auto-heal skips it) or resumes it.
+func (s *Server) handleHealPause(w http.ResponseWriter, r *http.Request) {
+	if s.selectedServer(r) != "" {
+		writeError(w, http.StatusConflict, "auto-heal runs on the panel's own server; choose this server in the header")
+		return
+	}
+	var req struct {
+		Service string `json:"service"`
+		Paused  bool   `json:"paused"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if _, ok := healServices()[req.Service]; !ok {
+		writeError(w, http.StatusBadRequest, "unknown service")
+		return
+	}
+	if _, err := s.healSetPaused(r.Context(), req.Service, req.Paused); err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	action := "autoheal.resume"
+	if req.Paused {
+		action = "autoheal.pause"
+	}
+	s.audit(r.Context(), userFrom(r).Username, action, req.Service, clientIP(r), "ok", "")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "service": req.Service, "paused": req.Paused})
 }
