@@ -324,8 +324,8 @@ func TestAPostgresLoadNeverRunsAsTheSuperuser(t *testing.T) {
 	}
 	for _, want := range []string{
 		systemdRun + " --quiet --pipe --wait --collect --property=DynamicUser=yes --property=User=" + role + " --property=EnvironmentFile=" + dbImportDir + "/" + role + ".env",
-		"--property=NoNewPrivileges=yes", "--property=RestrictAddressFamilies=AF_UNIX", "--property=CapabilityBoundingSet=",
-		psqlBin + " -X -q -v ON_ERROR_STOP=1 --single-transaction -U " + role + " shopdb: SET ROLE shopdb;\nCREATE TABLE public.t (a int);\n",
+		"--property=NoNewPrivileges=yes", "--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "--property=IPAddressDeny=any", "--property=IPAddressAllow=localhost", "--property=CapabilityBoundingSet=",
+		psqlBin + " -X -q -v ON_ERROR_STOP=1 --single-transaction -h 127.0.0.1 -U " + role + " shopdb: SET ROLE shopdb;\nCREATE TABLE public.t (a int);\n",
 	} {
 		if !strings.Contains(load, want) {
 			t.Errorf("load lacks %q:\n%s", want, load)

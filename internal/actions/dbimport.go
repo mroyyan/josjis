@@ -231,9 +231,11 @@ func (d *dbImport) close(ctx context.Context) {
 }
 
 // pgImportArgv is the sandboxed unit psql runs in for a load: a dynamic user
-// named like the throwaway role (so peer authentication matches it), the
-// role's password in a root-only environment file systemd reads, the local
-// socket only, nothing of the panel, the agent or the sites in sight.
+// named like the throwaway role, the role's password in a root-only
+// environment file systemd reads, and a password (scram) login over the
+// loopback address only: a dynamic user has no name that peer authentication on
+// the unix socket could match (found on a real server). Nothing of the panel,
+// the agent or the sites is in sight, and no other address can be reached.
 func pgImportArgv(role, envFile, db string) []string {
 	return []string{
 		"--quiet", "--pipe", "--wait", "--collect",
@@ -241,9 +243,10 @@ func pgImportArgv(role, envFile, db string) []string {
 		"--property=EnvironmentFile=" + envFile,
 		"--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
 		"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=PrivateDevices=yes",
-		"--property=RestrictAddressFamilies=AF_UNIX", "--property=CapabilityBoundingSet=",
+		"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "--property=IPAddressDeny=any", "--property=IPAddressAllow=localhost",
+		"--property=CapabilityBoundingSet=",
 		"--property=InaccessiblePaths=-/var/www -/var/lib/josjis-agent -/var/lib/josjis -/var/backups/josjis",
 		"--property=TimeoutStartSec=2300",
-		psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-U", role, db,
+		psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-h", "127.0.0.1", "-U", role, db,
 	}
 }
