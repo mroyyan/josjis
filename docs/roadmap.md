@@ -114,7 +114,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Swap, time zone and host name from the panel.
 - [x] SSH keys of the server's login user (list, add, remove). SFTP accounts per site are built (docs/sftp-design.md; checked on the public sshd of a real server).
 - [x] Prometheus endpoint with a dedicated read-only `metrics:read` token, off by default ([prometheus.md](prometheus.md)).
-- [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (not a Josjis component) and healing on other servers.
+- [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (CrowdSec already does that job) and healing on other servers.
 
 ### E. Apps
 - [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.
@@ -145,6 +145,6 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] Light theme.
 
 ### Not planned
-A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much. Also not planned: ModSecurity with the Core Rule Set (the fixed request filter replaces it), fail2ban (not a Josjis component), and automatic database failover (on purpose, see [replication.md](replication.md)).
+A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much. Also not planned: ModSecurity with the Core Rule Set (the fixed request filter replaces it), fail2ban (CrowdSec already does that job), and automatic database failover (on purpose, see [replication.md](replication.md)).
 
 The list of known gaps, untested areas and small jobs that follow 0.35.1 is in [todo.md](todo.md).
