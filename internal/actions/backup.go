@@ -144,9 +144,15 @@ func streamSiteTree(ctx context.Context, sr StreamRunner, s Site, w io.Writer, s
 	for _, e := range exclude {
 		args = append(args, "--exclude="+e)
 	}
+	if siteRunsCode(s.Kind) {
+		args = append(args, "--exclude=./shared")
+	}
 	args = append(args, "--warning=no-file-changed", "-C", webRoot+"/"+s.Domain, ".")
 	var err error
 	if siteRunsCode(s.Kind) {
+		// shared/ holds the environment file the panel writes (root-owned, closed to
+		// the site). It is not the site's content and the site's user cannot read it;
+		// the panel keeps the variables itself and writes the file again.
 		err = sr.RunStream(ctx, systemdRun, w, siteTarArgv(s.Domain, args...)...)
 	} else {
 		err = sr.RunStream(ctx, tarBinary, w, args...)

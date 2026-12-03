@@ -540,7 +540,7 @@ func TestWPPushPutsStagingOnLiveAfterABackup(t *testing.T) {
 	}
 	// Order: both backups before the first change.
 	calls := w.r.calls
-	bt, bdb := indexOf(calls, tarBinary+" --create --file - --exclude=.josjis-tmp --exclude=./acme --warning=no-file-changed -C /var/www/"+liveD+" ."), indexOf(calls, "--databases "+wpDBName(liveD))
+	bt, bdb := indexOf(calls, tarBinary+" --create --file - --exclude=.josjis-tmp --exclude=./acme --exclude=./shared --warning=no-file-changed -C /var/www/"+liveD+" ."), indexOf(calls, "--databases "+wpDBName(liveD))
 	first := len(calls)
 	for _, sub := range []string{"sitefiles write", "pipe " + mariadbBin + " --binary-mode " + wpDBName(liveD), "rename ", " search-replace ", " option update "} {
 		if i := indexOf(calls, sub); i >= 0 && i < first {

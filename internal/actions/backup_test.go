@@ -96,7 +96,7 @@ func TestSiteBackupIsCompressedEncryptedAndReadable(t *testing.T) {
 	if name != "sites-20261201-030000.tar.gz.jjbk" {
 		t.Fatalf("name %q", name)
 	}
-	if !strings.Contains(r.calls[0], "--exclude=.josjis-tmp --warning=no-file-changed -C /var/www/blog.example.com .") {
+	if !strings.Contains(r.calls[0], "--exclude=.josjis-tmp --exclude=./shared --warning=no-file-changed -C /var/www/blog.example.com .") {
 		t.Fatalf("argv %s", r.calls[0])
 	}
 	raw := fs.files[backupDir+"/"+name]

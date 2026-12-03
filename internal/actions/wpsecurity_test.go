@@ -474,7 +474,7 @@ func TestSiteBackupScopeAndNames(t *testing.T) {
 	if name != "site-blog.example.com-20261201-030000.tar.gz.jjbk" {
 		t.Fatalf("name %q", name)
 	}
-	if !strings.HasPrefix(r.calls[0], systemdRun+" ") || !strings.HasSuffix(r.calls[0], "--exclude=.josjis-tmp --exclude=./acme --warning=no-file-changed -C /var/www/blog.example.com .") {
+	if !strings.HasPrefix(r.calls[0], systemdRun+" ") || !strings.HasSuffix(r.calls[0], "--exclude=.josjis-tmp --exclude=./acme --exclude=./shared --warning=no-file-changed -C /var/www/blog.example.com .") {
 		t.Fatalf("argv %s", r.calls[0])
 	}
 	for _, bad := range []string{`{"scope":"site","name":"../etc"}`, `{"scope":"site","name":"nosuch.example.com"}`, `{"scope":"site"}`, `{"scope":"site","name":"blog.example.com","engine":"mariadb"}`} {
