@@ -130,27 +130,40 @@ func runTransfer(ctx context.Context, src, dst Agent, actor wire.Actor, reauth i
 	if meta.DB != "" {
 		parts = append(parts, "db")
 	}
+	if err := copyParts(ctx, src, dst, actor, reauth, "transfer", pack.ID, parts); err != nil {
+		return nil, err
+	}
+	if _, err := dst.Do(ctx, "transfer.write", map[string]any{"id": pack.ID, "part": "meta", "offset": 0, "data": base64.StdEncoding.EncodeToString(pack.Meta)}, actor, reauth); err != nil {
+		return nil, err
+	}
+	return dst.Do(ctx, "transfer.import", map[string]string{"id": pack.ID, "domain": domain}, actor, reauth)
+}
+
+// copyParts copies the named parts of a pack from one agent to the other, in
+// pieces, strictly in order. prefix is the action family ("transfer" or
+// "sitesync"); both have read and write actions with the same parameters.
+func copyParts(ctx context.Context, src, dst Agent, actor wire.Actor, reauth int64, prefix, id string, parts []string) error {
 	for _, part := range parts {
 		var off int64
 		for {
-			rb, err := src.Do(ctx, "transfer.read", map[string]any{"id": pack.ID, "part": part, "offset": off, "length": transferChunk}, actor, reauth)
+			rb, err := src.Do(ctx, prefix+".read", map[string]any{"id": id, "part": part, "offset": off, "length": transferChunk}, actor, reauth)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			var chunk struct {
 				Data string `json:"data"`
 				EOF  bool   `json:"eof"`
 			}
 			if err := json.Unmarshal(rb, &chunk); err != nil {
-				return nil, errors.New("the source answered in an unexpected way")
+				return errors.New("the source answered in an unexpected way")
 			}
 			raw, err := base64.StdEncoding.DecodeString(chunk.Data)
 			if err != nil {
-				return nil, errors.New("the source sent a damaged piece")
+				return errors.New("the source sent a damaged piece")
 			}
 			if len(raw) > 0 || off == 0 {
-				if _, err := dst.Do(ctx, "transfer.write", map[string]any{"id": pack.ID, "part": part, "offset": off, "data": chunk.Data}, actor, reauth); err != nil {
-					return nil, err
+				if _, err := dst.Do(ctx, prefix+".write", map[string]any{"id": id, "part": part, "offset": off, "data": chunk.Data}, actor, reauth); err != nil {
+					return err
 				}
 			}
 			off += int64(len(raw))
@@ -159,8 +172,5 @@ func runTransfer(ctx context.Context, src, dst Agent, actor wire.Actor, reauth i
 			}
 		}
 	}
-	if _, err := dst.Do(ctx, "transfer.write", map[string]any{"id": pack.ID, "part": "meta", "offset": 0, "data": base64.StdEncoding.EncodeToString(pack.Meta)}, actor, reauth); err != nil {
-		return nil, err
-	}
-	return dst.Do(ctx, "transfer.import", map[string]string{"id": pack.ID, "domain": domain}, actor, reauth)
+	return nil
 }

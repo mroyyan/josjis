@@ -41,7 +41,7 @@ The relay passes the panel's claims about the signed-in user and role to the age
 ### Limits today
 
 * Updates, backups and every other action run on the server you have selected.
-* The relay is a transport only. Copying a site to another server is a separate action (see above); nothing is kept in sync afterwards.
+* The relay is a transport only. Copying a site to another server is a separate action (see above); to keep a site's files in step afterwards, use **site file sync** below.
 * API tokens belong to the panel, not to a server.
 
 ## Sharing traffic between servers
@@ -61,7 +61,7 @@ Caddy checks each server every 10 seconds (`/` by default) and stops using one t
 Things you must provide:
 
 * The backends must be reachable from the server that runs the web server, usually over a private network. An app that listens on `127.0.0.1` is not reachable from another machine; make it listen on its private address, and open that port to the entry server in the firewall.
-* The same app and data on every server. Josjis does not replicate files or databases. Stateless apps and sites that use one shared database are the good fit.
+* The same app and data on every server. Josjis can keep a site's files in step ([site file sync](#keeping-a-sites-files-in-sync-one-way)) and a PostgreSQL database ([replication.md](replication.md)), but it does not make either writable in two places. Stateless apps and sites that use one shared database are the good fit.
 
 ## Keeping the entry server reachable (floating address)
 
@@ -88,4 +88,30 @@ Tried between two Debian 13 servers: a WordPress site with a post-install upload
 
 ### What this does not do
 
-It does not keep two servers' data in sync, and it does not fail over a database: a stateless app or a site that uses one shared database is the good fit.
+It copies once. For files that follow the original, see the next section; for a database, [replication.md](replication.md).
+
+## Keeping a site's files in sync (one way)
+
+A PHP, static or app site can be pushed to a managed server on a schedule or by hand, so a second server holds a recent, checked copy of its files. It is one way: this server is the source, the other keeps a read-only copy. Nothing written there is ever sent back.
+
+On the site's **Overview** page, under *Copy to another server*, choose the server, how often (every hour, 6, 12 or 24 hours) and whether to include uploads (`public/wp-content/uploads` and `public/uploads`; off by default because they can be large), save, and press *Copy now* to try it. Saving and *Copy now* ask for your authenticator code, because they send a site's files to another machine. From the command line:
+
+```sh
+josjis sync set blog.example.com --to db2 --every 6 [--uploads]
+josjis sync run blog.example.com
+josjis sync blog.example.com          # plan, last run, what the other server holds
+josjis sync drop blog.example.com --yes   # delete the other server's copy
+```
+
+How it works, and why it is safe to leave running:
+
+* **Read as the site.** The files are packed by the same code as a backup: for a PHP or app site the tar is made by the site's own user in a sandboxed unit that sees only that folder, read only. Root never walks a tree the site can rearrange. The panel checks every member and hashes every file on the way.
+* **Carried by the panel**, in 192 KB pieces over the same authenticated relay as a site copy; the target checks a SHA-256 of the whole pack first.
+* **Unpacked by the target with its own code.** Absolute names, `..`, names over 4096 bytes and the same file twice are refused (the whole pack is refused, nothing is written); links, devices and pipes are not created; there are limits of 200,000 files and 8 GiB unpacked (and 1 GiB compressed); every write goes through `os.Root`, so nothing can land outside the release folder, whatever the archive says. The target also checks the free disk space first.
+* **A versioned, read-only copy.** Each sync becomes a new release under `/var/lib/josjis-agent/sitesync/<site>/releases/<time>`, owned by root in a folder only root can enter. The site's own user, if the target even has one, cannot write it, and the web server does not serve it. A `current` link moves to the new release only after verification; the newest three releases are kept.
+* **Verified.** The source computes a digest over every file's path and SHA-256. After unpacking, the target hashes what is on disk and compares. A release that does not match is deleted and the copy stays as it was; the result says *Verified* only when it matched.
+* **Audited.** Each setting change, run and deletion is in the audit log (`sitesync.schedule`, `sitesync.run`, `sitesync.drop`). Scheduled runs happen as `scheduler` with the operator role and are not audit entries per run; the last result and a `sync.failed` or `sync.recovered` alert (one per streak) are kept instead.
+
+Using the copy after a loss is a manual step: create the site on the target and restore the files from `current` (for example with the file manager, or by copying the folder), then change DNS. The copy is not served by itself.
+
+Limits: only the sites of the server the panel runs on can be pushed from; databases are not part of it (a WordPress database needs its own replication or the backup); symbolic and hard links inside the site are not copied (the run says how many were skipped); the schedule is "every N hours" from the last attempt, a failed run is retried after 30 minutes; one sync runs at a time per panel; the target needs disk space for three releases. Tried only against fake agents so far (see [testing.md](testing.md)).

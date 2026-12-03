@@ -60,6 +60,10 @@ type fixture struct {
 	pass  map[string]string
 	// remote is set by tests that manage other servers.
 	remote *remote.Manager
+	// remoteAnswers overrides what a fake remote server answers for an action.
+	remoteAnswers map[string]string
+	remoteMu      sync.Mutex
+	remoteCalls   []string
 }
 
 func setup(t *testing.T, secure bool) *fixture {

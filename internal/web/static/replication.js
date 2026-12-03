@@ -1,0 +1,169 @@
+// PostgreSQL replication on the Databases page: how replication stands on the
+// server being managed, and assisted failover: the primary seen from several
+// places, and a promote that is refused while anything still answers as the old
+// primary. Nothing here promotes by itself.
+(function () {
+  'use strict';
+  var J = window.JJ;
+  var dbs = document.getElementById('dbs');
+  if (!dbs || window.location.pathname !== '/databases') { return; }
+  function el(tag, cls, text) { return J.el(tag, cls, text); }
+  var host = document.getElementById('replication');
+  if (!host) {
+    host = el('div', 'jj-ov jj-replication');
+    host.id = 'replication';
+    host.setAttribute('data-jj-page', '');
+    var after = dbs.closest('section') || dbs;
+    after.parentNode.insertBefore(host, after.nextSibling);
+  }
+  var statusHost = el('div'), failHost = el('div');
+  host.appendChild(statusHost); host.appendChild(failHost);
+  var FO = '/api/v1/replication/failover';
+
+  function fail(e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } }
+  function bytesText(n) { return n == null ? '–' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function name(n) { return n === 'local' ? 'This server' : n; }
+  function send(method, path, body) {
+    return J.withCode(function () {
+      return fetch(path, {
+        method: method, credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' },
+        body: JSON.stringify(body || {})
+      }).then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+    });
+  }
+
+  // ---- Status of the managed server -------------------------------------------
+  function drawStatus(j) {
+    statusHost.textContent = '';
+    var c = J.card('Replication', 'PostgreSQL primary and replica on the server you are managing');
+    if (!j || j.error) { c.appendChild(el('div', 'jj-act-sub', 'Replication could not be read.')); statusHost.appendChild(c); return; }
+    if (!j.installed) {
+      c.appendChild(el('div', 'jj-act-sub', 'PostgreSQL is not installed on this server.'));
+      statusHost.appendChild(c); return;
+    }
+    var line = el('div', 'jj-scanlast');
+    var good = j.running && (j.role !== 'replica' || j.receiver === 'streaming');
+    line.appendChild(el('span', 'jj-dstate jj-dstate-' + (good ? 'on' : 'off'), j.role === 'replica' ? 'Replica' : j.role === 'primary' ? 'Primary' : 'Standalone'));
+    line.appendChild(el('small', '', 'PostgreSQL ' + (j.version || '') + (j.running ? ' is running' : ' is not running')));
+    c.appendChild(line);
+    if (j.role === 'replica') {
+      c.appendChild(el('div', 'jj-act-sub', 'Receiving from ' + (j.primary || 'the primary') + ': ' + (j.receiver || 'not connected') + '. Received but not applied yet: ' + bytesText(j.backlog_bytes) + (j.last_change_seconds != null ? '. Last change applied ' + j.last_change_seconds + ' s ago (this grows while the primary is idle; it is not lag by itself)' : '') + '.'));
+    } else if (j.role === 'primary') {
+      if (!j.replicas || !j.replicas.length) { c.appendChild(el('div', 'jj-act-sub', 'No replica is connected.')); }
+      (j.replicas || []).forEach(function (r) {
+        c.appendChild(el('div', 'jj-wptask', r.address + ' · ' + r.state + (r.lag_bytes != null ? ' · ' + bytesText(r.lag_bytes) + ' behind' : '')));
+      });
+    } else {
+      c.appendChild(el('div', 'jj-act-sub', 'No replication here. Set it up with josjis replication setup (see docs/replication.md); replication is not a backup.'));
+    }
+    statusHost.appendChild(c);
+  }
+
+  // ---- Assisted failover --------------------------------------------------------
+  function probeLine(p) {
+    if (!p || !p.attempted) { return null; }
+    var t = p.error ? p.error : p.answered ? 'answers' : 'does not answer' + (p.reason ? ' (' + p.reason + ')' : '');
+    return 'The primary’s database port, from ' + p.from + ': ' + t;
+  }
+  function nodeLine(label, n) {
+    if (!n || !n.name) { return null; }
+    if (!n.agent_answers) { return label + ' (' + name(n.name) + '): its agent does not answer'; }
+    return label + ' (' + name(n.name) + '): ' + (n.installed ? (n.running ? 'PostgreSQL running as ' + n.role : 'PostgreSQL not running') : 'no PostgreSQL') + (n.receiver ? ', receiver ' + n.receiver : '');
+  }
+
+  function drawFailover(j) {
+    failHost.textContent = '';
+    var c = J.card('Assisted failover', 'Watches the primary and helps you promote the replica. It never promotes by itself');
+    if (!j || j.error) { c.appendChild(el('div', 'jj-act-sub', 'The failover view could not be read.')); failHost.appendChild(c); return; }
+    var plan = j.plan || { enabled: true, primary: 'local', replica: '', primary_addr: '' };
+    function row(label, node, hint) { var r = el('div', 'jj-frow'); r.appendChild(el('label', 'jj-flabel', label)); r.appendChild(node); if (hint) { r.appendChild(el('div', 'jj-fhint', hint)); } c.appendChild(r); return r; }
+    var opts = j.servers.map(function (s) { return { value: s, label: name(s) }; });
+    var priHost = el('div', 'scopes'), repHost = el('div', 'scopes');
+    var pri = J.select(priHost, { options: opts, value: plan.primary || 'local', label: 'Primary' });
+    var repOpts = opts.filter(function (o) { return o.value !== 'local'; }).concat(opts.filter(function (o) { return o.value === 'local'; }));
+    var rep = J.select(repHost, { options: repOpts, value: plan.replica || repOpts[0].value, label: 'Replica' });
+    row('Primary', priHost);
+    row('Replica', repHost);
+    var addr = el('input', 'field'); addr.placeholder = '10.0.0.2'; addr.value = plan.primary_addr || ''; addr.autocomplete = 'off'; addr.spellcheck = false;
+    row('Primary’s private address', addr, 'The address the replica reaches the primary on (port 5432).');
+    var onHost = el('div', 'scopes');
+    var on = J.select(onHost, { options: [{ value: 'on', label: 'Watch and alert' }, { value: 'off', label: 'Off' }], value: plan.enabled ? 'on' : 'off', label: 'Watching' });
+    row('Watching', onHost, 'An alert goes to your webhook when the primary has looked gone for two minutes from every place. Nothing is changed by the alert.');
+    var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); c.appendChild(msg);
+    var acts = el('div', 'jj-wptools jj-hooktools');
+    var save = el('button', 'fm-btn fm-primary', 'Save');
+    save.type = 'button';
+    save.addEventListener('click', function () {
+      save.disabled = true; msg.textContent = '';
+      send('PUT', FO, { enabled: on.value() === 'on', primary: pri.value(), replica: rep.value(), primary_addr: addr.value.trim() }).then(function (r) {
+        save.disabled = false;
+        if (r.status !== 200) { throw new Error((r.data && r.data.error) || 'Could not save.'); }
+        J.toast('Saved.'); load();
+      }).catch(function (e) { save.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+    });
+    var refresh = el('button', 'fm-btn', 'Check now');
+    refresh.type = 'button';
+    refresh.addEventListener('click', load);
+    acts.appendChild(save); acts.appendChild(refresh);
+    c.appendChild(acts);
+    failHost.appendChild(c);
+
+    if (!j.configured) { return; }
+    var a = j.assessment, ev = j.evidence;
+    var sc = J.card('What the panel sees now');
+    if (j.error || !a) { sc.appendChild(el('div', 'jj-act-sub', j.error || 'Not checked.')); failHost.appendChild(sc); return; }
+    var line = el('div', 'jj-scanlast');
+    line.appendChild(el('span', 'jj-dstate jj-dstate-' + (a.verdict === 'healthy' ? 'on' : 'off'), { healthy: 'Healthy', down: 'Primary looks down', suspect: 'Signs disagree', unknown: 'Cannot tell' }[a.verdict] || a.verdict));
+    sc.appendChild(line);
+    sc.appendChild(el('div', 'jj-act-sub', a.summary));
+    [probeLine(ev.replica_probe), probeLine(ev.panel_probe), nodeLine('The primary’s own agent', ev.primary), nodeLine('The replica', ev.replica)].forEach(function (t) {
+      if (t) { sc.appendChild(el('div', 'jj-wptask', t)); }
+    });
+    if (j.state && j.state.down_since) { sc.appendChild(el('div', 'jj-act-sub', 'First looked gone at ' + new Date(j.state.down_since * 1000).toLocaleTimeString() + (j.state.notified ? '; the alert was sent.' : '.'))); }
+    if (!a.can_promote) {
+      (a.blockers || []).forEach(function (b) { sc.appendChild(el('div', 'jj-act-sub', 'Not promotable: ' + b + '.')); });
+    }
+    (a.notes || []).forEach(function (n) { sc.appendChild(el('div', 'jj-act-sub', n)); });
+    var pa = el('div', 'jj-wptools jj-hooktools');
+    var pb = el('button', 'fm-btn fm-danger', 'Promote the replica…');
+    pb.type = 'button'; pb.disabled = !a.can_promote;
+    pb.title = a.can_promote ? '' : 'Refused while anything still answers as the primary';
+    pb.addEventListener('click', promote);
+    pa.appendChild(pb);
+    sc.appendChild(pa);
+    sc.appendChild(el('div', 'jj-act-sub', 'After a promote, rebuild the old primary as a replica of the new one before it is used again (see docs/replication.md).'));
+    failHost.appendChild(sc);
+  }
+
+  function promote() {
+    J.modal('Promote the replica?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'The replica becomes a writable primary. This cannot be undone without rebuilding the old primary as a replica. The panel checks again just before, and refuses if anything still answers as the old primary.'));
+      var lab = el('label', 'jj-dtext');
+      var box = el('input'); box.type = 'checkbox';
+      lab.appendChild(box);
+      lab.appendChild(document.createTextNode(' I have made sure the old primary is switched off, or cut off from everything that writes to it.'));
+      body.appendChild(lab);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Promote now');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!box.checked) { msg.textContent = 'Confirm that the old primary is off first.'; return; }
+        go.disabled = true; msg.textContent = '';
+        send('POST', FO + '/promote', { confirm_primary_off: true }).then(function (r) {
+          if (r.status !== 200) { throw new Error((r.data && r.data.error) || 'The replica was not promoted.'); }
+          close(); J.toast('Promoted.');
+          J.modal('The replica is now the primary', function (b2) { b2.appendChild(el('p', 'jj-dtext', (r.data && r.data.next) || 'Point your sites at it.')); });
+          load();
+        }).catch(function (e) { go.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+      });
+      body.appendChild(go);
+    });
+  }
+
+  function load() {
+    J.get('/api/v1/replication').then(drawStatus);
+    return J.get(FO).then(drawFailover);
+  }
+  load();
+})();

@@ -155,6 +155,8 @@ func runPanel(args []string) error {
 	go srv.Monitor(ctx)
 	// Scheduled malware scans of sites, set on each site's Protection page.
 	go srv.ScanScheduler(ctx)
+	go srv.SyncScheduler(ctx)
+	go srv.ReplicationWatch(ctx)
 	// Optional, per service and off by default: restart a managed service that stopped (Server page).
 	go srv.AutoHeal(ctx)
 	// Frees the shared Redis when a Lua script blocks it (silent unless Redis is installed and locked down).

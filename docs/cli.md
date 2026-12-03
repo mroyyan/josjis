@@ -15,6 +15,8 @@ josjis backups | databases | firewall | hardening | audit -n 10 | users
 josjis update check | update apply
 josjis servers | servers select db2   # other servers; later commands act on the selected one
 josjis replication ...            # PostgreSQL replication, see replication.md
+josjis replication failover       # the primary seen from several places; "failover set", "failover promote --confirm-primary-off"
+josjis sync SITE                  # one-way copy of a site on another server; "sync set|run|drop", see multi-server.md
 josjis export                     # sites and settings as josjis.json, no secrets (see iac.md)
 josjis apply                      # dry run of that file against the server; --dry-run=false applies
 josjis api GET /api/v1/system     # any API call, printed as JSON

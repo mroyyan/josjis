@@ -1,6 +1,6 @@
 # Keeping data in sync and a database without a single point of failure
 
-Status: the **database part, stage 1, is built** for PostgreSQL ([replication.md](replication.md)). The file sync and stage 2 are design only. The rest of what exists is in [multi-server.md](multi-server.md): traffic sharing, failover of the entry address, and copying a site once.
+Status: the **database part, stage 1, is built** for PostgreSQL ([replication.md](replication.md)), with an assisted (not automatic) failover, and the **one-way file sync is built** ([multi-server.md](multi-server.md)). Automatic failover (stage 2) is **deliberately not built**; the reasons are in [replication.md](replication.md#why-there-is-no-automatic-mode). The rest of what exists is in [multi-server.md](multi-server.md): traffic sharing, failover of the entry address, and copying a site once.
 
 ## What is missing
 
