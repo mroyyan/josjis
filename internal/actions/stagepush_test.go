@@ -329,7 +329,9 @@ func TestPushRefusals(t *testing.T) {
 		want  string
 	}{
 		{"nothing chosen", nil, map[string]any{}, "choose what to push"},
-		{"bad database mode", nil, map[string]any{"database": "schema"}, "must be replace"},
+		{"bad database mode", nil, map[string]any{"database": "truncate"}, "must be replace or schema"},
+		{"schema without a token", nil, map[string]any{"database": "schema"}, "token of the plan"},
+		{"a token without schema", nil, map[string]any{"database": "replace", "schema_token": strings.Repeat("a", 64)}, "token of the plan"},
 		{"keep without files", nil, map[string]any{"env": env1, "env_names": []string{"A"}, "keep": []string{"uploads"}}, "keep applies"},
 		{"keep traversal", nil, map[string]any{"files": true, "keep": []string{"../../etc"}}, "kept path"},
 		{"keep absolute", nil, map[string]any{"files": true, "keep": []string{"/etc"}}, "kept path"},

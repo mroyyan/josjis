@@ -1,8 +1,8 @@
-# Staging for every kind of site (build steps 1 to 4 are built; step 5 is not)
+# Staging for every kind of site (build steps 1 to 5 are built)
 
 Staging for WordPress is described in [staging-design.md](staging-design.md): `wp.clone` makes the copy and `wp.push` puts it back, using WP-CLI and WordPress's tables. This document extends the same idea to **static, PHP (not WordPress) and app sites**: a staging copy of the **files, the environment and the database**, and a push of any of the three back to live.
 
-**Status.** Build steps 1 to 4 below are built and unit-tested against fakes (the in-memory file system and runners of `internal/actions/stage_test.go` and `stagepush_test.go`), not yet run on a real server. Step 5 (**schema only**) is not built; the push offers only **replace everything**. "As built" at the end lists where the code differs from the design text above it.
+**Status.** Build steps 1 to 4 below are built and unit-tested against fakes (the in-memory file system and runners of `internal/actions/stage_test.go` and `stagepush_test.go`), not yet run on a real server. Step 5 (**schema only**) is built as an **additive** push (see "Schema only, as built" below) and is unit-tested only. "As built" at the end lists where the code differs from the design text above it.
 
 Proxy and balance sites own no files and no data (they only point somewhere), so they have no staging.
 
@@ -70,7 +70,7 @@ An app (Go, Node.js, Python) is already deployed as releases (`releases/<id>`, w
 
 - Data written on live after the copy is lost when the database is replaced; use schema only, or push files and environment only.
 - An app whose database holds addresses of its own domain (links, absolute URLs) needs its own fix-up; the panel does not rewrite arbitrary data.
-- PostgreSQL schema comparison covers tables, columns, indexes and constraints, not extensions or roles.
+- The schema-only push only **adds** (tables, columns, indexes, keys and constraints); everything else it refuses, see below.
 - Per-branch previews are built on top of this copy, see [artifact-deploy-design.md](artifact-deploy-design.md#as-built-per-branch-previews).
 
 ## Build order
@@ -79,7 +79,7 @@ An app (Go, Node.js, Python) is already deployed as releases (`releases/<id>`, w
 2. Environment handling (live-only variables, replacements) and the push of files and environment. **Built.**
 3. Database copy and the **replace everything** push, with the backup and rollback. **Built** (MariaDB and PostgreSQL), with the manual undo.
 4. App processes and ports (the promotion). **Built.**
-5. **Schema only** push. **Not built.**
+5. **Schema only** push. **Built** (additive only, see below), unit-tested against fakes.
 
 Each step is shippable on its own and is to be checked on a real server (a throwaway PHP site with MariaDB, and a Python app with PostgreSQL). That check has not been done.
 
@@ -105,16 +105,43 @@ Where the code makes a choice the text above left open, or differs from it:
 
 **Backups marked pre-push.** The files and database backups of a push are listed in `/var/backups/josjis/.pre-push.json` (name to expiry, 7 days). `prune` never removes a marked backup before its time and does not count it against the normal retention; `backup.list` shows `pre_push`. After the week the mark is dropped and the backup is an ordinary one. An administrator can still delete one by hand.
 
-**Undo** (`site.push.undo`, `POST /api/v1/sites/{live}/push/undo`). Fresh code. Code and environment: the previous PHP tree (kept after a successful push at `/var/www/.push-prev-<live>`, taken from the site's user, root's) is renamed back and handed to the live user, and the tree that was live after the push is kept at `/var/www/.push-undone-<live>-<time>` (only the newest is kept); if the kept tree is gone the files backup is restored. Static and app: `current` points at the previous release again (refused if the site was deployed after the push, or the release was pruned) and an app is restarted and checked. The environment file is put back from the kept copy, and the panel's record from its snapshot. **With the database** (only when the push replaced it): also needs the typed live domain (`confirm`); first a backup of what is on the live database now (marked pre-push), then the live database is emptied and restored from the backup taken before the push. The UI says how old that backup is.
+**Undo** (`site.push.undo`, `POST /api/v1/sites/{live}/push/undo`). Fresh code. Code and environment: the previous PHP tree (kept after a successful push at `/var/www/.push-prev-<live>`, taken from the site's user, root's) is renamed back and handed to the live user, and the tree that was live after the push is kept at `/var/www/.push-undone-<live>-<time>` (only the newest is kept); if the kept tree is gone the files backup is restored. Static and app: `current` points at the previous release again (refused if the site was deployed after the push, or the release was pruned) and an app is restarted and checked. The environment file is put back from the kept copy, and the panel's record from its snapshot. **With the database** (only when the push replaced it or changed its structure): also needs the typed live domain (`confirm`); first a backup of what is on the live database now (marked pre-push), then the live database is emptied and restored from the backup taken before the push. The UI says how old that backup is.
 
 **The journal, and a push left half done.** Before its first change on the live site the push records itself on the live site's `last_push` as unfinished (`in_progress`, with the backups it took and the previous finished push under `previous`), and before each further change it writes down what it is about to touch: the new PHP tree (`new_dir`), where the live tree goes (`old_dir`, `swapped`), the new release (`new_rel`, `link_flipped`), `maint_on`, `db_touched`, `env_written` (the old environment is kept in `/var/lib/josjis-agent/stage-env/<live>.journal` until the push finishes, so the copy kept by the last finished push is not overwritten), `restart_tried` and, once every step succeeded, `finishing`. A clean rollback makes the previous finished push the last push again. A push that dies with the agent (a power cut), or whose own rollback fails, leaves the journal and possibly the 503 page: the next push is refused; "Undo the last push" puts back exactly what the journal names (files from the set-aside tree or the backup, the release link, the environment, the database from the pre-push backup), restarts an app, and switches maintenance off only when all of that worked. When the database was touched it may be half loaded, so the undo requires the database option and the typed domain; without it the undo is refused and maintenance stays on. An undo never reaches back to an older push while a newer one is unfinished. If the push had reached `finishing` (its set-aside tree may already have replaced the older push's kept tree), the older push cannot be undone afterwards and the undo says so. Removing the staging copy keeps the live site's last push and journal.
 
-**Routes.** `POST /api/v1/sites/{live}/stage`, `POST /api/v1/sites/{staging}/push`, `POST /api/v1/sites/{live}/push/undo`, `POST /api/v1/sites/{staging}/stage/link`, `GET /api/v1/stage/pairs`, and `GET /api/v1/sites/{domain}/stage/plan` (what the Staging tab shows: variable names and states, never values). All but the two GETs are admin with a fresh code; the pairs list is for operators; the plan is for administrators.
+**Routes.** `POST /api/v1/sites/{live}/stage`, `POST /api/v1/sites/{staging}/push`, `POST /api/v1/sites/{live}/push/undo`, `POST /api/v1/sites/{staging}/stage/link`, `GET /api/v1/stage/pairs`, `GET /api/v1/sites/{domain}/stage/plan` (what the Staging tab shows: variable names and states, never values) and `GET /api/v1/sites/{staging}/push/schema` (the schema-only plan). All but the three GETs are admin with a fresh code; the pairs list is for operators; the two plans are for administrators.
 
 **Not built or not done.**
 
-- Step 5, the schema-only push.
 - No switch turns `noindex` off on a copy that is later unlinked (the Access tab keeps it; remove the site or edit the agent's record).
 - The tab shows for every PHP site, including WordPress ones, which are refused with a pointer to the WordPress tab.
 - A copy does not take the live site's aliases, redirects, filter rules, security headers or IP rules (only the password and `noindex`); an app's `data/` folder is not copied.
 - Nothing here has run on a real server: PostgreSQL's `DROP OWNED BY`, `SET ROLE` and restore of a `--clean` dump, the sandboxed `tar` of a real PHP site, `systemctl` and the health check are only exercised through fakes.
+
+## Schema only, as built (step 5)
+
+**The rule: it only adds.** A schema-only push compares the structure of the staging database with the live one and applies the differences that **add** something: new tables (created empty), new columns on existing tables, new indexes, keys and constraints. It never drops, renames or changes anything, so no live row is removed or rewritten by the push itself. Any other difference makes the whole push **refused** before anything changes, with a list of what differs; the way forward is to make the change on live by hand (or with the application's own migrations), or to use replace everything.
+
+Refused (each is named in the plan):
+
+- a table, column, index, key or constraint that is on live only (staging dropped or renamed it);
+- a column, index, key or constraint that exists on both with a different definition (a type, length, nullability, default or collation change; a changed index);
+- MariaDB: different table options (engine, character set, row format, comment; `AUTO_INCREMENT` is ignored); a view, trigger, routine or sequence in either database (as for every push);
+- PostgreSQL: any difference in schemas, views, materialized views, standalone sequences, functions and procedures (by body), enum, domain and range types, triggers or extensions; partitioned tables; a new column that needs its own sequence, an identity or a generated value;
+- any definition that holds a `;` or a line break (the statements are built from the catalog, so each one must stay one statement);
+- names that are not plain words (`A-Z a-z 0-9 _`), and a plan of more than 500 changes.
+
+Not compared: comments, grants, row-level security policies, statistics, storage parameters, the order of columns (MariaDB adds a column `AFTER` its staging neighbour; PostgreSQL adds it at the end).
+
+**How the statements are made.** Nothing is typed by the caller; the statements come from the two databases, read as root (MariaDB) or the `postgres` user (PostgreSQL) in the same sandboxed units as the dumps:
+
+- MariaDB: `mariadb-dump --no-data --compact --skip-triggers` of both databases. Each `CREATE TABLE` is cut into its column, key and option lines (the server writes each on one line); a line of any other shape refuses the push. A new table is created from its staging `CREATE TABLE` (without `AUTO_INCREMENT=`), a new column with `ALTER TABLE ... ADD COLUMN <its line> AFTER ...`, a new key or constraint with `ALTER TABLE ... ADD <its line>`.
+- PostgreSQL: one catalog query per database (`search_path` set to `pg_catalog`, so every name comes out schema-qualified), returned as JSON. New tables come from `pg_dump --schema-only --no-owner --no-acl --strict-names --table="schema"."table"` of the staging database (their sequences, defaults, keys and indexes with them); a new column is `ALTER TABLE ONLY ... ADD COLUMN "c" <format_type> [COLLATE] [DEFAULT <pg_get_expr>] [NOT NULL]`; new indexes use `pg_get_indexdef`, new constraints `ADD CONSTRAINT "k" <pg_get_constraintdef>`.
+
+Order: new columns, then new tables (MariaDB with foreign key checks off only for the `CREATE TABLE` statements), then new indexes, keys and constraints.
+
+**Confirming what runs.** `site.push.plan` (read only, administrator, `GET /api/v1/sites/{staging}/push/schema`) returns the list of changes, the refusals, the full SQL and a token (the SHA-256 of that SQL). The Staging tab shows them; a push with `database: "schema"` must carry that `schema_token`. The push builds the plan again after taking its locks and refuses if the token differs ("the schemas changed since the plan was shown"), so what runs is exactly what was shown.
+
+**The load and the way back.** The SQL is loaded by the same hardened loader as every other load (`dbimport.go`: never a superuser, the database's own role or a throwaway user limited to it, the SQL guard in front). Everything else is the replace-everything push: the encrypted backup of the live database first, marked pre-push; maintenance mode while the structure changes; the journal marks `db_touched` before the load; any failure (an `ADD COLUMN ... NOT NULL` on a table with rows, a new unique key that the live rows break, a foreign key they do not meet) empties the live database and restores the backup (MariaDB DDL is not transactional; PostgreSQL's single transaction usually leaves nothing to restore, and the restore runs anyway). `last_push.db_mode` is `schema`; "Undo the last push" with the database restores the backup taken before the push, exactly as for replace everything: rows written on live since the push are lost, which the dialog says.
+
+**Trust.** The statements carry text from the staging database (definitions, defaults, index expressions). That is the same trust as replace everything (staging is trusted by live), with the guard and the restricted session as the walls; the `;` and line-break rule and the one-statement-per-change construction keep a definition from carrying a second statement into a push whose promise is to keep live data.

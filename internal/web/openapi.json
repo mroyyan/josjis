@@ -4861,6 +4861,38 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/sites/{domain}/push/schema": {
+      "get": {
+        "operationId": "get_sites_domain_push_schema",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/sites/{domain}/push/undo": {
       "post": {
         "operationId": "post_sites_domain_push_undo",

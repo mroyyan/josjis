@@ -101,6 +101,7 @@ func TestStageRoutesAreForAdministratorsWithAFreshSecondFactor(t *testing.T) {
 		{"POST", "/api/v1/sites/" + stgLive + "/push/undo"},
 		{"POST", "/api/v1/sites/" + stgCopy + "/stage/link"},
 		{"GET", "/api/v1/sites/" + stgLive + "/stage/plan"},
+		{"GET", "/api/v1/sites/" + stgCopy + "/push/schema"},
 	} {
 		if r := w.op.do(c.method, c.path, `{}`); r.Code != 403 {
 			t.Errorf("operator %s %s: %d", c.method, c.path, r.Code)
@@ -145,6 +146,10 @@ func TestStageRequestsAreValidatedBeforeTheAgentIsAsked(t *testing.T) {
 		{"/api/v1/sites/" + stgLive + "/stage", `{"target":"` + stgCopy + `","replace":{"A":"line\nbreak"}}`},
 		{"/api/v1/sites/" + stgCopy + "/push", `{}`},
 		{"/api/v1/sites/" + stgCopy + "/push", `{"database":"schema"}`},
+		{"/api/v1/sites/" + stgCopy + "/push", `{"database":"schema","schema_token":"abc"}`},
+		{"/api/v1/sites/" + stgCopy + "/push", `{"database":"schema","schema_token":"` + strings.Repeat("A", 64) + `"}`},
+		{"/api/v1/sites/" + stgCopy + "/push", `{"database":"replace","schema_token":"` + strings.Repeat("a", 64) + `"}`},
+		{"/api/v1/sites/" + stgCopy + "/push", `{"database":"drop"}`},
 		{"/api/v1/sites/" + stgCopy + "/push", `{"files":true,"live":"x"}`},
 		{"/api/v1/sites/" + stgCopy + "/push", `{"env":["lower"]}`},
 		{"/api/v1/sites/" + stgCopy + "/push", `{"env":["STRIPE_KEY"]}`},
@@ -483,5 +488,32 @@ func TestStageTasksAreSiteTasksWithWords(t *testing.T) {
 		if !siteJobActions[a] {
 			t.Errorf("%s is not a site task", a)
 		}
+	}
+}
+
+func TestSchemaPushShowsThePlanAndPassesItsTokenToTheAgent(t *testing.T) {
+	w := newStageWorld(t)
+	tok := strings.Repeat("ab", 32)
+	w.f.agent.replies["site.push.plan"] = `{"staging":"` + stgCopy + `","live":"` + stgLive + `","engine":"mariadb","changes":[{"kind":"column","table":"users","name":"email"}],"refused":[],"sql":"ALTER TABLE x;","token":"` + tok + `"}`
+	r := w.admin.do("GET", "/api/v1/sites/"+stgCopy+"/push/schema", nil)
+	if r.Code != 200 || !strings.Contains(body(r), tok) || r.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", r.Code, body(r))
+	}
+	if c := w.waitFor("site.push.plan"); !strings.Contains(c, `"domain":"`+stgCopy+`"`) {
+		t.Errorf("%s", c)
+	}
+	w.f.agent.replies["site.push"] = `{"staging":"` + stgCopy + `","live":"` + stgLive + `","database":true,"database_mode":"schema","backup_database":"db-mariadb-shopdb-20261202-100000.sql.gz.jjbk","undo_available":true}`
+	r = w.admin.do("POST", "/api/v1/sites/"+stgCopy+"/push", `{"database":"schema","schema_token":"`+tok+`"}`)
+	if r.Code != 202 {
+		t.Fatalf("%d %s", r.Code, body(r))
+	}
+	id := jobID(t, body(r))
+	call := w.waitFor("site.push")
+	if !strings.Contains(call, `"database":"schema"`) || !strings.Contains(call, `"schema_token":"`+tok+`"`) {
+		t.Errorf("%s", call)
+	}
+	w.finish(id)
+	if jb, _ := w.f.s.jobs.get(id); jb.State != "ok" {
+		t.Fatalf("%s %s", jb.State, jb.Error)
 	}
 }

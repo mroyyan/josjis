@@ -65,6 +65,9 @@ type LastPush struct {
 	BackupDB    string `json:"backup_db,omitempty"`
 	DBEngine    string `json:"db_engine,omitempty"`
 	DBName      string `json:"db_name,omitempty"`
+	// DBMode is how the database was pushed: "replace" or "schema" (empty in
+	// records made before the schema-only push existed: replace).
+	DBMode string `json:"db_mode,omitempty"`
 	// PrevTree says the live public/ from before the push is kept beside the site
 	// (a PHP site); PrevLink is where current pointed before (static, app) and
 	// NewLink where the push pointed it.
@@ -139,7 +142,8 @@ func (s Site) validateStage() error {
 			bad = bad || (f != "" && !backupNameRe.MatchString(f))
 		}
 		bad = bad || (lp.PrevLink != "" && !releaseLinkOK(lp.PrevLink)) || (lp.NewLink != "" && !releaseLinkOK(lp.NewLink))
-		bad = bad || (lp.DBName != "" && validate.Identifier(lp.DBName) != nil) || (lp.DBEngine != "" && lp.DBEngine != "mariadb" && lp.DBEngine != "postgresql")
+		bad = bad || (lp.DBName != "" && validate.Identifier(lp.DBName) != nil) || (lp.DBEngine != "" && lp.DBEngine != "mariadb" && lp.DBEngine != "postgresql") ||
+			(lp.DBMode != "" && lp.DBMode != "replace" && lp.DBMode != "schema")
 		if bad {
 			return invalid("the record of the last push is not valid")
 		}
@@ -710,6 +714,6 @@ func init() {
 	permissionDocs["site.pairs"] = permissionInfo{EffectRead, "Lists which static, PHP and app sites are recorded as staging copies of which, and the last push to each live site."}
 	permissionDocs["site.link"] = permissionInfo{EffectChange, "Records (or forgets) that one static, PHP or app site is the staging copy of another of the same kind, with the database pair and connection variables, so it can be pushed to it."}
 	permissionDocs["site.stage"] = permissionInfo{EffectChange, "Makes a staging copy of a static, PHP or app site as a new site: a copy of its files (read as the site's own user in a sandbox), its environment (live-only variables left out), one database of the caller's choice copied into a new database with its own user and password, and its tasks and processes copied switched off. The copy blocks outgoing mail, is hidden from search engines and is protected by a password shown once."}
-	permissionDocs["site.push"] = permissionInfo{EffectDestructive, "Pushes a staging copy of a static, PHP or app site to the live site it is the recorded copy of: files (an app's tested release is promoted), chosen environment variables, and the live database replaced by the copy's. An encrypted backup of the live site and database is taken first and kept for at least a week, maintenance mode covers the swap, and any failure puts the live site, its environment and its database back."}
+	permissionDocs["site.push"] = permissionInfo{EffectDestructive, "Pushes a staging copy of a static, PHP or app site to the live site it is the recorded copy of: files (an app's tested release is promoted), chosen environment variables, and the live database either replaced by the copy's or, with schema only, given what the copy's structure adds (new tables, columns, indexes, keys and constraints; anything else that differs refuses the push, and only the plan the caller was shown runs). An encrypted backup of the live site and database is taken first and kept for at least a week, maintenance mode covers the swap, and any failure puts the live site, its environment and its database back."}
 	permissionDocs["site.push.undo"] = permissionInfo{EffectDestructive, "Undoes the last push to a live site: the previous files (or release) and environment are put back and, when the caller asks and the push replaced the database, the live database is restored from the backup taken before the push; data written since is lost."}
 }

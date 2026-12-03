@@ -1205,6 +1205,10 @@ textarea.jj-sftppaste { min-height: 96px; font: 500 12px ui-monospace, SFMono-Re
 .jj-stagestate-diff { color: var(--jj-fg-e8b04a); }
 .jj-stagestate-lock { color: var(--jj-fg-9a9aa2); font-style: italic; }
 .jj-stagedb { margin: 4px 0 8px; padding-left: 12px; border-left: 2px solid var(--jj-bd-2a2a30); }
+.jj-stageschema { margin: 4px 0 8px; padding-left: 12px; border-left: 2px solid var(--jj-bd-2a2a30); }
+.jj-stagelist { margin: 6px 0 10px; padding-left: 18px; font: 500 13px 'DM Mono', ui-monospace, monospace; color: var(--jj-fg-d8d8dc); max-height: 200px; overflow: auto; word-break: break-word; }
+.jj-stagesql summary { cursor: pointer; font: 500 13px 'DM Sans', system-ui, sans-serif; color: var(--jj-fg-9a9aa2); }
+.jj-stagesql pre { margin: 8px 0 0; padding: 10px; max-height: 240px; overflow: auto; border: 1px solid var(--jj-bd-2a2a30); border-radius: 10px; background: var(--jj-bg-0e0e10); font: 500 12px 'DM Mono', ui-monospace, monospace; color: var(--jj-fg-d8d8dc); white-space: pre; }
 
 /* Light theme: what the automatic colour mapping (tools/theme.mjs) cannot know.
    Rules here mention data-theme, so the build leaves their colours as written. */
