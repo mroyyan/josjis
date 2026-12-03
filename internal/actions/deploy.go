@@ -304,19 +304,33 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		}
 		id := now.Format("20060102-150405")
 		dest := base + "/releases/" + id
-		if env.Files.Exists(dest) {
+		// download is where the downloader writes. A PHP site's folder is the
+		// site's, 0750 for the web server's group, so the downloader cannot even
+		// reach releases/ in it (found on a real server: "could not create
+		// leading directories ... Permission denied"). It downloads into a
+		// root-owned folder beside the sites instead, and the tree is moved into
+		// releases/ once it is root's and checked.
+		download := dest
+		if site.Kind == "php" {
+			download = webRoot + "/.deploy-" + site.Domain + "-" + id
+		}
+		if env.Files.Exists(dest) || env.Files.Exists(download) {
 			return nil, invalid("a release with this time already exists; try again")
 		}
-		if err := env.Files.MkdirAll(dest, 0o755); err != nil {
+		if err := env.Files.MkdirAll(download, 0o755); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
 		}
-		cleanup := func() { _ = env.Files.RemoveAll(dest); _ = env.Files.Remove(dest + ".json") }
+		cleanup := func() {
+			_ = env.Files.RemoveAll(download)
+			_ = env.Files.RemoveAll(dest)
+			_ = env.Files.Remove(dest + ".json")
+		}
 		// The downloader runs as an unprivileged user and must own its target.
-		if err := env.Files.Chown(dest, unprivileged, unprivileged); err != nil {
+		if err := env.Files.Chown(download, unprivileged, unprivileged); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be prepared"}
 		}
-		out, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...)
+		out, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, download, keyPath)...)
 		if err != nil {
 			cleanup()
 			msg := "the repository could not be downloaded; check the address, the branch and the deploy key"
@@ -328,14 +342,26 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		// The release was written by the unprivileged downloader. It becomes
 		// root's, writable by root only, before anything else looks at it, so no
 		// process of that user can change it any more (a walk on descriptors).
-		if err := releaseOwnedByRoot(env, dest); err != nil {
+		if err := releaseOwnedByRoot(env, download); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the downloaded files could not be prepared"}
 		}
-		_ = env.Files.RemoveAll(dest + "/.git")
-		if _, err := env.Files.StripSymlinks(dest); err != nil {
+		_ = env.Files.RemoveAll(download + "/.git")
+		if _, err := env.Files.StripSymlinks(download); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the downloaded files could not be checked"}
+		}
+		if download != dest {
+			// releases/ is made root's first, so the site cannot have put a
+			// folder or a link of its own there; the rename never follows a link.
+			if err := lockReleasesDir(env, base); err != nil {
+				cleanup()
+				return nil, err
+			}
+			if err := env.Files.Rename(download, dest); err != nil {
+				cleanup()
+				return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
+			}
 		}
 		link := "releases/" + id
 		if p.Dir != "" {
@@ -348,7 +374,7 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if site.Kind == "php" {
 			// Checked, prepared, recorded, switched and checked over HTTP; on any
 			// failure the new release is removed and the old one stays live.
-			return activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix()})
+			return activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix(), Commit: cloneCommit(out)})
 		}
 		if site.Kind == "app" {
 			root := dest
@@ -362,7 +388,7 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		}
 		commit := cloneCommit(out)
 		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix(), Commit: commit})
-		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, 0o600); err != nil {
+		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, releaseRecordMode); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
 		}

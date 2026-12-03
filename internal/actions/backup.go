@@ -127,16 +127,47 @@ func siteRunsCode(kind string) bool { return kind == "php" || kind == "app" }
 // when the folder or the user is missing. The site's code can rearrange its tmp
 // folder while this runs: the walk is done on file descriptors from /var/www
 // down, never follows a link and cannot leave the folder (safetree.go).
+// It also makes an app's release records readable (repairReleaseRecords).
 func repairSiteTmp(env *Env, s Site) {
 	if env == nil || env.Files == nil || !siteRunsCode(s.Kind) {
 		return
 	}
+	repairReleaseRecords(env, s)
 	tmp := webRoot + "/" + s.Domain + "/tmp"
 	if !env.Files.Exists(tmp) {
 		return
 	}
 	if uid, gid, err := lookupUser(env, siteUser(s.Domain)); err == nil {
 		_ = env.Files.ChownTreeMode(tmp, uid, gid, 0o700, 0o600)
+	}
+}
+
+// releaseRecordMode is the mode of a release record (releases/<id>.json):
+// readable by the site's user, so a backup of an app, made as that user, can
+// read it. It holds nothing secret (id, time, repository, branch, commit,
+// build hash).
+const releaseRecordMode = 0o644
+
+// repairReleaseRecords makes the release records of an app readable again.
+// Found on a real server: records were written 0600 by root, and since
+// backups of apps run tar as the site's user, every backup of an app with a
+// deployed release failed ("Cannot open: Permission denied", tar status 2).
+// Only apps: their releases/ folder is root's inside a root-owned site folder,
+// so the site cannot have put anything there (Chmod also refuses a link). PHP
+// sites in release mode write their records 0644 and a restore writes them again.
+func repairReleaseRecords(env *Env, s Site) {
+	if env == nil || env.Files == nil || s.Kind != "app" {
+		return
+	}
+	dir := webRoot + "/" + s.Domain + "/releases"
+	names, err := env.Files.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, n := range names {
+		if id, ok := strings.CutSuffix(n, ".json"); ok && releaseIDRe.MatchString(id) {
+			_ = env.Files.Chmod(dir+"/"+n, releaseRecordMode)
+		}
 	}
 }
 

@@ -26,6 +26,8 @@ type relRunner struct {
 	codes  []string
 	noCurl bool
 	onRun  func(call string)
+	// cloneOut is what a clone prints (the commit line of cloneScript).
+	cloneOut string
 }
 
 func (r *relRunner) RunStream(ctx context.Context, bin string, w io.Writer, args ...string) error {
@@ -62,6 +64,9 @@ func (r *relRunner) Run(ctx context.Context, bin string, args ...string) ([]byte
 			r.codes = r.codes[1:]
 		}
 		return []byte(code), nil
+	}
+	if r.cloneOut != "" && strings.Contains(c, " clone ") {
+		return []byte(r.cloneOut), nil
 	}
 	return nil, nil
 }
@@ -497,20 +502,36 @@ func TestAGitDeployOfAPHPSiteGoesThroughTheSameChecks(t *testing.T) {
 			fs.files[dest+"/.git/HEAD"] = []byte("ref")
 		}
 	}
+	// Found on a real server: the commit was not recorded for a PHP release.
+	sha := strings.Repeat("ab12", 10)
+	r.cloneOut = headMarker + sha + "\n"
 	res, err := run(DeployRun, e, `{"domain":"shop.example.com","repo":"https://github.com/acme/shop.git","ref":"deploy/main"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.(map[string]any)["release"] != "20261201-103002" {
+	if res.(map[string]any)["release"] != "20261201-103002" || res.(map[string]any)["commit"] != sha {
 		t.Fatalf("%v", res)
 	}
 	var meta ReleaseMeta
 	_ = json.Unmarshal(fs.files[rel+".json"], &meta)
-	if meta.Repo != "https://github.com/acme/shop.git" || meta.Ref != "deploy/main" || !meta.PHP {
+	if meta.Repo != "https://github.com/acme/shop.git" || meta.Ref != "deploy/main" || !meta.PHP || meta.Commit != sha {
 		t.Fatalf("%+v", meta)
 	}
 	if r.count("--property=User=65534") == 0 {
 		t.Fatal("the clone did not run as nobody")
+	}
+	// Found on a real server: the downloader (nobody) cannot reach releases/
+	// inside the site's folder (the site's, 0750). It downloads beside the
+	// sites, and the tree is moved in once it is root's.
+	staging := "/var/www/.deploy-shop.example.com-20261201-103002"
+	if r.count("--property=ReadWritePaths="+staging) != 1 || r.count("ReadWritePaths="+rel) != 0 {
+		t.Fatalf("the clone did not write outside the site's folder: %v", r.calls)
+	}
+	if fs.Exists(staging) || fs.Exists(staging+"/artisan") || !fs.Exists(rel+"/artisan") || fs.Exists(rel+"/.git/HEAD") {
+		t.Fatal("the downloaded tree was not moved into releases/")
+	}
+	if fs.owner[phpBase+"/releases"] != [2]int{0, 0} {
+		t.Fatalf("releases/ was not made root's before the move: %v", fs.owner[phpBase+"/releases"])
 	}
 	// A folder inside the repository is not offered for PHP.
 	if _, err := run(DeployRun, e, `{"domain":"shop.example.com","repo":"https://github.com/acme/shop.git","ref":"main","dir":"app"}`); err == nil || !strings.Contains(err.Error(), "top of the repository") {
@@ -524,6 +545,27 @@ func TestAGitDeployOfAPHPSiteGoesThroughTheSameChecks(t *testing.T) {
 	}
 	if readSite(t, fs, "shop.example.com").Release != "20261201-103002" {
 		t.Fatal("a refused Git release went live")
+	}
+	for p := range fs.files {
+		if strings.HasPrefix(p, "/var/www/.deploy-") || strings.HasPrefix(p, phpBase+"/releases/20261201-110000") {
+			t.Fatalf("a refused Git release left %s", p)
+		}
+	}
+	// A clone that fails leaves nothing behind either.
+	e.Now = func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) }
+	r.failOn = " clone "
+	if _, err := run(DeployRun, e, `{"domain":"shop.example.com","repo":"https://github.com/acme/shop.git","ref":"main"}`); err == nil {
+		t.Fatal("a failed download was accepted")
+	}
+	for p := range fs.files {
+		if strings.HasPrefix(p, "/var/www/.deploy-") {
+			t.Fatalf("a failed download left %s", p)
+		}
+	}
+	for p := range fs.dirs {
+		if strings.HasPrefix(p, "/var/www/.deploy-") {
+			t.Fatalf("a failed download left %s", p)
+		}
 	}
 }
 
@@ -859,10 +901,22 @@ func TestABackupKeepsOnlyTheLiveReleaseAndARestoreMakesTheLinksAgain(t *testing.
 	fs.specs = nil
 	delete(fs.files, phpBase+"/releases/20261201-103002.json")
 	delete(fs.dirs, phpBase+"/releases/20261201-103002")
+	// Found on a real server: tar, run as root with the agent's umask, left
+	// releases/ 0700 and the records 0600 (the web server answered "File not
+	// found", and the next backup, made as the site's user, could not read them).
+	rel := phpBase + "/releases/20261201-110000"
+	fs.modes[phpBase+"/releases"], fs.owner[phpBase+"/releases"] = 0o700, [2]int{0, 999}
+	fs.modes[rel+".json"] = 0o600
 	if err := restoreReleaseLayout(context.Background(), e, s); err != nil {
 		t.Fatal(err)
 	}
-	rel := phpBase + "/releases/20261201-110000"
+	if fs.modes[phpBase+"/releases"] != 0o755 || fs.owner[phpBase+"/releases"] != [2]int{0, 0} || fs.modes[rel+".json"] != 0o644 {
+		t.Fatalf("releases/ %o %v, record %o", fs.modes[phpBase+"/releases"], fs.owner[phpBase+"/releases"], fs.modes[rel+".json"])
+	}
+	var rec ReleaseMeta
+	if json.Unmarshal(fs.files[rel+".json"], &rec) != nil || rec.ID != "20261201-110000" || !rec.PHP || rec.Created == 0 {
+		t.Fatalf("record %s", fs.files[rel+".json"])
+	}
 	if fs.links[rel+"/storage"] != "../../data/storage" || fs.links[rel+"/public/storage"] != "../../../data/storage/app/public" || fs.links[phpBase+"/current"] != "releases/20261201-110000" {
 		t.Fatalf("%v", fs.links)
 	}

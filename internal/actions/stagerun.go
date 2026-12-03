@@ -476,7 +476,7 @@ func stageCopyFiles(ctx context.Context, env *Env, sr StreamRunner, pr PipeRunne
 			}
 			meta.ID, meta.Created = id, nowOf(env).Unix()
 			if mb, err := json.Marshal(meta); err == nil {
-				_ = env.Files.WriteAtomic(webRoot+"/"+dst.Domain+"/releases/"+id+".json", mb, 0o600)
+				_ = env.Files.WriteAtomic(webRoot+"/"+dst.Domain+"/releases/"+id+".json", mb, releaseRecordMode)
 			}
 		}
 		next := "releases/" + id

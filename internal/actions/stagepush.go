@@ -288,7 +288,7 @@ func (r *stagePush) stageFiles() error {
 	}
 	meta.ID, meta.Created = id, nowOf(r.env).Unix()
 	if b, err := json.Marshal(meta); err == nil {
-		_ = r.env.Files.WriteAtomic(r.liveBase()+"/releases/"+id+".json", b, 0o600)
+		_ = r.env.Files.WriteAtomic(r.liveBase()+"/releases/"+id+".json", b, releaseRecordMode)
 	}
 	r.newLink = "releases/" + id
 	if sub != "" {

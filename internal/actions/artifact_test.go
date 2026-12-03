@@ -406,3 +406,34 @@ func TestActivateNeverFollowsALinkAtTheStagedPath(t *testing.T) {
 	}
 	_ = context.Background
 }
+
+// Found on a real server: release records were written 0600 by root, and a
+// backup of an app runs tar as the site's user, so every backup of an app
+// with a deployed release failed (tar: Cannot open: Permission denied).
+func TestAnAppsReleaseRecordsAreReadableByItsBackup(t *testing.T) {
+	g := newArtifactRig(t, "app")
+	sha := g.put(t, "example.com", good(t))
+	g.fs.files["/var/www/example.com/releases/initial/app"] = []byte("old")
+	if _, err := run(ArtifactActivate, g.e, `{"domain":"example.com","sha256":"`+sha+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	rec := "/var/www/example.com/releases/20261201-103002.json"
+	if g.fs.modes[rec] != 0o644 {
+		t.Fatalf("record mode %o", g.fs.modes[rec])
+	}
+	// A record left 0600 by an older version is made readable before a backup;
+	// nothing else in releases/ is touched, and other kinds of site are not.
+	old := "/var/www/example.com/releases/20261130-090000.json"
+	g.fs.files[old], g.fs.modes[old] = []byte(`{"id":"20261130-090000"}`), 0o600
+	g.fs.files["/var/www/example.com/releases/notes.json"], g.fs.modes["/var/www/example.com/releases/notes.json"] = []byte("x"), 0o600
+	repairSiteTmp(g.e, Site{Domain: "example.com", Kind: "app"})
+	if g.fs.modes[old] != 0o644 || g.fs.modes["/var/www/example.com/releases/notes.json"] != 0o600 {
+		t.Fatalf("modes %o %o", g.fs.modes[old], g.fs.modes["/var/www/example.com/releases/notes.json"])
+	}
+	g.fs.modes[old] = 0o600
+	repairSiteTmp(g.e, Site{Domain: "example.com", Kind: "php"})
+	repairSiteTmp(g.e, Site{Domain: "example.com", Kind: "static"})
+	if g.fs.modes[old] != 0o600 {
+		t.Fatal("a record of a site that is not an app was changed")
+	}
+}
