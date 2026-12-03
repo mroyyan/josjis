@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,18 +19,74 @@ import (
 // an endless script makes Redis answer BUSY to every site. Once a minute the
 // panel calls the agent's redis.unstick as the "scheduler" user (operator
 // role). The agent only checks PING and, if Redis is BUSY, runs SCRIPT KILL.
-// While Redis is not installed or not locked down the agent refuses with
-// invalid_params and the watchdog stays silent. A kill is written to the
+// Every agent call is written to the agent's audit log (started and its
+// outcome), so the watchdog first looks, without the agent, whether there is
+// anything to watch (redisWatchPresence): without the Redis server program,
+// or without the agent's lock-down file (the agent would refuse with
+// invalid_params), it does not call the agent at all, and the audit log stays
+// free of a pair of entries every minute on a server without Redis. A kill is
+// written to the
 // audit log and sent as redis.stuck; so is a script that could not be
 // killed (once per outage); redis.unstuck follows when Redis answers again
 // after such an outage.
 
 const redisWatchEvery = time.Minute
 
+// What the watchdog looks at before it calls the agent. All of them are
+// readable by the panel's unprivileged user: /usr/bin is public, and the
+// agent creates /etc/josjis-redis and its instances folder with mode 0755
+// (the ACL files in them are not readable, but their names are).
+const (
+	redisWatchServerBin = "/usr/bin/redis-server"
+	redisWatchACLFile   = "/etc/josjis-redis/users.acl"
+	redisWatchInstDir   = "/etc/josjis-redis/instances"
+)
+
+// redisPresence says what the watchdog has to check: the shared Redis
+// (installed and locked down by the agent) and the sites' own instances
+// (at least one instance ACL file).
+type redisPresence struct {
+	shared, instances bool
+}
+
+// redisPresenceOnDisk looks at the files above. Anything other than "does not
+// exist" (a permission error, say) counts as present, so a surprise in the
+// file system can cost audit entries but never switches the watchdog off.
+func redisPresenceOnDisk() redisPresence {
+	return redisPresenceAt(redisWatchServerBin, redisWatchACLFile, redisWatchInstDir)
+}
+
+func redisPresenceAt(bin, aclFile, instDir string) redisPresence {
+	exists := func(p string) bool {
+		_, err := os.Stat(p)
+		return err == nil || !errors.Is(err, fs.ErrNotExist)
+	}
+	if !exists(bin) {
+		return redisPresence{}
+	}
+	p := redisPresence{shared: exists(aclFile)}
+	ents, err := os.ReadDir(instDir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		p.instances = true
+	default:
+		for _, e := range ents {
+			if strings.HasSuffix(e.Name(), ".acl") {
+				p.instances = true
+				break
+			}
+		}
+	}
+	return p
+}
+
 var (
 	redisWatchActor = wire.Actor{User: "scheduler", Role: "operator"}
 	// redisWatchNotify sends an alert; tests replace it.
 	redisWatchNotify = func(s *Server, event, subject, text string) { s.notifier.Notify(event, subject, text) }
+	// redisWatchPresence tells what there is to watch; tests replace it.
+	redisWatchPresence = redisPresenceOnDisk
 )
 
 // redisWatchState remembers whether an unresolved outage was already reported.
@@ -90,9 +149,23 @@ func (s *Server) RedisWatchdog(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.redisWatchTick(ctx)
-			s.redisInstWatchTick(ctx)
+			s.redisWatchOnce(ctx)
 		}
+	}
+}
+
+// redisWatchOnce runs one round of the watchdog: only the checks that have
+// something to look at reach the agent.
+func (s *Server) redisWatchOnce(ctx context.Context) {
+	if s.cfg.Agent == nil {
+		return
+	}
+	p := redisWatchPresence()
+	if p.shared {
+		s.redisWatchTick(ctx)
+	}
+	if p.instances {
+		s.redisInstWatchTick(ctx)
 	}
 }
 
@@ -101,8 +174,9 @@ func (s *Server) RedisWatchdog(ctx context.Context) {
 // PING as its admin; a BUSY one gets SCRIPT KILL and, if that does not help
 // (a script that already wrote cannot be killed), a restart of that one
 // instance, which only loses a cache. Only the site's own cache was blocked,
-// so the alert names the site. Without any instance, or with an older agent,
-// the call answers nothing of interest and the watchdog stays silent.
+// so the alert names the site. It is called only when an instance's ACL file
+// exists; with an older agent the call answers nothing of interest and the
+// watchdog stays silent.
 func (s *Server) redisInstWatchTick(ctx context.Context) {
 	if s.cfg.Agent == nil {
 		return
