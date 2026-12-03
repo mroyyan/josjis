@@ -282,8 +282,8 @@ func (r *stagePush) database() error {
 	if err := dbWipe(r.ctx, r.env, r.db.Engine, r.db.Live); err != nil {
 		return &Error{Code: CodeFailed, Message: "the live database could not be emptied"}
 	}
-	if err := dbCopyData(r.ctx, r.sr, r.pr, r.db.Engine, r.db.Staging, r.db.Live); err != nil {
-		return &Error{Code: CodeFailed, Message: "the staging database could not be loaded into the live one"}
+	if err := dbCopyData(r.ctx, r.env, r.sr, r.pr, r.db.Engine, r.db.Staging, r.db.Live, ""); err != nil {
+		return dumpError(err, "the staging database could not be loaded into the live one")
 	}
 	return nil
 }

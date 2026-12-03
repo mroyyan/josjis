@@ -24,24 +24,18 @@ func dbDump(ctx context.Context, sr StreamRunner, engine, name string, w io.Writ
 		pgDump, "--no-owner", "--no-acl", name)...)
 }
 
-// dbLoad reads SQL into a database. For PostgreSQL the first statement makes the
-// session run as the database's own role, so everything that is created belongs
-// to it, and the load is one transaction. A backup of a MariaDB database names
-// its database itself, so it is loaded with no default one.
-func dbLoad(ctx context.Context, pr PipeRunner, engine, name string, rd io.Reader, backup bool) error {
-	if engine == "mariadb" {
-		if backup {
-			return pr.RunPipe(ctx, mariadbBin, rd, "--binary-mode")
-		}
-		return pr.RunPipe(ctx, mariadbBin, rd, "--binary-mode", name)
-	}
-	in := io.MultiReader(strings.NewReader("SET ROLE "+name+";\n"), rd)
-	return pr.RunPipe(ctx, systemdRun, in, pgSandbox("--property=RestrictAddressFamilies=AF_UNIX", "--property=TimeoutStartSec=2300",
-		psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", name)...)
+// dbLoad reads SQL into a database, in a session that can reach that database
+// only and never as a superuser (dbimport.go): for PostgreSQL the session runs
+// as the database's own role, so everything that is created belongs to it, and
+// the load is one transaction. pass is the database's own password when the
+// caller knows it.
+func dbLoad(ctx context.Context, env *Env, pr PipeRunner, engine, name string, rd io.Reader, pass string) error {
+	return importDump(ctx, env, pr, engine, name, rd, pass)
 }
 
-// dbCopyData dumps one database into another.
-func dbCopyData(ctx context.Context, sr StreamRunner, pr PipeRunner, engine, from, to string) error {
+// dbCopyData dumps one database into another. pass is the target's own
+// password when the caller knows it.
+func dbCopyData(ctx context.Context, env *Env, sr StreamRunner, pr PipeRunner, engine, from, to, pass string) error {
 	rd, wr := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
@@ -49,7 +43,7 @@ func dbCopyData(ctx context.Context, sr StreamRunner, pr PipeRunner, engine, fro
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := dbLoad(ctx, pr, engine, to, rd, false)
+	err := dbLoad(ctx, env, pr, engine, to, rd, pass)
 	_ = rd.Close()
 	if cerr := <-done; err == nil {
 		err = cerr
@@ -89,7 +83,7 @@ func dbRestore(ctx context.Context, env *Env, pr PipeRunner, engine, name, backu
 	if err := dbWipe(ctx, env, engine, name); err != nil {
 		return err
 	}
-	return dbLoad(ctx, pr, engine, name, rd, true)
+	return dbLoad(ctx, env, pr, engine, name, rd, "")
 }
 
 // dbPlainTables refuses a MariaDB database that holds anything but tables: a

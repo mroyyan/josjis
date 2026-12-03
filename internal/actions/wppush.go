@@ -448,7 +448,8 @@ func (r *pushRun) keepLiveFiles() error {
 
 func (r *pushRun) importDatabase() error {
 	// No triggers and no routines: the staging database's user may have made
-	// some with itself as the definer, and this import runs as root.
+	// some with itself as the definer. The import signs in as the live
+	// database's own user (dbimport.go), which can reach nothing else.
 	args := []string{"--single-transaction", "--quick", "--skip-triggers"}
 	if r.p.SkipUsers {
 		args = append(args, "--ignore-table="+r.stg.db+"."+r.stg.prefix+"users", "--ignore-table="+r.stg.db+"."+r.stg.prefix+"usermeta")
@@ -462,13 +463,13 @@ func (r *pushRun) importDatabase() error {
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := r.pr.RunPipe(r.ctx, mariadbBin, rd, "--binary-mode", r.live.db)
+	err := importDump(r.ctx, r.env, r.pr, "mariadb", r.live.db, rd, r.live.pass)
 	_ = rd.Close()
 	if cerr := <-done; err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return &Error{Code: CodeFailed, Message: "the staging database could not be imported"}
+		return dumpError(err, "the staging database could not be imported")
 	}
 	// Whatever the dump still carried (views are in it, and a dump can be
 	// written by a hostile database user), nothing in the live schema may run
@@ -695,7 +696,7 @@ func (r *pushRun) restoreDatabase() error {
 		return err
 	}
 	defer c.Close()
-	return r.pr.RunPipe(r.ctx, mariadbBin, rd)
+	return importDump(r.ctx, r.env, r.pr, "mariadb", r.live.db, rd, r.live.pass)
 }
 
 // WPPush puts a staging site's files, database or both on the live site it is

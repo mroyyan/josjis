@@ -452,7 +452,14 @@ func TestRestoringADatabaseNeedsAPanelCreatedOne(t *testing.T) {
 	if _, err := secCall(BackupRestore, s.Env, `{"file":"`+file+`"}`); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.r.piped["/usr/bin/mariadb "]; got != "SELECT 1;" {
+	// Loaded as a throwaway user of that one database, never as root.
+	got := ""
+	for c, in := range s.r.piped {
+		if strings.HasPrefix(c, "/usr/bin/mariadb --defaults-extra-file="+dbImportDir+"/jjimp_") && strings.Contains(c, " --user=jjimp_") && strings.HasSuffix(c, " --binary-mode --local-infile=0 shopdb") {
+			got = in
+		}
+	}
+	if got != "SELECT 1;" {
 		t.Fatalf("piped %v", s.r.piped)
 	}
 	for _, bad := range []string{`{"file":"../etc/passwd"}`, `{"file":"sites-20261201-030000.tar.gz.jjbk"}`, `{"file":"x"}`, `{"file":"` + file + `","extra":1}`} {

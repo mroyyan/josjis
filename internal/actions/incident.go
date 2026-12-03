@@ -403,18 +403,11 @@ var BackupRestore = &Def{
 			if !found {
 				return nil, invalid("that database was not created by the panel")
 			}
-			var rerr error
-			if parts[0] == "mariadb" {
-				rerr = pr.RunPipe(ctx, mariadbBin, r)
-			} else {
-				rerr = pr.RunPipe(ctx, systemdRun, r, "--quiet", "--pipe", "--wait", "--collect",
-					"--property=User=postgres", "--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
-					"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=RestrictAddressFamilies=AF_UNIX",
-					"--property=CapabilityBoundingSet=", "--property=TimeoutStartSec=2300",
-					psqlBin, "-X", "-q", "-v", "ON_ERROR_STOP=1", parts[1])
-			}
-			if rerr != nil {
-				return nil, &Error{Code: CodeFailed, Message: "the database could not be restored"}
+			// The backup was written from what the database's own account put
+			// in it, so it is loaded with that account's rights and no more
+			// (dbimport.go), never as the MariaDB root or the postgres superuser.
+			if rerr := importDump(ctx, env, pr, parts[0], parts[1], r, ""); rerr != nil {
+				return nil, dumpError(rerr, "the database could not be restored")
 			}
 			return map[string]string{"restored": scope}, nil
 		case strings.HasPrefix(scope, "site-"):

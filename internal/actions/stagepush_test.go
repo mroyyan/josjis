@@ -239,7 +239,7 @@ func TestPushReplacesTheLiveDatabaseAfterAnEncryptedPrePushBackup(t *testing.T) 
 	}
 	// Order: the backup before the first change; the wipe before the load.
 	calls := w.r.calls
-	bk, wipe, load := indexOf(calls, "--databases "+sLiveDB), indexOf(calls, "DROP TABLE IF EXISTS `"+sLiveDB+"`"), indexOf(calls, "pipe "+mariadbBin+" --binary-mode "+sLiveDB)
+	bk, wipe, load := indexOf(calls, "--databases "+sLiveDB), indexOf(calls, "DROP TABLE IF EXISTS `"+sLiveDB+"`"), indexOf(calls, " --binary-mode --local-infile=0 "+sLiveDB)
 	if !(bk >= 0 && bk < wipe && wipe < load) {
 		t.Fatalf("order %d %d %d", bk, wipe, load)
 	}
@@ -520,9 +520,9 @@ func TestPushFailureAtEveryStepPutsTheLiveSiteBack(t *testing.T) {
 func TestPushRollbackThatFailsLeavesMaintenanceModeAndNamesTheBackups(t *testing.T) {
 	w, _ := stagedWorld(t, "php")
 	changeStaging(w)
-	w.r.failOn, w.r.failNth = "pipe "+mariadbBin+" --binary-mode", 0
+	w.r.failOn, w.r.failNth = " --binary-mode --local-infile=0", 0
 	// Every matching call fails from here: the load, and the restore of the backup.
-	w.r.stuck = "pipe " + mariadbBin + " --binary-mode"
+	w.r.stuck = " --binary-mode --local-infile=0"
 	_, err := w.call(SitePush, pushBody(w, fullPush(w)))
 	if err == nil || !strings.Contains(err.Error(), "Putting the live site back failed") || !strings.Contains(err.Error(), "the database") {
 		t.Fatalf("%v", err)

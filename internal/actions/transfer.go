@@ -397,11 +397,13 @@ var TransferImport = &Def{
 				undo()
 				return nil, &Error{Code: CodeFailed, Message: "the database is damaged"}
 			}
-			err = pr.RunPipe(ctx, mariadbBin, dgz)
+			// The dump comes from the other server, so it is loaded as the new
+			// database's own user, which can reach nothing else (dbimport.go).
+			err = importDump(ctx, env, pr, "mariadb", meta.DB, dgz, pass)
 			din.Close()
 			if err != nil {
 				undo()
-				return nil, &Error{Code: CodeFailed, Message: "the database could not be imported; the new site was removed"}
+				return nil, dumpError(err, "the database could not be imported; the new site was removed")
 			}
 			// The database here has its own password; the copied wp-config.php must use it.
 			cfgPath := webRoot + "/" + meta.Domain + "/public/wp-config.php"

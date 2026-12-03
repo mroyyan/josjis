@@ -70,7 +70,7 @@ func TestWPPushDumpsWithoutTriggersOrRoutines(t *testing.T) {
 	if dump == "" || !strings.Contains(dump, "--skip-triggers") || strings.Contains(dump, "--routines") {
 		t.Errorf("the staging dump: %q", dump)
 	}
-	if indexOf(w.r.calls, "pipe "+mariadbBin+" --binary-mode "+wpDBName(liveD)) < 0 {
+	if indexOf(w.r.calls, " --binary-mode --local-infile=0 "+wpDBName(liveD)) < 0 {
 		t.Errorf("the import is not binary-mode:\n%s", strings.Join(w.r.calls, "\n"))
 	}
 }
