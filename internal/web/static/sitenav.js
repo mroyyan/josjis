@@ -28,7 +28,9 @@
   ];
   var BY_KIND = {
     static: ['overview', 'deployments', 'env', 'files', 'access', 'activity', 'staging'],
-    php: ['overview', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity', 'staging'],
+    php: ['overview', 'deployments', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity', 'staging'],
+    // A PHP site in release mode: code comes from deploys; WordPress and staging do not apply.
+    phprel: ['overview', 'deployments', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity'],
     app: ['overview', 'deployments', 'env', 'processes', 'access', 'protect', 'activity', 'staging']
   };
 
@@ -108,8 +110,9 @@
   fetch('/api/v1/sites', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     var s = j && (j.sites || []).filter(function (x) { return x.domain === domain; })[0];
     if (!s) { return; }
-    try { window.sessionStorage.setItem(KIND_KEY, s.kind); } catch (e) { /* not kept */ }
-    drawTabs(s.kind);
+    var k = s.kind === 'php' && s.releases ? 'phprel' : s.kind;
+    try { window.sessionStorage.setItem(KIND_KEY, k); } catch (e) { /* not kept */ }
+    drawTabs(k);
     if (s.isolated) { chips.appendChild(el('span', 'jj-chip jj-warn', 'Isolated')); }
   });
 })();

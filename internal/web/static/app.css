@@ -1142,6 +1142,13 @@ dialog.jj-dialog { scrollbar-gutter: auto; }
 .jj-scanlast small { color: var(--jj-fg-9a9aa2); font: 500 12px 'DM Sans', system-ui, sans-serif; }
 .jj-scanfound { max-height: 240px; overflow: auto; }
 
+/* Release mode of a PHP site, on the Deployments page */
+.jj-releases { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.jj-releases .jj-act-sub { overflow-wrap: anywhere; margin: 8px 0; }
+.jj-releases .fm-btn { align-self: flex-start; margin-top: 8px; }
+/* A PHP site in the old layout takes no deployments: only the card that explains release mode shows. */
+.jj-php-norel #artifacts, .jj-php-norel #previews, .jj-php-norel #deploy, .jj-php-norel .dkey, .jj-php-norel #log { display: none; }
+
 /* Monitoring and Server pages (tools/src/monitoring.js, tools/src/serverops.js). */
 .jj-sh-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .jj-sh-chart { display: flex; flex-direction: column; }
