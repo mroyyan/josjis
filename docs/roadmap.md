@@ -64,7 +64,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Redis watchdog: `busy-reply-threshold`, `maxmemory` with `allkeys-lru`, and `redis.unstick` (SCRIPT KILL when Redis is BUSY) every minute with `redis.stuck`/`redis.unstuck` alerts
 - [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Checked on a real server (Redis 8: switch on, WordPress caching through the socket, a stuck script killed, switch off); no card on the System page shows the watchdog yet
 - [x] Apache
-- [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
+- [ ] OpenLiteSpeed and MongoDB: planned (see "To build" below). Neither is in the Debian and Ubuntu repositories, so each would be installed from the vendor's repository as an explicit step with a pinned signing key, the way the extra PHP versions are (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
@@ -134,7 +134,17 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Monitors of this server's sites or of a public host name: HTTP(S) (status code, optional text) or TCP, every 1 to 60 minutes, 90 days of daily results and the last 100 checks, `monitor.down` and `monitor.up` alerts ([uptime.md](uptime.md)).
 - [x] An optional public status page (`/status`, off by default) with component groups, 90-day bars and manual incident notes. Not built: ICMP ping (needs raw sockets), checks from outside this server, maintenance windows, subscribers by e-mail.
 
+### To build
+Decided to build, in no fixed order. Each one still needs a short design first.
+- [ ] MongoDB, from the vendor's repository (pinned key, explicit step); first check which Debian and Ubuntu releases the vendor supports.
+- [ ] OpenLiteSpeed, from the vendor's repository (pinned key, explicit step); needs its own configuration and permission model.
+- [ ] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)).
+- [ ] More one-click apps: Nextcloud, Drupal, Laravel, Ghost.
+- [ ] MariaDB replication.
+- [ ] ICMP ping in uptime monitors (needs raw sockets).
+- [ ] Light theme.
+
 ### Not planned
-A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much.
+A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much. Also not planned: ModSecurity with the Core Rule Set (the fixed request filter replaces it), fail2ban (not a Josjis component), and automatic database failover (on purpose, see [replication.md](replication.md)).
 
 The list of known gaps, untested areas and small jobs that follow 0.35.1 is in [todo.md](todo.md).

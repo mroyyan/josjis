@@ -17,7 +17,7 @@ Interface: create vhost, reverse proxy, SSL, reload, configuration check.
 | Caddy | MVP | Automatic HTTPS, simplest configuration |
 | Nginx | Built | Most widely used |
 | Apache | Built | |
-| OpenLiteSpeed | Not planned | Not in the distribution repositories; it would need a vendor repository |
+| OpenLiteSpeed | Planned | Not in the distribution repositories; installed from the vendor's repository as an explicit step with a pinned key |
 
 ## Application runtime
 
@@ -37,7 +37,7 @@ Interface: create database and user, delete, backup, restore, size.
 |---|---|---|
 | PostgreSQL | MVP | `pg_dump` |
 | MySQL or MariaDB | Built | `mysqldump` |
-| MongoDB | Not planned | Not in the distribution repositories; it would need a vendor repository |
+| MongoDB | Planned | Not in the distribution repositories; installed from the vendor's repository as an explicit step with a pinned key. Backup tool: `mongodump` |
 | Redis | Built (install, memory cap, locked down: per-site ACL users for the WordPress object cache, no anonymous access) | RDB snapshot |
 
 ## Security
