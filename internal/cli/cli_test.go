@@ -100,6 +100,34 @@ func newPanel(t *testing.T) *fakePanel {
 			reply(w, 202, map[string]string{"job": "j1"})
 		case "/api/v1/replication/promote", "/api/v1/replication/disable":
 			reply(w, 200, map[string]string{"result": "ok"})
+		case "/api/v1/replication/failover":
+			if r.Method == "GET" {
+				reply(w, 200, map[string]any{"configured": true, "plan": map[string]any{"enabled": true, "primary": "local", "replica": "db2", "primary_addr": "10.0.0.2"},
+					"evidence":   map[string]any{"replica_probe": map[string]any{"from": "the replica's server", "answered": false, "reason": "timeout"}},
+					"assessment": map[string]any{"verdict": "down", "summary": "The primary does not answer.", "can_promote": true, "blockers": []any{}, "notes": []any{"Make sure it is off."}}})
+				return
+			}
+			reply(w, 200, map[string]any{"plan": map[string]any{"primary": "local"}})
+		case "/api/v1/replication/failover/promote":
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			if b["confirm_primary_off"] != true {
+				reply(w, 400, map[string]string{"error": "confirm"})
+				return
+			}
+			reply(w, 200, map[string]string{"result": "promoted"})
+		case "/api/v1/sites/blog.example.com/sync":
+			if r.Method == "GET" {
+				reply(w, 200, map[string]any{"plan": map[string]any{"enabled": true, "target": "db2", "every_hours": 6, "uploads": false},
+					"last": map[string]any{"at": 1780000000, "ok": true, "release": "20260101-000000", "files": 3, "verified": true},
+					"copy": map[string]any{"current": "20260101-000000", "releases": []any{map[string]any{"id": "20260101-000000", "files": 3, "bytes": 42}}}})
+				return
+			}
+			reply(w, 200, map[string]any{"plan": map[string]any{"target": "db2"}})
+		case "/api/v1/sites/blog.example.com/sync/run":
+			reply(w, 202, map[string]string{"job": "j1"})
+		case "/api/v1/sites/blog.example.com/sync/copy":
+			reply(w, 200, map[string]string{"result": "deleted"})
 		case "/api/v1/redirect":
 			http.Redirect(w, r, "http://evil.example/steal", http.StatusFound)
 		case "/api/v1/boom":
@@ -348,5 +376,50 @@ func TestReplicationCommandsGuardWhatCannotBeUndone(t *testing.T) {
 	}
 	if err := r.do("replication", "setup", "--replica", "db2", "--primary-addr", "10.0.0.2", "--replica-addr", "10.0.0.3"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFailoverCommandNeverPromotesWithoutTheExplicitConfirmation(t *testing.T) {
+	p := newPanel(t)
+	r := newRun(t, p, map[string]string{"JOSJIS_TOKEN": "jj_testtoken"}, "", false)
+	if err := r.do("replication", "failover"); err != nil || !strings.Contains(r.out.String(), "Verdict   down") || !strings.Contains(r.out.String(), "Can promote now: true") || !strings.Contains(r.out.String(), "Note      Make sure it is off.") {
+		t.Fatalf("%v\n%s", err, r.out.String())
+	}
+	before := len(p.seen)
+	for _, args := range [][]string{{"replication", "failover", "promote"}, {"replication", "failover", "promote", "--yes"}, {"replication", "failover", "set"}, {"replication", "failover", "set", "--replica", "db2"}, {"replication", "failover", "bogus"}} {
+		if err := r.do(args...); err == nil {
+			t.Errorf("%v was accepted", args)
+		}
+	}
+	if len(p.seen) != before {
+		t.Fatalf("a refused command reached the panel: %v", p.seen[before:])
+	}
+	if err := r.do("replication", "failover", "promote", "--confirm-primary-off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.do("replication", "failover", "set", "--replica", "db2", "--primary-addr", "10.0.0.2", "--off"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSyncCommands(t *testing.T) {
+	p := newPanel(t)
+	r := newRun(t, p, map[string]string{"JOSJIS_TOKEN": "jj_testtoken"}, "", false)
+	if err := r.do("sync", "blog.example.com"); err != nil || !strings.Contains(r.out.String(), "Target    db2  every 6 h") || !strings.Contains(r.out.String(), "20260101-000000  3 files") {
+		t.Fatalf("%v\n%s", err, r.out.String())
+	}
+	before := len(p.seen)
+	for _, args := range [][]string{{"sync"}, {"sync", "set", "blog.example.com"}, {"sync", "drop", "blog.example.com"}, {"sync", "bogus", "blog.example.com"}, {"sync", "run"}, {"sync", "a", "b", "c"}} {
+		if err := r.do(args...); err == nil {
+			t.Errorf("%v was accepted", args)
+		}
+	}
+	if len(p.seen) != before {
+		t.Fatalf("a refused command reached the panel: %v", p.seen[before:])
+	}
+	for _, args := range [][]string{{"sync", "set", "blog.example.com", "--to", "db2", "--every", "6", "--uploads"}, {"sync", "run", "blog.example.com"}, {"sync", "drop", "blog.example.com", "--yes"}} {
+		if err := r.do(args...); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
 	}
 }

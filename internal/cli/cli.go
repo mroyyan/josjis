@@ -38,7 +38,7 @@ const DefaultURL = "http://127.0.0.1:8888"
 // Names lists the client commands, so the main program knows which words are ours.
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
-	"servers": true, "replication": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
+	"servers": true, "replication": true, "sync": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
 	"users": true, "api": true, "mcp": true, "export": true, "apply": true,
 }
 
@@ -47,7 +47,12 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
   josjis login [--user NAME]        sign in with your password and authenticator code
   josjis logout                     forget the saved session
   josjis replication                PostgreSQL replication: "setup --primary local --replica NAME --primary-addr IP --replica-addr IP",
-                                    "promote --yes" or "disable --yes" (act on the selected server; see "servers select")
+                                    "promote --yes" or "disable --yes" (act on the selected server; see "servers select");
+                                    "failover" shows the primary seen from several places, "failover set --primary local
+                                    --replica NAME --primary-addr IP [--off]" watches it, "failover promote --confirm-primary-off"
+                                    promotes the replica after fencing checks
+  josjis sync SITE                  copy of a site on another server: "sync set SITE --to NAME --every HOURS [--uploads] [--off]",
+                                    "sync run SITE", "sync drop SITE --yes" (deletes the other server's copy)
   josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
@@ -78,6 +83,9 @@ type opts struct {
 	force                                      bool
 	yes                                        bool
 	primary, replica, primaryAddr, replicaAddr string
+	to                                         string
+	every                                      int
+	uploads, off, confirmOff                   bool
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -90,6 +98,11 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.replica, "replica", "", "replication: the server that receives a copy")
 	fs.StringVar(&o.primaryAddr, "primary-addr", "", "replication: the primary's private address")
 	fs.StringVar(&o.replicaAddr, "replica-addr", "", "replication: the replica's private address")
+	fs.StringVar(&o.to, "to", "", "sync: the server that receives the copy (a name from `josjis servers`)")
+	fs.IntVar(&o.every, "every", 24, "sync: how often, in hours (1, 6, 12 or 24)")
+	fs.BoolVar(&o.uploads, "uploads", false, "sync: include the uploads folders")
+	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set)")
+	fs.BoolVar(&o.confirmOff, "confirm-primary-off", false, "failover promote: you have made sure the old primary is switched off or cut off")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -188,6 +201,8 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 		return e.servers(ctx, c, o, pos)
 	case "replication":
 		return e.replication(ctx, c, o, pos)
+	case "sync":
+		return e.siteSync(ctx, c, o, pos)
 	case "status":
 		return e.status(ctx, c, o)
 	case "sites":
@@ -219,7 +234,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr":
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every":
 		return true
 	}
 	return false
@@ -701,6 +716,9 @@ func (e *Env) replication(ctx context.Context, c *panelclient.Client, o *opts, p
 		}
 		return nil
 	}
+	if len(pos) >= 1 && pos[0] == "failover" {
+		return e.failover(ctx, c, o, pos[1:])
+	}
 	if len(pos) != 1 {
 		return usage
 	}
@@ -725,6 +743,135 @@ func (e *Env) replication(ctx context.Context, c *panelclient.Client, o *opts, p
 		}
 		var out any
 		if err := c.Do(ctx, "POST", "/api/v1/replication/disable", map[string]string{}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	}
+	return usage
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
+// failover shows the assisted-failover view of the PostgreSQL primary, sets
+// which two servers are watched, or promotes the replica after the panel's
+// fencing checks. Nothing here promotes by itself.
+func (e *Env) failover(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	usage := errors.New("usage: josjis replication failover | failover set --primary local --replica NAME --primary-addr IP [--off] | failover promote --confirm-primary-off")
+	const path = "/api/v1/replication/failover"
+	switch {
+	case len(pos) == 0:
+		var out map[string]any
+		if err := c.Do(ctx, "GET", path, nil, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		if out["configured"] != true {
+			fmt.Fprintln(e.Stdout, "Not set up. Use: josjis replication failover set --primary local --replica NAME --primary-addr IP")
+			return nil
+		}
+		plan, _ := out["plan"].(map[string]any)
+		fmt.Fprintf(e.Stdout, "Watching  %s -> %s (primary at %s)  alerts %s\n", str(plan["primary"]), str(plan["replica"]), str(plan["primary_addr"]), onOff(plan["enabled"] == true))
+		if a, ok := out["assessment"].(map[string]any); ok {
+			fmt.Fprintf(e.Stdout, "Verdict   %s\n%s\n", str(a["verdict"]), str(a["summary"]))
+			if ev, ok := out["evidence"].(map[string]any); ok {
+				for _, k := range []string{"replica_probe", "panel_probe"} {
+					if m, ok := ev[k].(map[string]any); ok {
+						fmt.Fprintf(e.Stdout, "Probe     from %s: answered %s %s\n", str(m["from"]), str(m["answered"]), str(m["reason"]))
+					}
+				}
+			}
+			if bl, ok := a["blockers"].([]any); ok && a["can_promote"] != true {
+				for _, b := range bl {
+					fmt.Fprintf(e.Stdout, "Blocked   %s\n", str(b))
+				}
+			}
+			if ns, ok := a["notes"].([]any); ok {
+				for _, n := range ns {
+					fmt.Fprintf(e.Stdout, "Note      %s\n", str(n))
+				}
+			}
+			fmt.Fprintf(e.Stdout, "Can promote now: %s\n", str(a["can_promote"]))
+		}
+		return nil
+	case len(pos) == 1 && pos[0] == "set":
+		if o.replica == "" || o.primaryAddr == "" {
+			return usage
+		}
+		var out any
+		if err := c.Do(ctx, "PUT", path, map[string]any{"enabled": !o.off, "primary": o.primary, "replica": o.replica, "primary_addr": o.primaryAddr}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	case len(pos) == 1 && pos[0] == "promote":
+		if !o.confirmOff {
+			return errors.New("promote only works when the old primary is switched off or cut off from everything that writes to it; once you have made sure of that, run it again with --confirm-primary-off")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", path+"/promote", map[string]any{"confirm_primary_off": true}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	}
+	return usage
+}
+
+// siteSync shows, sets, runs and drops the one-way copy of a site on another server.
+func (e *Env) siteSync(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
+	usage := errors.New("usage: josjis sync SITE | sync set SITE --to SERVER --every HOURS [--uploads] [--off] | sync run SITE | sync drop SITE --yes")
+	switch {
+	case len(pos) == 1 && pos[0] != "set" && pos[0] != "run" && pos[0] != "drop":
+		var out map[string]any
+		if err := c.Do(ctx, "GET", "/api/v1/sites/"+segment(pos[0])+"/sync", nil, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		plan, _ := out["plan"].(map[string]any)
+		if t, _ := plan["target"].(string); t == "" {
+			fmt.Fprintln(e.Stdout, "No sync set. Use: josjis sync set SITE --to SERVER --every 24")
+			return nil
+		}
+		fmt.Fprintf(e.Stdout, "Target    %s  every %s h  uploads %s  schedule %s\n", str(plan["target"]), str(plan["every_hours"]), str(plan["uploads"]), onOff(plan["enabled"] == true))
+		if l, ok := out["last"].(map[string]any); ok {
+			at, _ := l["at"].(float64)
+			fmt.Fprintf(e.Stdout, "Last run  %s  ok %s  release %s  files %s  verified %s %s\n", time.Unix(int64(at), 0).Format(time.RFC3339), str(l["ok"]), str(l["release"]), str(l["files"]), str(l["verified"]), str(l["error"]))
+		}
+		if cp, ok := out["copy"].(map[string]any); ok {
+			fmt.Fprintf(e.Stdout, "On target current %s\n", str(cp["current"]))
+			if rs, ok := cp["releases"].([]any); ok {
+				for _, r := range rs {
+					if m, ok := r.(map[string]any); ok {
+						fmt.Fprintf(e.Stdout, "  %s  %s files  %s bytes\n", str(m["id"]), str(m["files"]), str(m["bytes"]))
+					}
+				}
+			}
+		}
+		return nil
+	case len(pos) == 2 && pos[0] == "set":
+		if o.to == "" {
+			return usage
+		}
+		var out any
+		if err := c.Do(ctx, "PUT", "/api/v1/sites/"+segment(pos[1])+"/sync", map[string]any{"enabled": !o.off, "target": o.to, "uploads": o.uploads, "every_hours": o.every}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	case len(pos) == 2 && pos[0] == "run":
+		return e.job(ctx, c, o, "POST", "/api/v1/sites/"+segment(pos[1])+"/sync/run", map[string]string{})
+	case len(pos) == 2 && pos[0] == "drop":
+		if !o.yes {
+			return errors.New("drop deletes the other server's copy of this site, every release; run it again with --yes")
+		}
+		var out any
+		if err := c.Do(ctx, "DELETE", "/api/v1/sites/"+segment(pos[1])+"/sync/copy", nil, &out); err != nil {
 			return err
 		}
 		return e.printJSON(out)
