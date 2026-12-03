@@ -14,6 +14,8 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 
 ## Not tested on a real system yet
 
+- **Site file sync and assisted failover** (0.35 work): everything ran against fake agents, fake file systems and fake probes, plus real tar archives and a real `os.Root` extraction in a temporary folder. Not run: a sync between two real servers (the real `systemd-run` sandboxed tar of a PHP site, a pack of hundreds of megabytes, a target with a full disk), a real `pgrepl.probe` against a stopped PostgreSQL, a fenced `pg_promote` on a real replica, the alert reaching a real webhook, and the two new cards in a real browser (they build and pass syntax checks only). Try: push a WordPress site with and without uploads to a second server, change one byte of the copy and sync again, stop PostgreSQL on a primary and read the verdict from the panel, then promote.
+
 - **SFTP**: the clean-up after a half-failed removal only ran against fakes (the restart of the bind mounts after a restore is now verified, see below).
 - **S3 through the panel itself.** The client was tested against a real S3 server (rclone), but the panel refuses loopback and private endpoints, so a full "back up and see it in the bucket" run needs a bucket on a public address (Backblaze B2 or Cloudflare R2 will do).
 - **Apache and Caddy with the newest features** (SFTP, the filter on Apache with real traffic, staging push on a server that uses Caddy).
@@ -28,6 +30,14 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 - **Mobile**: the drawer, tiles and dialogs were checked at 375 px by script. Look at them on a real phone.
 - **The first request after a PHP setting changes** can answer 502 for a moment while the pool reloads. Check that the reload is graceful.
 - Light theme (the UI is dark only).
+
+## Sync and failover, left for later
+
+- **Restore from a sync copy** is manual (create the site there, copy the files from `current`). A one-click "use this copy" action that creates the site and unpacks into it would need the same checks as a backup restore, plus a decision about its database.
+- **MariaDB replication** is not built; WordPress sites that use one are only covered by the file copy and the backups.
+- **Hard and symbolic links** in a site are not copied by the sync (reported as skipped). Sites that depend on them (some frameworks link `storage`) need a per-site decision.
+- **Sync is every N hours from the last attempt**, not at a chosen time of day; a failed run retries after 30 minutes. No bandwidth limit.
+- **The failover watcher needs a vantage point that survives the primary.** Say so at setup time in the UI when the panel runs on the primary.
 
 ## Build and tooling
 

@@ -13,6 +13,8 @@ Two kinds of test look at the whole program rather than one feature:
 * **Registry audit** (`internal/actions/registry_audit_test.go`): every registered action is given hostile input (wrong shapes, unknown fields, trailing data, oversized documents, traversal and injection) and must refuse it without panicking, running a command or changing a file. Their audit targets are checked for leaked secrets.
 * **Route audit** (`internal/web/routes_audit_test.go`): the real route table is read from `server.go`, so every API route, including ones added later, is checked to refuse anonymous callers and lower roles, and to demand the CSRF token.
 
+The site sync tests (`internal/actions/sitesync_test.go`) use real tar archives and a real `os.Root` extraction in a temporary folder, with hostile names, links, devices, duplicates, limits and tampered packs; the failover tests (`internal/web/failover_test.go`) walk every combination of evidence through the verdict and prove the watcher never calls promote and the promote refuses while anything answers. Neither has run against two real servers.
+
 Fuzz targets run with `go test -fuzz`: `FuzzActionParams`, `FuzzDecode` (actions), `FuzzValidateURL` (notify) and the validators.
 
 Two more checks are opt-in and sit outside `make test`:

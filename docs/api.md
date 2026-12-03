@@ -58,6 +58,9 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /security/permissions`, `/security/hardening`, `/security/crowdsec` | admin, operator, operator | read-only |
 | `GET /vip`, `POST /vip` | operator, admin | floating address for the entry server; fresh 2FA to change |
 | `GET /replication`, `POST /replication`, `POST /replication/promote`, `POST /replication/disable` | operator, admin | PostgreSQL replication between two servers; see [replication.md](replication.md). Fresh 2FA to change; setup runs as a job |
+| `GET /replication/failover` | operator | assisted failover: `{configured, plan, state, evidence, assessment{verdict,summary,can_promote,blockers,notes}}`; looks at the primary from the replica's server, the panel's server and the primary's agent |
+| `PUT /replication/failover` | admin | `{"enabled","primary","replica","primary_addr"}` (servers: `local` or a registered name; address private IPv4); fresh 2FA |
+| `POST /replication/failover/promote` | admin | `{"confirm_primary_off":true}`; fresh 2FA; 409 with the state while anything still answers as the old primary |
 | `POST /transfers` | admin | copy a site to another server, runs as a job; fresh 2FA |
 | `GET`/`POST /tokens`, `DELETE /tokens/{id}` | admin | session only; create needs fresh 2FA |
 | `GET /users`, `POST /users`, `POST /users/{name}`, `POST /users/{name}/reset` | admin | fresh 2FA to change |
@@ -243,8 +246,12 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` into an empty PHP site on PHP 8.3+ |
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
+| `GET /sites/{domain}/sync` | operator | **token** `sites:read`. `{"plan":{"enabled","target","uploads","every_hours"},"servers":[...],"last":{"at","ok","verified","release","files","bytes","skipped","error"},"copy":{"current","releases":[...]}}`; `copy` is what the target says it holds. Only for the server the panel runs on |
+| `PUT /sites/{domain}/sync` | admin | `{"enabled":true,"target":"db2","uploads":false,"every_hours":6}` (1, 6, 12 or 24); the target must be a registered server; fresh 2FA |
+| `POST /sites/{domain}/sync/run` | admin | pushes now with the saved plan; runs as a job; fresh 2FA |
+| `DELETE /sites/{domain}/sync/copy` | admin | deletes the target's copy (every release); fresh 2FA |
 
-Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal), and `redis.stuck` and `redis.unstuck` (the Redis watchdog: the agent action `redis.unstick`, operator role, run by the panel every minute as `scheduler`; it kills a runaway Lua script with `SCRIPT KILL` and has no API route of its own).
+Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal), `sync.failed` and `sync.recovered` (site file sync, once per streak), `replication.primary_down` and `replication.primary_back` (assisted failover), and `redis.stuck` and `redis.unstuck` (the Redis watchdog: the agent action `redis.unstick`, operator role, run by the panel every minute as `scheduler`; it kills a runaway Lua script with `SCRIPT KILL` and has no API route of its own).
 ## Server health and operations
 
 Routes of the Monitoring (`/monitoring`) and System (`/server`) pages, under `/api/v1`.
