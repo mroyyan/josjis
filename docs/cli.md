@@ -17,6 +17,12 @@ josjis servers | servers select db2   # other servers; later commands act on the
 josjis replication ...            # PostgreSQL replication, see replication.md
 josjis replication failover       # the primary seen from several places; "failover set", "failover promote --confirm-primary-off"
 josjis sync SITE                  # one-way copy of a site on another server; "sync set|run|drop", see multi-server.md
+josjis artifacts example.com      # builds from CI waiting for a site
+josjis artifacts upload example.com build.tar.gz --branch main   # CI: an artifact key from JOSJIS_ARTIFACT_KEY or --key-file, no sign-in
+josjis artifacts activate example.com SHA256   # asks for a code, follows the task; "discard", "keys", "key-new --name N [--days D]", "key-revoke ID" too
+josjis previews example.com       # per-branch previews (Caddy only): settings and this site's previews
+josjis previews config --preview-domain preview.example.com --max 3 --days 7   # once; "config --off" turns them off
+josjis previews create example.com feature/login [--artifact SHA256]   # a code; prints the preview's password once
 josjis export                     # sites and settings as josjis.json, no secrets (see iac.md)
 josjis apply                      # dry run of that file against the server; --dry-run=false applies
 josjis api GET /api/v1/system     # any API call, printed as JSON
@@ -31,6 +37,8 @@ Add `--json` to print the raw answer for scripts. The panel address is `--url`, 
 * **An API token** (`JOSJIS_TOKEN`, or `--token-file`): for scripts. Create it in Settings > API tokens. A token is never more than an operator and can never run anything that needs an authenticator code, so the install, firewall and deploy commands do not work with one. It is read from the environment or a file, never from the command line, where `ps` would show it.
 
 The password and the code are never read from arguments, files or pipes: `josjis login` refuses to run without a terminal.
+
+`josjis artifacts upload` is the one command that needs neither a session nor a token: it sends the **artifact key** (`jja_...`, from `JOSJIS_ARTIFACT_KEY` or `--key-file`, never from an argument) to the one route that accepts it, and the same rules about plain `http` apply. It prints the hash CI should compare. See [deploy-git.md](deploy-git.md#deploying-a-build-from-ci-artifact-mode).
 
 ## Safety rules the client keeps
 

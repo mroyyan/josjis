@@ -71,7 +71,7 @@ An app (Go, Node.js, Python) is already deployed as releases (`releases/<id>`, w
 - Data written on live after the copy is lost when the database is replaced; use schema only, or push files and environment only.
 - An app whose database holds addresses of its own domain (links, absolute URLs) needs its own fix-up; the panel does not rewrite arbitrary data.
 - PostgreSQL schema comparison covers tables, columns, indexes and constraints, not extensions or roles.
-- Per-branch previews are a separate item in the [roadmap](roadmap.md).
+- Per-branch previews are built on top of this copy, see [artifact-deploy-design.md](artifact-deploy-design.md#as-built-per-branch-previews).
 
 ## Build order
 

@@ -6,7 +6,7 @@ An administrator can let a site redeploy itself when its branch is pushed.
 2. The panel shows a **secret** once. Put it in the repository's webhook settings:
    * GitHub: payload URL `https://your-address/hooks/<site>`, content type `application/json`, the secret, the **push** event only.
    * GitLab: URL the same, **Secret token** = the secret, trigger **Push events**.
-3. Pushes to exactly that branch (or tag) redeploy the site. Other branches, other events and deleted branches are ignored.
+3. Pushes to exactly that branch (or tag) redeploy the site. Other branches and other events are ignored, and a deleted branch never deploys. A deleted branch does remove the per-branch previews that were made for it (see [deploy-git.md](deploy-git.md#per-branch-previews)), and only those, because the signed request is the proof that the branch is gone.
 
 ## What a webhook can and cannot do
 

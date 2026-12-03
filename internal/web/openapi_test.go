@@ -16,7 +16,7 @@ func buildOpenAPI(t *testing.T) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	re := regexp.MustCompile(`mux\.Handle\("([A-Z]+) (/api/v1[^"]*)", s\.(authed|api|public)\((?:store\.Role(\w+))?(?:, "([a-z:]+)")?`)
+	re := regexp.MustCompile(`mux\.Handle\("([A-Z]+) (/api/v1[^"]*)", s\.(authed|api|public|artifactKey)\((?:store\.Role(\w+))?(?:, "([a-z:]+)")?`)
 	paths := map[string]map[string]any{}
 	for _, m := range re.FindAllStringSubmatch(string(b), -1) {
 		method, path, wrap, role, scope := m[1], m[2], m[3], strings.ToLower(m[4]), m[5]
@@ -37,6 +37,9 @@ func buildOpenAPI(t *testing.T) []byte {
 		case "api":
 			op["security"] = []any{map[string]any{"session": []string{}}, map[string]any{"token": []string{scope}}}
 			op["x-token-scope"] = scope
+		case "artifactKey":
+			op["security"] = []any{map[string]any{"artifactKey": []string{}}}
+			op["x-artifact-key"] = true
 		default:
 			op["security"] = []any{map[string]any{"session": []string{}}}
 		}
@@ -60,8 +63,9 @@ func buildOpenAPI(t *testing.T) []byte {
 		"servers": []any{map[string]string{"url": "/"}},
 		"paths":   paths,
 		"components": map[string]any{"securitySchemes": map[string]any{
-			"session": map[string]any{"type": "apiKey", "in": "cookie", "name": "session"},
-			"token":   map[string]any{"type": "http", "scheme": "bearer", "description": "An API token (jj_...). Never more than an operator; cannot run actions that need a second factor."},
+			"session":     map[string]any{"type": "apiKey", "in": "cookie", "name": "session"},
+			"token":       map[string]any{"type": "http", "scheme": "bearer", "description": "An API token (jj_...). Never more than an operator; cannot run actions that need a second factor."},
+			"artifactKey": map[string]any{"type": "http", "scheme": "bearer", "description": "An artifact key (jja_...) for one site. Good for the upload route that carries it and nothing else; it cannot deploy."},
 		}},
 	}
 	out, err := json.MarshalIndent(doc, "", "  ")

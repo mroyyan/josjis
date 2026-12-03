@@ -37,6 +37,10 @@ type ReleaseMeta struct {
 	Ref     string `json:"ref,omitempty"`
 	Dir     string `json:"dir,omitempty"`
 	Created int64  `json:"created"`
+	// Artifact is the SHA-256 of the build a release was unpacked from, and
+	// Branch the branch name it was tagged with (docs/artifact-deploy-design.md).
+	Artifact string `json:"artifact,omitempty"`
+	Branch   string `json:"branch,omitempty"`
 }
 
 type deployParams struct {
@@ -202,6 +206,13 @@ var DeployRun = &Def{
 
 // runDeploy is the work behind deploy.run and deploy.auto.
 func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
+	return runDeployKey(ctx, env, p, p.Domain)
+}
+
+// runDeployKey is runDeploy with the deploy key of another site: a preview is
+// downloaded with the key of the live site it belongs to. keyDomain is never a
+// parameter of an action, only chosen by code.
+func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain string) (any, error) {
 	{
 		base, err := p.site()
 		if err != nil {
@@ -226,7 +237,7 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 		if _, ok := installedPackages(ctx, env)["git"]; !ok {
 			return nil, invalid("install Git from Components first")
 		}
-		keyPath := keysDir + "/" + p.Domain
+		keyPath := keysDir + "/" + keyDomain
 		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
 			return nil, invalid("create the deploy key first")
 		}
@@ -266,27 +277,13 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 			link += "/" + p.Dir
 		}
 		if site.Kind == "app" {
-			want := "app"
-			if site.Runtime == "node" {
-				want = site.Entry
-			}
 			root := dest
 			if p.Dir != "" {
 				root += "/" + p.Dir
 			}
-			if site.Runtime == "python" {
-				want = pythonModuleFiles(site.Entry)[0]
-			}
-			found := env.Files.Exists(root + "/" + want)
-			if site.Runtime == "python" {
-				found = false
-				for _, f := range pythonModuleFiles(site.Entry) {
-					found = found || env.Files.Exists(root+"/"+f)
-				}
-			}
-			if !found {
+			if err := checkAppRelease(env, site, root); err != nil {
 				cleanup()
-				return nil, invalid("the release has no %s", want)
+				return nil, err
 			}
 		}
 		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix()})
@@ -306,6 +303,29 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 		}
 		return map[string]string{"release": id, "result": "live"}, nil
 	}
+}
+
+// checkAppRelease checks that a release folder holds what the app's runtime
+// starts: the Go binary "app", the Node entry file or a Python module.
+func checkAppRelease(env *Env, site Site, root string) error {
+	want := "app"
+	if site.Runtime == "node" {
+		want = site.Entry
+	}
+	if site.Runtime == "python" {
+		want = pythonModuleFiles(site.Entry)[0]
+	}
+	found := env.Files.Exists(root + "/" + want)
+	if site.Runtime == "python" {
+		found = false
+		for _, f := range pythonModuleFiles(site.Entry) {
+			found = found || env.Files.Exists(root+"/"+f)
+		}
+	}
+	if !found {
+		return invalid("the release has no %s", want)
+	}
+	return nil
 }
 
 // pruneReleases keeps the newest few releases and whichever one is live.

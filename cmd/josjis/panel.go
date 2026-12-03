@@ -46,11 +46,15 @@ func runPanel(args []string) error {
 	var extra listFlag
 	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
 	proxyHops := fs.Int("trusted-proxy-hops", 1, "reverse proxies in front of the panel (1 to 10); the address of a visitor to /hooks and /status is that many entries from the right of X-Forwarded-For (1 = the last, a CDN plus a local proxy = 2)")
+	artifactMB := fs.Int("artifact-max-mb", 256, "largest build (.tar.gz) a CI artifact key may upload, in MiB (1 to 2048)")
 	publicOrigin := fs.String("public-origin", "", "address people open the panel at, for example https://panel.example.com; passkeys are bound to it (default: the Host of the request)")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
 
+	if *artifactMB < 1 || *artifactMB > 2048 {
+		return usageError("--artifact-max-mb must be between 1 and 2048")
+	}
 	if os.Geteuid() == 0 && !*allowRoot {
 		return errors.New("refusing to run the panel as root; run it as an unprivileged user (see deploy/systemd)")
 	}
@@ -125,6 +129,7 @@ func runPanel(args []string) error {
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
 		Log: log, AllowedHosts: hosts, CookieSecure: useTLS, PublicOrigin: origin, TrustedProxyHops: hops, Version: version.Current(), Remote: rm,
+		DataDir: *data, ArtifactMaxBytes: int64(*artifactMB) << 20,
 	})
 	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
 	// would otherwise keep for minutes. Give it back right away.
@@ -156,6 +161,8 @@ func runPanel(args []string) error {
 	// Scheduled malware scans of sites, set on each site's Protection page.
 	go srv.ScanScheduler(ctx)
 	go srv.SyncScheduler(ctx)
+	// Removes per-branch previews that are past their time (set up on the Deployments tab).
+	go srv.PreviewScheduler(ctx)
 	go srv.ReplicationWatch(ctx)
 	// Optional, per service and off by default: restart a managed service that stopped (Server page).
 	go srv.AutoHeal(ctx)

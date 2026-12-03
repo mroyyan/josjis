@@ -37,7 +37,7 @@
 |---|---|
 | Manual deploy button | MVP |
 | GitHub or GitLab webhook (verified with a secret) | MVP |
-| Per-branch preview | Later |
+| Per-branch preview | Built, see below |
 
 ## Rollback
 
@@ -63,3 +63,57 @@
 - How to handle PHP (no build, just file sync plus `composer install`).
 - Monorepo support (a subdirectory as the app root).
 - Whether builds use Docker or run natively.
+
+## Deploying a build from CI (artifact mode)
+
+Building on the server costs memory and gives build tools access to the host. The alternative: build in CI and hand the server a finished `.tar.gz`. The design is in [artifact-deploy-design.md](artifact-deploy-design.md); in short:
+
+1. An administrator makes an **artifact key** for the site (Deployments tab, "Artifact keys", or `josjis artifacts key-new SITE --name github`), with a fresh authenticator code. It is shown once. It can do one thing: `PUT /api/v1/sites/{domain}/artifacts/{sha256}`. It cannot deploy, read anything or call another route, and it expires in 90 days unless you choose otherwise.
+2. CI uploads the build. The panel checks that the body's SHA-256 is the one in the address, that the file is a gzip tar of at most 256 MiB with only files and folders (no absolute names, `..`, links or device files), and keeps it **inert** in its own folder. The site keeps serving the old release.
+3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. An administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback.
+
+An API token can never start a deploy, and neither can an artifact key: the only way a build goes live is a person's code.
+
+### GitHub Actions
+
+Store the key as the repository secret `JOSJIS_ARTIFACT_KEY` and the panel's address as `JOSJIS_URL` (the panel must be reachable from the runner, for example through its HTTPS address; use `--allow-host` on the panel for that name). The `josjis` binary is the same one that runs the panel; download it from the release and verify it as in [verifying-releases.md](verifying-releases.md).
+
+```yaml
+name: build-and-offer
+on:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build        # or: go build -o app ./cmd/app
+      - run: tar -czf build.tar.gz -C dist .   # for an app, the folder holding the "app" program
+      - name: Offer the build to the server
+        env:
+          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
+          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
+        run: ./josjis artifacts upload example.com build.tar.gz --branch "${GITHUB_REF_NAME}"
+```
+
+Without the CLI, the same thing with `curl` (the hash goes in the address):
+
+```sh
+sha=$(sha256sum build.tar.gz | cut -d' ' -f1)
+curl --fail-with-body -X PUT --data-binary @build.tar.gz \
+  -H "Authorization: Bearer $JOSJIS_ARTIFACT_KEY" -H "Content-Type: application/gzip" \
+  "$JOSJIS_URL/api/v1/sites/example.com/artifacts/$sha?branch=$GITHUB_REF_NAME"
+```
+
+Never run a workflow that uses the key on a pull request from a fork: it would hand your key to an outsider's code. Use `on: push` (as above) or `pull_request` only from the same repository, and keep the key in an environment with required reviewers if you can.
+
+## Per-branch previews
+
+A preview is a temporary copy of a static site or app, built from one branch, under its own address (`feature-login-217d2b.preview.example.com`), protected by a password, hidden from search engines, with an empty environment and no database. It never touches the live site. **Caddy only**: Caddy gets a certificate for each preview name by itself; with Nginx or Apache the panel refuses and says why.
+
+1. Once: an administrator sets the **preview domain** (Deployments tab, Previews, Settings; or `josjis previews config --preview-domain preview.example.com`), after pointing a wildcard DNS record (`*.preview.example.com`) at the server. The most previews at once (3 by default, at most 10) and the days a preview lives (7 by default, at most 30) are set there too.
+2. Per branch: an administrator presses **Preview a branch** (the build comes from the site's own Git repository, the one auto-deploy or the last Git deploy used) or **Preview** on a waiting CI build tagged with a branch (`?branch=` or `--branch`). A fresh authenticator code is asked for, and the password of the preview is shown once.
+3. Pressing it again for the same branch refreshes the preview. It is removed by hand, when the branch is deleted (the signed webhook of [webhooks.md](webhooks.md)), or when its days are over.
+
+Nothing makes a preview without a person: pushes, uploads and pull requests (including those from forks) never do. There is no way to name another repository. On a small server an app preview is refused when free memory is low (about 96 MB each, with 192 MB kept in reserve); static previews cost no memory. See [artifact-deploy-design.md](artifact-deploy-design.md) for the details.

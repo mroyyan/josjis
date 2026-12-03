@@ -48,7 +48,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Node.js driver
 - [x] MySQL or MariaDB driver
 - [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
-- [ ] Artifact mode for deploys (build in CI). Designed in [artifact-deploy-design.md](artifact-deploy-design.md) (a narrower per-site upload key; activation stays a human step); not built
+- [x] Artifact mode for deploys (build in CI): a per-site upload key that can only offer a build, activation by an administrator with a fresh second factor ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks
@@ -67,7 +67,7 @@ Goal: deploy a Go application from Git, safely.
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
-- [ ] Per-branch preview (designed in [artifact-deploy-design.md](artifact-deploy-design.md), Caddy only; not built)
+- [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
 - [x] Full security checklist and permission review (the Hardening and Agent permissions pages)
 - [x] Dark UI version
 

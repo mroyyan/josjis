@@ -80,6 +80,7 @@ func (s *Server) handleSiteRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	// Nothing the panel kept about the site may pass to a new site that gets the same name.
 	s.forgetSite(r.Context(), r.PathValue("domain"))
+	s.forgetArtifacts(r.Context(), r.PathValue("domain"))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
