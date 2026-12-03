@@ -105,6 +105,8 @@ Automatic promotion was considered and **not built**. A safe automatic switch ne
 
 A longer confirmation window does not fix either. If you have the third vote and a power or cloud fence, put them in a tool built for it (Patroni, repmgr with a witness) and use Josjis for the rest. The assisted flow above keeps the part a person is good at, "is it really off?", with a person.
 
+An optional, off-by-default automatic mode is now **designed, not built**: [failover-auto-design.md](failover-auto-design.md). It answers these two points only partly (a required witness server, and self-fencing by lease instead of a power fence) and says which risks remain.
+
 #### Putting the old primary back as a replica
 
 After a failover the old primary has data the new one never saw (its last writes). That data cannot be merged; it is discarded when the old primary becomes a replica. If you need it, copy what you can out of it first (`pg_dump` of what you care about, while it is up and cut off from the sites).
