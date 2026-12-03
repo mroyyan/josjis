@@ -64,7 +64,10 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
                                     "previews config --preview-domain preview.example.com [--max N] [--days N]" or "config --off"
   josjis releases SITE              release mode of a PHP site and its releases; "releases on SITE [--preset laravel|front-controller|plain]
                                     [--web-dir public|root] [--link PATH]... [--health-path /up]" (a new or empty site; asks for a code),
-                                    "releases off SITE" (before the first release), "releases rollback SITE ID" (code only)
+                                    "releases off SITE" (before the first release), "releases rollback SITE ID" (code only),
+                                    "releases prepare SITE --artifact SHA256 | --repo URL --ref BRANCH" (not switched),
+                                    "releases run SITE COMMAND --release ID | --live [--backup-db mariadb:NAME]" (one command of the
+                                    preset's list; a migration backs the database up first), "releases switch SITE ID", "releases discard SITE ID"
   josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
@@ -104,6 +107,8 @@ type opts struct {
 	previewDomain, artifact                    string
 	preset, webDir, healthPath                 string
 	links                                      []string
+	release, backupDB, repo, ref               string
+	live, prepare                              bool
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -136,6 +141,12 @@ func (o *opts) register(fs *flag.FlagSet) {
 		return nil
 	})
 	fs.StringVar(&o.healthPath, "health-path", "", "releases on: the path the check after a switch asks for (for example /up)")
+	fs.StringVar(&o.release, "release", "", "releases run: the prepared release to run the command on")
+	fs.BoolVar(&o.live, "live", false, "releases run: run the command on the live release")
+	fs.StringVar(&o.backupDB, "backup-db", "", "releases run: for a migration, the database the site uses, backed up first (mariadb:NAME or postgresql:NAME)")
+	fs.StringVar(&o.repo, "repo", "", "releases prepare: the repository to download (https://... or git@host:owner/name.git)")
+	fs.StringVar(&o.ref, "ref", "", "releases prepare: the branch or tag to download")
+	fs.BoolVar(&o.prepare, "prepare", false, "artifacts activate: prepare the release only (a PHP site in release mode); switch to it later")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -277,7 +288,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
 	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag",
-		"preset", "web-dir", "link", "health-path":
+		"preset", "web-dir", "link", "health-path", "release", "backup-db", "repo", "ref":
 		return true
 	}
 	return false
