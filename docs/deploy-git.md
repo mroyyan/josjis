@@ -12,7 +12,7 @@ Deploy from Git copies the files of a branch or tag into a new release and switc
 | Go app | Yes | A compiled program named `app` (built for the server, for example `GOOS=linux GOARCH=amd64 CGO_ENABLED=0`) | Real server, 2026-12-03: deploy, a second commit, rollback; a release without `app` is refused; a program that exits at start is put back to the previous release |
 | Node.js app | Yes, after the fixes of 2026-12-03 | The entry file and `node_modules`, committed (nothing runs `npm install`) | Real server, 2026-12-03, Node.js 20.19 from Components: deploy with a committed dependency, a second commit, rollback, a missing entry file refused, a crash at start put back, a deploy without Node.js refused. **Before the fix every Node.js app died at start** (see below) |
 | Python app | Yes, after the fixes of 2026-12-03 | The package with the WSGI module, plus pure-Python dependencies as folders (nothing runs `pip install`) | Real server, 2026-12-03, Python 3.13 and Gunicorn 23 from Components: a standard-library WSGI app and one with a vendored package, a second commit, rollback, an import of a package that is not installed put back. **Before the fix every Gunicorn worker died at start** |
-| PHP (Laravel, Symfony, WordPress custom) | **No** | Use SFTP or the file manager | Planned, see the roadmap |
+| PHP (Laravel, Symfony, WordPress custom) | **No** | Use SFTP or the file manager | Planned, design in [php-deploy-design.md](php-deploy-design.md) |
 | Java, .NET, Ruby on Rails | **No** | No runtime for them in Josjis | Not planned |
 
 Also not done on the server: `npm install`, `composer install`, `pip install`, `go build`, asset compilation, and database migrations. If the project needs any of them, run them in CI and offer the result as a build ([artifact mode](#deploying-a-build-from-ci-artifact-mode)), which works for static sites and Go, Node.js and Python apps; PHP sites are not covered by it yet.
@@ -70,7 +70,7 @@ The job shows the result or the error; there is no build log. The app's own outp
 
 ## Open questions
 
-- How to handle PHP (no build, just file sync plus `composer install`).
+- How to handle PHP: designed in [php-deploy-design.md](php-deploy-design.md) (no `composer install` on the server; `vendor/` comes from CI or the repository).
 - Recording the commit of each release.
 
 ## Deploying a build from CI (artifact mode)
