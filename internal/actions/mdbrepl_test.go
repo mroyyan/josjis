@@ -353,12 +353,13 @@ func dumpOf(gtid string, parts ...string) string {
 	var b strings.Builder
 	b.WriteString("-- MariaDB dump 10.19  Distrib 10.11.6-MariaDB\n--\n/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n/*!40101 SET NAMES utf8mb4 */;\n\n")
 	b.WriteString("--\n-- Position to start replication or point-in-time recovery from\n--\n\n-- CHANGE MASTER TO MASTER_LOG_FILE='mariadb-bin.000002', MASTER_LOG_POS=344;\n\n")
-	if gtid != "-" {
-		b.WriteString("--\n-- GTID to start replication from\n--\n\n-- SET GLOBAL gtid_slave_pos='" + gtid + "';\n\n")
-	}
 	for _, p := range parts {
 		name, body, _ := strings.Cut(p, ":")
 		b.WriteString("--\n-- Current Database: `" + name + "`\n--\n\nCREATE DATABASE /*!32312 IF NOT EXISTS*/ `" + name + "` /*!40100 DEFAULT CHARACTER SET utf8mb4 */;\n\nUSE `" + name + "`;\n" + body + "\n")
+	}
+	// Like the real mariadb-dump: the position comes at the very end.
+	if gtid != "-" {
+		b.WriteString("\n--\n-- The deferred gtid setting for slave follows\n--\n\n-- SET GLOBAL gtid_slave_pos='" + gtid + "';\n\n")
 	}
 	b.WriteString("/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;\n\n-- Dump completed on 2026-12-03 10:00:00\n")
 	return b.String()
@@ -427,6 +428,22 @@ func TestSplitDumpTakesMariadbDumpsViewPass(t *testing.T) {
 	}
 	if loads["shop"] != 2 || loads["blog"] != 2 || !strings.Contains(got["shop"], "VIEW `v`") || strings.Contains(got["blog"], "VIEW `v`") {
 		t.Fatalf("loads %v\nshop:\n%s", loads, got["shop"])
+	}
+}
+
+// A primary that has logged nothing yet (the usual first setup: the binary
+// log was just switched on) has an empty position; mariadb-dump still writes
+// the line, with ” (seen on a real server). A line inside a routine body
+// comes before the real one and does not win.
+func TestSplitDumpTakesAnEmptyPositionAndTheLastLine(t *testing.T) {
+	gtid, _, err := collect(dumpOf("", "shop:SELECT 1;", "blog:SELECT 1;"), []string{"shop", "blog"}, "")
+	if err != nil || gtid != "" {
+		t.Fatalf("%q %v", gtid, err)
+	}
+	forged := "CREATE PROCEDURE p() BEGIN\n-- SET GLOBAL gtid_slave_pos='0-9-9';\nSELECT 1; END;"
+	gtid, _, err = collect(dumpOf("0-1-5", "shop:"+forged, "blog:SELECT 1;"), []string{"shop", "blog"}, "")
+	if err != nil || gtid != "0-1-5" {
+		t.Fatalf("%q %v", gtid, err)
 	}
 }
 

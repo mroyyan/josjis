@@ -134,7 +134,7 @@ var errLoadEnded = errors.New("the load ended")
 
 // splitDump reads one `mariadb-dump --databases` stream and hands each
 // database's part, with the dump's header in front, to load, one database at
-// a time. It returns the GTID position written in the header. It refuses a
+// a time. It returns the GTID position mariadb-dump writes at the end. It refuses a
 // part for a database that is not in want, a second part for one database, a
 // missing part, a dump without its completion line, and a dump without a
 // position. The parts are cut at mariadb-dump's own "-- Current Database:"
@@ -189,6 +189,16 @@ func splitDump(r io.Reader, want []string, load func(db string, rd io.Reader) er
 		chunk, rerr := br.ReadSlice('\n')
 		whole := atStart && rerr == nil
 		if len(chunk) > 0 {
+			// mariadb-dump writes the GTID position at the very end, after
+			// every database ("The deferred gtid setting"; seen on a real
+			// server), and an empty one (`''`) when the primary has logged
+			// nothing yet. The last such line wins: anything a database's own
+			// routine bodies could print comes before mariadb-dump's own.
+			if whole {
+				if m := mdbGTIDLineRe.FindSubmatch(bytes.TrimRight(chunk, "\r\n")); m != nil {
+					gtid, hasGTID = string(m[1]), true
+				}
+			}
 			switch {
 			case whole && bytes.HasPrefix(chunk, []byte(mdbDumpMark)):
 				name, ok := strings.CutSuffix(strings.TrimRight(string(chunk[len(mdbDumpMark):]), "\r\n"), "`")
@@ -218,11 +228,6 @@ func splitDump(r io.Reader, want []string, load func(db string, rd io.Reader) er
 			case cur == nil:
 				if header.Len()+len(chunk) > mdbMaxHeader {
 					return fail(&dumpRefused{why: "its header is too long"})
-				}
-				if whole {
-					if m := mdbGTIDLineRe.FindSubmatch(bytes.TrimRight(chunk, "\r\n")); m != nil {
-						gtid, hasGTID = string(m[1]), true
-					}
 				}
 				header.Write(chunk)
 			default:

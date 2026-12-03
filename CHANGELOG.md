@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [Unreleased]
+
+### Fixed
+- **MariaDB replication setup refused every real dump** ("it has no GTID position"): `mariadb-dump` writes the position at the end of the dump, not in its header, and writes it empty (`''`) when the primary has logged nothing since the binary log was switched on (the normal first setup). Found on two real servers.
+
 ## [0.36.0] - 2026-12-03
 
 New features, and fixes found by running Deploy from Git and the schema push on a real server (Debian 13, 442 MB). What ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md); read it before relying on a new feature.
