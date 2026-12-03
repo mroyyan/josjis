@@ -16,8 +16,8 @@ import (
 	"josjis/internal/wire"
 )
 
-// Uptime monitoring. Monitors (an HTTP(S) check or a TCP check of one of this
-// server's sites or of a public host name) are run by a scheduler in the
+// Uptime monitoring. Monitors (an HTTP(S) check, a TCP check or a ping of one
+// of this server's sites or of a public host name) are run by a scheduler in the
 // panel, which keeps the last 100 checks and 90 days of daily results in the
 // panel's settings. A monitor that fails twice in a row is down and sends
 // monitor.down; its first success after that sends monitor.up. The checks are
@@ -38,6 +38,9 @@ type uptimeRuntime struct {
 	// check runs one check; nil uses the real, SSRF-safe checker. Tests replace it.
 	check func(ctx context.Context, t uptime.Target) uptime.Result
 	real  uptime.Checker
+	// pingAvail says whether this system lets the panel send ICMP echo requests;
+	// nil uses uptime.PingAvailable. Tests replace it.
+	pingAvail func() error
 
 	limOnce sync.Once
 	lim     *ratelimit.Limiter // public status page requests per address
@@ -55,6 +58,13 @@ func (s *Server) uptimeRun(ctx context.Context, t uptime.Target) uptime.Result {
 		return s.uptime.check(ctx, t)
 	}
 	return s.uptime.real.Check(ctx, t)
+}
+
+func (s *Server) uptimePingAvailable() bool {
+	if s.uptime.pingAvail != nil {
+		return s.uptime.pingAvail() == nil
+	}
+	return uptime.PingAvailable() == nil
 }
 
 func (s *Server) loadUptime(ctx context.Context) (uptime.Config, uptime.State) {
@@ -220,6 +230,11 @@ func (s *Server) uptimeApply(ctx context.Context, now time.Time, outs []uptimeOu
 			ms = &uptime.MonState{}
 			st[cur.ID] = ms
 		}
+		// A ping that this system does not allow says nothing about the target:
+		// it is a note on the monitor, never a failed check (and never an alert).
+		if o.note == "" && o.res.Unavailable {
+			o.note = uptime.ErrPingUnavailable
+		}
 		if o.note != "" {
 			ms.Note, ms.LastRun = o.note, now.Unix()
 			continue
@@ -244,8 +259,11 @@ func (s *Server) uptimeApply(ctx context.Context, now time.Time, outs []uptimeOu
 }
 
 func uptimeTargetText(m uptime.Monitor) string {
-	if m.Type == "tcp" {
+	switch m.Type {
+	case "tcp":
 		return fmt.Sprintf("tcp %s:%d", m.Host, m.Port)
+	case "ping":
+		return "ping " + m.Host
 	}
 	p := ""
 	if m.Port != 0 {
@@ -340,7 +358,25 @@ func (s *Server) handleUptimeGet(w http.ResponseWriter, r *http.Request) {
 	writeNoStore(w, map[string]any{
 		"monitors": mons, "page": page, "incidents": cfg.Incidents, "status_path": "/status",
 		"limits": map[string]int{"monitors": uptime.MaxMonitors, "incidents": uptime.MaxIncidents},
+		"ping":   uptimePingInfo(s.uptimePingAvailable()),
 	})
+}
+
+func uptimePingInfo(ok bool) map[string]any {
+	out := map[string]any{"available": ok, "count": uptime.PingCount}
+	if !ok {
+		out["reason"] = uptime.ErrPingUnavailable
+	}
+	return out
+}
+
+// checkPingAllowed refuses a new ping monitor on a system where the panel cannot ping.
+func (s *Server) checkPingAllowed(w http.ResponseWriter, m uptime.Monitor) bool {
+	if m.Type != "ping" || s.uptimePingAvailable() {
+		return true
+	}
+	writeError(w, http.StatusBadRequest, uptime.ErrPingUnavailable+"; see docs/uptime.md")
+	return false
 }
 
 func writeNoStore(w http.ResponseWriter, v any) {
@@ -378,7 +414,7 @@ func (s *Server) handleUptimeMonitorAdd(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !s.checkSiteSource(w, r, m) {
+	if !s.checkSiteSource(w, r, m) || !s.checkPingAllowed(w, m) {
 		return
 	}
 	s.uptime.mu.Lock()
@@ -442,6 +478,11 @@ func (s *Server) handleUptimeMonitorPut(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	old := cfg.Monitors[idx]
+	// A monitor that already pings can still be renamed or paused when ping is
+	// not possible (it then only shows a note); turning one into a ping cannot.
+	if old.Type != "ping" && !s.checkPingAllowed(w, m) {
+		return
+	}
 	cfg.Monitors[idx] = m
 	// History of another target would be misleading: start over.
 	if old.Host != m.Host || old.Type != m.Type || old.Port != m.Port || old.Scheme != m.Scheme || old.Path != m.Path {
@@ -532,6 +573,9 @@ func (s *Server) handleUptimeCheckNow(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.note == "" {
 		out.res = s.uptimeRun(r.Context(), m.Target())
+		if out.res.Unavailable {
+			out.note = uptime.ErrPingUnavailable
+		}
 	}
 	rec := s.uptimeApply(r.Context(), now, []uptimeOutcome{out})
 	s.audit(r.Context(), userFrom(r).Username, "uptime.monitor.check", id, clientIP(r), "ok", "")

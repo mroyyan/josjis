@@ -34,7 +34,7 @@ const (
 type Monitor struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
-	Type         string `json:"type"`   // http or tcp
+	Type         string `json:"type"`   // http, tcp or ping
 	Source       string `json:"source"` // site (one of this server's sites) or host (a public host name)
 	Host         string `json:"host"`
 	Scheme       string `json:"scheme,omitempty"`
@@ -155,8 +155,13 @@ func (m *Monitor) Validate() error {
 		if m.Scheme != "" || m.Path != "" || m.ExpectStatus != 0 || m.Keyword != "" {
 			return errors.New("a TCP check has no scheme, path, status or keyword")
 		}
+	case "ping":
+		// Only the host: the count, the wait and the size of the echo requests are fixed.
+		if m.Port != 0 || m.Scheme != "" || m.Path != "" || m.ExpectStatus != 0 || m.Keyword != "" {
+			return errors.New("a ping check has no port, scheme, path, status or keyword")
+		}
 	default:
-		return errors.New("the type is http or tcp")
+		return errors.New("the type is http, tcp or ping")
 	}
 	return nil
 }
@@ -237,6 +242,7 @@ type Check struct {
 	Ms   int64  `json:"ms"`
 	Code int    `json:"code,omitempty"`
 	Err  string `json:"err,omitempty"`
+	Lost int    `json:"lost,omitempty"` // ping: echo requests lost, of PingCount
 }
 
 // MonState is the history of one monitor.
@@ -261,7 +267,7 @@ func DayKey(t time.Time) string { return t.UTC().Format("2006-01-02") }
 func (s *MonState) Record(now time.Time, r Result) string {
 	s.Note = ""
 	s.LastRun = now.Unix()
-	c := Check{T: now.Unix(), OK: r.OK, Ms: r.Millis, Code: r.Code, Err: r.Err}
+	c := Check{T: now.Unix(), OK: r.OK, Ms: r.Millis, Code: r.Code, Err: r.Err, Lost: r.Lost}
 	s.Checks = append(s.Checks, c)
 	if len(s.Checks) > MaxChecks {
 		s.Checks = append([]Check(nil), s.Checks[len(s.Checks)-MaxChecks:]...)

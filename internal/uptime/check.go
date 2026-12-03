@@ -9,6 +9,11 @@
 // lookup and the connection, or a redirect to an internal address, still fails).
 // Nothing from the response is ever returned except a status code, a latency
 // and a fixed phrase.
+//
+// A ping check (ICMP echo) follows the same rules: the name is resolved here,
+// every answer must be public, and the echo requests go to one of those
+// addresses through an unprivileged ICMP datagram socket (see ping_linux.go),
+// never through a raw socket or a ping program.
 package uptime
 
 import (
@@ -39,7 +44,7 @@ const (
 
 // Target is what one check connects to. It is built from validated fields.
 type Target struct {
-	Type         string // http or tcp
+	Type         string // http, tcp or ping
 	Host         string
 	Scheme       string // http or https
 	Port         int    // 0 means the default of the scheme
@@ -58,7 +63,12 @@ type Result struct {
 	Code    int    `json:"code,omitempty"`
 	Millis  int64  `json:"ms"`
 	Err     string `json:"err,omitempty"`
-	Refused bool   `json:"-"` // the address was refused as non-public
+	Lost    int    `json:"lost,omitempty"` // ping: echo requests without a reply, of PingCount
+	Refused bool   `json:"-"`              // the address was refused as non-public
+	// Unavailable is set when a ping check could not be made at all because this
+	// system does not let the panel open an ICMP datagram socket. It is not a
+	// result about the target, so it must not count as a failure.
+	Unavailable bool `json:"-"`
 }
 
 // Fixed phrases: the only error texts a check can produce.
@@ -73,6 +83,19 @@ const (
 	ErrRedirect  = "a redirect was refused"
 	ErrKeyword   = "the expected text was not found"
 	ErrRequest   = "the request failed"
+	ErrPingLost  = "no reply to any of the echo requests"
+	// ErrPingUnavailable is a note, not a check result: see Result.Unavailable.
+	ErrPingUnavailable = "ping is not possible: this system does not let the panel open an ICMP echo socket (net.ipv4.ping_group_range does not include the panel's group)"
+)
+
+// Ping: a fixed number of echo requests, each waited for a fixed time. Nothing
+// about them can be set from outside.
+const (
+	// PingCount echo requests make one ping check; it fails only when all are lost.
+	PingCount   = 3
+	pingWait    = 2 * time.Second        // how long one echo request is waited for
+	pingGap     = 500 * time.Millisecond // the least time between two echo requests
+	pingPayload = 16                     // random bytes carried by each request
 )
 
 // Checker runs checks. The zero value is ready to use.
@@ -86,6 +109,9 @@ type Checker struct {
 	// Remap is for tests only: it changes the address that is really dialled
 	// (after the public check) and skips the dialer's own check.
 	Remap func(addr string) string
+	// Echo is for tests only: it replaces the ICMP socket. It sends PingCount
+	// echo requests to a and returns the round trip of each (0 when lost).
+	Echo func(ctx context.Context, a netip.Addr) ([]time.Duration, error)
 }
 
 func (c *Checker) public(a netip.Addr) bool {
@@ -209,9 +235,84 @@ func (c *Checker) Check(ctx context.Context, t Target) Result {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	start := time.Now()
+	if t.Type == "ping" {
+		// Millis is the mean round trip of the replies, not the time the check took.
+		return c.ping(ctx, t.Host)
+	}
 	res := c.run(ctx, t)
 	res.Millis = time.Since(start).Milliseconds()
 	return res
+}
+
+// pingHostOK accepts a lower-case DNS name, or an address without a zone (only
+// reached by tests: monitors never hold addresses). Anything else (an option
+// such as -f, spaces, shell text, a zone) never gets as far as a lookup. Nothing
+// is ever passed to a program, but a strange name is still refused here.
+func pingHostOK(h string) bool {
+	if a, err := netip.ParseAddr(h); err == nil {
+		return a.Zone() == ""
+	}
+	return ValidHost(h) == nil
+}
+
+func (c *Checker) ping(ctx context.Context, host string) Result {
+	if !pingHostOK(host) {
+		return Result{Err: ErrRequest}
+	}
+	addrs, err := c.resolve(ctx, host)
+	if err != nil {
+		e, refused := classify(err)
+		return Result{Err: e, Refused: refused}
+	}
+	echo := c.Echo
+	if echo == nil {
+		echo = systemEcho
+	}
+	last := errors.New(ErrConnect)
+	for _, a := range addrs {
+		// The same check as the TCP dialer makes when the socket opens: the address
+		// in use, not the name. A zone never belongs to a public address.
+		if a.Zone() != "" || !c.public(a) {
+			return Result{Err: ErrNonPublic, Refused: true}
+		}
+		rtts, err := echo(ctx, a.Unmap())
+		if errors.Is(err, errPingUnavailable) {
+			return Result{Err: ErrPingUnavailable, Unavailable: true}
+		}
+		if err != nil {
+			// This address could not be sent to (no route for its family, for
+			// example): try the next one, as the TCP dialer does.
+			last = err
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		return pingResult(rtts)
+	}
+	e, refused := classify(last)
+	return Result{Err: e, Refused: refused}
+}
+
+// pingResult turns the round trips of PingCount requests (0 = lost) into a
+// result: up when at least one came back, with the mean of those that did.
+func pingResult(rtts []time.Duration) Result {
+	var sum time.Duration
+	got := 0
+	for _, d := range rtts {
+		if d > 0 {
+			sum += d
+			got++
+		}
+	}
+	lost := PingCount - got
+	if lost < 0 {
+		lost = 0
+	}
+	if got == 0 {
+		return Result{Err: ErrPingLost, Lost: PingCount}
+	}
+	return Result{OK: true, Lost: lost, Millis: (sum / time.Duration(got)).Milliseconds()}
 }
 
 func (c *Checker) run(ctx context.Context, t Target) Result {
