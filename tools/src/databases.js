@@ -5,15 +5,22 @@
   var msg = document.getElementById('msg');
   var secret = document.getElementById('secret');
   function say(t, bad) { msg.textContent = t || ''; msg.classList.toggle('err', !!(t && bad)); }
+  var ENGINES = [{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'mariadb', label: 'MariaDB' }, { value: 'mongodb', label: 'MongoDB' }];
   var enginePick = J.select(document.getElementById('engine'), {
-    options: [{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'mariadb', label: 'MariaDB' }],
+    options: ENGINES,
     value: 'postgresql', label: 'Engine'
   });
-  var LABEL = { postgresql: 'PostgreSQL', mariadb: 'MariaDB' };
-  var PILL = { postgresql: 'uezmqsc', mariadb: 'uepev9t' };
+  var LABEL = { postgresql: 'PostgreSQL', mariadb: 'MariaDB', mongodb: 'MongoDB' };
+  var PILL = { postgresql: 'uezmqsc', mariadb: 'uepev9t', mongodb: 'uezmqsc' };
+  // MongoDB holds documents, not SQL: no Adminer for it.
+  var SQL = { postgresql: 1, mariadb: 1 };
 
   function sizeText(n) { return !n ? '–' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : (n / 1073741824).toFixed(1) + ' GB'; }
-  var PORT = { postgresql: 5432, mariadb: 3306 };
+  var PORT = { postgresql: 5432, mariadb: 3306, mongodb: 27017 };
+  function address(d) {
+    if (d.engine === 'mongodb') { return 'mongodb://' + d.user + ':PASSWORD@127.0.0.1:27017/' + d.name + '?authSource=' + d.name; }
+    return (d.engine === 'postgresql' ? 'postgresql' : 'mysql') + '://' + d.user + ':PASSWORD@127.0.0.1:' + PORT[d.engine] + '/' + d.name;
+  }
 
   // A dialog with a title, a body and the usual X.
   function modal(title, build) {
@@ -57,8 +64,7 @@
       valueRow(body, 'Port', String(PORT[d.engine]), false);
       valueRow(body, 'Database', d.name, false);
       valueRow(body, 'User', d.user, false);
-      var url = (d.engine === 'postgresql' ? 'postgresql' : 'mysql') + '://' + d.user + ':PASSWORD@127.0.0.1:' + PORT[d.engine] + '/' + d.name;
-      valueRow(body, 'Address', url, false);
+      valueRow(body, 'Address', address(d), false);
       body.appendChild(J.el('p', 'jj-dtext', 'The database listens on this server only. The password is not kept anywhere, so it cannot be shown again; reset it to get a new one.'));
     });
   }
@@ -139,14 +145,13 @@
     more.addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (J.isMenuOpenIn(wrap)) { J.menu(wrap, []); document.body.click(); return; }
-      J.menu(wrap, [
-        { label: 'Connection details', run: function () { details(d); } },
-        { label: 'Browse data…', run: function () { browse(d); } },
-        { label: 'Reset password…', run: function () { resetPassword(d); } },
+      var items = [{ label: 'Connection details', run: function () { details(d); } }];
+      if (SQL[d.engine]) { items.push({ label: 'Browse data…', run: function () { browse(d); } }); }
+      items.push({ label: 'Reset password…', run: function () { resetPassword(d); } },
         { label: 'Back up now', run: function () { backUp(d); } },
         null,
-        { label: 'Delete…', danger: true, run: function () { drop(d); } }
-      ]);
+        { label: 'Delete…', danger: true, run: function () { drop(d); } });
+      J.menu(wrap, items);
     });
     wrap.appendChild(more);
     act.appendChild(wrap);
@@ -182,7 +187,7 @@
     e.preventDefault();
     modal('Create database', function (body, close) {
       var engHost = J.el('div', 'scopes');
-      var eng = J.select(engHost, { options: [{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'mariadb', label: 'MariaDB' }], value: 'postgresql', label: 'Engine' });
+      var eng = J.select(engHost, { options: ENGINES, value: 'postgresql', label: 'Engine' });
       var er = J.el('div', 'jj-frow'); er.appendChild(J.el('label', 'jj-flabel', 'Engine')); er.appendChild(engHost); body.appendChild(er);
       var name = J.el('input', 'field');
       name.placeholder = 'shop'; name.autocomplete = 'off'; name.spellcheck = false; name.maxLength = 32;
