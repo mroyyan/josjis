@@ -89,14 +89,31 @@ func discardTransfer(env *Env, id string) {
 	}
 }
 
-// hashWriter hashes what passes through to a file.
+// hashWriter hashes what passes through to a file. With a limit it refuses to
+// grow the file past it, and with a dir it keeps packFreeReserve free there
+// (checked every 16 MiB), so making a pack stops before it fills the disk.
 type hashWriter struct {
-	w io.WriteCloser
-	h hash.Hash
-	n int64
+	w       io.WriteCloser
+	h       hash.Hash
+	n       int64
+	limit   int64
+	dir     string
+	checked int64
+	err     *Error // why a write was refused
 }
 
 func (h *hashWriter) Write(p []byte) (int, error) {
+	if h.limit > 0 && h.n+int64(len(p)) > h.limit {
+		h.err = &Error{Code: CodeFailed, Message: "the pack would be larger than 1 GiB compressed; this site is too large to send this way"}
+		return 0, errPackTooBig
+	}
+	if h.dir != "" && h.n+int64(len(p)) >= h.checked {
+		if err := packRoom(h.dir, 16<<20); err != nil {
+			h.err = err.(*Error)
+			return 0, err
+		}
+		h.checked = h.n + 16<<20
+	}
 	n, err := h.w.Write(p)
 	h.h.Write(p[:n])
 	h.n += int64(n)
@@ -145,6 +162,12 @@ var TransferPack = &Def{
 		if err := env.Files.MkdirAll(transferDir, 0o700); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the transfer folder could not be created"}
 		}
+		if err := admitPack(env, transferDir, id); err != nil {
+			return nil, err
+		}
+		if err := packRoom(transferDir, 0); err != nil {
+			return nil, err
+		}
 		meta := transferMeta{Domain: site.Domain, Kind: site.Kind}
 		fail := func(msg string) (any, error) {
 			discardTransfer(env, id)
@@ -156,13 +179,20 @@ var TransferPack = &Def{
 		if err != nil {
 			return fail("the pack could not be created")
 		}
-		hw := &hashWriter{w: out, h: sha256.New()}
+		hw := &hashWriter{w: out, h: sha256.New(), limit: maxPackBytes, dir: transferDir}
 		gz := gzip.NewWriter(hw)
 		dir := webRoot + "/" + site.Domain
 		repairSiteTmp(env, site)
 		if err := streamSiteTree(ctx, sr, site, gz, true); err != nil {
 			_ = out.Close()
-			return fail(err.(*Error).Message)
+			if hw.err != nil {
+				return fail(hw.err.Message)
+			}
+			var e *Error
+			if errors.As(err, &e) {
+				return fail(e.Message)
+			}
+			return fail("the site's files could not be packed")
 		}
 		if err := gz.Close(); err != nil {
 			_ = out.Close()
@@ -190,7 +220,7 @@ var TransferPack = &Def{
 			if err != nil {
 				return fail("the pack could not be created")
 			}
-			dh := &hashWriter{w: dout, h: sha256.New()}
+			dh := &hashWriter{w: dout, h: sha256.New(), limit: maxPackBytes, dir: transferDir}
 			dgz := gzip.NewWriter(dh)
 			if err := sr.RunStream(ctx, mariadbDump, dgz, "--single-transaction", "--quick", "--routines", "--databases", name); err != nil {
 				_ = dout.Close()
@@ -260,7 +290,13 @@ var TransferWrite = &Def{
 			if err := env.Files.MkdirAll(transferDir, 0o700); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the transfer folder could not be created"}
 			}
+			if err := admitPack(env, transferDir, p.ID); err != nil {
+				return nil, err
+			}
 			_ = env.Files.Remove(path)
+		}
+		if err := packRoom(transferDir, int64(len(data))); err != nil {
+			return nil, err
 		}
 		if err := env.Files.Append(path, data, p.Offset); err != nil {
 			return nil, invalid("pieces must arrive in order")
