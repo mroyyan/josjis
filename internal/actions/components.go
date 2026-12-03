@@ -297,17 +297,94 @@ var ComponentRemove = &Def{
 				return nil, invalid("%s is used by %s. Change those sites to another PHP version first", c.Name, strings.Join(users, ", "))
 			}
 		}
+		if rt := map[string]string{"nodejs": "node", "python": "python"}[c.ID]; rt != "" {
+			if users := appsOnRuntime(env, rt); len(users) > 0 {
+				return nil, invalid("%s runs the apps %s. Remove those sites first", c.Name, strings.Join(users, ", "))
+			}
+		}
 		installMu.Lock()
 		defer installMu.Unlock()
-		args := append([]string{"remove", "-y", "--"}, c.Packages...)
-		if err := aptRun(ctx, env, args...); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+		var pkgs []string
+		for _, p := range c.Packages {
+			if !keptPackages[p] {
+				pkgs = append(pkgs, p)
+			}
+		}
+		if len(pkgs) > 0 {
+			if err := removalStaysInside(ctx, env, c.Name, pkgs); err != nil {
+				return nil, err
+			}
+			args := append([]string{"remove", "-y", "--"}, pkgs...)
+			if err := aptRun(ctx, env, args...); err != nil {
+				return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+			}
 		}
 		for _, o := range c.Optional {
-			_ = aptRun(ctx, env, "remove", "-y", "--", o)
+			if removalStaysInside(ctx, env, c.Name, []string{o}) == nil {
+				_ = aptRun(ctx, env, "remove", "-y", "--", o)
+			}
 		}
 		return map[string]string{"id": c.ID, "result": "removed"}, nil
 	},
+}
+
+// appsOnRuntime lists the app sites that run on a runtime (node or python).
+func appsOnRuntime(env *Env, rt string) []string {
+	sitesMu.Lock()
+	defer sitesMu.Unlock()
+	list, err := loadSites(env)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range list {
+		if s.Kind == "app" && s.Runtime == rt {
+			out = append(out, s.Domain)
+		}
+	}
+	return out
+}
+
+// keptPackages are never removed with a component, because the system and
+// other software need them. On Debian 13, "apt-get remove python3" also
+// removes certbot, cloud-init, netplan.io and unattended-upgrades (seen on a
+// real server when the Python component was removed); curl comes with PHP but
+// is usually there before it.
+var keptPackages = map[string]bool{"python3": true, "curl": true}
+
+// removalStaysInside asks apt what removing pkgs would remove (a simulation,
+// no lock, nothing changed) and refuses when that is more than pkgs: apt
+// removes every installed package that depends on one of them.
+func removalStaysInside(ctx context.Context, env *Env, name string, pkgs []string) error {
+	args := append([]string{"-s", "-o", "Debug::NoLocking=1", "remove", "--"}, pkgs...)
+	out, err := aptOut(ctx, env, 300, args...)
+	if err != nil {
+		return &Error{Code: CodeFailed, Message: "apt could not work out what the removal would do; nothing was removed"}
+	}
+	own := map[string]bool{}
+	for _, p := range pkgs {
+		own[p] = true
+	}
+	var extra []string
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "Remv" {
+			continue
+		}
+		pkg, _, _ := strings.Cut(f[1], ":")
+		if !own[pkg] && debPkgRe.MatchString(pkg) {
+			extra = append(extra, pkg)
+		}
+	}
+	if len(extra) == 0 {
+		return nil
+	}
+	more := ""
+	if len(extra) > 8 {
+		more = fmt.Sprintf(" and %d more", len(extra)-8)
+		extra = extra[:8]
+	}
+	return invalid("removing %s would also remove %s%s, which need it; nothing was removed", name, strings.Join(extra, ", "), more)
 }
 
 // systemReserveMB is what the system, the panel and the agent need before any
