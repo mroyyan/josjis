@@ -21,6 +21,7 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 
 ## Product
 
+- **Staging for every site kind** (static, PHP, app): files, environment and database, a push back to live, an automatic rollback, and a manual "undo the last push" with an option to restore the database from the pre-push backup. For apps the push promotes the tested release. Designed in [staging-generic-design.md](staging-generic-design.md); build order there (steps 1-2 first: static and PHP copy, then push of files and environment). Not built.
 - **Uptime "check this server directly"** is done (a site monitor can connect to this server on port 80/443 with the site name). Checked on the server: a name without DNS fails the normal way and passes the direct way in 3 ms.
 - **The e2e scripts** (`tools/e2e`, `api` and `mobile`) ran against the Lightsail panel through the tunnel: 14/14 API checks and 29/29 pages at 375 px with no sideways scroll, including the new site tabs. The `passkey` and `dialogs` scripts and `e2e.yml` on GitHub have not run against a real server.
 - **Site tabs** are grouped: Tasks, Performance, Processes, Activity and SFTP sit behind "More" (open by itself on one of those pages). Checked on the server at 1440 px; not yet at phone width.

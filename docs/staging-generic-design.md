@@ -35,6 +35,19 @@ The pair is recorded the same way as for WordPress (`Site.StagingOf` on the stag
 
 The live site is in maintenance mode (a static `503` page served by the web server) from the first change to the last, and the whole push is **one job with one rollback**, the same as `wp.push`: any failure after the backup puts files, environment and database back.
 
+## Apps: the same release is promoted, not copied
+
+An app (Go, Node.js, Python) is already deployed as releases (`releases/<id>`, with `current` pointing at the live one, five kept). So a staging copy of an app is the **same release run as a second site** with its own domain, user, port and process, and a push of an app is a **promotion**: the release that was tested on staging becomes `current` on live (one symlink change and a restart). Nothing is rebuilt, so what runs on live is exactly what was tested. New code is deployed to staging with the ordinary deploy first. This replaces the file copy described above for apps.
+
+## Rollback
+
+- **Automatic**, if the push fails or the new process is not healthy: files, environment and database are put back from the backup taken at the start (no new data has arrived yet).
+- **By hand, after a push** (Staging tab, "Undo the last push"), with a choice:
+  1. **Code and environment only**: the symlink and the variables go back; the live database stays as it is. Fast, and no data is lost.
+  2. **Code, environment and database**: the live database is restored from the backup taken before the push. Data written after the push is lost, and the dialog says how long ago that backup is. It needs a fresh authenticator code and typing the site's name. Only offered when the push replaced the database.
+- The backup taken before a push is marked "pre-push" and kept for at least a few days, whatever the normal retention is, so it cannot be cleaned up before it is needed.
+- A database rollback cannot merge old and new data. Migrations that old and new code can both run on (add a column first, remove it later) are the application's business; the panel only recommends them.
+
 ## Permissions and checks
 
 - `site.stage` (the copy) and `site.push` (the push) are **Admin**, **Sensitive** (a fresh authenticator code), background jobs with their own timeouts, and appear in `permissionDocs`.
