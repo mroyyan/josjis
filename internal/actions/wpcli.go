@@ -103,7 +103,9 @@ func runWPCLI(ctx context.Context, env *Env, domain string, stdin string, networ
 				php = phpCLIFor(env, s)
 				// The Redis object-cache drop-in loads even with --skip-plugins and
 				// needs the loopback address, or every command fails.
-				if s.RedisCache {
+				// (A site with an instance of its own reaches it through a unix
+				// socket, which needs no network.)
+				if s.RedisCache && !s.RedisInstance {
 					network = true
 				}
 			}

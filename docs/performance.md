@@ -47,6 +47,10 @@ Debian 13, 1 vCPU, no swap, nginx, PHP-FPM 8.4, MariaDB, one WordPress site, 20 
 
 So: **512 MB is the practical minimum for WordPress with MariaDB.** A 256 MB server is for static sites, proxies and Go or Node apps with a small database (PostgreSQL or SQLite). Because the numbers are estimates and servers differ, the panel now checks before installing: it adds up the estimated memory of what is installed and of the new component, and refuses when it would not fit in the server's memory less 130 MB for the system, the panel and the agent. A person who knows better can still install with `--force` (command line, API) or "Install anyway" (web). MariaDB, PostgreSQL and Redis are tuned for the server's size as part of their installation.
 
+### Per-site Redis instances (opt-in)
+
+Each site that gets its own Redis server (`redis.instance.create`) costs one more `redis-server` process: about 8 MB idle (an estimate, still to be measured on a real server) plus the data in its cache, which stops at its `maxmemory`. The default `maxmemory` is a thirty-second of the server's memory, between 16 and 128 MB: **16 MB on a 442 MB server**, 32 MB on 1 GB, 128 MB from 4 GB. The unit's `MemoryMax` is `maxmemory` plus half of it plus 24 MB (48 MB for the default 16 MB). There is no persistence, so the process never forks and never doubles. The panel checks a budget before creating one, the same way it does for components: the estimates of what is installed, the other instances' `maxmemory` plus 8 MB each, and the system's 130 MB must fit in the server's memory. A size above a quarter of the memory is refused outright; a failed budget is refused unless forced. On a server of 768 MB or less (the tiny profile) every creation carries a warning, because the shared Redis (about 10 MB) stays installed and one shared Redis costs less than several instances. Three sites with the default size add at most 72 MB on a 442 MB server, when their caches are full.
+
 ## 2. Design rules to stay light
 
 **Process**
@@ -94,7 +98,7 @@ Each driver implements `tune(profile)`, which generates configuration from templ
 | PostgreSQL | small `shared_buffers`, low `max_connections`, small `work_mem`, autovacuum tuning |
 | MySQL or MariaDB | small `innodb_buffer_pool_size`, `performance_schema` off on Tiny, low `max_connections` |
 | MongoDB | small `wiredTigerCacheSizeGB`; flagged as heavy for low RAM |
-| Redis | `maxmemory` (an eighth of the RAM, at least 64 MB) with `allkeys-lru`, unless you set `maxmemory` in `redis.conf`; `busy-reply-threshold 2000` for the Lua watchdog |
+| Redis | `maxmemory` (an eighth of the RAM, at least 64 MB) with `allkeys-lru`, unless you set `maxmemory` in `redis.conf`; `busy-reply-threshold 2000` for the Lua watchdog; per-site instances (opt-in) get their own `maxmemory` (a thirty-second of the RAM, 16 to 128 MB), `allkeys-lru` and `MemoryMax` |
 | Go or Node.js apps | `GOMEMLIMIT` or `--max-old-space-size`, and `MemoryMax` in systemd |
 
 System-level tuning (always ask for the user's approval first):

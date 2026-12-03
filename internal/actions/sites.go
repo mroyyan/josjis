@@ -91,7 +91,10 @@ type Site struct {
 	PageCache  bool   `json:"page_cache,omitempty"`
 	CacheTTL   int    `json:"cache_ttl,omitempty"`
 	RedisCache bool   `json:"redis_cache,omitempty"`
-	Preset     string `json:"preset,omitempty"`
+	// RedisInstance: the object cache runs in a Redis server of its own
+	// (redis_instance.go) instead of the shared one. Only with RedisCache.
+	RedisInstance bool   `json:"redis_instance,omitempty"`
+	Preset        string `json:"preset,omitempty"`
 	// StagingOf names the live site this WordPress site is a staging copy of,
 	// recorded by wp.clone (staging) or wp.link. Only a recorded pair can be
 	// pushed to live (wp.push); removing either site forgets the pair.
@@ -653,7 +656,8 @@ var SiteRemove = &Def{
 		removeProcs(ctx, env, p.Domain)
 		// Its Redis user and object cache keys go with it.
 		redisForgetSite(ctx, env, p.Domain)
-		removeSFTP(ctx, env, p.Domain) // its SFTP accounts, users and folder mounts go too
+		redisInstanceForget(ctx, env, p.Domain) // and its own Redis instance
+		removeSFTP(ctx, env, p.Domain)          // its SFTP accounts, users and folder mounts go too
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}

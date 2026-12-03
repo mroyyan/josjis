@@ -363,6 +363,9 @@ func (s Site) validatePerf() error {
 	if s.RedisCache && s.Kind != "php" {
 		return invalid("only a WordPress site has an object cache")
 	}
+	if s.RedisInstance && !s.RedisCache {
+		return invalid("a Redis instance belongs to a site with the object cache on")
+	}
 	return nil
 }
 
@@ -500,7 +503,7 @@ var SitePerf = &Def{
 			"php_ini": s.PHPIni, "timezones": phpTimezones,
 			"page_cache": s.PageCache, "cache_ttl": s.cacheTTL(), "cache_ttls": cacheTTLs,
 			"cache_available": s.Kind == "php" && server == "nginx", "cache_used": cacheUsed,
-			"redis_cache": s.RedisCache, "redis_installed": redis, "redis_access": redisStatus(env), "wordpress": wordpress,
+			"redis_cache": s.RedisCache, "redis_instance": s.RedisInstance, "redis_installed": redis, "redis_access": redisStatus(env), "wordpress": wordpress,
 			"readonly_code": env.Files.Exists(webRoot + "/" + s.Domain + "/public/" + readOnlyMarker),
 		}, nil
 	},

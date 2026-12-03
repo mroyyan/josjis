@@ -68,6 +68,8 @@ var (
 	redisSecretRe = regexp.MustCompile(`^[A-Za-z0-9]{40}$`)
 	redisEnvRe    = regexp.MustCompile(`^REDISCLI_AUTH=([A-Za-z0-9]{40})\n$`)
 	redisIntRe    = regexp.MustCompile(`^[0-9]{1,12}$`)
+	// redisSocketRe is the only socket path that goes into a wp-config.php.
+	redisSocketRe = regexp.MustCompile(`^/run/josjis-redis-p[0-9a-f]{10}/redis\.sock$`)
 )
 
 // redisMu serializes changes to the ACL file and its state. It is never held
@@ -208,7 +210,13 @@ func redisCLIArgv(admin bool, args ...string) []string {
 // redisCLI runs one command and returns its one-line answer. An error answer
 // is an error; what Redis said is not passed on.
 func redisCLI(ctx context.Context, env *Env, admin bool, args ...string) (string, error) {
-	out, err := env.Run.Run(ctx, systemdRun, redisCLIArgv(admin, args...)...)
+	return redisCLIExec(ctx, env, redisCLIArgv(admin, args...))
+}
+
+// redisCLIExec runs a ready redis-cli command line (shared Redis or an
+// instance) and judges the answer.
+func redisCLIExec(ctx context.Context, env *Env, argv []string) (string, error) {
+	out, err := env.Run.Run(ctx, systemdRun, argv...)
 	reply := strings.TrimSpace(string(out))
 	if err != nil {
 		return reply, errors.New("redis-cli failed")
@@ -455,7 +463,7 @@ func redisPurgeKeys(ctx context.Context, env *Env, domain string, calls int) (in
 }
 
 // redisAuthLineRe finds the lines of wp-config.php that set the Redis login.
-var redisAuthLineRe = regexp.MustCompile(`(?m)^[ \t]*define\(\s*['"](?:WP_REDIS_USERNAME|WP_REDIS_PASSWORD|WP_REDIS_SELECTIVE_FLUSH)['"]\s*,[^\n]*(?:\n|$)`)
+var redisAuthLineRe = regexp.MustCompile(`(?m)^[ \t]*define\(\s*['"](?:WP_REDIS_USERNAME|WP_REDIS_PASSWORD|WP_REDIS_SELECTIVE_FLUSH|WP_REDIS_SCHEME|WP_REDIS_PATH)['"]\s*,[^\n]*(?:\n|$)`)
 
 const redisAuthMark = " // Managed by JosJis: this site's own Redis login\n"
 
@@ -464,12 +472,23 @@ const redisAuthMark = " // Managed by JosJis: this site's own Redis login\n"
 // Selective flush makes the plugin's "flush" delete only this site's keys
 // (SCAN and DEL), because FLUSHDB is not allowed.
 func setRedisAuth(config, user, pass string) (string, error) {
+	return setRedisAuthAt(config, user, pass, "")
+}
+
+// setRedisAuthAt is setRedisAuth for a site that may use its own Redis
+// instance: a socket path (see redisInstSocket) adds WP_REDIS_SCHEME 'unix'
+// and WP_REDIS_PATH, which make the plugin ignore the host and port. An
+// empty socket (the shared Redis) writes none, and removes any that were there.
+func setRedisAuthAt(config, user, pass, socket string) (string, error) {
 	out := redisAuthLineRe.ReplaceAllString(config, "")
 	if user == "" {
 		return out, nil
 	}
 	if !redisUserRe.MatchString(user) || !redisSecretRe.MatchString(pass) {
 		return config, errors.New("redis: bad login")
+	}
+	if socket != "" && !redisSocketRe.MatchString(socket) {
+		return config, errors.New("redis: bad socket path")
 	}
 	i := strings.Index(out, "<?php")
 	if i < 0 {
@@ -478,6 +497,10 @@ func setRedisAuth(config, user, pass string) (string, error) {
 	block := "define( 'WP_REDIS_USERNAME', '" + user + "' );" + redisAuthMark +
 		"define( 'WP_REDIS_PASSWORD', '" + pass + "' );" + redisAuthMark +
 		"define( 'WP_REDIS_SELECTIVE_FLUSH', true );" + redisAuthMark
+	if socket != "" {
+		block += "define( 'WP_REDIS_SCHEME', 'unix' );" + redisAuthMark +
+			"define( 'WP_REDIS_PATH', '" + socket + "' );" + redisAuthMark
+	}
 	j := strings.IndexByte(out[i:], '\n')
 	if j < 0 {
 		return out + "\n" + block, nil
@@ -489,25 +512,33 @@ func setRedisAuth(config, user, pass string) (string, error) {
 // writeRedisAuth changes the site's wp-config.php through a handle that stays
 // inside its folder, keeping the owner the code mode gives it.
 func writeRedisAuth(ctx context.Context, env *Env, s Site, user, pass string) error {
+	_, err := editWPConfig(ctx, env, s, func(cur string) (string, error) { return setRedisAuth(cur, user, pass) })
+	return err
+}
+
+// editWPConfig applies edit to the site's wp-config.php and writes the result
+// the way writeRedisAuth always did. It returns the text that was there, so a
+// caller that fails later can put it back (edit returning that text).
+func editWPConfig(ctx context.Context, env *Env, s Site, edit func(string) (string, error)) (string, error) {
 	root, err := env.siteFiles().OpenRoot(webRoot + "/" + s.Domain + "/public")
 	if err != nil {
-		return &Error{Code: CodeFailed, Message: "the site folder could not be opened"}
+		return "", &Error{Code: CodeFailed, Message: "the site folder could not be opened"}
 	}
 	defer root.Close()
 	data, _, err := root.Read("wp-config.php", 1<<20)
 	if err != nil {
-		return &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
+		return "", &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
 	}
-	text, err := setRedisAuth(string(data), user, pass)
+	text, err := edit(string(data))
 	if err != nil {
-		return invalid("wp-config.php is not in a form JosJis can edit")
+		return string(data), invalid("wp-config.php is not in a form JosJis can edit")
 	}
 	if text == string(data) {
-		return nil
+		return string(data), nil
 	}
 	uid, gid, err := lookupUser(env, siteUser(s.Domain))
 	if err != nil {
-		return invalid("the site has no user yet")
+		return string(data), invalid("the site has no user yet")
 	}
 	if s.ReadOnlyCode {
 		uid = 0
@@ -517,9 +548,9 @@ func writeRedisAuth(ctx context.Context, env *Env, s Site, user, pass string) er
 		}
 	}
 	if err := root.Write("wp-config.php", []byte(text), uid, gid, 0o640, true); err != nil {
-		return &Error{Code: CodeFailed, Message: "wp-config.php could not be written"}
+		return string(data), &Error{Code: CodeFailed, Message: "wp-config.php could not be written"}
 	}
-	return nil
+	return string(data), nil
 }
 
 // redisMigrateLocked gives every site that has the object cache on but no
@@ -530,7 +561,8 @@ func redisMigrateLocked(ctx context.Context, env *Env, st *redisACLState) []map[
 	list, _ := loadSites(env)
 	var out []map[string]string
 	for _, s := range list {
-		if !s.RedisCache || s.Kind != "php" {
+		// A site with an instance of its own has no user in the shared Redis.
+		if !s.RedisCache || s.Kind != "php" || s.RedisInstance {
 			continue
 		}
 		if _, ok := st.Sites[s.Domain]; ok {
@@ -606,7 +638,7 @@ var RedisSecure = &Def{
 		list, _ := loadSites(env)
 		keep := map[string]bool{}
 		for _, s := range list {
-			if s.RedisCache && s.Kind == "php" {
+			if s.RedisCache && s.Kind == "php" && !s.RedisInstance {
 				keep[s.Domain] = true
 			}
 		}
@@ -628,7 +660,7 @@ var RedisSecure = &Def{
 
 func init() {
 	RegisterDefs(RedisSecure)
-	permissionDocs["redis.secure"] = permissionInfo{EffectChange, "Locks the server's Redis down with an ACL file (no access without a login; restarts Redis the first time), and gives every WordPress site with the object cache on its own Redis user, limited to its key prefix, with a new password in its wp-config.php. Logins of sites that no longer use the cache are removed with their keys."}
+	permissionDocs["redis.secure"] = permissionInfo{EffectChange, "Locks the server's Redis down with an ACL file (no access without a login; restarts Redis the first time), and gives every WordPress site with the object cache on (and no Redis instance of its own) its own Redis user, limited to its key prefix, with a new password in its wp-config.php. Logins of sites that no longer use the cache are removed with their keys."}
 }
 
 // redisStatus is what the Performance tab shows about the lockdown.
