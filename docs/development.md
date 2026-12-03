@@ -33,7 +33,9 @@ Verify an audit log at any time:
 ```sh
 make test     # go vet + go test -race
 make vuln     # govulncheck
-make ui       # regenerate the web UI from design/source (Node 20+)
+make ui       # regenerate the web UI from design/source (Node 20+, tools/build.mjs)
+make ui-check # build it twice, check the output is identical
+make e2e      # opt-in browser tests against a running panel (tools/e2e/README.md)
 make fuzz     # short fuzz run on the input validators
 ```
 
@@ -53,7 +55,8 @@ internal/
   remote/         the panel's side of managing other servers
   notify/         webhook alerts
   ...
-tools/            the web UI build: tools/src (scripts and styles) and tools/livepages.mjs
+tools/            the web UI build: tools/build.mjs runs uibuild, fonts and livepages; tools/src (scripts and styles)
+tools/e2e/        opt-in end-to-end tests (Chrome over DevTools, no dependencies)
 deploy/systemd/   sandboxed unit files
 docs/             design notes and decisions
 ```

@@ -15,6 +15,11 @@ Two kinds of test look at the whole program rather than one feature:
 
 Fuzz targets run with `go test -fuzz`: `FuzzActionParams`, `FuzzDecode` (actions), `FuzzValidateURL` (notify) and the validators.
 
+Two more checks are opt-in and sit outside `make test`:
+
+* **UI build check** (`make ui-check`): builds the web UI twice and fails if the output differs or a stray file appears. `make ui` is `node tools/build.mjs`, which runs the steps in order in staging folders and stops at the first failure.
+* **End-to-end tests** (`make e2e`, [tools/e2e](../tools/e2e/README.md)): sign in to a running panel and exercise passkeys (headless Chrome with a virtual authenticator), every confirmation dialog, and a 375 px wide layout. They take the panel address and a test administrator from environment variables and refuse to run against anything but loopback unless `JJ_E2E_ALLOW_REMOTE=1`. The `e2e` workflow (started by hand) installs a release on a runner and runs the API part of them.
+
 The unit and web tests run against fake runners and file systems. That is fast and thorough about validation, but it cannot see problems that only exist on a real server (sandbox rules, file permissions, programs that are missing). So changes to the agent, the unit files or the installer are also tried in a VM.
 
 ## On a real server (VM)
