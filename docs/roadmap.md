@@ -48,7 +48,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Node.js driver
 - [x] MySQL or MariaDB driver
 - [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
-- [x] Artifact mode for deploys (build in CI): a per-site upload key that can only offer a build, activation by an administrator with a fresh second factor ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
+- [x] Artifact mode for deploys (build in CI): a per-site upload key that can only offer a build, activation by an administrator with a fresh second factor ([artifact-deploy-design.md](artifact-deploy-design.md); run on a real server for a static site; apps are unit-tested only)
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks
@@ -62,7 +62,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Aliases and redirect names per site, scheduled tasks per PHP site, request statistics and per-site logs, and Adminer for one database at a time
 - [x] Redis
 - [x] Redis watchdog: `busy-reply-threshold`, `maxmemory` with `allkeys-lru`, and `redis.unstick` (SCRIPT KILL when Redis is BUSY) every minute with `redis.stuck`/`redis.unstuck` alerts
-- [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Not yet checked on a real server; no card on the System page shows the watchdog yet
+- [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Checked on a real server (Redis 8: switch on, WordPress caching through the socket, a stuck script killed, switch off); no card on the System page shows the watchdog yet
 - [x] Apache
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)
@@ -112,7 +112,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] History of CPU, memory, disk and network for days, kept small in the panel's own database, with alerts over a threshold (the webhooks already exist).
 - [x] Operating system updates from the panel: list, apply, unattended-upgrades on or off, reboot reminder.
 - [x] Swap, time zone and host name from the panel.
-- [x] SSH keys of the server's login user (list, add, remove). Not built: SFTP accounts per site (design in docs/sftp-design.md).
+- [x] SSH keys of the server's login user (list, add, remove). SFTP accounts per site are built (docs/sftp-design.md; checked on the public sshd of a real server).
 - [x] Prometheus endpoint with a dedicated read-only `metrics:read` token, off by default ([prometheus.md](prometheus.md)).
 - [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (not a Josjis component) and healing on other servers.
 
@@ -120,7 +120,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.
 - [x] Python (WSGI, through Gunicorn) apps next to Go and Node.js.
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
-- [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a replace-everything database push, with a pre-push backup and an undo). Not built: the schema-only push; not yet run on a real server.
+- [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a replace-everything database push, with a pre-push backup and an undo). Not built: the schema-only push. Run on a real server for static sites, and for PHP with MariaDB and Python-style apps with PostgreSQL through the database loader (copy, push, undo); Go/Node/Python app sites are unit-tested only.
 - [x] Malware scan on a schedule, with an alert.
 - [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is still not offered (why: same file).
 
