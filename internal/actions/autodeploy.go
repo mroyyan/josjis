@@ -119,7 +119,7 @@ var DeployAutoSet = &Def{
 			// A push deploys and switches; nothing runs on the server, so a
 			// release that needs a migration runs on the old schema until
 			// someone runs it.
-			res["warning"] = "a pushed release goes live without its database migrations: nothing runs on the server, so run them yourself (a scheduled task or process on artisan or bin/console) before or right after a push that needs them"
+			res["warning"] = "a pushed release goes live without its database migrations: a push never runs a command, so run them yourself (Run a command on the live release, with a backup first, or a scheduled task on artisan or bin/console) right after a push that needs them, or deploy such a release by hand: prepare, migrate, switch"
 		}
 		return res, nil
 	},

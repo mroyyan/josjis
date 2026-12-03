@@ -24,6 +24,11 @@ josjis artifacts activate example.com SHA256   # asks for a code, follows the ta
 josjis releases shop.example.com  # release mode of a PHP site and its releases
 josjis releases on shop.example.com --preset laravel --link public/uploads --health-path /up   # a new or empty site; asks for a code
 josjis releases rollback shop.example.com 20261201-103002   # code only; "releases off SITE" before the first release
+josjis releases prepare shop.example.com --artifact SHA256   # or --repo URL --ref BRANCH: checked and linked, not live (phase 2, unit-tested only)
+josjis releases run shop.example.com migrate --release 20261201-110000 --backup-db mariadb:shop   # one id of the preset's list; the database is backed up first; prints the output
+josjis releases run shop.example.com optimize --live   # on the live release; "config-cache", "route-cache", ... (see releases SITE --json, commands)
+josjis releases switch shop.example.com 20261201-110000   # the FastCGI check, the switch, the HTTP check; "releases discard SITE ID" drops a prepared one
+josjis artifacts activate example.com SHA256 --prepare   # the same as releases prepare --artifact
 josjis previews example.com       # per-branch previews (Caddy only): settings and this site's previews
 josjis previews config --preview-domain preview.example.com --max 3 --days 7   # once; "config --off" turns them off
 josjis previews create example.com feature/login [--artifact SHA256]   # a code; prints the preview's password once
