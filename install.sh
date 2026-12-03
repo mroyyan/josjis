@@ -57,13 +57,31 @@ LINE="$(grep -E "^[0-9a-f]{64}  $NAME\$" "$TMP/SHA256SUMS" || true)"
 (cd "$TMP" && printf '%s\n' "$LINE" | sha256sum -c - >/dev/null) || die "checksum mismatch, refusing to install"
 echo "Checksum OK"
 
-if command -v gh >/dev/null 2>&1; then
-  gh attestation verify "$TMP/$NAME" --repo "$REPO" >/dev/null 2>&1 \
-    && echo "Build provenance OK" \
-    || die "build provenance verification failed"
-else
-  echo "Note: install the GitHub CLI to also verify build provenance (gh attestation verify)."
-fi
+# --- provenance begin (tools/test-install-provenance.sh runs this part with a fake gh)
+# The build provenance is checked only when this machine's GitHub CLI can do it: `gh attestation`
+# came with gh 2.49, and the check needs a signed-in gh. A gh that cannot is never a reason to refuse
+# a download whose checksum is right; a check that runs and fails is.
+provenance() {
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "Note: install the GitHub CLI to also verify build provenance (gh attestation verify)."
+    return 0
+  fi
+  if ! gh attestation verify --help >/dev/null 2>&1; then
+    echo "Note: this GitHub CLI is too old to verify build provenance (gh 2.49 or newer can); skipped."
+    return 0
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "Note: sign in with 'gh auth login' to also verify build provenance; skipped."
+    return 0
+  fi
+  if gh attestation verify "$1" --repo "$REPO" >/dev/null 2>&1; then
+    echo "Build provenance OK"
+  else
+    die "build provenance verification failed"
+  fi
+}
+# --- provenance end
+provenance "$TMP/$NAME"
 
 chmod 0755 "$TMP/$NAME"
 "$TMP/$NAME" version >/dev/null || die "the downloaded binary does not run on this system"

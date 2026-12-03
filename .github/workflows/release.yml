@@ -25,6 +25,9 @@ jobs:
         run: test "$TAG" = "v$(cat internal/version/VERSION)"
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      # A release is not built while a known vulnerability in the Go toolchain or a dependency is reachable.
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Build
         env:
           CGO_ENABLED: "0"

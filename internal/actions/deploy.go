@@ -155,11 +155,35 @@ func cloneArgv(repo, ref, dest, keyPath string) []string {
 	}
 	if ssh {
 		a = append(a, "--property=LoadCredential=key:"+keyPath)
-		cfg = append(cfg, "-c", `core.sshCommand=ssh -i "$CREDENTIALS_DIRECTORY/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts`)
+		cfg = append(cfg, "-c", "core.sshCommand="+sshCommand(repo))
 	}
 	a = append(a, gitBin)
 	a = append(a, cfg...)
 	return append(a, "clone", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules", "--branch", ref, "--", repo, dest)
+}
+
+// pinnedHostKeys are the published ed25519 host keys of the big git hosts. A
+// clone from one of them checks the key strictly, so a hijacked network path
+// cannot swap in another server on the first connection.
+var pinnedHostKeys = map[string]string{
+	"github.com":    "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+	"gitlab.com":    "AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf",
+	"bitbucket.org": "AAAAC3NzaC1lZDI1NTE5AAAAIIazEu89wgQZ4bqs3d63QSMzYVa0MuJ2e2gKTKqu+UUO",
+}
+
+// sshCommand is the ssh invocation for a clone. Known hosts are pinned and
+// checked strictly; any other host is trusted on first use inside the
+// throwaway unit (the file does not outlive it).
+func sshCommand(repo string) string {
+	base := `-i "$CREDENTIALS_DIRECTORY/key" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=/tmp/known_hosts`
+	host := strings.TrimPrefix(repo, "git@")
+	if i := strings.IndexByte(host, ':'); i >= 0 {
+		host = host[:i]
+	}
+	if key, ok := pinnedHostKeys[host]; ok {
+		return `sh -c 'printf "%s\n" "` + host + ` ssh-ed25519 ` + key + `" > /tmp/known_hosts; exec ssh "$@"' ssh ` + base + ` -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519`
+	}
+	return "ssh " + base + " -o StrictHostKeyChecking=accept-new"
 }
 
 // DeployRun downloads a branch or tag into a new release and switches the
