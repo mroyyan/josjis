@@ -33,10 +33,41 @@ Dependencies: only what the distribution packages (`python3-flask`, `python3-dja
 
 So the web installer is never reachable and the first visitor cannot claim the site. Any failure removes the staged files and the database; the placeholder page stays.
 
+Every one-click install is opt-in (nothing is installed until an administrator presses the button and gives a fresh second factor), is one job of the closed action `oneclick.install` (the app is chosen by id; no address, checksum, path or option comes from the client), and is written to the audit log with the app's id only (never a password). A release whose checksum has not been copied from the project's published list carries `TODO-PIN` in the program and is refused before anything is downloaded.
+
+### Nextcloud (design and as built)
+
+**What is pinned.** `https://download.nextcloud.com/server/releases/nextcloud-35.0.3.tar.bz2`, and the SHA-512 Nextcloud publishes beside it (`nextcloud-35.0.3.tar.bz2.sha512`: `d2dd90ba…9f82ae9f`, the full value is in `internal/actions/apps.go`). The value was copied from that published file; the release itself has not been downloaded here and hashed, so the first real install is also the first check that the two agree (a mismatch is refused, nothing is unpacked). Nextcloud 35 needs PHP 8.3 or newer and MariaDB 10.11 or newer.
+
+**What the installer does**, into an empty PHP site on PHP 8.3+ (site Overview, "Install Nextcloud"):
+
+1. checks the memory budget: Nextcloud needs about 512 MB on top of the installed components' estimates (the same estimates and system reserve the component installer uses); a server with less is refused, and there is no force switch;
+2. downloads the release in the unprivileged sandbox (https only, also on redirects, at most 400 MB) and checks the SHA-512 while reading it back;
+3. undoes the bzip2 compression in the agent with Go's own reader (only after the checksum matched, so it is the project's file; no `bzip2` program is needed), then unpacks the tar in the sandbox with no network, dropping the leading `nextcloud/` folder; links are removed;
+4. creates a MariaDB database and user with a random password, and an empty data folder `/var/www/<domain>/nextcloud-data` beside the public folder (owner the site's user and group, 0750; refused if anything is already there);
+5. runs `occ maintenance:install` as the site's user in its sandbox (no network but the database socket), with the staging folder mounted over the public folder's path so every path Nextcloud writes down is already the final one; the options are closed (`--database=mysql`, the database name and user, `--database-host=localhost`, the admin name and email from the panel, `--data-dir` as above); the database password and then the admin password are the answers to its two hidden questions on standard input, never on a command line;
+6. sets `trusted_domains` to the site's domain and `overwrite.cli.url` to `https://<domain>` with `occ config:system:set`;
+7. makes `config/config.php` readable by the site only, switches the site to the **Nextcloud preset** (below; the page cache goes off), and only then swaps the staging folder in.
+
+Any failure removes the staged files, the data folder and the database, and puts the previous preset back; the placeholder page stays.
+
+**What it refuses.** A site that is not an empty PHP site, PHP older than 8.3, MariaDB or the command-line PHP not installed, too little memory, an existing `nextcloud-data`, an app already installed, and every field outside the closed rules (the same as Joomla: the admin name is lower-case letters, digits and `_`, the email a plain address, the password one line of 12 to 128 characters).
+
+**Web server rules (the `nextcloud` preset).** A closed preset like the others (`internal/actions/apppresets.go`), rendered for Nginx, Apache and Caddy from constants, never from text a person typed. It also stays available on the Performance tab:
+
+- only Nextcloud's entry points run PHP: `index`, `remote` (WebDAV, the sync clients), `public`, `cron`, `status`, `core/ajax/update`, `ocs/v1`, `ocs/v2`, `ocs-provider/index`, `updater/index` (`.php`, with the path after them passed as `PATH_INFO`); any other `.php` is a 404 and never reaches PHP;
+- `/build`, `/tests`, `/config`, `/lib`, `/3rdparty`, `/templates`, `/data` and `/autotest`, `/occ`, `/issue`, `/indie`, `/db_`, `/console` are a 404 (case-insensitive), before anything else (on Apache as a mod_rewrite rule, so no later section can undo it);
+- `/.well-known/carddav` and `/.well-known/caldav` redirect to `/remote.php/dav/`; the rest of `/.well-known/` (except certificate challenges) to `/index.php/.well-known/...`;
+- requests up to 512 MB (or the site's own upload limit plus one), `.mjs` and `.wasm` with the right types;
+- links keep `/index.php/` in them (Josjis does not turn on Nextcloud's pretty URLs, so nothing else has to be rewritten);
+- the request filter's "request methods" group is refused for such a site (WebDAV needs PROPFIND, MKCOL, MOVE, COPY, LOCK), and the page cache cannot be turned on.
+
+**Left to the administrator.** Background jobs stay in Nextcloud's default "AJAX" mode (a scheduled task calling `cron.php` as the site's user can be added on the Tasks tab). PHP extensions Nextcloud needs (gd, zip, intl, mbstring, xml, curl, mysql) come with the distribution's PHP packages; a missing one makes the installer fail and everything is undone. Only the main domain is trusted; another name needs `occ config:system:set trusted_domains`. Nextcloud updates itself with its own updater (which the preset lets run) as the site's user, the same way WordPress does.
+
+**Not tested on a real system.** The rules and the install are covered by unit tests only; the order of the two hidden questions and the Apache `PATH_INFO` handling come from reading Nextcloud's and Apache's code and documentation.
+
 **Not shipped:**
 
-- **Nextcloud** (35.0.3 checked: `nextcloud-35.0.3.tar.bz2`, SHA-512 `d2dd90ba…82ae9f` matched the published `.sha512`). Its `occ maintenance:install` can take the passwords on standard input the same way, but Nextcloud needs web server rules Josjis does not write yet: `remote.php`/WebDAV and `.well-known` routes, and on Nginx blocking direct access to `lib/`, `3rdparty/` and `config/`. Without the per-app rewrite presets on the roadmap (section B) it would install but its sync clients would not work on Nginx. The archive is also bzip2, which needs the `bzip2` program.
-- **Drupal** (11.4.x): its installer cannot set the admin account without Drush (installed with Composer), so the site would wait for the first visitor to claim it.
 - A read-only code mode for Joomla: the WordPress one keeps `wp-content/uploads` writable and is not right for Joomla's folders.
 
 ## Scheduled malware scans

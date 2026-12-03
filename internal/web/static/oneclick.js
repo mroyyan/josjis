@@ -4,7 +4,11 @@ window.JJApps = (function () {
   'use strict';
   var J = window.JJ;
   function el(tag, cls, text) { return J.el(tag, cls, text); }
-  var APPS = { joomla: { name: 'Joomla', version: '6.2.2', php: '8.3', login: '/administrator/' } };
+  var APPS = {
+    joomla: { name: 'Joomla', version: '6.2.2', php: '8.3', login: '/administrator/' },
+    nextcloud: { name: 'Nextcloud', version: '35.0.3', php: '8.3', login: '/index.php/login',
+      extra: 'Its files are kept in nextcloud-data beside the public folder, never where the web server can reach them, and the site switches to the Nextcloud web server preset (WebDAV, CalDAV and CardDAV). Needs about 512 MB of memory free for it. Raise the upload limit on the Performance tab for large files.' }
+  };
 
   function pollJob(id) {
     return new Promise(function (resolve, reject) {
@@ -26,6 +30,7 @@ window.JJApps = (function () {
     form.noValidate = true;
     form.appendChild(el('h2', 'd jj-dtitle', 'Install ' + a.name));
     form.appendChild(el('p', 'jj-dtext', 'Downloads ' + a.name + ' ' + a.version + ' from its official release and checks it against the checksum built into Josjis, creates its database, and runs its installer with the admin account below before the site goes live, so nobody else can claim it. The site must be empty and run PHP ' + a.php + ' or newer.'));
+    if (a.extra) { form.appendChild(el('p', 'jj-dtext', a.extra)); }
     var f = window.JJWP.fields(form);
     var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert');
     var go = el('button', 'fm-btn fm-primary jj-addgo', 'Install ' + a.name); go.type = 'submit';

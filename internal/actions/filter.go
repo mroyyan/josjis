@@ -244,7 +244,7 @@ func filterDefaults(s Site) []string {
 		if !g.Default || !g.availableFor(s.Kind) {
 			continue
 		}
-		if g.ID == "methods" && s.frontController() {
+		if g.ID == "methods" && s.dynamicMethods() {
 			continue
 		}
 		out = append(out, g.ID)
@@ -277,8 +277,18 @@ func (s Site) validateFilter() error {
 		if !g.availableFor(s.Kind) {
 			return invalid("the filter group %s is not available for this kind of site", g.ID)
 		}
+		if id == "methods" && s.Preset == "nextcloud" && s.Kind == "php" {
+			// WebDAV (files, calendars, contacts) uses PROPFIND, MKCOL, MOVE, COPY, LOCK...
+			return invalid("the request methods group would block Nextcloud's WebDAV; leave it out for this site")
+		}
 	}
 	return nil
+}
+
+// dynamicMethods tells whether a site's app needs methods other than GET, HEAD,
+// POST and OPTIONS (an API with PUT and DELETE, or WebDAV).
+func (s Site) dynamicMethods() bool {
+	return s.frontController() || (s.Kind == "php" && s.Preset == "nextcloud")
 }
 
 // ---------------------------------------------------------------- rendering

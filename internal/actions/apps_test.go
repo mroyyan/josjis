@@ -257,7 +257,7 @@ func TestOneClickInstallRefusesHostileInput(t *testing.T) {
 
 func TestPinnedReleasesAreHTTPSAndSHA512(t *testing.T) {
 	for id, a := range oneClicks {
-		if !strings.HasPrefix(a.URL, "https://") || len(a.SHA512) != 128 || strings.Trim(a.SHA512, "0123456789abcdef") != "" {
+		if !strings.HasPrefix(a.URL, "https://") || !a.pinned() {
 			t.Errorf("%s: %s %s", id, a.URL, a.SHA512)
 		}
 	}

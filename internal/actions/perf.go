@@ -113,6 +113,7 @@ var phpPresets = []presetInfo{
 	{"wordpress", "WordPress", "The same as plain PHP: pretty links go to index.php."},
 	{"laravel", "Laravel", "The web root is the public/ folder of the app (public/public on disk), so .env and the code are never reachable. Only index.php runs; every other request that is not a file goes to it."},
 	{"front-controller", "Front controller", "Every request that is not a file goes to index.php, and no other .php file can run (Symfony, Slim, most frameworks)."},
+	{"nextcloud", "Nextcloud", "Nextcloud's own rules: only its entry points run (index.php, remote.php for WebDAV and the sync clients, and a few more), its code, configuration and data folders are never served, and the CalDAV and CardDAV addresses are found."},
 }
 
 var staticPresets = []presetInfo{
@@ -263,6 +264,9 @@ func nginxCacheLocation(s Site) string {
 
 // nginxPHPBody is the PHP part of a site's server block.
 func nginxPHPBody(s Site) string {
+	if r, ok := s.appRules(); ok {
+		return nginxAppBody(s, r) // apppresets.go
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\troot %s;\n\tindex index.php index.html;\n", phpDocRoot(s))
 	// nginx refuses bodies over 1 MB and gives up on a slow PHP after 60 s unless told otherwise.
@@ -295,6 +299,9 @@ func nginxStaticBody(s Site) string {
 
 // apachePHPBody is the PHP part of a site's virtual host.
 func apachePHPBody(s Site) string {
+	if r, ok := s.appRules(); ok {
+		return apacheAppBody(s, r) // apppresets.go
+	}
 	var b strings.Builder
 	dir := phpDocRoot(s)
 	fmt.Fprintf(&b, "\tDocumentRoot %s\n\tDirectoryIndex index.php index.html\n", dir)
@@ -324,6 +331,9 @@ func apacheStaticBody(s Site) string {
 
 // caddyPHPBody comes after the no-exec and dotfile rules.
 func caddyPHPBody(s Site) string {
+	if r, ok := s.appRules(); ok {
+		return caddyAppBody(s, r) // apppresets.go
+	}
 	if s.frontController() {
 		return fmt.Sprintf("\t@phpother {\n\t\tpath *.php *.phtml *.phar\n\t\tnot path /index.php\n\t}\n\trespond @phpother 404\n\troot * %s\n\tphp_fastcgi unix/%s {\n\t\ttry_files {path} index.php\n\t}\n\tfile_server\n", phpDocRoot(s), phpSocket(s))
 	}
@@ -359,6 +369,10 @@ func (s Site) validatePerf() error {
 	}
 	if s.Preset != "" && !presetKnown(s.Kind, s.Preset) {
 		return invalid("unknown preset for this kind of site")
+	}
+	if _, app := s.appRules(); app && s.PageCache {
+		// Every page of such an app belongs to a signed-in user; it caches for itself.
+		return invalid("the page cache is not for the %s preset; turn the page cache off first", s.Preset)
 	}
 	if s.RedisCache && s.Kind != "php" {
 		return invalid("only a WordPress site has an object cache")

@@ -117,7 +117,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (not a Josjis component) and healing on other servers.
 
 ### E. Apps
-- [x] One-click Joomla from a pinned release. Not built: Nextcloud (needs per-app web server rules) and Drupal (needs Drush to set the admin account), Laravel and Ghost.
+- [x] One-click Joomla and Nextcloud from pinned releases (Nextcloud with its own closed web server preset, its data outside the web root and a memory check; unit-tested only). Not built: Drupal and Ghost (dropped from scope), Laravel.
 - [x] Python (WSGI, through Gunicorn) apps next to Go and Node.js.
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a replace-everything database push, with a pre-push backup and an undo). Not built: the schema-only push; not yet run on a real server.

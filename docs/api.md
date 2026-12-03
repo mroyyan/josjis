@@ -241,7 +241,7 @@ See [site-performance.md](site-performance.md).
 |---|---|---|
 | `GET /sites/{domain}/perf` | operator | **token** `sites:read`. php.ini settings, page cache, object cache and preset of a site, with the values each may take |
 | `POST /sites/{domain}/phpini` | admin | fresh 2FA. Any of `display_errors` (on, off), `error_reporting` (production, all), `max_input_vars` (1000 to 100000), `max_input_time` (10 to 600), `session_gc_maxlifetime` (300 to 604800), `date_timezone` (built-in list), `opcache_enable` (on, off); left out keeps the value, `"default"` or 0 resets it |
-| `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller; static sites: plain, spa |
+| `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller, nextcloud; static sites: plain, spa |
 | `POST /sites/{domain}/cache`, `POST /sites/{domain}/cache/purge` | admin | fresh 2FA. `{"enabled":true,"ttl":600}` (60, 300, 600, 1800, 3600, 21600 or 86400 s); Nginx only |
 | `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site, with a Redis user and password of its own |
 | `GET /redis/instances`, `GET /sites/{domain}/redis/instance` | admin | the sites' own Redis instances: whether each runs and answers, its memory and `maxmemory`, and (for one site) the memory budget: `plan.fits`, `left_mb`, `min_mb`, `max_mb`, `warning`. No secret is in the answer |
@@ -258,7 +258,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `POST /sites/{domain}/processes/{id}/{start,stop,restart}`, `DELETE /sites/{domain}/processes/{id}` | admin | delete needs fresh 2FA |
 | `GET /sites/{domain}/processes/{id}/log?lines=` | admin | the last 1 to 500 lines (default 100) of its journal, at most 32 KB |
 | `GET /apps` | viewer | **token** `sites:read`. The one-click apps and their pinned versions |
-| `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` into an empty PHP site on PHP 8.3+ |
+| `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` (or `"app":"nextcloud"`) into an empty PHP site on PHP 8.3+; the catalog says which releases are `pinned` |
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 | `GET /sites/{domain}/sync` | operator | **token** `sites:read`. `{"plan":{"enabled","target","uploads","every_hours"},"servers":[...],"last":{"at","ok","verified","release","files","bytes","skipped","error"},"copy":{"current","releases":[...]}}`; `copy` is what the target says it holds. Only for the server the panel runs on |
