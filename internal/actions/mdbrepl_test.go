@@ -217,7 +217,13 @@ func TestMariaDBPrimaryMakesNarrowAccountsOverTLSAndKeepsThemOffTheBinaryLog(t *
 		t.Fatalf("the key must be the mysql user's alone: %v %v", fs.modes[mdbKeyPath], fs.owner[mdbKeyPath])
 	}
 	conf := string(fs.files[mdbConfPath])
-	for _, want := range []string{"server_id = 167772162", "bind_address = 127.0.0.1,10.0.0.2", "log_bin = /var/log/mysql/mariadb-bin", "binlog_format = ROW", "gtid_strict_mode = ON", "ssl_cert = " + mdbCertPath, "ssl_key = " + mdbKeyPath} {
+	// The binary log goes in the data folder: Debian 13 has no /var/log/mysql,
+	// MariaDB does not start with log_bin there, and the agent may not make
+	// folders in /var/log (seen on a real server).
+	if strings.Contains(conf, "/var/log") {
+		t.Errorf("the binary log must not be in /var/log:\n%s", conf)
+	}
+	for _, want := range []string{"server_id = 167772162", "bind_address = 127.0.0.1,10.0.0.2", "log_bin = mariadb-bin\n", "log_bin_index = mariadb-bin.index\n", "log_bin_trust_function_creators = ON\n", "binlog_format = ROW", "gtid_strict_mode = ON", "ssl_cert = " + mdbCertPath, "ssl_key = " + mdbKeyPath} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("settings lack %q:\n%s", want, conf)
 		}
@@ -399,15 +405,41 @@ func TestSplitDumpGivesEachDatabaseOnlyItsOwnPart(t *testing.T) {
 	}
 }
 
+// mariadb-dump writes every database a second time at the end when any of
+// them has a view ("Final view structure"), seen on a real server: that pass
+// is loaded as each database's own account too.
+func TestSplitDumpTakesMariadbDumpsViewPass(t *testing.T) {
+	view := "/*!50001 CREATE ALGORITHM=UNDEFINED */\n/*!50013 DEFINER=`shop`@`localhost` SQL SECURITY DEFINER */\n/*!50001 VIEW `v` AS select 1 */;"
+	dump := dumpOf("0-1-9", "shop:CREATE TABLE `t` (a int);", "blog:CREATE TABLE `p` (b int);", "shop:"+view, "blog:")
+	var mu sync.Mutex
+	loads := map[string]int{}
+	got := map[string]string{}
+	gtid, err := splitDump(strings.NewReader(dump), []string{"shop", "blog"}, func(db string, rd io.Reader) error {
+		b, err := io.ReadAll(rd)
+		mu.Lock()
+		loads[db]++
+		got[db] += string(b)
+		mu.Unlock()
+		return err
+	})
+	if err != nil || gtid != "0-1-9" {
+		t.Fatalf("%q %v", gtid, err)
+	}
+	if loads["shop"] != 2 || loads["blog"] != 2 || !strings.Contains(got["shop"], "VIEW `v`") || strings.Contains(got["blog"], "VIEW `v`") {
+		t.Fatalf("loads %v\nshop:\n%s", loads, got["shop"])
+	}
+}
+
 func TestSplitDumpRefusesWhatItWasNotAskedFor(t *testing.T) {
 	cases := map[string]string{
-		"unknown database":   dumpOf("0-1-1", "shop:SELECT 1;", "mysql:SELECT 1;", "blog:SELECT 1;"),
-		"database twice":     dumpOf("0-1-1", "shop:SELECT 1;", "blog:SELECT 1;", "shop:SELECT 2;"),
-		"missing database":   dumpOf("0-1-1", "shop:SELECT 1;"),
-		"no position":        dumpOf("-", "shop:SELECT 1;", "blog:SELECT 1;"),
-		"forged position":    dumpOf("0-1-1'; DROP DATABASE shop; --", "shop:SELECT 1;", "blog:SELECT 1;"),
-		"cut short":          strings.TrimSuffix(dumpOf("0-1-1", "shop:SELECT 1;", "blog:SELECT 1;"), "-- Dump completed on 2026-12-03 10:00:00\n"),
-		"name with backtick": dumpOf("0-1-1", "shop:SELECT 1;", "blog` ; DROP:SELECT 1;"),
+		"unknown database":     dumpOf("0-1-1", "shop:SELECT 1;", "mysql:SELECT 1;", "blog:SELECT 1;"),
+		"database again early": dumpOf("0-1-1", "shop:SELECT 1;", "shop:SELECT 2;", "blog:SELECT 1;"),
+		"database three times": dumpOf("0-1-1", "shop:SELECT 1;", "blog:SELECT 1;", "shop:SELECT 2;", "shop:SELECT 3;"),
+		"missing database":     dumpOf("0-1-1", "shop:SELECT 1;"),
+		"no position":          dumpOf("-", "shop:SELECT 1;", "blog:SELECT 1;"),
+		"forged position":      dumpOf("0-1-1'; DROP DATABASE shop; --", "shop:SELECT 1;", "blog:SELECT 1;"),
+		"cut short":            strings.TrimSuffix(dumpOf("0-1-1", "shop:SELECT 1;", "blog:SELECT 1;"), "-- Dump completed on 2026-12-03 10:00:00\n"),
+		"name with backtick":   dumpOf("0-1-1", "shop:SELECT 1;", "blog` ; DROP:SELECT 1;"),
 	}
 	for name, dump := range cases {
 		if _, _, err := collect(dump, []string{"shop", "blog"}, ""); err == nil {

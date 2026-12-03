@@ -1002,7 +1002,12 @@ func (e *Env) siteSync(ctx context.Context, c *panelclient.Client, o *opts, pos 
 			if rs, ok := cp["releases"].([]any); ok {
 				for _, r := range rs {
 					if m, ok := r.(map[string]any); ok {
-						fmt.Fprintf(e.Stdout, "  %s  %s files  %s bytes\n", str(m["id"]), str(m["files"]), str(m["bytes"]))
+						// The agent's list says "count", not "files".
+						line := fmt.Sprintf("  %s  %s files  %s bytes", str(m["id"]), str(m["count"]), str(m["bytes"]))
+						if live, ok := m["live"].(string); ok && live != "" {
+							line += "  served " + live
+						}
+						fmt.Fprintln(e.Stdout, line)
 					}
 				}
 			}

@@ -34,6 +34,10 @@ Back in the panel, add the server with its name, address and the fingerprint fro
 
 Revoke a panel by deleting its line in `/var/lib/josjis-relay/authorized`; it takes effect at once. The relay only listens on private addresses (loopback, private ranges, Tailscale, WireGuard) unless you pass `--allow-public`.
 
+Tried between two Debian 13 servers on one private network (2026-12-03): the relay on the private address through a drop-in, the panel added the server only with the right fingerprint (a wrong one was refused and nothing was saved), pages and actions ran on the other server, and emptying `authorized` made the very next call fail ("the agent is not reachable"; the relay's journal logs each refused handshake) until the line was put back.
+
+What the other server's audit log shows: an action from a managed panel is recorded by that server's agent like a local one (the user, the action, the target and the browser's address as the panel saw it). It does not say that it came through the relay or from which panel; the relay logs only refused connections.
+
 ### What this trusts
 
 The relay passes the panel's claims about the signed-in user and role to the agent, just as the local socket does. So a panel you authorize has full control of that server, and a compromised panel is a compromised fleet. Authorize only panels you run, keep the relay on a private network, and keep the servers' clocks in sync (sensitive actions require a second-factor confirmation within 5 minutes).
@@ -113,6 +117,17 @@ How it works, and why it is safe to leave running:
 * **Verified.** The source computes a digest over every file's path and SHA-256. After unpacking, the target hashes what is on disk and compares. A release that does not match is deleted and the copy stays as it was; the result says *Verified* only when it matched.
 * **Audited.** Each setting change, run and deletion is in the audit log (`sitesync.schedule`, `sitesync.run`, `sitesync.drop`). Scheduled runs happen as `scheduler` with the operator role and are not audit entries per run; the last result and a `sync.failed` or `sync.recovered` alert (one per streak) are kept instead.
 
-Using the copy after a loss is a manual step: create the site on the target and restore the files from `current` (for example with the file manager, or by copying the folder), then change DNS. The copy is not served by itself.
+Using the copy after a loss is a manual step, as root on the target, because the copy sits in a folder only root can enter (the panel's file manager works inside sites and cannot reach it). Create the site on the target from the panel, then copy the files in and give them to the site's user. For a PHP site:
 
-Limits: only the sites of the server the panel runs on can be pushed from; databases are not part of it (a WordPress database needs its own replication or the backup); symbolic and hard links inside the site are not copied (the run says how many were skipped); the schedule is "every N hours" from the last attempt, a failed run is retried after 30 minutes; one sync runs at a time per panel; the target needs disk space for three releases. Tried only against fake agents so far (see [testing.md](testing.md)).
+```sh
+D=/var/www/blog.example.com
+sudo cp -a /var/lib/josjis-agent/sitesync/blog.example.com/current/public/. $D/public/
+sudo chown -R $(stat -c %U $D):www-data $D/public
+sudo find $D/public -type d -exec chmod 750 {} + ; sudo find $D/public -type f -exec chmod 640 {} +
+```
+
+Then change DNS. The copy is not served by itself. For a static or app site the copy holds the site's whole folder, every kept release side by side, but not the `current` link that chose one; each release in the list says which one the site served ("the site served releases/…", `live` in `josjis sync` and the API), so copy that release's files.
+
+Limits: only the sites of the server the panel runs on can be pushed from; databases are not part of it (a WordPress database needs its own replication or the backup); symbolic and hard links inside the site are not copied (the run says how many were skipped); the schedule is "every N hours" from the last attempt, a failed run is retried after 30 minutes; one sync runs at a time per panel; the target needs disk space for three releases. Older releases are not checked again after they were verified: a change made to them on the target is not noticed (the next sync is a fresh, verified release and does not reuse them).
+
+Tried between two Debian 13 servers (2026-12-03): a static site and a PHP site with an uploads folder and one link. Saving the plan asked the target to accept the site; the scheduler made the first copy within half a minute (as `scheduler`, without a code); every file's SHA-256 on the target matched the source; a byte changed in the target's copy plus a change at the source gave a new, verified release with the source's content; five runs kept three releases; the link was counted as skipped; no pack was left on either side; and the PHP copy, restored by hand as above into a new site on the target, was served. Not tried there: a pack of hundreds of megabytes and a full disk on the target.

@@ -157,6 +157,20 @@ func TestSystemInfo(t *testing.T) {
 	if m["hostname"] != "sg-vps-01" || m["mem_total_kb"].(int64) != 524288 || m["uptime_seconds"].(int64) != 3600 {
 		t.Fatalf("%v", m)
 	}
+	// CPU, system and disk come from the agent's own server, so a panel that
+	// manages it shows them and not its own.
+	defer func(f func() (uint64, uint64, bool)) { rootDiskUsage = f }(rootDiskUsage)
+	rootDiskUsage = func() (uint64, uint64, bool) { return 40 << 30, 2 << 30, true }
+	e := env(&fakeRunner{})
+	e.Proc.(fakeProc).files["/etc/os-release"] = "NAME=\"Debian\"\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\n"
+	res, err = SystemInfo.Run(context.Background(), e, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = res.(map[string]any)
+	if m["disk_total"] != uint64(40<<30) || m["disk_used"] != uint64(2<<30) || m["distro"] != "Debian GNU/Linux 13 (trixie)" || m["cpu_cores"].(int) < 1 {
+		t.Fatalf("%v", m)
+	}
 }
 
 func TestRegistryIsClosedAndSane(t *testing.T) {

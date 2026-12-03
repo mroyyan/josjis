@@ -146,7 +146,13 @@ func splitDump(r io.Reader, want []string, load func(db string, rd io.Reader) er
 	for _, w := range want {
 		allowed[w] = true
 	}
-	seen := map[string]bool{}
+	// seen counts the parts of each database. mariadb-dump writes every
+	// database once, and when any of them has views it writes them all a
+	// second time at the end ("Final view structure", after every table
+	// exists; seen on a real server). So a second part is accepted only after
+	// every database had its first, and a third never.
+	seen := map[string]int{}
+	firsts := 0
 	br := bufio.NewReaderSize(r, 64<<10)
 	var header bytes.Buffer
 	gtid, hasGTID, completed := "", false, false
@@ -186,13 +192,16 @@ func splitDump(r io.Reader, want []string, load func(db string, rd io.Reader) er
 			switch {
 			case whole && bytes.HasPrefix(chunk, []byte(mdbDumpMark)):
 				name, ok := strings.CutSuffix(strings.TrimRight(string(chunk[len(mdbDumpMark):]), "\r\n"), "`")
-				if !ok || !allowed[name] || seen[name] {
-					return fail(&dumpRefused{why: "it holds a database that was not asked for, or one twice"})
+				if !ok || !allowed[name] || seen[name] >= 2 || (seen[name] == 1 && firsts < len(allowed)) {
+					return fail(&dumpRefused{why: "it holds a database that was not asked for, or one out of mariadb-dump's order"})
 				}
 				if err := closeCur(nil); err != nil {
 					return "", err
 				}
-				seen[name] = true
+				if seen[name] == 0 {
+					firsts++
+				}
+				seen[name]++
 				pr, pw := io.Pipe()
 				cur, done = pw, make(chan error, 1)
 				go func(db string) {
@@ -243,7 +252,7 @@ func splitDump(r io.Reader, want []string, load func(db string, rd io.Reader) er
 		return "", err
 	}
 	for _, w := range want {
-		if !seen[w] {
+		if seen[w] == 0 {
 			return "", &dumpRefused{why: "the database " + w + " is missing from it"}
 		}
 	}
