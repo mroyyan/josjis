@@ -48,7 +48,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Node.js driver
 - [x] MySQL or MariaDB driver
 - [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
-- [ ] Artifact mode for deploys (build in CI). Designed in [artifact-deploy-design.md](artifact-deploy-design.md) (a narrower per-site upload key; activation stays a human step); not built
+- [x] Artifact mode for deploys (build in CI): a per-site upload key that can only offer a build, activation by an administrator with a fresh second factor ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks

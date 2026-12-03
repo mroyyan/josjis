@@ -272,6 +272,21 @@ var migrations = []string{
 		last_used   INTEGER NOT NULL DEFAULT 0
 	);
 	CREATE INDEX passkeys_user ON passkeys(user_id);`,
+	// 12: artifact keys (docs/artifact-deploy-design.md). One key is for one
+	// site and can only offer a build to it. Only a hash of the secret is stored.
+	`CREATE TABLE artifact_keys (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		domain     TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		prefix     TEXT NOT NULL,
+		hash       TEXT NOT NULL UNIQUE,
+		created_by TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		last_used  INTEGER NOT NULL DEFAULT 0,
+		expires_at INTEGER NOT NULL,
+		revoked    INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX artifact_keys_domain ON artifact_keys(domain);`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

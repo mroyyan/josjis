@@ -37,6 +37,10 @@ type ReleaseMeta struct {
 	Ref     string `json:"ref,omitempty"`
 	Dir     string `json:"dir,omitempty"`
 	Created int64  `json:"created"`
+	// Artifact is the SHA-256 of the build a release was unpacked from, and
+	// Branch the branch name it was tagged with (docs/artifact-deploy-design.md).
+	Artifact string `json:"artifact,omitempty"`
+	Branch   string `json:"branch,omitempty"`
 }
 
 type deployParams struct {
@@ -266,27 +270,13 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 			link += "/" + p.Dir
 		}
 		if site.Kind == "app" {
-			want := "app"
-			if site.Runtime == "node" {
-				want = site.Entry
-			}
 			root := dest
 			if p.Dir != "" {
 				root += "/" + p.Dir
 			}
-			if site.Runtime == "python" {
-				want = pythonModuleFiles(site.Entry)[0]
-			}
-			found := env.Files.Exists(root + "/" + want)
-			if site.Runtime == "python" {
-				found = false
-				for _, f := range pythonModuleFiles(site.Entry) {
-					found = found || env.Files.Exists(root+"/"+f)
-				}
-			}
-			if !found {
+			if err := checkAppRelease(env, site, root); err != nil {
 				cleanup()
-				return nil, invalid("the release has no %s", want)
+				return nil, err
 			}
 		}
 		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix()})
@@ -306,6 +296,29 @@ func runDeploy(ctx context.Context, env *Env, p deployParams) (any, error) {
 		}
 		return map[string]string{"release": id, "result": "live"}, nil
 	}
+}
+
+// checkAppRelease checks that a release folder holds what the app's runtime
+// starts: the Go binary "app", the Node entry file or a Python module.
+func checkAppRelease(env *Env, site Site, root string) error {
+	want := "app"
+	if site.Runtime == "node" {
+		want = site.Entry
+	}
+	if site.Runtime == "python" {
+		want = pythonModuleFiles(site.Entry)[0]
+	}
+	found := env.Files.Exists(root + "/" + want)
+	if site.Runtime == "python" {
+		found = false
+		for _, f := range pythonModuleFiles(site.Entry) {
+			found = found || env.Files.Exists(root+"/"+f)
+		}
+	}
+	if !found {
+		return invalid("the release has no %s", want)
+	}
+	return nil
 }
 
 // pruneReleases keeps the newest few releases and whichever one is live.

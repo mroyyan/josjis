@@ -24,7 +24,7 @@ func routesFromSource(t *testing.T) ([]route, string) {
 		t.Fatal(err)
 	}
 	src := string(b)
-	re := regexp.MustCompile(`mux\.Handle\("([A-Z]+) (/api/[^"]*)", s\.(authed|api|public)\((?:store\.Role(\w+))?`)
+	re := regexp.MustCompile(`mux\.Handle\("([A-Z]+) (/api/[^"]*)", s\.(authed|api|public|artifactKey)\((?:store\.Role(\w+))?`)
 	var out []route
 	for _, m := range re.FindAllStringSubmatch(src, -1) {
 		r := route{method: m[1], path: strings.NewReplacer("{domain}", "example.com", "{name}", "ops", "{id}", "1", "{file}", "x.jjbk", "{engine}", "mariadb", "{component}", "mariadb", "{service}", "nginx").Replace(m[2]), wrap: m[3]}
@@ -52,7 +52,7 @@ func TestEveryAPIRouteIsGuarded(t *testing.T) {
 		if strings.Contains(l, "HandleFunc(") && strings.Contains(l, `/api/v1`) {
 			t.Errorf("an API route bypasses the guards: %s", strings.TrimSpace(l))
 		}
-		if strings.Contains(l, `mux.Handle("`) && strings.Contains(l, "/api/v1") && !strings.Contains(l, "s.authed(") && !strings.Contains(l, "s.api(") && !strings.Contains(l, "s.public(") {
+		if strings.Contains(l, `mux.Handle("`) && strings.Contains(l, "/api/v1") && !strings.Contains(l, "s.authed(") && !strings.Contains(l, "s.api(") && !strings.Contains(l, "s.public(") && !strings.Contains(l, "s.artifactKey(") {
 			t.Errorf("an API route has no guard: %s", strings.TrimSpace(l))
 		}
 	}
@@ -105,7 +105,7 @@ func TestEveryStateChangingRouteNeedsTheCSRFToken(t *testing.T) {
 	good := b.csrf
 	b.csrf = ""
 	for _, r := range routes {
-		if r.method == "GET" || r.wrap == "public" || r.path == "/api/v1/auth/logout" {
+		if r.method == "GET" || r.wrap == "public" || r.wrap == "artifactKey" || r.path == "/api/v1/auth/logout" {
 			continue
 		}
 		w := b.do(r.method, r.path, nil)

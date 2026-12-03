@@ -384,3 +384,34 @@ func SavedBase() string {
 	_ = json.Unmarshal(b, &s)
 	return s.Base
 }
+
+// Upload sends a file with PUT and a Bearer key, for the one route that takes
+// an artifact key. The key goes in the Authorization header only, never in the
+// address; the file is streamed, so a large build is not held in memory. The
+// answer is the panel's JSON, or an Error with its message.
+func (c *Client) Upload(ctx context.Context, path, key string, r io.Reader, size int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.Base+path, r)
+	if err != nil {
+		return nil, err
+	}
+	req.ContentLength = size
+	req.Header.Set("User-Agent", "josjis-cli")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/gzip")
+	req.Header.Set("Authorization", "Bearer "+key)
+	hc := *c.HTTP
+	hc.Timeout = 0 // a large build takes longer than an API call; the context bounds it
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("could not reach the panel at %s: %w", c.Base, unwrapURL(err))
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, asError(resp.StatusCode, b)
+	}
+	return b, nil
+}

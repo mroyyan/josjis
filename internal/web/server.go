@@ -61,6 +61,10 @@ type Config struct {
 	Notifier *notify.Notifier
 	// Remote reaches other servers; nil means only this server is managed.
 	Remote *remote.Manager
+	// DataDir is the panel's data folder; builds offered from CI wait in its artifacts folder.
+	DataDir string
+	// ArtifactMaxBytes caps an uploaded build; 0 means the default (256 MiB).
+	ArtifactMaxBytes int64
 }
 
 type Server struct {
@@ -85,6 +89,7 @@ type Server struct {
 	redisWatch redisWatchState
 	ceremonies *webauthn.Ceremonies // outstanding passkey challenges
 	uptime     uptimeRuntime
+	artifacts  artifactState
 }
 
 func New(cfg Config) *Server {
@@ -102,6 +107,7 @@ func New(cfg Config) *Server {
 		apiLimit:  ratelimit.New(600, 120, 10000),
 		hookLimit: ratelimit.New(60, 20, 10000),
 		jobs:      newJobs(),
+		artifacts: newArtifactState(),
 		dummyHash: dummyHash(),
 	}
 	s.ceremonies = webauthn.NewCeremonies(cfg.DB.Now)

@@ -39,7 +39,7 @@ const DefaultURL = "http://127.0.0.1:8888"
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
 	"servers": true, "replication": true, "sync": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
-	"users": true, "api": true, "mcp": true, "export": true, "apply": true,
+	"users": true, "api": true, "mcp": true, "export": true, "apply": true, "artifacts": true,
 }
 
 // Usage is the help text for the client commands.
@@ -53,6 +53,9 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
                                     promotes the replica after fencing checks
   josjis sync SITE                  copy of a site on another server: "sync set SITE --to NAME --every HOURS [--uploads] [--off]",
                                     "sync run SITE", "sync drop SITE --yes" (deletes the other server's copy)
+  josjis artifacts SITE             builds from CI waiting for a site; "artifacts upload SITE FILE.tar.gz [--branch B]" (an artifact key from
+                                    JOSJIS_ARTIFACT_KEY or --key-file, no sign-in), "activate SITE SHA256" (asks for a code), "discard SITE SHA256",
+                                    "keys SITE", "key-new SITE --name N [--days D]", "key-revoke SITE ID"
   josjis servers                    other servers this panel manages; "servers select NAME" switches (local = this one)
   josjis status                     server facts and the panel version
   josjis sites                      list websites
@@ -86,6 +89,8 @@ type opts struct {
 	to                                         string
 	every                                      int
 	uploads, off, confirmOff                   bool
+	keyFile, branch, name                      string
+	days                                       int
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -103,6 +108,10 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.uploads, "uploads", false, "sync: include the uploads folders")
 	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set)")
 	fs.BoolVar(&o.confirmOff, "confirm-primary-off", false, "failover promote: you have made sure the old primary is switched off or cut off")
+	fs.StringVar(&o.keyFile, "key-file", "", "artifacts upload: file holding an artifact key (or set JOSJIS_ARTIFACT_KEY)")
+	fs.StringVar(&o.branch, "branch", "", "artifacts upload: the branch the build was made from")
+	fs.StringVar(&o.name, "name", "", "artifacts key-new: a name for the key")
+	fs.IntVar(&o.days, "days", 0, "artifacts key-new: days until the key expires (default 90)")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
@@ -184,6 +193,9 @@ func Run(ctx context.Context, e Env, args []string) error {
 		return err
 	}
 	pos := fs.Args()
+	if cmd == "artifacts" && len(pos) > 0 && pos[0] == "upload" {
+		return e.artifactUpload(ctx, &o, pos) // an artifact key, not a sign-in
+	}
 	c, err := e.client(&o)
 	if err != nil {
 		return err
@@ -203,6 +215,8 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 		return e.replication(ctx, c, o, pos)
 	case "sync":
 		return e.siteSync(ctx, c, o, pos)
+	case "artifacts":
+		return e.artifacts(ctx, c, o, pos)
 	case "status":
 		return e.status(ctx, c, o)
 	case "sites":
@@ -234,7 +248,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr", "to", "every":
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days":
 		return true
 	}
 	return false

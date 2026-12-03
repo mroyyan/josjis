@@ -45,6 +45,11 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `POST /sites/{domain}/wordpress/verify`, `/wordpress/plugins`, `/scan` | operator | read-only reports, run as jobs |
 | `GET /sites/{domain}/deployments` | operator | releases, which one is live |
 | `POST /sites/{domain}/deploy`, `/rollback`, `/deploy-key` | admin | fresh 2FA; deploy is a job |
+| `PUT /sites/{domain}/artifacts/{sha256}` | **artifact key** (`Authorization: Bearer jja_...`; no session, no API token) | offer a build to the site: the body is the `.tar.gz` (up to 256 MiB), `sha256` must be the SHA-256 of the body, `?branch=NAME` optionally tags it. Answers `201` with `{sha256,size,files,bytes,branch,state:"waiting"}`; `400` wrong hash or name, `401` bad, revoked or expired key, `403` key of another site, `409` five builds already wait, `413` too large, `422` the archive was refused (links, `..`, absolute names, too many files, not a gzip tar), `429` rate limit. Nothing is unpacked or run ([design](artifact-deploy-design.md)) |
+| `GET /sites/{domain}/artifacts` | operator (`deployments:read`) | the builds waiting for this site |
+| `DELETE /sites/{domain}/artifacts/{sha256}` | admin | discard a waiting build |
+| `POST /sites/{domain}/artifacts/{sha256}/activate` | admin | unpack a waiting build into a new release and switch the site to it: a job with fresh 2FA (never an API token, never an artifact key); the old release is kept for `rollback` |
+| `GET`/`POST /sites/{domain}/artifact-keys`, `DELETE .../artifact-keys/{id}` | admin | list, make (`name`, `expires_days`, fresh 2FA; the key is returned once) and revoke artifact keys |
 | `GET`/`POST`/`DELETE /sites/{domain}/webhook` | operator (status), admin | turn on deploy-on-push; the secret is returned once |
 | `POST /hooks/{domain}` | none | called by GitHub or GitLab; signed, see [webhooks.md](webhooks.md) |
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
