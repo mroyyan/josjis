@@ -144,7 +144,7 @@ func TestRedisGetsAMemoryCapThroughASystemdDropIn(t *testing.T) {
 		t.Fatalf("%v", res)
 	}
 	text := string(fs.files[redisDropIn])
-	for _, want := range []string{"# Managed by JosJis.", "[Service]", "ExecStart=\n", "--maxmemory ", "--maxmemory-policy noeviction", "--supervised systemd --daemonize no"} {
+	for _, want := range []string{"# Managed by JosJis.", "[Service]", "ExecStart=\n", "--maxmemory ", "--maxmemory-policy allkeys-lru", "--busy-reply-threshold 2000", "--supervised systemd --daemonize no"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("drop-in lacks %q:\n%s", want, text)
 		}

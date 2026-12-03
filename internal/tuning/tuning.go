@@ -23,6 +23,9 @@ const (
 type Server struct {
 	RAMMB int
 	CPUs  int
+	// RedisMemorySet is true when the admin set maxmemory in redis.conf
+	// themselves; the Redis drop-in then leaves memory and eviction alone.
+	RedisMemorySet bool
 }
 
 // Detect picks a profile from total memory.
@@ -111,15 +114,26 @@ func Postgres(s Server) (string, []Setting) {
 	return render("", kv, " = "), kv
 }
 
-// Redis returns a systemd drop-in that starts Redis with a memory cap. The cap
-// is what stops a runaway cache from taking the whole server; "noeviction"
-// means a full Redis refuses new writes instead of silently deleting keys, so
-// no data is lost behind your back.
+// RedisBusyReplyMS is how long a Lua script may run before Redis starts to
+// answer BUSY to other clients (and allows SCRIPT KILL). Redis's default is
+// 5000; the watchdog (redis.unstick) acts on the BUSY answer.
+const RedisBusyReplyMS = 2000
+
+// Redis returns a systemd drop-in that starts Redis with a busy-reply
+// threshold and, unless the admin set maxmemory in redis.conf, a memory cap
+// with LRU eviction. The cap (an eighth of the RAM, at least 64 MB) leaves
+// room for MariaDB and PHP; it is a cache shared by all sites, so when it is
+// full the least recently used keys go instead of every site's writes failing.
 func Redis(s Server) (string, int) {
-	mb := clamp(s.RAMMB/16, 16, 1024)
+	mb := clamp(s.RAMMB/8, 64, 4096)
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis. Changes made here are overwritten.\n[Service]\nExecStart=\n")
-	fmt.Fprintf(&b, "ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no --maxmemory %dmb --maxmemory-policy noeviction\n", mb)
+	fmt.Fprintf(&b, "ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no --busy-reply-threshold %d", RedisBusyReplyMS)
+	if s.RedisMemorySet {
+		b.WriteString("\n")
+		return b.String(), 0
+	}
+	fmt.Fprintf(&b, " --maxmemory %dmb --maxmemory-policy allkeys-lru\n", mb)
 	return b.String(), mb
 }
 

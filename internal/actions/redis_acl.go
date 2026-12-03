@@ -47,7 +47,7 @@ const (
 	redisCLIBin    = "/usr/bin/redis-cli"
 	redisACLFlag   = " --aclfile " + redisACLFile
 	// redisExecStart is how Debian and Ubuntu start Redis; the drop-in repeats it.
-	redisExecStart = "ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no"
+	redisExecStart = "ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no --busy-reply-threshold 2000"
 )
 
 // redisSiteRules is everything a site's user may do besides its key pattern:

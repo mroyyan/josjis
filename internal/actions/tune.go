@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -60,6 +61,7 @@ func tuneTargets(ctx context.Context, env *Env) ([]tuneTarget, tuning.Server) {
 	}
 	out = append(out, withCurrent(env, tuneTarget{Component: "postgresql", Path: path, Profile: profile, Desired: pgText, Installed: pgOK && path != ""}))
 
+	srv.RedisMemorySet = redisMemoryConfigured(env)
 	redisText, _ := tuning.Redis(srv)
 	if env.Files.Exists(redisACLFile) {
 		// Redis is locked down: its command line must keep the ACL file, or
@@ -188,4 +190,13 @@ func writeTuning(ctx context.Context, env *Env, component string, t tuneTarget) 
 		return &Error{Code: CodeFailed, Message: "it did not restart with the new settings; the previous ones were restored"}
 	}
 	return nil
+}
+
+var redisMaxMemoryRe = regexp.MustCompile(`(?m)^[ \t]*maxmemory[ \t]+[1-9][0-9]*`)
+
+// redisMemoryConfigured tells whether the admin set a non-zero maxmemory in
+// redis.conf, which the command line would otherwise override.
+func redisMemoryConfigured(env *Env) bool {
+	b, err := env.Files.ReadFile("/etc/redis/redis.conf")
+	return err == nil && redisMaxMemoryRe.Match(b)
 }
