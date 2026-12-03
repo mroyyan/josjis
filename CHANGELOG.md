@@ -2,6 +2,22 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.35.1] - 2026-12-03
+
+**Security release. Upgrade from 0.35.0 (and 0.34.x where noted).** An independent-style review of 0.35.0 by three read-only AI reviewers (not a human audit) found problems in code that runs as root. Two of them reached the same critical issue separately; the race behind it was proved with tests. Everything below was fixed and re-checked; what ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md).
+
+### Security
+- **The root agent no longer follows links a site plants in its own folder.** Code running as a site's own user could rearrange a folder (swap a directory for a link to `/usr/local/bin` or `/etc` while the agent was walking it) so that root changed the owner or mode of files outside the site, which leads to root. Affected, before every site backup, copy, sync and stage, and on read-only code mode, secret rotation and WP-cron changes. Tree walks, single-file reads, writes and modes under `/var/www` now go through file descriptors and refuse links; `chmod -R`/`chown -R` through an external tool (which follows a link given on its command line) are gone; named pipes can no longer hang the agent; a stuck action no longer holds its slot for ever; Git release trees are handed back to root; unpacked streams have a size and entry cap. (Since 0.33.1, in part earlier.)
+- **Database loads never run as a database superuser.** A dump that a site, a staging copy or a transferring server shaped could run SQL or shell commands as MariaDB root or the PostgreSQL superuser (`\!`, `COPY ... TO PROGRAM` behind a CHECK constraint). Every load (`transfer.import`, `wp.clone`, `wp.push`, `site.stage`, `site.push`, their rollbacks, `backup.restore`) now logs in as the database's own user or a throwaway one limited to that database, with the client's sandbox options, and a dump guard refuses statements that reach beyond one database. Checked on a real server with the reviewer's PostgreSQL attack. Backup restore of a database with views, triggers or routines is refused when the agent does not know the database's password (a known limit, see the todo).
+- **A push that crashed no longer leaves the wrong thing to undo.** A journal is written before the first change; "Undo the last push" recovers an interrupted push, and never switches maintenance off over a half-loaded database. Removing the staging copy no longer drops the live site's undo.
+- **Panel**: behind a local reverse proxy every visitor shared one rate-limit bucket, so a stranger could lock every administrator out (the limiters now use the visitor address from the proxy's headers); the session cookie, the `__Host-` prefix and HSTS are now on when the public origin is https; a device-bound passkey can no longer switch off its clone detection by asserting the backup-eligible flag; turning off the synced-passkey policy, turning on the Prometheus endpoint and turning on the public status page need a fresh authenticator code; a captured signed webhook body can no longer be replayed under a new delivery id; the "check this server directly" uptime mode follows redirects only on the same host.
+- File sync stores are bounded (6 waiting packs, 24 hours, free space kept), and a server takes copies of a site only after an administrator accepted it there.
+- **Documentation corrected:** the agent only checks who is on its socket; the role and the fresh-code time in a request are the panel's word, so a compromised panel counts as an administrator with a fresh code. The threat model says so plainly now.
+
+### Changed
+- Enabling a site file sync asks the target server to accept the site first (administrator, fresh code). Existing synced copies keep syncing.
+- Some behaviour that relied on links under `/var/www` (a symlinked `wp-content`, `public` or `wp-config.php`) now fails instead of being followed.
+
 ## [0.35.0] - 2026-12-03
 
 The five roadmap features. What was run on a real server (Debian 13, systemd, real Redis and MariaDB) and what was only tested with fakes is listed in [docs/todo.md](docs/todo.md); read it before relying on a feature that has no "real server" note.
