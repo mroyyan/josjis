@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -96,6 +97,20 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 // task runs at a time; a fresh second factor is required when needReauth is
 // set; the start is audited before anything happens.
 func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration) {
+	s.startAgentJobWith(w, r, action, target, params, detail, needReauth, limit, nil)
+}
+
+// jobAfter runs in the task, after the agent's action succeeded. It returns the
+// result to keep with the task, a secret to hand to the administrator once (a
+// password; it is not part of the result), and a failure text if the follow-up
+// work could not be done.
+type jobAfter func(out json.RawMessage) (result, secret json.RawMessage, failure string)
+
+// startAgentJobWith is startAgentJob with panel-side follow-up work after the
+// agent's answer: the staging copy's environment is recorded in the panel, for
+// instance. Everything the follow-up needs is captured before the task starts,
+// because the request is over by then.
+func (s *Server) startAgentJobWith(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration, after jobAfter) {
 	ag, ok := s.agentFor(w, r)
 	if !ok {
 		return
@@ -128,12 +143,21 @@ func (s *Server) startAgentJob(w http.ResponseWriter, r *http.Request, action, t
 				msg = "the agent is not reachable"
 			}
 		}
+		var secret json.RawMessage
+		if msg == "" && after != nil {
+			var failure string
+			out, secret, failure = after(out)
+			msg = failure
+		}
 		res := "ok"
 		if msg != "" {
 			res = "failed"
 		}
 		s.audit(context.Background(), user.Username, action, target, ip, res, detail)
 		s.jobs.finish(jb.ID, s.cfg.DB.Now(), msg, out)
+		if len(secret) > 0 {
+			s.jobs.setSecret(jb.ID, secret)
+		}
 	}()
 	writeJSON(w, http.StatusAccepted, map[string]string{"job": jb.ID})
 }

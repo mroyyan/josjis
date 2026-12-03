@@ -17,9 +17,12 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 - **SFTP**: the clean-up after a half-failed removal only ran against fakes (the restart of the bind mounts after a restore is now verified, see below).
 - **S3 through the panel itself.** The client was tested against a real S3 server (rclone), but the panel refuses loopback and private endpoints, so a full "back up and see it in the bucket" run needs a bucket on a public address (Backblaze B2 or Cloudflare R2 will do).
 - **Apache and Caddy with the newest features** (SFTP, the filter on Apache with real traffic, staging push on a server that uses Caddy).
+- **Staging copy and push of static, PHP and app sites** (docs/staging-generic-design.md): only run against fakes. To check on a real server: a PHP site with MariaDB and a Python app with PostgreSQL (copy, change on the copy, push files, environment and database, a forced failure, the undo with and without the database); PostgreSQL `DROP OWNED BY`, `SET ROLE` and a `--clean` restore especially; the maintenance page on Nginx, Apache and Caddy; the health check of an app; the sandboxed `tar` of a real PHP site.
 - **Passkeys on a physical key or a phone.** The ceremony passed with Chrome's virtual authenticator only.
 
 ## Product
+
+- **Staging, what is left** (docs/staging-generic-design.md): the **schema-only** push (step 5); a switch to turn `noindex` off on an unlinked copy; hide the Staging tab on WordPress sites (it refuses with a pointer to the WordPress tab); copy a live site's aliases, headers and rules (today only the password and `noindex` are set); the pre-push backups are not shown apart in the Backups page beyond a `pre_push` field of the API; the push confirms "Back up and push" only in the UI (the API takes a fresh code but no typed name).
 
 - **Uptime "check this server directly"** is done (a site monitor can connect to this server on port 80/443 with the site name). Checked on the server: a name without DNS fails the normal way and passes the direct way in 3 ms.
 - **The e2e scripts** (`tools/e2e`, `api` and `mobile`) ran against the Lightsail panel through the tunnel: 14/14 API checks and 29/29 pages at 375 px with no sideways scroll, including the new site tabs. The `passkey` and `dialogs` scripts and `e2e.yml` on GitHub have not run against a real server.

@@ -480,6 +480,22 @@ func TestStageStrictEgressIsKept(t *testing.T) {
 	}
 }
 
+// A live-only variable can still have a value on the copy: the replacement the
+// caller typed. It stays live-only, so a push never takes it back.
+func TestStageLiveOnlyVariableMayHaveAReplacement(t *testing.T) {
+	w := newStageWorld(t, "php")
+	vars := map[string]string{"STRIPE_KEY": "sk_test_replacement", "APP_ENV": "staging"}
+	if _, err := w.call(SiteStage, stageBody("php", map[string]any{"vars": vars, "live_only": []string{"STRIPE_KEY"}})); err != nil {
+		t.Fatal(err)
+	}
+	if got := envFile(t, w, sStg)["STRIPE_KEY"]; got != "sk_test_replacement" {
+		t.Errorf("STRIPE_KEY = %q", got)
+	}
+	if lo := w.site(t, sStg).StageLiveOnly; len(lo) != 1 || lo[0] != "STRIPE_KEY" {
+		t.Errorf("live-only %v", lo)
+	}
+}
+
 func TestStageWithoutPasswordIsOptIn(t *testing.T) {
 	w := newStageWorld(t, "php")
 	res, err := w.call(SiteStage, stageBody("php", map[string]any{"unprotected": true}))
@@ -595,7 +611,6 @@ func TestStageRefusesWhatItShouldNotCopy(t *testing.T) {
 		{"unnamed variable holds the live password", nil, stageBody("php", withDB(map[string]any{"vars": map[string]string{"DATABASE_URL": stageLiveVars["DATABASE_URL"], "DB_PASS": sPass}})), "live database password"},
 		{"bad variable name", nil, stageBody("php", map[string]any{"vars": map[string]string{"lower": "x"}}), "not valid"},
 		{"bad variable value", nil, stageBody("php", map[string]any{"vars": map[string]string{"A": "x\ny"}}), "not valid"},
-		{"copied and live-only", nil, stageBody("php", map[string]any{"live_only": []string{"APP_ENV"}}), "both copied and live-only"},
 		{"too many variables", nil, func() string {
 			v := map[string]string{}
 			for i := 0; i < 101; i++ {
@@ -852,6 +867,7 @@ func TestLinkRefusals(t *testing.T) {
 		{"runtimes differ", `{"domain":"a1.example.com","live":"a2.example.com"}`, "same kind and runtime"},
 		{"proxy", `{"domain":"p.example.com","live":"` + sLive + `"}`, "owns no files"},
 		{"live is a copy", `{"domain":"` + sStg + `","live":"chain.example.com"}`, "itself a staging copy"},
+		{"staging already has a copy", `{"domain":"` + sLive + `","live":"` + sStg + `"}`, "live site of"},
 		{"db not the panel's", `{"domain":"` + sStg + `","live":"` + sLive + `","database":{"engine":"mariadb","live":"shopdb","staging":"nope"},"db_vars":{"url":"U"}}`, "not a database created"},
 		{"db same", `{"domain":"` + sStg + `","live":"` + sLive + `","database":{"engine":"mariadb","live":"shopdb","staging":"shopdb"},"db_vars":{"url":"U"}}`, "not valid"},
 		{"db without variables", `{"domain":"` + sStg + `","live":"` + sLive + `","database":{"engine":"mariadb","live":"shopdb","staging":"stgdb"}}`, "name the environment variables"},

@@ -20,7 +20,7 @@ type stageParams struct {
 	DBVars   StageDBVars `json:"db_vars"`
 	// Vars is the environment of the copy: the live variables the panel chose to
 	// copy, with the replacements the caller typed. LiveOnly are the names that
-	// were left out; they are recorded so a push never carries them.
+	// were left out or replaced; they are recorded so a push never carries them.
 	Vars     map[string]string `json:"vars"`
 	LiveOnly []string          `json:"live_only"`
 	// Unprotected leaves the copy without the default password.
@@ -41,11 +41,6 @@ func (p stageParams) validate() error {
 	}
 	if err := stageVarsOKNames(p.LiveOnly); err != nil {
 		return err
-	}
-	for _, n := range p.LiveOnly {
-		if _, ok := p.Vars[n]; ok {
-			return invalid("%s is both copied and live-only", n)
-		}
 	}
 	if p.Database != nil {
 		if err := p.Database.validate(); err != nil {

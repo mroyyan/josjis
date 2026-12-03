@@ -602,6 +602,14 @@ var SiteLink = &Def{
 		if live.StagingOf != "" {
 			return nil, invalid("%s is itself a staging copy; a pair is a live site and its copy", p.Live)
 		}
+		sitesMu.Lock()
+		all, _ := loadSites(env)
+		sitesMu.Unlock()
+		for _, o := range all {
+			if o.StagingOf == p.Domain {
+				return nil, invalid("%s is the live site of %s; a pair is a live site and its copy", p.Domain, o.Domain)
+			}
+		}
 		if err := stageVarsOKNames(p.LiveOnly); err != nil {
 			return nil, err
 		}
