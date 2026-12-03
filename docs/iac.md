@@ -41,7 +41,22 @@ Example:
 }
 ```
 
-Leaving out a value means the default. A site you do not list is not touched (see Pruning).
+A site you do not list is not touched (see Pruning).
+
+## Absent key or empty value
+
+For a site that already exists, **a key that is not in the file is not touched**, and **an explicit empty value means "set it to none"**. This applies to `port`, `runtime`, `entry`, `upstreams`, `lb`, `health_path`, `weights`, `isolation`, `allow_exec`, `egress`, `php_version`, `php_memory`, `php_upload`, `php_time`, `aliases`, `redirects`, `preset`, `page_cache`, `cache_ttl`, `access`, `tasks` and `processes`. Only `domain` and `kind` are required. `null` is refused: it is neither of the two.
+
+```json
+{"domain": "example.com", "kind": "php"}                       // changes nothing else on the server
+{"domain": "example.com", "kind": "php", "aliases": []}        // removes the aliases, leaves access, tasks, ... alone
+{"domain": "example.com", "kind": "php", "access": {}}         // removes the password, address rules and limits (needs --yes)
+{"domain": "example.com", "kind": "php", "tasks": []}          // no tasks; deleting the existing ones still needs --prune and the managed list
+```
+
+Inside a key that is present, the value is the whole truth: `"access": {"hsts": "1y"}` also clears the users, address rules and limit. For a site that does not exist yet, a missing key simply means the default. `josjis export` writes every key of every site, so an exported file keeps meaning "make the server look like this" and applying it straight back says "Nothing to do"; files exported by older versions (they have all keys too) work unchanged.
+
+When a file leaves out a key that the server has set (for example a hand-written minimal file for a site with a password), the plan says so with a line such as `= untouched example.com: access, tasks`. Nothing is printed for a key that the server has not set.
 
 ## The plan
 
@@ -66,7 +81,7 @@ Dry run: 3 change(s) would be made, 1 need the owner in the panel. Nothing was c
 ## Safety rules
 
 * **Dry run is the default.** Nothing is changed unless you pass `--dry-run=false`. A dry run makes only `GET` calls.
-* **Removing protection needs `--yes`.** A site that has no `access` key in the file is read as having no access rules, so applying it would remove a password, address rules or a rate limit. The plan marks those steps and `apply --dry-run=false` refuses to go on without `--yes`. Export first and edit that file rather than writing one by hand.
+* **Removing protection needs `--yes`.** An `"access"` that is written but empty or smaller than the live policy would remove a password, address rules or a rate limit. The plan marks those steps and `apply --dry-run=false` refuses to go on without `--yes`. A site whose file has no `access` key keeps its policy.
 * **A create shows everything it does.** The plan lists the port, upstreams (an upstream on this server itself or a private network is marked `(!)`), and for a new task or process its script, arguments, schedule and memory.
 * **The exported file is private** (mode 0600). Arguments of tasks and processes are copied as typed, so keep secrets out of them.
 * **Never deletes unless `--prune`**, and `--prune` needs `--yes` as well. Prune deletes only things that are named in the file's `managed` list **and** are missing from `sites` (or from that site's `tasks` and `processes`). Things on the server that were never in `managed` are listed as kept, never deleted. Without a `managed` list `--prune` is refused. To retire a site: remove it from `sites` and leave it in `managed`. Deleting a site removes it from the web server and the panel; take a backup first.

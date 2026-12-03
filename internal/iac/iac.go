@@ -62,36 +62,90 @@ type Schedule struct {
 }
 
 // Site is one website.
+//
+// Presence matters when a file is read: a key that is absent from a site means
+// "do not touch it", an explicit empty value ("access": {}, "aliases": [])
+// means "set it to none". Parse records which keys were written in Present;
+// Export writes every key, so an exported file says what the server looks like.
 type Site struct {
 	Domain string `json:"domain"`
 	Kind   string `json:"kind"`
-	Port   int    `json:"port,omitempty"`
+	Port   int    `json:"port"`
 
-	Runtime    string   `json:"runtime,omitempty"`
-	Entry      string   `json:"entry,omitempty"`
-	Upstreams  []string `json:"upstreams,omitempty"`
-	LB         string   `json:"lb,omitempty"`
-	HealthPath string   `json:"health_path,omitempty"`
-	Weights    []int    `json:"weights,omitempty"`
+	Runtime    string   `json:"runtime"`
+	Entry      string   `json:"entry"`
+	Upstreams  []string `json:"upstreams"`
+	LB         string   `json:"lb"`
+	HealthPath string   `json:"health_path"`
+	Weights    []int    `json:"weights"`
 
-	Isolation  string `json:"isolation,omitempty"`
-	AllowExec  bool   `json:"allow_exec,omitempty"`
-	Egress     string `json:"egress,omitempty"`
-	PHPVersion string `json:"php_version,omitempty"`
-	PHPMemory  int    `json:"php_memory,omitempty"`
-	PHPUpload  int    `json:"php_upload,omitempty"`
-	PHPTime    int    `json:"php_time,omitempty"`
+	Isolation  string `json:"isolation"`
+	AllowExec  bool   `json:"allow_exec"`
+	Egress     string `json:"egress"`
+	PHPVersion string `json:"php_version"`
+	PHPMemory  int    `json:"php_memory"`
+	PHPUpload  int    `json:"php_upload"`
+	PHPTime    int    `json:"php_time"`
 
-	Aliases   []string `json:"aliases,omitempty"`
-	Redirects []string `json:"redirects,omitempty"`
+	Aliases   []string `json:"aliases"`
+	Redirects []string `json:"redirects"`
 
-	Preset    string `json:"preset,omitempty"`
-	PageCache bool   `json:"page_cache,omitempty"`
-	CacheTTL  int    `json:"cache_ttl,omitempty"`
+	Preset    string `json:"preset"`
+	PageCache bool   `json:"page_cache"`
+	CacheTTL  int    `json:"cache_ttl"`
 
-	Access    *Access   `json:"access,omitempty"`
-	Tasks     []Task    `json:"tasks,omitempty"`
-	Processes []Process `json:"processes,omitempty"`
+	Access    *Access   `json:"access"`
+	Tasks     []Task    `json:"tasks"`
+	Processes []Process `json:"processes"`
+
+	// Present is the set of keys the file wrote for this site (nil for a site
+	// that did not come from a file: then every key counts as written).
+	Present map[string]bool `json:"-"`
+}
+
+// siteKeys are the keys that can be left out of a site. "domain" and "kind"
+// are always required.
+var siteKeys = []string{"port", "runtime", "entry", "upstreams", "lb", "health_path", "weights",
+	"isolation", "allow_exec", "egress", "php_version", "php_memory", "php_upload", "php_time",
+	"aliases", "redirects", "preset", "page_cache", "cache_ttl", "access", "tasks", "processes"}
+
+// has says whether the file wrote the key.
+func (s Site) has(k string) bool { return s.Present == nil || s.Present[k] }
+
+// overlay returns s with every key the file left out taken from cur, so that
+// comparing the result with cur finds nothing to do for those keys.
+func (s Site) overlay(cur Site) Site {
+	if s.Present == nil {
+		return s
+	}
+	pick := func(k string, set func()) {
+		if !s.Present[k] {
+			set()
+		}
+	}
+	pick("port", func() { s.Port = cur.Port })
+	pick("runtime", func() { s.Runtime = cur.Runtime })
+	pick("entry", func() { s.Entry = cur.Entry })
+	pick("upstreams", func() { s.Upstreams = cur.Upstreams })
+	pick("lb", func() { s.LB = cur.LB })
+	pick("health_path", func() { s.HealthPath = cur.HealthPath })
+	pick("weights", func() { s.Weights = cur.Weights })
+	pick("isolation", func() { s.Isolation = cur.Isolation })
+	pick("allow_exec", func() { s.AllowExec = cur.AllowExec })
+	pick("egress", func() { s.Egress = cur.Egress })
+	pick("php_version", func() { s.PHPVersion = cur.PHPVersion })
+	pick("php_memory", func() { s.PHPMemory = cur.PHPMemory })
+	pick("php_upload", func() { s.PHPUpload = cur.PHPUpload })
+	pick("php_time", func() { s.PHPTime = cur.PHPTime })
+	pick("aliases", func() { s.Aliases = cur.Aliases })
+	pick("redirects", func() { s.Redirects = cur.Redirects })
+	pick("preset", func() { s.Preset = cur.Preset })
+	pick("page_cache", func() { s.PageCache = cur.PageCache })
+	pick("cache_ttl", func() { s.CacheTTL = cur.CacheTTL })
+	pick("access", func() { s.Access = cur.Access })
+	pick("tasks", func() { s.Tasks = cur.Tasks })
+	pick("processes", func() { s.Processes = cur.Processes })
+	return s
 }
 
 // Access is the access policy. Users carry names only.
@@ -179,10 +233,37 @@ func Parse(r io.Reader) (*File, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("the file is not valid: more data after the document")
 	}
+	if err := f.markPresent(b); err != nil {
+		return nil, err
+	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
 	return &f, nil
+}
+
+// markPresent records which keys each site wrote. Keys are matched the way the
+// decoder matched them (without regard to case); a null is refused, because it
+// is neither "absent" nor "empty".
+func (f *File) markPresent(b []byte) error {
+	var raw struct {
+		Sites []map[string]json.RawMessage `json:"sites"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil || len(raw.Sites) != len(f.Sites) {
+		return bad("the sites could not be read")
+	}
+	for i, m := range raw.Sites {
+		s := &f.Sites[i]
+		s.Present = map[string]bool{}
+		for k, v := range m {
+			k = strings.ToLower(k)
+			if string(bytes.TrimSpace(v)) == "null" {
+				return bad("site %d: %q must not be null; leave the key out to keep what the server has, or write an empty value ([] or {}) to clear it", i+1, clip(k))
+			}
+			s.Present[k] = true
+		}
+	}
+	return nil
 }
 
 func cleanJSONError(err error) string {
@@ -542,6 +623,12 @@ func (s Site) normalize() Site {
 	}
 	if s.PHPVersion == "default" {
 		s.PHPVersion = ""
+	}
+	if len(s.Upstreams) == 0 {
+		s.Upstreams = nil
+	}
+	if len(s.Weights) == 0 {
+		s.Weights = nil
 	}
 	s.Aliases = sortedCopy(s.Aliases)
 	s.Redirects = sortedCopy(s.Redirects)

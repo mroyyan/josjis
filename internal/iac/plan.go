@@ -32,8 +32,11 @@ type Plan struct {
 	Steps []Step
 	// Kept lists things that exist on the server, are not in the file and are
 	// left alone (not managed, or --prune not given).
-	Kept     []string
-	Warnings []string
+	Kept []string
+	// Untouched lists, per existing site, the settings the file did not mention
+	// and the server has set: they are left as they are.
+	Untouched []string
+	Warnings  []string
 }
 
 // Empty says there is nothing to do.
@@ -101,9 +104,16 @@ func BuildPlan(f *File, l *Live, prune bool) *Plan {
 	desired := map[string]bool{}
 	for _, ds := range f.Sites {
 		desired[ds.Domain] = true
+		curRaw, exists := l.Sites[ds.Domain]
+		if exists {
+			// A key the file left out is not touched: it takes the live value.
+			if u := untouched(ds, curRaw.normalize()); len(u) > 0 {
+				p.Untouched = append(p.Untouched, ds.Domain+": "+strings.Join(u, ", "))
+			}
+			ds = ds.overlay(curRaw)
+		}
 		want := ds.normalize()
-		cur, exists := l.Sites[ds.Domain]
-		cur = cur.normalize()
+		cur := curRaw.normalize()
 		d := url.PathEscape(ds.Domain)
 		if !exists {
 			body := map[string]any{"domain": ds.Domain, "kind": ds.Kind, "port": ds.Port}
@@ -288,6 +298,29 @@ func BuildPlan(f *File, l *Live, prune bool) *Plan {
 	}
 	p.Steps = b.steps
 	return p
+}
+
+// identityKeys are not listed as untouched: they say what a site is, not how it is protected or tuned.
+var identityKeys = set("port", "runtime", "entry", "upstreams", "lb", "health_path", "weights")
+
+// untouched lists the keys the file left out and the server has a value for.
+func untouched(ds, cur Site) []string {
+	if ds.Present == nil {
+		return nil
+	}
+	v := reflect.ValueOf(cur)
+	t := v.Type()
+	var out []string
+	for i := 0; i < t.NumField(); i++ {
+		k, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		if k == "" || k == "-" || k == "domain" || k == "kind" || identityKeys[k] || ds.Present[k] {
+			continue
+		}
+		if !v.Field(i).IsZero() && !(v.Field(i).Kind() == reflect.Slice && v.Field(i).Len() == 0) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func setIf(m map[string]any, k, v string) {
