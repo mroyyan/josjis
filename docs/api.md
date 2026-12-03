@@ -228,6 +228,8 @@ See [site-performance.md](site-performance.md).
 | `POST /sites/{domain}/preset` | admin | fresh 2FA. `{"preset":"plain"}`; PHP sites: plain, wordpress, laravel, front-controller; static sites: plain, spa |
 | `POST /sites/{domain}/cache`, `POST /sites/{domain}/cache/purge` | admin | fresh 2FA. `{"enabled":true,"ttl":600}` (60, 300, 600, 1800, 3600, 21600 or 86400 s); Nginx only |
 | `POST /sites/{domain}/redis` | admin | fresh 2FA; runs as a job. `{"enabled":true}`: Redis object cache of a WordPress site, with a Redis user and password of its own |
+| `GET /redis/instances`, `GET /sites/{domain}/redis/instance` | admin | the sites' own Redis instances: whether each runs and answers, its memory and `maxmemory`, and (for one site) the memory budget: `plan.fits`, `left_mb`, `min_mb`, `max_mb`, `warning`. No secret is in the answer |
+| `POST /sites/{domain}/redis/instance` | admin | fresh 2FA; runs as a job. `{"enabled":true,"memory_mb":32,"force":false}` gives the site's object cache a Redis server of its own (the cache must be on; `memory_mb` 16 to 1024 and at most a quarter of the server's memory, default a thirty-second of it between 16 and 128; `force` overrides a failed memory check, not the size limit). `{"enabled":false}` puts the site back on the shared Redis and removes the instance |
 | `POST /redis/secure` | admin | fresh 2FA; runs as a job. `{}`: locks the server's Redis down (ACL file, no anonymous access) and gives every site with the object cache on its own login |
 ## Processes, one-click apps and scheduled scans (feature E)
 
@@ -244,7 +246,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 
-Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal), and `redis.stuck` and `redis.unstuck` (the Redis watchdog: the agent action `redis.unstick`, operator role, run by the panel every minute as `scheduler`; it kills a runaway Lua script with `SCRIPT KILL` and has no API route of its own).
+Sites (`POST /sites`) also take `"runtime":"python"` with `"entry":"module:callable"`. Webhook alerts gain `scan.found` and `scan.failed`, and later `service.down`, `service.healed` and `service.heal_failed` (auto-heal), and `redis.stuck` and `redis.unstuck` (the Redis watchdog: the agent action `redis.unstick`, operator role, run by the panel every minute as `scheduler`; it kills a runaway Lua script with `SCRIPT KILL` and has no API route of its own). The same watchdog covers the sites' own Redis instances through the agent action `redis.instance.unstick` (see [site-performance.md](site-performance.md#a-redis-server-of-its-own-per-site-instances)); its alerts name the site.
 ## Server health and operations
 
 Routes of the Monitoring (`/monitoring`) and System (`/server`) pages, under `/api/v1`.

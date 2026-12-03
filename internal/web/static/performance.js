@@ -220,7 +220,57 @@
     });
     watch([x], ab);
     c.appendChild(ab.bar);
+    instanceSection(c, d);
     return c;
+  }
+
+  // ---- Own Redis server -------------------------------------------------------
+  // Opt-in: the object cache runs in a Redis server of its own, so a runaway
+  // script blocks only this site. Shown only while the cache is on; the
+  // status comes from an admin-only call, so for others nothing is drawn.
+  function instanceSection(c, d) {
+    if (!d.redis_cache) { return; }
+    var holder = el('div', 'jj-col');
+    c.appendChild(holder);
+    J.get(base + '/redis/instance').then(function (r) {
+      if (!r || r.error) { return; }
+      var it = (r.instances || [])[0], plan = r.plan || {};
+      var line;
+      if (it) {
+        line = it.responding ? 'Running' + (it.used_memory_mb !== undefined ? ', using ' + it.used_memory_mb + ' MB of its ' + it.memory_mb + ' MB' : '') + '.' : (it.busy ? 'Blocked by a script; the panel frees it within a minute.' : 'Not answering (' + (it.active || 'unknown') + ').');
+      }
+      var cur = d.redis_instance ? 'instance' : 'shared';
+      var sizes = [16, 32, 64, 128, 256, 512].filter(function (n) { return n >= (plan.min_mb || 16) && n <= (plan.max_mb || 16); });
+      if (!sizes.length) { sizes = [plan.min_mb || 16]; }
+      var memVal = String(plan.memory_mb || sizes[0]);
+      var kind = pickRow('Redis server', 'Shared: one Redis for all sites, each limited to its own keys; an endless Lua script of one site can block the others until the panel kills it. Own server: a Redis service just for this site, on a socket only this site can reach, with its own memory cap; a runaway script blocks only this site.' + (line ? ' ' + line : ''), [{ value: 'shared', label: 'Shared' }, { value: 'instance', label: 'Own server' }], cur);
+      var mem = pickRow('Memory of the own server', 'The most the cache may hold (maxmemory, least recently used keys go first). The server takes this plus about 8 MB when full.', sizes.map(function (n) { return { value: String(n), label: n + ' MB' }; }), memVal);
+      var force = pickRow('If the memory check fails', 'The check counts the installed components and the other servers against this server’s memory.', [{ value: 'stop', label: 'Do not create it' }, { value: 'force', label: 'Create it anyway' }], 'stop');
+      holder.appendChild(kind.row);
+      var warn = plan.warning ? el('div', 'jj-perfnote', 'Note: ' + plan.warning + '.') : null;
+      function show() {
+        var creating = kind.pick.value() === 'instance' && cur === 'shared';
+        mem.row.style.display = creating ? '' : 'none';
+        force.row.style.display = creating && plan.fits === false ? '' : 'none';
+        if (warn) { warn.style.display = creating ? '' : 'none'; }
+      }
+      holder.appendChild(mem.row);
+      holder.appendChild(force.row);
+      if (warn) { holder.appendChild(warn); }
+      kind.host.addEventListener('change', show);
+      show();
+      var ab = applyBar('Starts or removes the service and changes wp-config.php. The cache starts empty.', 'Apply', function (btn) {
+        var on = kind.pick.value() === 'instance';
+        var body = on ? { enabled: true, memory_mb: parseInt(mem.pick.value(), 10), force: force.pick.value() === 'force' } : { enabled: false };
+        working(btn, 'Working…', function () {
+          return secured(base + '/redis/instance', body).then(function (res) {
+            return res.job ? pollJob(res.job) : res;
+          }).then(function () { J.toast(on ? 'The site has its own Redis server.' : 'The site uses the shared Redis again.'); return load(); });
+        });
+      });
+      watch([kind], ab);
+      holder.appendChild(ab.bar);
+    });
   }
 
   function draw(d) {
@@ -234,7 +284,7 @@
       var ini = Object.keys(d.php_ini || {}).filter(function (k) { return (d.php_ini || {})[k] !== undefined && (d.php_ini || {})[k] !== ''; }).length;
       box.appendChild(J.tiles([
         { key: 'cache', color: d.page_cache ? 'lime' : 'dark', label: 'Page cache', value: !d.cache_available ? 'N/A' : (d.page_cache ? 'On' : 'Off'), sub: !d.cache_available ? 'Nginx only.' : (d.page_cache ? 'Nginx answers without PHP.' : 'Every page runs PHP.') },
-        { key: 'redis', color: 'purple', label: 'Object cache', value: !d.redis_installed ? 'N/A' : (d.redis_cache ? 'On' : 'Off'), sub: !d.redis_installed ? 'Redis is not installed.' : (d.redis_access === 'open' ? 'Redis accepts anonymous clients.' : 'Redis, with a login of its own.') },
+        { key: 'redis', color: 'purple', label: 'Object cache', value: !d.redis_installed ? 'N/A' : (d.redis_cache ? 'On' : 'Off'), sub: !d.redis_installed ? 'Redis is not installed.' : (d.redis_instance ? 'A Redis server of its own.' : (d.redis_access === 'open' ? 'Redis accepts anonymous clients.' : 'Redis, with a login of its own.')) },
         { key: 'ini', color: 'yellow', label: 'PHP settings', value: ini, sub: ini ? 'Changed from the default.' : 'All at their defaults.' },
         { key: 'preset', color: 'dark', label: 'Request path', value: String(d.preset || 'plain'), sub: 'How requests reach the site.' }
       ]));

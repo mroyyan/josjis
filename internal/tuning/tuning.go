@@ -137,6 +137,65 @@ func Redis(s Server) (string, int) {
 	return b.String(), mb
 }
 
+// Per-site Redis instances (the opt-in mode where a site's object cache runs
+// in a Redis server of its own, so a runaway Lua script blocks only that site).
+const (
+	// RedisInstanceMinMB and RedisInstanceMaxMB bound one instance's maxmemory.
+	RedisInstanceMinMB = 16
+	RedisInstanceMaxMB = 1024
+	// RedisInstanceOverheadMB is what an idle Redis process (code, jemalloc,
+	// Lua, client buffers) takes besides its data.
+	RedisInstanceOverheadMB = 8
+)
+
+// RedisInstanceDefaultMB is the maxmemory of a new instance: a thirty-second
+// of the RAM, between 16 and 128 MB. A 442 MB server gets 16 MB, a 4 GB one 128.
+func RedisInstanceDefaultMB(s Server) int {
+	return clamp(s.RAMMB/32, RedisInstanceMinMB, 128)
+}
+
+// RedisInstanceFootprintMB is what one instance can take of the server's
+// memory when its cache is full: maxmemory plus the idle process.
+func RedisInstanceFootprintMB(maxMemoryMB int) int {
+	return maxMemoryMB + RedisInstanceOverheadMB
+}
+
+// RedisInstanceMemoryMaxMB is the systemd MemoryMax of the instance's unit:
+// maxmemory plus half again for fragmentation and buffers, plus 24 MB. The
+// instance never forks (no persistence), so there is no copy-on-write spike.
+func RedisInstanceMemoryMaxMB(maxMemoryMB int) int {
+	return maxMemoryMB + maxMemoryMB/2 + 24
+}
+
+// RedisInstanceMemoryOK says whether maxmemory is allowed on this server:
+// within the bounds and at most a quarter of the RAM.
+func RedisInstanceMemoryOK(s Server, maxMemoryMB int) bool {
+	return maxMemoryMB >= RedisInstanceMinMB && maxMemoryMB <= RedisInstanceMaxMB && maxMemoryMB <= s.RAMMB/4
+}
+
+// RedisInstanceFits says whether another instance fits: the footprints of the
+// instances there already are (instancesMB) and of the other components
+// (usedMB) must leave room for it within the RAM less the system's reserve.
+// It returns the memory that is left to give (negative when over).
+func RedisInstanceFits(s Server, reserveMB, usedMB, instancesMB, maxMemoryMB int) (bool, int) {
+	left := s.RAMMB - reserveMB - usedMB - instancesMB
+	return RedisInstanceFootprintMB(maxMemoryMB) <= left, left
+}
+
+// RedisInstanceWarning is a hint, not a refusal, for a server where several
+// instances take a noticeable part of the memory: on the tiny profile, or when
+// all instances together could take more than an eighth of the RAM (what the
+// shared Redis is capped at). It is "" otherwise.
+func RedisInstanceWarning(s Server, totalFootprintMB int) string {
+	switch {
+	case Detect(s) == Tiny:
+		return fmt.Sprintf("this is a small server (%d MB): each instance can take up to its maxmemory plus about %d MB, and the shared Redis (about 10 MB) stays installed; one shared Redis costs less", s.RAMMB, RedisInstanceOverheadMB)
+	case totalFootprintMB > s.RAMMB/8:
+		return fmt.Sprintf("the instances can take up to %d MB together, more than an eighth of the memory", totalFootprintMB)
+	}
+	return ""
+}
+
 // PHPPool returns the process manager settings for one PHP-FPM pool. Pools are
 // "ondemand": no worker runs until a request arrives, and idle ones exit.
 func PHPPool(s Server) []Setting {

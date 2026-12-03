@@ -34,6 +34,9 @@ var (
 type redisWatchState struct {
 	mu       sync.Mutex
 	reported bool
+	// inst remembers which sites' own Redis instances have an unresolved
+	// outage that was already reported (redis_instance.go).
+	inst map[string]bool
 }
 
 func (s *Server) redisWatchTick(ctx context.Context) {
@@ -88,6 +91,71 @@ func (s *Server) RedisWatchdog(ctx context.Context) {
 			return
 		case <-t.C:
 			s.redisWatchTick(ctx)
+			s.redisInstWatchTick(ctx)
+		}
+	}
+}
+
+// redisInstWatchTick is the same watchdog for the sites' own Redis instances
+// (per-site instances): the agent's redis.instance.unstick checks each with
+// PING as its admin; a BUSY one gets SCRIPT KILL and, if that does not help
+// (a script that already wrote cannot be killed), a restart of that one
+// instance, which only loses a cache. Only the site's own cache was blocked,
+// so the alert names the site. Without any instance, or with an older agent,
+// the call answers nothing of interest and the watchdog stays silent.
+func (s *Server) redisInstWatchTick(ctx context.Context) {
+	if s.cfg.Agent == nil {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, 110*time.Second)
+	defer cancel()
+	res, err := s.cfg.Agent.Do(cctx, "redis.instance.unstick", map[string]any{}, redisWatchActor, 0)
+	if err != nil {
+		return
+	}
+	var out struct {
+		Instances []struct {
+			Domain string `json:"domain"`
+			Result string `json:"result"`
+		} `json:"instances"`
+	}
+	if json.Unmarshal(res, &out) != nil {
+		return
+	}
+	s.redisWatch.mu.Lock()
+	defer s.redisWatch.mu.Unlock()
+	if s.redisWatch.inst == nil {
+		s.redisWatch.inst = map[string]bool{}
+	}
+	seen := map[string]bool{}
+	for _, in := range out.Instances {
+		d := in.Domain
+		seen[d] = true
+		switch in.Result {
+		case "unstuck", "restarted":
+			what := "killed it with SCRIPT KILL"
+			if in.Result == "restarted" {
+				what = "could not kill it and restarted the instance (its cache was emptied)"
+			}
+			s.audit(ctx, redisWatchActor.User, "redis.instance.unstick", d, "", "ok", "a script blocked the site's Redis instance; "+what)
+			redisWatchNotify(s, "redis.stuck", d, "A Lua script blocked the Redis instance of "+d+" (only that site's object cache) and the panel "+what+". If this repeats, look at that site's plugins.")
+			s.redisWatch.inst[d] = false
+		case "failed":
+			s.audit(ctx, redisWatchActor.User, "redis.instance.unstick", d, "", "failed", "the site's Redis instance is blocked and could not be freed")
+			if !s.redisWatch.inst[d] {
+				s.redisWatch.inst[d] = true
+				redisWatchNotify(s, "redis.stuck", d, "The Redis instance of "+d+" is blocked by a Lua script that neither SCRIPT KILL nor a restart could stop, so that site's object cache is failing.")
+			}
+		case "ok":
+			if s.redisWatch.inst[d] {
+				s.redisWatch.inst[d] = false
+				redisWatchNotify(s, "redis.unstuck", d, "The Redis instance of "+d+" answers again.")
+			}
+		}
+	}
+	for d := range s.redisWatch.inst {
+		if !seen[d] {
+			delete(s.redisWatch.inst, d) // the instance is gone
 		}
 	}
 }

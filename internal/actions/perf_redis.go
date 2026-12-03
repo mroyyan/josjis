@@ -86,6 +86,9 @@ var WPRedis = &Def{
 		if err != nil {
 			return nil, err
 		}
+		if p.Enabled && s.RedisInstance {
+			return nil, invalid("this site's object cache runs in a Redis instance of its own; remove the instance first (or turn the cache off)")
+		}
 		if p.Enabled {
 			// Redis is locked down first (and the sites that had the cache
 			// before logins existed get theirs), then this site gets its user.
@@ -99,7 +102,13 @@ var WPRedis = &Def{
 		} else {
 			redisDisable(ctx, env, s)
 		}
-		if _, err := changeSite(ctx, env, p.Domain, false, func(s *Site) error { s.RedisCache = p.Enabled; return nil }, nil); err != nil {
+		if _, err := changeSite(ctx, env, p.Domain, false, func(s *Site) error {
+			s.RedisCache = p.Enabled
+			if !p.Enabled {
+				s.RedisInstance = false // the instance is removed by redisDisable
+			}
+			return nil
+		}, nil); err != nil {
 			if p.Enabled {
 				redisDisable(ctx, env, s)
 			}
@@ -171,6 +180,8 @@ func redisDisable(ctx context.Context, env *Env, s Site) {
 	}
 	_ = writeRedisAuth(ctx, env, s, "", "")
 	_, _ = runWPCLI(ctx, env, domain, "", false, "plugin", "deactivate", redisPlugin)
+	// A site's own Redis instance goes with its cache.
+	redisInstanceForget(ctx, env, domain)
 	if !env.Files.Exists(redisStatePath) {
 		return
 	}

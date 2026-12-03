@@ -301,10 +301,22 @@ const systemReserveMB = 130
 // person who knows better can force the install.
 func memoryShortfall(ctx context.Context, env *Env, c Component) string {
 	srv := serverFacts(env)
+	used := componentsUsedMB(ctx, env, srv, c.ID)
+	need := tuning.Estimate(c.ID, srv)
+	budget := srv.RAMMB - systemReserveMB
+	if used+need <= budget {
+		return ""
+	}
+	return fmt.Sprintf("not enough memory: %s needs about %d MB and the components already installed use about %d MB, but this server has about %d MB to give (%d MB in total). Add memory or swap, or install it anyway with force", c.Name, need, used, budget, srv.RAMMB)
+}
+
+// componentsUsedMB adds up the estimated memory of the installed components,
+// leaving out the one with this id ("" leaves out none).
+func componentsUsedMB(ctx context.Context, env *Env, srv tuning.Server, skip string) int {
 	have := installedPackages(ctx, env)
 	used := 0
 	for _, x := range catalog {
-		if x.ID == c.ID {
+		if x.ID == skip {
 			continue
 		}
 		in := true
@@ -318,10 +330,5 @@ func memoryShortfall(ctx context.Context, env *Env, c Component) string {
 			used += tuning.Estimate(x.ID, srv)
 		}
 	}
-	need := tuning.Estimate(c.ID, srv)
-	budget := srv.RAMMB - systemReserveMB
-	if used+need <= budget {
-		return ""
-	}
-	return fmt.Sprintf("not enough memory: %s needs about %d MB and the components already installed use about %d MB, but this server has about %d MB to give (%d MB in total). Add memory or swap, or install it anyway with force", c.Name, need, used, budget, srv.RAMMB)
+	return used
 }

@@ -70,12 +70,35 @@ The plugin's **Flush cache** button runs `FLUSHDB`, which a site may not run, so
 
 Limits:
 
-- The sites still share one Redis process: its memory (the tuning cap, `noeviction`) and its CPU. A site can fill the memory or keep Redis busy for the others; it cannot read or change their keys.
+- Unless a site has [a server of its own](#a-redis-server-of-its-own-per-site-instances), the sites share one Redis process: its memory (the tuning cap, `noeviction`) and its CPU. A site can fill the memory or keep Redis busy for the others; it cannot read or change their keys.
 - A site's user can see key names of other sites through `SCAN` (not their values), and the number of keys per database. `SORT ... BY/GET` on other keys needs full key access in Redis 7 and later, which no site has.
 - The Redis component is for the WordPress object cache. Applications on a site (Node.js, Python, Go, or PHP code of its own) get **no** Redis login: Redis refuses them. An application that needs Redis should run its own (for example in Docker). This is deliberate: one shared, password-free Redis was the problem.
 - Redis still listens on localhost only (the distribution's default; Josjis never changes it).
 
 API: `POST /api/v1/sites/{domain}/redis` `{"enabled":true}` (runs as a job); `POST /api/v1/redis/secure` `{}` (admin, second factor, runs as a job). `GET /api/v1/sites/{domain}/perf` says `"redis_access": "locked"` or `"open"`.
+
+## A Redis server of its own (per-site instances)
+
+Opt-in, for a site whose object cache is on (Performance tab: **Redis server: Own server**, or `POST /api/v1/sites/{domain}/redis/instance`). Why: with the shared Redis, an endless Lua script of one site blocks the cache of every site until the panel kills it. With a server of its own it blocks only that site.
+
+What creating one does (the agent action `redis.instance.create`, admin, fresh second factor, runs as a task):
+
+1. checks the site (WordPress, cache on, code writable), that Redis is installed, and the memory budget (see [performance.md](performance.md#per-site-redis-instances-opt-in); refused on a server that cannot spare it, unless forced);
+2. writes `/etc/josjis-redis/instances/<user>.conf` (no secrets), `<user>.acl` (hashes only), and the unit `josjis-redis-<user>.service`, enables and starts it, and checks that the agent can log in and that an anonymous connection is refused. `<user>` is the site's system user (`p` and ten hex digits), so no site name ever reaches a file name, a unit name or the socket path;
+3. changes the site's `wp-config.php`: a new password and `WP_REDIS_SCHEME` `unix` and `WP_REDIS_PATH` `/run/josjis-redis-<user>/redis.sock` (the plugin then ignores the host and port); the prefix, database number and the other constants stay;
+4. marks the site (`redis_instance` in the site list) and removes its user and keys from the shared Redis.
+
+A failure at any step puts back the old `wp-config.php`, removes the service and its files, and leaves the site on the shared Redis. The new cache starts empty; WordPress refills it.
+
+The instance: runs as the site's user; `port 0` (no TCP) and no network in the unit; the socket in a folder only that user can enter; `maxmemory` (default 16 MB on a 442 MB server) with `allkeys-lru`; no persistence; `busy-reply-threshold 2000`; `MemoryMax`, `TasksMax`, `NoNewPrivileges`, no capabilities, `ProtectSystem=strict`, private temp and devices, other sites' and the panel's folders hidden. The site's user in it has the same rules as in the shared Redis (key prefix, no administrative commands).
+
+**Going back** (`{"enabled":false}`, action `redis.instance.remove`): Redis is locked down if it is not yet, the site gets a user and password in the shared Redis, `wp-config.php` gets the shared login (no socket lines), the site is unmarked, then the instance is stopped and deleted. If a step fails, the site stays on its instance. Turning the object cache off, or removing the site, removes its instance too. Turning the cache **on** for a site that has an instance is refused: remove the instance first.
+
+**Migration notes.** Existing sites stay on the shared Redis; nothing moves by itself. Moving a site to an instance and back empties its cache once. `redis.secure` ("Lock Redis down") skips sites with an instance and removes any shared user they still had. A copy of a site (`wp.clone`) drops the login and socket lines like it drops the shared login, so the copy has no object cache until it is turned on. Restoring an older `wp-config.php` from a backup brings back the setting it had; remove and create the instance again (or turn the cache off and on) to make `wp-config.php` and the service agree. The status (`GET /api/v1/redis/instances`) shows each instance's service state, whether it answers, and its memory.
+
+**Watchdog.** The panel's minute watchdog calls `redis.instance.unstick` after the shared one. For each instance it sends `PING` as the instance's admin; only if the answer is BUSY does it send `SCRIPT KILL` (twice, a second apart), and if the instance is still blocked it restarts that instance's service. A restart is fine here because the instance holds only a cache, and it answers the one case the shared Redis cannot handle (a script that already wrote). A kill or restart is written to the audit log and sent as `redis.stuck` naming the site; `redis.unstuck` follows if it still failed before. It runs no other command and touches no other service. An instance that is not running and not BUSY is left to systemd (`Restart=on-failure`).
+
+Limits: the instance runs as the site's own user, so the site's PHP can signal it, and can read the agent's admin password in the environment of a status check's `redis-cli` while one runs; that makes it admin of its own instance, nothing more (see the [threat model](threat-model.md)). Each instance costs memory; on a small server prefer the shared Redis. Applications other than the WordPress object cache still get no Redis login.
 
 ## App presets
 
@@ -98,4 +121,6 @@ API: `POST /api/v1/sites/{domain}/preset` `{"preset":"laravel"}`; `GET /api/v1/s
 | Action | Role | Second factor |
 |---|---|---|
 | `site.perf` | operator | no |
-| `site.phpini`, `site.preset`, `site.cache`, `site.cache.purge`, `wp.redis`, `redis.secure` | admin | yes |
+| `site.phpini`, `site.preset`, `site.cache`, `site.cache.purge`, `wp.redis`, `redis.secure`, `redis.instance.create`, `redis.instance.remove` | admin | yes |
+| `redis.instance.status` | admin | no |
+| `redis.instance.unstick` (the watchdog, as `scheduler`) | operator | no |
