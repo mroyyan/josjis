@@ -61,6 +61,8 @@ Goal: deploy a Go application from Git, safely.
 - [x] Backups: a daily schedule on the Backups page and copies to S3-compatible storage (not built: SFTP, and keeping only the newest copies remotely)
 - [x] Aliases and redirect names per site, scheduled tasks per PHP site, request statistics and per-site logs, and Adminer for one database at a time
 - [x] Redis
+- [x] Redis watchdog: `busy-reply-threshold`, `maxmemory` with `allkeys-lru`, and `redis.unstick` (SCRIPT KILL when Redis is BUSY) every minute with `redis.stuck`/`redis.unstuck` alerts
+- [ ] Per-site Redis instances (the only full fix for a site's endless Lua script; a script that already wrote data cannot be killed, and no card on the System page shows the watchdog yet)
 - [x] Apache
 - [ ] OpenLiteSpeed and MongoDB: not planned. Neither is in the Debian and Ubuntu repositories, and the panel installs only from the distribution's own (see [decisions.md](decisions.md))
 - [x] File manager (PHP sites)

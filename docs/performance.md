@@ -94,7 +94,7 @@ Each driver implements `tune(profile)`, which generates configuration from templ
 | PostgreSQL | small `shared_buffers`, low `max_connections`, small `work_mem`, autovacuum tuning |
 | MySQL or MariaDB | small `innodb_buffer_pool_size`, `performance_schema` off on Tiny, low `max_connections` |
 | MongoDB | small `wiredTigerCacheSizeGB`; flagged as heavy for low RAM |
-| Redis | `maxmemory` and eviction policy |
+| Redis | `maxmemory` (an eighth of the RAM, at least 64 MB) with `allkeys-lru`, unless you set `maxmemory` in `redis.conf`; `busy-reply-threshold 2000` for the Lua watchdog |
 | Go or Node.js apps | `GOMEMLIMIT` or `--max-old-space-size`, and `MemoryMax` in systemd |
 
 System-level tuning (always ask for the user's approval first):

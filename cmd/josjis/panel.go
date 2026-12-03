@@ -152,6 +152,8 @@ func runPanel(args []string) error {
 	go srv.ScanScheduler(ctx)
 	// Optional, per service and off by default: restart a managed service that stopped (Server page).
 	go srv.AutoHeal(ctx)
+	// Frees the shared Redis when a Lua script blocks it (silent unless Redis is installed and locked down).
+	go srv.RedisWatchdog(ctx)
 	// Uptime monitors and their results, set on the Uptime page.
 	go srv.UptimeScheduler(ctx)
 	// One sample of the server's health a minute, for the Monitoring page and its alerts.
