@@ -15,9 +15,8 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 ## Not tested on a real system yet
 
 - **Wildcard certificates through Cloudflare** (needs a Cloudflare token).
-- **SFTP**: restarting the bind mounts after a restore, and the clean-up after a half-failed removal, only ran against fakes. Run a real restore with an SFTP account signed in.
-- **In-panel update 0.33.0 to 0.33.1** (the 0.32 to 0.33 step passed).
-- **S3 through the panel itself.** The client was tested against a real S3 server (rclone), but the panel refuses loopback and private endpoints, so a full "back up and see it in the bucket" run needs a bucket on a public address.
+- **SFTP**: the clean-up after a half-failed removal only ran against fakes (the restart of the bind mounts after a restore is now verified, see below).
+- **S3 through the panel itself.** The client was tested against a real S3 server (rclone), but the panel refuses loopback and private endpoints, so a full "back up and see it in the bucket" run needs a bucket on a public address (Backblaze B2 or Cloudflare R2 will do).
 - **Apache and Caddy with the newest features** (SFTP, the filter on Apache with real traffic, staging push on a server that uses Caddy).
 - **Passkeys on a physical key or a phone.** The ceremony passed with Chrome's virtual authenticator only.
 
@@ -36,3 +35,20 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 - **The screenshot script** (`tools/` and the scratch scripts used for the README images) cannot sign in any more since the sign-in page changed for passkeys; keep a script in the repository that does, so the README images can be retaken.
 - **MinIO no longer publishes container images**, so the S3 test instructions in `docs/` should name `rclone serve s3` instead. The opt-in test is `go test ./internal/s3 -run TestLiveS3` with the `JJ_S3_*` variables (see the comment in `internal/s3/s3_live_test.go`).
 - Remove the leftover `.claude/worktrees` of the agents that built 0.33.
+
+## Verified on a real server (Lightsail, Debian 13, 442 MB of RAM, 2026-12-03)
+
+Kept here so it is not tested twice. Everything below ran against the public internet, with the release binaries, not a local VM.
+
+- **Install from the release** (`install.sh`, `init-admin`, enable) on a server with 442 MB and no swap. The panel and the agent use 44 MB together; the profile is `tiny` by itself; swap was set up from the panel; nginx, PHP 8.4 and MariaDB were installed from the panel in 11 to 25 seconds each and the server kept 252 MB available.
+- **Let's Encrypt (HTTP-01)** from the panel for a name under `sslip.io`: valid chain, TLS 1.3, HTTP/2, a 301 from HTTP, checked from outside with full verification.
+- **Public status page** behind an nginx proxy that forwards only `/status` and `/status.json`: everything else answers 404, the page shows display names only, the rate limit holds, and a forged `X-Forwarded-For` does not get around it. The uptime monitor of kind "site" works with real DNS.
+- **In-panel update** 0.33.0 to 0.33.1 and 0.32.0 to 0.33.1, with the audit chain intact and the site still answering.
+- **Rollback after a migration**: the old program restores the copy of the database taken before the update, keeps the newer one as `panel.db.newer`, and the panel starts. Starting the old program on a database that was migrated earlier than the last snapshot fails with a clear message and a restart loop; that is safe (nothing is written) but it does not recover by itself.
+- **SFTP on the public sshd**: login from the internet, locked in the site folder, no shell, password login off, other keys refused; after a **restore** the mount is restarted, so a new session sees the restored folder.
+
+## Gaps found by that run
+
+- **Publishing the status page is only documented for Caddy.** With nginx managed by Josjis there is no supported way to forward only `/status`; the test used a hand-edited server block and a systemd drop-in for `--allow-host`, which Josjis overwrites at the next change. Add a supported option (for example a "status page" host that Josjis itself renders with the two exact locations), or document an nginx example.
+- **A downgrade that was not preceded by an update restart-loops the panel.** If someone puts an older program on a newer database by hand, the panel exits with "the database is newer than this program" and systemd restarts it for ever. Add a back-off or a `josjis rollback`-like repair command, and say what to do in the update docs.
+- **Backups of the site take a name, not a site**: `POST /api/v1/backups` wants `{"scope":"site","name":"<domain>"}`. The error for a wrong field is only "invalid request"; name the field.
