@@ -197,6 +197,25 @@ func TestCounter(t *testing.T) {
 	}
 }
 
+func TestCounterForSyncedCredentials(t *testing.T) {
+	for _, c := range [][2]uint32{{5, 5}, {5, 4}, {5, 0}, {1, 0}} {
+		an, err := webauthn.CheckCounterFor(c[0], c[1], true)
+		if err != nil || !an {
+			t.Errorf("synced %v: anomaly %v err %v", c, an, err)
+		}
+		if _, err := webauthn.CheckCounterFor(c[0], c[1], false); !errors.Is(err, webauthn.ErrCounter) {
+			t.Errorf("not synced %v accepted", c)
+		}
+	}
+	for _, c := range [][2]uint32{{0, 0}, {0, 1}, {5, 6}} {
+		for _, synced := range []bool{true, false} {
+			if an, err := webauthn.CheckCounterFor(c[0], c[1], synced); err != nil || an {
+				t.Errorf("%v synced=%v: anomaly %v err %v", c, synced, an, err)
+			}
+		}
+	}
+}
+
 func TestCeremonyIsSingleUseAndExpires(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	tab := webauthn.NewCeremonies(func() time.Time { return now })

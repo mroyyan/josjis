@@ -80,7 +80,7 @@
   // A passkey (security key, phone, laptop) can replace the authenticator code after
   // the password. Adding or removing one needs a fresh code and the password; the
   // keys themselves never leave the device, the panel keeps only public keys.
-  var pkHost = null, pkNote = null, pkLogin = null, pkAdd = null;
+  var pkHost = null, pkNote = null, pkLogin = null, pkAdd = null, pkData = null;
   function toBuf(s) {
     s = s.replace(/-/g, '+').replace(/_/g, '/');
     while (s.length % 4) { s += '='; }
@@ -171,7 +171,16 @@
       }).catch(fail);
       return;
     }
+    var hasSynced = !!(pkData && pkData.passkeys.some(function (p) { return p.synced; }));
+    var refuse = !!(pkData && pkData.refuse_synced);
     J.modal('Sign in with a passkey alone?', function (body, close) {
+      if (hasSynced) {
+        var warn = el('div', 'jj-dmsg', refuse
+          ? 'Warning: you have a synced passkey. The administrator has set the panel to refuse synced passkeys for passwordless sign-in, so only a passkey that stays on one device (a hardware security key, for example) will work for it.'
+          : 'Warning: you have a synced passkey. A synced passkey is copied by your phone or password manager account (Apple, Google, Microsoft, 1Password and so on) to your other devices. That is convenient and survives a lost phone, but anyone who gets into that account can sign in to this panel as you without your password or authenticator code. A passkey that stays on one device is safer for this.');
+        warn.setAttribute('role', 'alert');
+        body.appendChild(warn);
+      }
       body.appendChild(el('p', 'jj-dtext', 'On the sign-in page you can then choose a passkey without typing the password or a code. The PIN or fingerprint of your device counts as both. Only turn this on if your devices are protected by a PIN or biometrics.'));
       var pw = passwordRow(body);
       var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
@@ -206,6 +215,7 @@
   function loadPasskeys() {
     return J.get('/api/v1/account/passkeys').then(function (j) {
       if (!j || j.error) { return; }
+      pkData = j;
       pkAdd.disabled = !(passkeysOK() && j.available) || j.passkeys.length >= j.max;
       pkNote.textContent = !passkeysOK() ? 'This browser cannot use passkeys here.' : (!j.available ? j.reason : '');
       pkNote.hidden = !pkNote.textContent;
@@ -217,6 +227,23 @@
         b.type = 'button';
         b.addEventListener('click', function () { setPasswordless(!j.login); });
         pkLogin.appendChild(b);
+        if (j.passkeys.some(function (p) { return p.synced; })) {
+          pkLogin.appendChild(el('div', 'jj-fhint', j.refuse_synced
+            ? 'Synced passkeys are refused for passwordless sign-in on this panel; they still work as the second step after the password.'
+            : 'A passkey marked "synced" lives in an account that copies it to other devices. Passwordless sign-in with it is only as safe as that account.'));
+        }
+        if (me && me.role === 'admin') {
+          var pol = el('button', 'fm-btn fm-small', j.refuse_synced ? 'Allow synced passkeys for passwordless sign-in' : 'Refuse synced passkeys for passwordless sign-in');
+          pol.type = 'button';
+          pol.addEventListener('click', function () {
+            pol.disabled = true;
+            send('PUT', '/api/v1/account/passkeys/policy', { refuse_synced: !j.refuse_synced }).then(function (r) {
+              if (r.status !== 200) { throw new Error(r.data.error || 'Could not change the setting.'); }
+              loadPasskeys();
+            }).catch(function (e) { pol.disabled = false; fail(e); });
+          });
+          pkLogin.appendChild(pol);
+        }
       } else {
         pkLogin.appendChild(el('div', 'jj-fhint', 'No passkeys yet. After adding one you can use it instead of the authenticator code.'));
       }

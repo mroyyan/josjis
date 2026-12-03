@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -179,7 +180,7 @@ func (s *Server) handlePasskeyList(w http.ResponseWriter, r *http.Request) {
 	for _, p := range list {
 		out = append(out, passkeyView(p, rpID))
 	}
-	resp := map[string]any{"passkeys": out, "max": store.MaxPasskeys, "login": user.PasskeyLogin, "available": rerr == nil}
+	resp := map[string]any{"passkeys": out, "max": store.MaxPasskeys, "login": user.PasskeyLogin, "available": rerr == nil, "refuse_synced": s.refuseSynced(r.Context())}
 	if rerr != nil {
 		resp["reason"] = rerr.Error()
 	}
@@ -381,6 +382,21 @@ func (s *Server) handlePasskeyLoginSetting(w http.ResponseWriter, r *http.Reques
 	if !decode(w, r, &req) {
 		return
 	}
+	if req.Enabled && s.refuseSynced(r.Context()) {
+		list, lerr := s.cfg.DB.ListPasskeys(r.Context(), user.ID)
+		if lerr != nil {
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		ok := false
+		for _, p := range list {
+			ok = ok || !p.Synced
+		}
+		if len(list) > 0 && !ok {
+			writeError(w, http.StatusConflict, "the administrator refuses synced passkeys for passwordless sign-in, and all your passkeys are synced; add a hardware security key or a device-bound passkey first")
+			return
+		}
+	}
 	if req.Enabled && (!s.needReauth(w, r) || !s.confirmPassword(w, r, user, sess, "account.passkey.login", req.Password)) {
 		return
 	}
@@ -499,6 +515,7 @@ var errUncounted = errors.New("not counted")
 // password) or "discoverable" with none. When the credential identifies a user
 // that user is returned even on failure, so the caller can count the failure.
 func (s *Server) verifyPasskey(r *http.Request, req *passkeyAssertRequest, user *store.User, sessID string) (*store.User, string, error) {
+	discoverable := user == nil
 	raw, ok := decodeB64(req.ClientData, req.AuthenticatorData, req.Signature, req.CredentialID, req.UserHandle)
 	if !ok {
 		return user, "bad encoding", errors.New("bad request")
@@ -556,10 +573,22 @@ func (s *Server) verifyPasskey(r *http.Request, req *passkeyAssertRequest, user 
 	if err != nil {
 		return user, err.Error(), err
 	}
-	if err := webauthn.CheckCounter(pk.SignCount, a.SignCount); err != nil {
+	synced := pk.Synced || a.BackupEligible
+	if discoverable && synced && s.refuseSynced(r.Context()) {
+		return user, "synced passkeys are refused for passwordless sign-in", errUncounted
+	}
+	anomaly, err := webauthn.CheckCounterFor(pk.SignCount, a.SignCount, synced)
+	if err != nil {
 		return user, "sign counter did not increase: the passkey may have been copied", err
 	}
-	won, err := s.cfg.DB.UsePasskey(r.Context(), pk.ID, pk.SignCount, a.SignCount)
+	newCount := a.SignCount
+	if anomaly {
+		if pk.SignCount > newCount {
+			newCount = pk.SignCount // never move the stored counter backwards
+		}
+		s.audit(r.Context(), user.Username, "account.passkey.counter", pk.Name, clientIP(r), "ok", fmt.Sprintf("synced passkey reported counter %d, stored %d: accepted", a.SignCount, pk.SignCount))
+	}
+	won, err := s.cfg.DB.UsePasskey(r.Context(), pk.ID, pk.SignCount, newCount)
 	if err != nil || !won {
 		return user, "assertion already used", errors.New("replay")
 	}
@@ -625,4 +654,42 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.finishLogin(w, r, user, "", "passkey-passwordless")
+}
+
+// ---- Policy: refuse synced passkeys for passwordless sign-in --------------------
+
+const passkeyRefuseSyncedKey = "passkeys.refuse_synced"
+
+// refuseSynced reports the administrator's setting (off by default).
+func (s *Server) refuseSynced(ctx context.Context) bool {
+	b, err := s.cfg.DB.GetSetting(ctx, passkeyRefuseSyncedKey)
+	return err == nil && string(b) == "1"
+}
+
+func init() {
+	extraRoutes = append(extraRoutes, func(s *Server, mux *http.ServeMux) {
+		mux.Handle("PUT /api/v1/account/passkeys/policy", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePasskeyPolicy)))
+	})
+}
+
+// handlePasskeyPolicy turns "refuse synced passkeys for passwordless sign-in" on or off for the panel.
+func (s *Server) handlePasskeyPolicy(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RefuseSynced bool `json:"refuse_synced"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	var err error
+	if req.RefuseSynced {
+		err = s.cfg.DB.SetSetting(r.Context(), passkeyRefuseSyncedKey, []byte("1"))
+	} else {
+		err = s.cfg.DB.DeleteSetting(r.Context(), passkeyRefuseSyncedKey)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	s.audit(r.Context(), userFrom(r).Username, "account.passkey.policy", "", clientIP(r), "ok", fmt.Sprintf("refuse synced %v", req.RefuseSynced))
+	writeJSON(w, http.StatusOK, map[string]bool{"refuse_synced": req.RefuseSynced})
 }
