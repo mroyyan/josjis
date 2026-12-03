@@ -213,7 +213,7 @@ func parseMariaSchema(text string) (*schemaDB, error) {
 			if strings.HasPrefix(s, "/*!") && strings.HasSuffix(s, "*/;") && !strings.Contains(strings.ToUpper(s), "CREATE") {
 				continue
 			}
-			return nil, errors.New("the schema has a statement the push does not handle: " + clip(s))
+			return nil, errors.New("the schema has a statement the push does not handle: " + clipSchema(s))
 		case inOpts:
 			opts += "\n" + strings.TrimSpace(l)
 			if strings.HasSuffix(l, ";") {
@@ -245,7 +245,7 @@ func parseMariaSchema(text string) (*schemaDB, error) {
 	return d, nil
 }
 
-func clip(s string) string {
+func clipSchema(s string) string {
 	if len(s) > 80 {
 		return s[:80] + "…"
 	}
@@ -282,7 +282,7 @@ func finishMariaTable(t *schemaTable, body []string, opts string) error {
 		case mConstrRe.MatchString(l):
 			it = schemaItem{Kind: "constraint", Name: mConstrRe.FindStringSubmatch(l)[1], Def: l, Add: "ALTER TABLE " + q + " ADD " + l + ";"}
 		default:
-			return errors.New("a line of the table " + t.Name + " is not understood: " + clip(l))
+			return errors.New("a line of the table " + t.Name + " is not understood: " + clipSchema(l))
 		}
 		for _, o := range t.Items {
 			if o.Kind == it.Kind && o.Name == it.Name {
