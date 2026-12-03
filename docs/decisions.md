@@ -16,7 +16,7 @@
 | Pure-Go SQLite for panel data | No database server, binary stays static |
 | First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |
-| Components come from the distribution's own repositories; a third-party repository only as an explicit, confirmed step with a built-in key | Signed and patched by the distribution. The exceptions are Sury (extra PHP versions, decision 9) and MongoDB's own repository (decision 10). OpenLiteSpeed is still not offered |
+| Components come from the distribution's own repositories; a third-party repository only as an explicit, confirmed step with a built-in key | Signed and patched by the distribution. The exceptions are Sury (extra PHP versions, decision 9) and MongoDB's own repository (decision 10). OpenLiteSpeed is planned the same way, with the design in [openlitespeed-design.md](openlitespeed-design.md); it is not built |
 | An install that would not fit in memory is refused unless forced | A kernel out-of-memory kill takes the database down; a refusal costs nothing. Measured on 256 and 512 MB servers |
 | Installed services are tuned to the server's RAM | The panel must never feel heavy |
 | JSON REST API in the same binary and listener | No new process or port, no added footprint |
