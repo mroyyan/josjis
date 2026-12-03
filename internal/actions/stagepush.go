@@ -59,16 +59,26 @@ type stagePushParams struct {
 	// ticked ones. Nothing in the pair's live-only or database variables is taken.
 	Env      map[string]string `json:"env"`
 	EnvNames []string          `json:"env_names"`
-	// Database is "" (not pushed) or "replace" (the live database becomes the copy's).
+	// Database is "" (not pushed), "replace" (the live database becomes the
+	// copy's) or "schema" (only what the copy's structure adds is applied to the
+	// live database, whose rows stay; stageschema.go).
 	Database string `json:"database"`
+	// SchemaToken is the token of the schema plan the caller was shown
+	// (site.push.plan); a "schema" push runs only that plan.
+	SchemaToken string `json:"schema_token"`
 }
+
+var schemaTokenRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (p stagePushParams) validate() error {
 	if validate.Domain(p.Domain) != nil {
 		return invalid("the domain is not valid")
 	}
-	if p.Database != "" && p.Database != "replace" {
-		return invalid("the database mode must be replace")
+	if p.Database != "" && p.Database != "replace" && p.Database != "schema" {
+		return invalid("the database mode must be replace or schema")
+	}
+	if (p.Database == "schema") != (p.SchemaToken != "") || (p.SchemaToken != "" && !schemaTokenRe.MatchString(p.SchemaToken)) {
+		return invalid("a schema-only push needs the token of the plan it was shown (and only it takes one)")
 	}
 	if !p.Files && p.Env == nil && p.Database == "" {
 		return invalid("choose what to push: files, environment or database")
@@ -120,6 +130,8 @@ type stagePush struct {
 	gid  int // the web server's group
 
 	files, doEnv, doDB, maint bool
+	// schemaSQL is what a schema-only push runs on the live database ("" for replace).
+	schemaSQL string
 
 	bkFiles, bkDB string
 
@@ -164,7 +176,7 @@ func (r *stagePush) startJournal() error {
 	r.j = &LastPush{Staging: r.stg.Domain, At: nowOf(r.env).Unix(), Files: r.files, Env: r.doEnv, Database: r.doDB,
 		BackupFiles: r.bkFiles, BackupDB: r.bkDB, PrevLink: r.prevLink, InProgress: true, Previous: r.prevLP}
 	if r.doDB {
-		r.j.DBEngine, r.j.DBName = r.db.Engine, r.db.Live
+		r.j.DBEngine, r.j.DBName, r.j.DBMode = r.db.Engine, r.db.Live, r.p.Database
 	}
 	return r.saveJournal()
 }
@@ -333,6 +345,13 @@ func (r *stagePush) database() error {
 		return err
 	}
 	r.dbTouched = true
+	if r.p.Database == "schema" {
+		// Only the statements of the plan: nothing is emptied, the live rows stay.
+		if err := dbLoad(r.ctx, r.env, r.pr, r.db.Engine, r.db.Live, strings.NewReader(r.schemaSQL), ""); err != nil {
+			return dumpError(err, "the structure of the live database could not be changed")
+		}
+		return nil
+	}
 	if err := dbWipe(r.ctx, r.env, r.db.Engine, r.db.Live); err != nil {
 		return &Error{Code: CodeFailed, Message: "the live database could not be emptied"}
 	}
@@ -599,6 +618,13 @@ func (r *stagePush) restoreFiles() error {
 	return err
 }
 
+func dbStepWords(mode string) string {
+	if mode == "schema" {
+		return "changing the structure of the live database"
+	}
+	return "replacing the live database"
+}
+
 // SitePush pushes a staging copy of a static, PHP or app site to the live site
 // it is the recorded copy of. See docs/staging-generic-design.md.
 var SitePush = &Def{
@@ -722,6 +748,25 @@ var SitePush = &Def{
 		}
 		defer backupMu.Unlock()
 
+		if p.Database == "schema" {
+			// The plan is made again here, under the lock, and must be the one
+			// the caller was shown: what runs is exactly what was confirmed.
+			plan, err := buildSchemaPlan(ctx, env, sr, r.db.Engine, r.db.Staging, r.db.Live)
+			if err != nil {
+				return nil, err
+			}
+			if len(plan.Refused) > 0 {
+				return nil, invalid("a schema-only push is refused: %s", strings.Join(plan.Refused, "; "))
+			}
+			if plan.Token == "" {
+				return nil, invalid("the structure of the two databases is the same: there is nothing to push with schema only")
+			}
+			if plan.Token != p.SchemaToken {
+				return nil, invalid("the structure of the databases changed since the plan was shown; look at the plan again")
+			}
+			r.schemaSQL = plan.SQL
+		}
+
 		sizes := dbSizes(ctx, env)
 		need := uint64(pushMargin)
 		if p.Files {
@@ -732,7 +777,10 @@ var SitePush = &Def{
 			}
 		}
 		if r.doDB {
-			need += uint64(sizes[r.db.Engine+"/"+r.db.Live]) + uint64(sizes[r.db.Engine+"/"+r.db.Staging])
+			need += uint64(sizes[r.db.Engine+"/"+r.db.Live])
+			if p.Database == "replace" {
+				need += uint64(sizes[r.db.Engine+"/"+r.db.Staging])
+			}
 		}
 		if free, err := pushFreeSpace(); err != nil || free < need {
 			return nil, invalid("there is not enough free disk space: a push needs about %d MB for the backups and the copy", need>>20)
@@ -748,7 +796,7 @@ var SitePush = &Def{
 			{"copying the staging files", r.stageFiles, r.files},
 			{"switching on maintenance mode", r.maintenanceOn, r.maint},
 			{"keeping the live site's own files", r.keepLive, r.files && live.Kind == "php"},
-			{"replacing the live database", r.database, r.doDB},
+			{dbStepWords(p.Database), r.database, r.doDB},
 			{"writing the environment", r.writeEnv, r.doEnv},
 			{"putting the new files in place", r.swap, r.files},
 			{"finishing", r.finish, r.files || r.doEnv || r.doDB},
@@ -791,10 +839,13 @@ var SitePush = &Def{
 		lp := &LastPush{Staging: stg.Domain, At: nowOf(env).Unix(), Files: r.files, Env: r.doEnv, Database: r.doDB,
 			BackupFiles: r.bkFiles, BackupDB: r.bkDB, PrevLink: r.prevLink, NewLink: r.newLink, EnvHad: r.envHad}
 		if r.doDB {
-			lp.DBEngine, lp.DBName = r.db.Engine, r.db.Live
+			lp.DBEngine, lp.DBName, lp.DBMode = r.db.Engine, r.db.Live, p.Database
 		}
 		res := map[string]any{"staging": stg.Domain, "live": live.Domain, "files": r.files, "env": r.doEnv, "database": r.doDB,
 			"backup_files": r.bkFiles, "backup_database": r.bkDB}
+		if r.doDB {
+			res["database_mode"] = p.Database
+		}
 		// From here the set-aside tree may become .push-prev-<live>; the journal
 		// says so, so an undo after a crash here still finds it.
 		_ = r.mark(func(j *LastPush) { j.Finishing, j.MaintOn = true, false })
