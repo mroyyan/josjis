@@ -10,6 +10,8 @@ The roadmap asks for "a WAF preset (a small set of rules in front of PHP)". What
 | Coraza (Caddy) | A Caddy plugin; not in the distribution's `caddy` package | A third-party Caddy binary, against the rule that components come from the distribution. |
 | CrowdSec AppSec | Needs CrowdSec 1.5.4+ from CrowdSec's own repository; the distributions ship 1.4.x | Third-party repository; no AppSec bouncers in the distributions. |
 
+A design for offering ModSecurity with the CRS as an opt-in next to this filter, with what the distributions ship at the end of 2026 (and two corrections to the table above: the Nginx connector is in Debian 12 and 13 `main`, and the per-worker memory figure has no source), is in [modsecurity-design.md](modsecurity-design.md). Not built.
+
 The earlier version of this note rejected a homemade list as "a false promise". The built filter answers that objection by being small, honest about what it is, and tested: every group is a fixed, documented list of patterns; the groups that guess (SQL injection, cross-site scripting) are labelled heuristic, are never on by default, and the panel says they can refuse real visitors; and every pattern is run against an attack corpus and a corpus of legitimate WordPress, REST and search traffic with zero false positives required.
 
 ## Shape
