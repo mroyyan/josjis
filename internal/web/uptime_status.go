@@ -29,8 +29,12 @@ import (
 // The panel itself stays private: to publish the page, put a reverse proxy in
 // front that exposes only /status (see docs/uptime.md); that host name must be
 // added to the panel with --allow-host, as for webhooks.
+//
+// The page has no theme switch: it follows the visitor's system setting
+// (prefers-color-scheme), light by default. Its text colours meet WCAG AA on the
+// cards in both schemes.
 
-const statusCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#17181c;--mut:#5d6068;--card:#f5f6f8;--line:#dfe1e6;--ok:#1f9d55;--warn:#d98e04;--bad:#d64545;--none:#c4c7cf}
+const statusCSS = `:root{color-scheme:light dark;--bg:#fff;--fg:#17181c;--mut:#5d6068;--card:#f5f6f8;--line:#dfe1e6;--ok:#17803f;--warn:#b7791f;--bad:#c53030;--none:#c4c7cf}
 @media (prefers-color-scheme:dark){:root{--bg:#111215;--fg:#eceef2;--mut:#9ea2ac;--card:#1a1c21;--line:#2a2d34;--ok:#34c26f;--warn:#f0b13a;--bad:#ff6b6b;--none:#3a3d45}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:32px 16px 64px}h1{font-size:26px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}

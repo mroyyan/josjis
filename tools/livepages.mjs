@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { themify, tokens, svgRules } from './theme.mjs';
 
 // tools/build.mjs points these at staging folders; by hand they are the real ones.
 const SRC = process.env.JJ_UI_SRC || 'design/build';
@@ -661,6 +662,8 @@ for (const f of fs.readdirSync(DST)) {
   }
   // The name is written Josjis everywhere a person reads it.
   h = h.replace(/JosJis/g, 'Josjis');
+  // theme.js sets <html data-theme> before any style sheet is read, so the first paint has the right colours.
+  if (!h.includes('/static/theme.js')) h = must(h, /<link rel="(?:preload|stylesheet)"/, '<script src="/static/theme.js"></script>\n$&');
   if (f === 'index.html' && !h.includes('id="ip"')) {
     h = h.replace('<span class="u1o4o49j" id="uptime">', '<button type="button" class="u1o4o49j jj-ipchip" id="ip" title="This server\'s address. Click to copy."><span id="ip-text">IP …</span><svg class="jj-copyicon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>\n      <span class="u1o4o49j" id="uptime">');
   }
@@ -676,4 +679,20 @@ for (const f of fs.readdirSync(DST)) {
     }
   }
   fs.writeFileSync(file, h);
+}
+
+// ---- Light theme -------------------------------------------------------------------
+// Every colour of the final style sheets becomes a custom property with a dark and a
+// light value (tools/theme.mjs); the definitions go at the top of app.css.
+{
+  const used = new Map(), missing = new Set();
+  const sheets = ['app.css', ...fs.readdirSync(path.join(DST, 'ui')).filter((x) => x.endsWith('.css') && x !== 'fonts.css').map((x) => path.join('ui', x))];
+  for (const f of sheets) {
+    const file = path.join(DST, f);
+    fs.writeFileSync(file, themify(fs.readFileSync(file, 'utf8'), used, missing));
+  }
+  if (missing.size) throw new Error('theme: no light value for\n  ' + [...missing].sort().join('\n  ') + '\nAdd them to LIGHT in tools/theme.mjs.');
+  const svg = svgRules(used);
+  const app = path.join(DST, 'app.css');
+  fs.writeFileSync(app, tokens(used) + fs.readFileSync(app, 'utf8') + '\n/* SVG colours given as attributes follow the theme. */\n' + svg);
 }

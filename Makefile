@@ -7,7 +7,7 @@ ui:
 
 # Builds the UI twice and checks the output is byte-identical with no stray file.
 ui-check:
-	node --test tools/build.test.mjs
+	node --test tools/build.test.mjs tools/theme.test.mjs
 
 # Opt-in browser tests against a running panel (see tools/e2e/README.md).
 e2e:

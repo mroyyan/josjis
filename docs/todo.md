@@ -59,7 +59,7 @@ What is known and not done after 0.35.1. Each item says why it matters and what 
 - **The Access tab** no longer has two things with the same name: the user-agent filter is "Block known attack tools" (tile "Attack tools"). The path-based request filter ("Scanner paths") lives on the Protection tab, not on Access, so nothing needs moving.
 - **Mobile**: the drawer, tiles and dialogs were checked at 375 px by script. Look at them on a real phone.
 - **The first request after a PHP setting changes** can answer 502 for a moment while the pool reloads. Check that the reload is graceful.
-- Light theme (the UI is dark only).
+- **Light theme**: checked in a desktop browser (Chromium) at 1440 and 375 px against a local panel with a non-root agent: sign-in, dashboard, first-run setup, websites, databases, Docker, components, backups, logs, uptime, monitoring, security, certificates, system, remote servers, every settings tab, the side menu and drawer, the account menu, a dialog and the two-step code dialog, with a script that measures the contrast of every visible text (no AA failure left). Not looked at yet: the pages of one website (no web server was installed locally, so no site existed), the uptime day bars and the monitoring chart lines with real data, the file manager, staging, the WordPress page, toasts of every kind, the public status page (only its colours were computed), and Safari/Firefox or a real phone. Lime stays a surface colour in light mode; as text and thin graphics it becomes olive (#3f6212 / #4d7c0f).
 
 ## Sync and failover, left for later
 

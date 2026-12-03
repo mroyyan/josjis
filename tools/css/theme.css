@@ -1,0 +1,18 @@
+/* Light theme: what the automatic colour mapping (tools/theme.mjs) cannot know.
+   Rules here mention data-theme, so the build leaves their colours as written. */
+:root[data-theme="light"], :root[data-theme="light"] body { color-scheme: light; }
+/* A dark button keeps its dark hover. */
+:root[data-theme="light"] .jj-tilebtn:not(.alt):not(.link):hover { background: #2a2a30; }
+/* Uptime: a day without data still shows as a bar. */
+:root[data-theme="light"] .jj-up-d { background: #dcd9cf; }
+/* Lime is a surface colour. As a thin bar, line or dot on a pale background it has no
+   contrast, so graphics that carry meaning are drawn in olive (3:1 or more on white). */
+:root[data-theme="light"] .jj-ring { background: conic-gradient(#4d7c0f calc(var(--p) * 1%), #e3e0d6 0); }
+:root[data-theme="light"] #mem-bar, :root[data-theme="light"] #disk-bar,
+:root[data-theme="light"] .jj-memfill, :root[data-theme="light"] .jj-up-ok,
+:root[data-theme="light"] .jj-sh-key::before, :root[data-theme="light"] .jj-fwdot.on,
+:root[data-theme="light"] #load::before,
+:root[data-theme="light"] .msel-pop input[type=radio]:checked::after { background: #4d7c0f; }
+:root[data-theme="light"] .jj-fwdot.on { box-shadow: 0 0 0 5px rgba(77, 124, 15, .18); }
+:root[data-theme="light"] .jj-up-warn { background: #d08a00; }
+:root[data-theme="light"] .jj-up-bad { background: #c8341f; }

@@ -1,4 +1,4 @@
-// Account: your password, passkeys and recovery codes, your sessions, and (for administrators) everyone's access.
+// Account: your password, passkeys and recovery codes, your sessions, the colour theme of this browser, and (for administrators) everyone's access.
 (function () {
   'use strict';
   var J = window.JJ;
@@ -457,6 +457,43 @@
     });
   }
 
+  // ---- Appearance (kept in this browser by theme.js) -------------------------------
+  function appearanceCard() {
+    var c = J.card('Appearance', 'This browser only');
+    var T = window.JJTheme;
+    var opts = [['dark', 'Dark'], ['light', 'Light'], ['system', 'Follow the system']];
+    var seg = el('div', 'jj-seg');
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-label', 'Theme');
+    var btns = opts.map(function (o, i) {
+      var b = el('button', 'jj-segbtn', o[1]);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', function () { pick(o[0]); });
+      b.addEventListener('keydown', function (ev) {
+        var d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
+        if (!d) { return; }
+        ev.preventDefault();
+        var n = (i + d + opts.length) % opts.length;
+        pick(opts[n][0]); btns[n].focus();
+      });
+      seg.appendChild(b);
+      return b;
+    });
+    function show(cur) {
+      btns.forEach(function (b, i) {
+        var on = opts[i][0] === cur;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+    }
+    function pick(v) { if (T) { T.set(v); } show(v); }
+    show(T ? T.get() : 'dark');
+    c.appendChild(seg);
+    return c;
+  }
+
   // ---- Page ----------------------------------------------------------------------
   function build(a) {
     me = a;
@@ -469,6 +506,7 @@
     side.appendChild(you);
     side.appendChild(passwordCard(forced));
     if (!forced) { side.appendChild(recoveryTile()); }
+    side.appendChild(appearanceCard());
     var main = el('div', 'jj-bento-main');
     if (!forced) {
       sessCount = J.tile('yellow', 'Sessions', '–', 'places you are signed in');
