@@ -484,6 +484,52 @@ func TestServeRequiresAllowedUIDs(t *testing.T) {
 	}
 }
 
+type detailed struct{ Output string }
+
+func (detailed) AuditDetail() string { return "exit=3" }
+
+func TestAResultAddsOnlyItsAuditDetailToTheLog(t *testing.T) {
+	d := &actions.Def{
+		Name: "test.detailed", MinRole: actions.RoleViewer,
+		Target: func(json.RawMessage) string { return "shop.example.com release 20261201-110000 command migrate" },
+		Run: func(context.Context, *actions.Env, json.RawMessage) (any, error) {
+			return detailed{Output: "SECRET-OUTPUT-LINE"}, nil
+		},
+	}
+	h := start(t, nil, d)
+	if _, err := h.do("test.detailed", nil, op, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(h.logp)
+	if !strings.Contains(string(b), `"detail":"exit=3"`) || !strings.Contains(string(b), "command migrate") || strings.Contains(string(b), "SECRET-OUTPUT-LINE") {
+		t.Fatalf("%s", b)
+	}
+}
+
+func TestReleaseCommandsNeedAnAdministratorWithAFreshCode(t *testing.T) {
+	h := start(t, nil, actions.ReleaseRun, actions.ReleaseSwitch, actions.ReleaseDiscard)
+	admin := wire.Actor{User: "owner", Role: "admin", IP: "127.0.0.1"}
+	body := map[string]any{"domain": "shop.example.com", "release": "20261201-110000", "command": "migrate"}
+	for _, a := range []string{"release.run", "release.switch", "release.discard"} {
+		p := body
+		if a != "release.run" {
+			p = map[string]any{"domain": "shop.example.com", "release": "20261201-110000"}
+		}
+		if _, err := h.do(a, p, op, h.now.Load()); code(err) != actions.CodeForbidden {
+			t.Errorf("%s by an operator: %v", a, err)
+		}
+		if _, err := h.do(a, p, admin, 0); code(err) != actions.CodeReauth {
+			t.Errorf("%s without a code: %v", a, err)
+		}
+		if _, err := h.do(a, p, admin, h.now.Load()-int64(actions.ReauthWindow.Seconds())-10); code(err) != actions.CodeReauth {
+			t.Errorf("%s with a stale code: %v", a, err)
+		}
+	}
+	if h.runner.count() != 0 {
+		t.Fatal("something ran")
+	}
+}
+
 func TestAPanickingActionDoesNotTakeTheAgentDown(t *testing.T) {
 	boom := &actions.Def{
 		Name: "test.boom", MinRole: actions.RoleViewer,

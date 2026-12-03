@@ -96,6 +96,8 @@ func (s *Server) handleSiteActivity(w http.ResponseWriter, r *http.Request) {
 var activityWords = map[string]string{
 	"deploy.run":        "Deployed a new release",
 	"deploy.auto":       "Deployed after a push",
+	"release.run":       "Ran a release command (migration or cache)",
+	"release.switch":    "Switched to a prepared release",
 	"wordpress.install": "Installed WordPress",
 	"wordpress.update":  "Updated WordPress",
 	"wordpress.verify":  "Checked the WordPress files",

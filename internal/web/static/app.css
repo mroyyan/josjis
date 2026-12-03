@@ -1150,6 +1150,12 @@ dialog.jj-dialog { scrollbar-gutter: auto; }
 .jj-releases .fm-btn { align-self: flex-start; margin-top: 8px; }
 /* A PHP site in the old layout takes no deployments: only the card that explains release mode shows. */
 .jj-php-norel #artifacts, .jj-php-norel #previews, .jj-php-norel #deploy, .jj-php-norel .dkey, .jj-php-norel #log { display: none; }
+/* Phase 2: prepared releases, the command dialog and its output */
+.jj-releases-prepared { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+.jj-releases-prepared .jj-act-sub { overflow-wrap: anywhere; margin: 8px 0; }
+.jj-releases-prepared .fm-btn { margin-top: 8px; }
+.jj-prepare-opt { display: block; margin: 8px 0; }
+.jj-runout { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; font-family: monospace; font-size: 12px; margin: 8px 0; }
 
 /* Monitoring and Server pages (tools/src/monitoring.js, tools/src/serverops.js). */
 .jj-sh-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }

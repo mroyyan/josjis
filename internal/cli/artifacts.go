@@ -23,7 +23,7 @@ import (
 //	josjis artifacts discard SITE SHA256
 //	josjis artifacts keys SITE | key-new SITE --name N [--days D] | key-revoke SITE ID
 
-const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] | artifacts key-revoke SITE ID"
+const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 [--prepare] | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] | artifacts key-revoke SITE ID"
 
 // artifactKey reads the artifact key from a file or the environment, never from
 // an argument, where ps would show it.
@@ -125,7 +125,11 @@ func (e *Env) artifacts(ctx context.Context, c *panelclient.Client, o *opts, pos
 		table(e.Stdout, rows)
 		return nil
 	case len(pos) == 3 && pos[0] == "activate":
-		return e.job(ctx, c, o, "POST", "/api/v1/sites/"+segment(pos[1])+"/artifacts/"+segment(pos[2])+"/activate", map[string]string{})
+		body := map[string]any{}
+		if o.prepare {
+			body["prepare"] = true
+		}
+		return e.job(ctx, c, o, "POST", "/api/v1/sites/"+segment(pos[1])+"/artifacts/"+segment(pos[2])+"/activate", body)
 	case len(pos) == 3 && pos[0] == "discard":
 		var out any
 		if err := c.Do(ctx, "DELETE", "/api/v1/sites/"+segment(pos[1])+"/artifacts/"+segment(pos[2]), nil, &out); err != nil {

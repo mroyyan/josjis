@@ -114,6 +114,13 @@ type Def struct {
 	Run    func(ctx context.Context, env *Env, params json.RawMessage) (any, error)
 }
 
+// AuditDetailer is a result that adds a short, non-secret detail to the
+// audit line of a successful action (a release command's exit code). It must
+// never carry output or secret values.
+type AuditDetailer interface {
+	AuditDetail() string
+}
+
 // Registry is the closed set of actions.
 type Registry struct {
 	defs map[string]*Def

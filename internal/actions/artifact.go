@@ -292,10 +292,15 @@ var artifactMu sync.Mutex
 // check an app's entry file, record, switch, prune, restart. srcDomain is the
 // site whose folder holds the waiting artifact, site the site that gets the
 // release. On any failure the new release is removed and the old one stays.
-func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site Site, branch string) (map[string]any, error) {
+func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site Site, branch string, prepare bool) (map[string]any, error) {
 	artifactMu.Lock()
 	defer artifactMu.Unlock()
 	base := webRoot + "/" + site.Domain
+	if prepare {
+		if err := preparedRoom(env, site); err != nil {
+			return nil, err
+		}
+	}
 	if site.Kind == "app" {
 		if err := appRuntimeMissing(installedPackages(ctx, env), site); err != nil {
 			return nil, err
@@ -332,7 +337,7 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 		return nil, err
 	}
 	if site.Kind == "php" {
-		res, err := activatePHPRelease(ctx, env, site.Domain, id, ReleaseMeta{Created: nowOf(env).Unix(), Artifact: sha, Branch: branch})
+		res, err := phpRelease(ctx, env, site.Domain, id, ReleaseMeta{Created: nowOf(env).Unix(), Artifact: sha, Branch: branch}, prepare)
 		if err != nil {
 			return nil, err
 		}
@@ -380,6 +385,8 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 type artifactParams struct {
 	Domain string `json:"domain"`
 	SHA256 string `json:"sha256"`
+	// Prepare stops a PHP release before its switch (see deployParams.Prepare).
+	Prepare bool `json:"prepare"`
 }
 
 func (p artifactParams) validate() error {
@@ -409,7 +416,7 @@ var ArtifactActivate = &Def{
 		if err != nil {
 			return nil, err
 		}
-		res, err := artifactRelease(ctx, env, p.Domain, p.SHA256, site, "")
+		res, err := artifactRelease(ctx, env, p.Domain, p.SHA256, site, "", p.Prepare)
 		if err != nil {
 			return nil, err
 		}

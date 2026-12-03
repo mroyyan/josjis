@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"josjis/internal/agentclient"
@@ -73,6 +74,8 @@ type deployRequest struct {
 	Repo string `json:"repo"`
 	Ref  string `json:"ref"`
 	Dir  string `json:"dir"`
+	// Prepare stops a PHP release before its switch (release mode only).
+	Prepare bool `json:"prepare"`
 }
 
 // handleDeploy starts a download in the background, like a package install:
@@ -91,7 +94,13 @@ func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "check the repository address, the branch and the folder")
 		return
 	}
-	s.startAgentJob(w, r, "deploy.run", d, map[string]string{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}, req.Ref, true, 6*time.Minute)
+	params := map[string]any{"domain": d, "repo": req.Repo, "ref": req.Ref, "dir": req.Dir}
+	detail := req.Ref
+	if req.Prepare {
+		params["prepare"] = true
+		detail += " (prepare only)"
+	}
+	s.startAgentJob(w, r, "deploy.run", d, params, detail, true, 6*time.Minute)
 }
 
 // startAgentJob runs one agent action in the background and answers with the
@@ -113,6 +122,13 @@ type jobAfter func(out json.RawMessage) (result, secret json.RawMessage, failure
 // instance. Everything the follow-up needs is captured before the task starts,
 // because the request is over by then.
 func (s *Server) startAgentJobWith(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration, after jobAfter) {
+	s.startAgentJobFull(w, r, action, target, params, detail, needReauth, limit, after, nil)
+}
+
+// startAgentJobFull is startAgentJobWith with a detail for the closing audit
+// line taken from the agent's answer (a release command's exit code; never
+// its output).
+func (s *Server) startAgentJobFull(w http.ResponseWriter, r *http.Request, action, target string, params any, detail string, needReauth bool, limit time.Duration, after jobAfter, endDetail func(out json.RawMessage) string) {
 	ag, ok := s.agentFor(w, r)
 	if !ok {
 		return
@@ -155,7 +171,13 @@ func (s *Server) startAgentJobWith(w http.ResponseWriter, r *http.Request, actio
 		if msg != "" {
 			res = "failed"
 		}
-		s.audit(context.Background(), user.Username, action, target, ip, res, detail)
+		end := detail
+		if endDetail != nil && len(out) > 0 {
+			if d := endDetail(out); d != "" {
+				end = strings.TrimSpace(detail + " " + d)
+			}
+		}
+		s.audit(context.Background(), user.Username, action, target, ip, res, end)
 		s.jobs.finish(jb.ID, s.cfg.DB.Now(), msg, out)
 		if len(secret) > 0 {
 			s.jobs.setSecret(jb.ID, secret)
