@@ -2,6 +2,23 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.35.0] - 2026-12-03
+
+The five roadmap features. What was run on a real server (Debian 13, systemd, real Redis and MariaDB) and what was only tested with fakes is listed in [docs/todo.md](docs/todo.md); read it before relying on a feature that has no "real server" note.
+
+### Added
+- **Staging for static, PHP and app sites** (`site.stage`, `site.push`, `site.push.undo`, `site.link`, `site.pairs`): a copy with files, a chosen set of environment variables and a database of its own (tasks off, mail blocked, noindex, password-protected), and a push back to live with a mandatory pre-push backup, one job with one rollback, and an "undo the last push" that can also restore the database. For apps a push promotes the tested release. A Staging tab on the site page. Checked on a real server for PHP with MariaDB and for static sites; apps and PostgreSQL only with fakes.
+- **Artifact deploys**: a per-site artifact key (`jja_...`) that can only upload a build; builds wait inert until an administrator activates one with a fresh authenticator code (unpacked with the same strict rules as restores, health check, rollback). `josjis artifacts`, a GitHub Actions example in the docs. Checked on a real server for a static site.
+- **Per-branch previews** (Caddy only): a staging-style copy per branch, removed when the branch is deleted or after a set time, with a limit on how many exist. Only tested with fakes.
+- **Per-site Redis instances**: a site's object cache can run in its own sandboxed Redis, so one site's endless script cannot block the others; the shared Redis stays the default. Checked on a real server.
+- **Site file sync** (one way, to a managed server, verified by hashes) and **assisted failover** for the PostgreSQL replica (detection from three vantage points, a guarded one-click promote; never automatic, the reasons are in docs/replication.md). A replication card on the Databases page. Only tested with fakes.
+
+### Fixed
+- Backups, clones and moves of a PHP or app site read as the site's own user failed when the site had a root-owned `tmp/` (sites made by older builds) or a root-owned `shared/` folder; `tmp/` is handed back to the site user first and `shared/` (the panel's environment file) is left out of those archives.
+
+### Security notes
+- New actions: `redis.instance.*`, `sitesync.*`, `site.stage`, `site.push`, `site.push.undo`, `artifact.activate`, `preview.*`, `pgrepl.probe`. All are in the permission list and the registry tests. `sitesync.*`, `preview.expire` and `preview.branchgone` are operator level (a scheduler or a webhook runs them); the reasons and the accepted risks are in the [threat model](docs/threat-model.md).
+
 ## [0.34.0] - 2026-12-03
 
 Everything below was checked on a real server (Debian 13, systemd, real Redis) before this release; the notes in [docs/todo.md](docs/todo.md) say what was run.
