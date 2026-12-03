@@ -184,18 +184,72 @@
         if (!vars.length) { tbl.appendChild(el('p', 'jj-fhint', 'This site has no environment variables.')); }
         body.appendChild(tbl);
       }
-      var db = null;
+      var db = null, schema = null, schemaToken = '';
       if (plan.database) {
-        db = check(body, 'Replace the database of ' + live + ' (' + plan.database.live + ') with this copy’s (' + plan.database.staging + ')', false);
-        body.appendChild(el('p', 'jj-fhint', 'Everything written on ' + live + ' since the copy was made (orders, comments, accounts) is replaced. A backup is taken first and can be restored with “Undo the last push”.'));
+        db = el('select', 'field');
+        [['', 'Leave the database of ' + live + ' as it is'],
+          ['schema', 'Schema only: add new tables, columns and indexes; keep the rows of ' + live],
+          ['replace', 'Replace everything: ' + plan.database.live + ' becomes a copy of ' + plan.database.staging]].forEach(function (o) {
+          var opt = el('option', '', o[1]); opt.value = o[0]; db.appendChild(opt);
+        });
+        row(body, 'Database', db);
+        var dbHint = el('p', 'jj-fhint', '');
+        body.appendChild(dbHint);
+        schema = el('div', 'jj-stageschema'); schema.hidden = true;
+        body.appendChild(schema);
+        var showSchema = function () {
+          schemaToken = '';
+          schema.textContent = '';
+          schema.appendChild(el('p', 'jj-fhint', 'Comparing the two databases…'));
+          // Read directly, so the agent's reason for a refusal (no database pair, a view) is shown.
+          fetch(base + '/push/schema', { credentials: 'same-origin' }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) { return r.ok ? j : { error: (j && j.error) || 'The databases could not be compared.' }; });
+          }, function () { return { error: 'The panel could not be reached.' }; }).then(function (sp) {
+            schema.textContent = '';
+            if (db.value !== 'schema') { return; }
+            if (!sp || sp.error) { schema.appendChild(el('p', 'jj-dmsg', (sp && typeof sp.error === 'string' && sp.error) || 'The databases could not be compared.')); return; }
+            if (sp.refused && sp.refused.length) {
+              schema.appendChild(el('p', 'jj-dtext jj-stagewarn', 'A schema-only push is refused, because it would have to drop or change something on ' + live + ':'));
+              var ul = el('ul', 'jj-stagelist');
+              sp.refused.forEach(function (r) { ul.appendChild(el('li', '', r)); });
+              schema.appendChild(ul);
+              schema.appendChild(el('p', 'jj-fhint', 'Make those changes on ' + live + ' by hand (or with the app’s own migrations), or use “Replace everything”.'));
+              return;
+            }
+            if (!sp.changes || !sp.changes.length) { schema.appendChild(el('p', 'jj-fhint', 'The structure is the same on both: there is nothing to add.')); return; }
+            schema.appendChild(el('p', 'jj-dtext', (sp.changes.length === 1 ? 'One change' : sp.changes.length + ' changes') + ' will be made on ' + sp.live_db + ':'));
+            var list = el('ul', 'jj-stagelist');
+            sp.changes.forEach(function (c) { list.appendChild(el('li', '', 'new ' + c.kind + ' ' + c.table + (c.name ? '.' + c.name : ''))); });
+            schema.appendChild(list);
+            var det = el('details', 'jj-stagesql');
+            det.appendChild(el('summary', '', 'The statements that will run'));
+            det.appendChild(el('pre', '', sp.sql));
+            schema.appendChild(det);
+            schemaToken = sp.token || '';
+          });
+        };
+        var syncDB = function () {
+          dbHint.textContent = db.value === 'replace'
+            ? 'Everything written on ' + live + ' since the copy was made (orders, comments, accounts) is replaced. A backup is taken first and can be restored with “Undo the last push”.'
+            : db.value === 'schema'
+              ? 'Only what the copy’s structure adds is applied; nothing is dropped or changed, and the rows of ' + live + ' stay. Anything else that differs refuses the push. A backup is taken first.'
+              : '';
+          schema.hidden = db.value !== 'schema';
+          if (db.value === 'schema') { showSchema(); } else { schemaToken = ''; }
+        };
+        db.addEventListener('change', syncDB); syncDB();
       }
       var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
       var go = el('button', 'fm-btn fm-primary jj-addgo', 'Back up and push'); go.type = 'button';
       go.addEventListener('click', function () {
-        var req = { files: files.checked, keep: keep ? keep.value.trim().split(/\s+/).filter(Boolean) : [], env: [], database: db && db.checked ? 'replace' : '' };
+        var req = { files: files.checked, keep: keep ? keep.value.trim().split(/\s+/).filter(Boolean) : [], env: [], database: db ? db.value : '' };
+        if (req.database === 'schema') {
+          if (!schemaToken) { msg.textContent = 'There is no schema change that can be pushed; see the list above.'; return; }
+          req.schema_token = schemaToken;
+        }
         Object.keys(ticks).forEach(function (n) { if (ticks[n].checked) { req.env.push(n); } });
         if (!req.files && !req.env.length && !req.database) { msg.textContent = 'Choose what to push.'; return; }
-        var what = [req.files ? (plan.kind === 'app' ? 'the release' : 'the files') : '', req.env.length ? req.env.length + ' variable' + (req.env.length === 1 ? '' : 's') : '', req.database ? 'the database' : ''].filter(Boolean).join(', ');
+        var what = [req.files ? (plan.kind === 'app' ? 'the release' : 'the files') : '', req.env.length ? req.env.length + ' variable' + (req.env.length === 1 ? '' : 's') : '', req.database === 'replace' ? 'the database' : req.database === 'schema' ? 'the new database structure' : ''].filter(Boolean).join(', ');
         J.ask({ title: 'Replace parts of ' + live + '?', text: 'Pushes ' + what + ' to ' + live + '. A backup is taken first; if a step fails, ' + live + ' is put back as it was.', confirm: 'Back up and push', danger: true, type: live }).then(function (ok) {
           if (!ok) { throw new Error('Cancelled.'); }
           go.disabled = true; msg.textContent = '';
@@ -218,7 +272,7 @@
     var lp = plan.last_push;
     J.modal('Undo the last push to ' + site, function (body, close) {
       var staging = lp.staging;
-      body.appendChild(el('p', 'jj-dtext', 'The last push came from ' + staging + ' ' + ago(lp.at) + ' and changed ' + [lp.files ? (plan.kind === 'app' ? 'the release' : 'the files') : '', lp.env ? 'the environment' : '', lp.database ? 'the database' : ''].filter(Boolean).join(', ') + '.'));
+      body.appendChild(el('p', 'jj-dtext', 'The last push came from ' + staging + ' ' + ago(lp.at) + ' and changed ' + [lp.files ? (plan.kind === 'app' ? 'the release' : 'the files') : '', lp.env ? 'the environment' : '', lp.database ? (lp.db_mode === 'schema' ? 'the structure of the database' : 'the database') : ''].filter(Boolean).join(', ') + '.'));
       var mode = el('select', 'field');
       var o1 = el('option', '', 'Code and environment only (the database stays as it is)'); o1.value = 'code'; mode.appendChild(o1);
       if (lp.database) { var o2 = el('option', '', 'Code, environment and database (restore the backup)'); o2.value = 'db'; mode.appendChild(o2); }
@@ -259,7 +313,7 @@
     var lp = plan.last_push;
     if (!lp || lp.undone) { return null; }
     var c = J.card('Last push', ago(lp.at));
-    var what = [lp.files ? (plan.kind === 'app' ? 'release' : 'files') : '', lp.env ? 'environment' : '', lp.database ? 'database' : ''].filter(Boolean).join(', ');
+    var what = [lp.files ? (plan.kind === 'app' ? 'release' : 'files') : '', lp.env ? 'environment' : '', lp.database ? (lp.db_mode === 'schema' ? 'database structure' : 'database') : ''].filter(Boolean).join(', ');
     c.appendChild(el('p', 'jj-dtext', 'From ' + lp.staging + ': ' + what + '.' + (lp.database ? ' The backup of the database taken before the push is ' + ago(lp.at) + ' old and is kept for at least a week.' : '')));
     c.appendChild(btn('Undo the last push…', 'fm-btn', undoDialog));
     return c;
@@ -299,7 +353,7 @@
     box.appendChild(c);
     if (plan.database) {
       var d = J.card('Database', plan.database.engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL');
-      d.appendChild(el('p', 'jj-dtext', 'This copy uses ' + plan.database.staging + '; ' + live + ' uses ' + plan.database.live + '. “Replace everything” makes the live database an exact copy of this one.'));
+      d.appendChild(el('p', 'jj-dtext', 'This copy uses ' + plan.database.staging + '; ' + live + ' uses ' + plan.database.live + '. “Schema only” adds the new tables, columns and indexes of this one to the live database and keeps its rows (it refuses anything that would drop or change); “Replace everything” makes the live database an exact copy of this one.'));
       box.appendChild(d);
     }
   }
