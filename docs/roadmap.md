@@ -145,6 +145,10 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] ICMP ping in uptime monitors (needs raw sockets).
 - [ ] Light theme.
 
+- [ ] PHP sites in Deploy from Git and in artifact mode (Laravel, Symfony, WordPress custom): the build runs in CI, including `vendor/`; nothing from the repository runs on the server.
+- [ ] Python apps in Deploy from Git and in artifact mode that really work: define what a release holds (the code and a virtual environment that matches the server's Python and architecture, or wheels), check it, and run it on a real server. Today it is unit-tested only.
+- [ ] Run Node.js and Python deploys from Git on a real server, to see that what the docs list as supported works.
+
 ### Postponed
 - A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
 
