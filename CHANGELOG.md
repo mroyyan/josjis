@@ -2,6 +2,30 @@
 
 All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
+## [0.36.0] - 2026-12-03
+
+New features, and fixes found by running Deploy from Git and the schema push on a real server (Debian 13, 442 MB). What ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md); read it before relying on a new feature.
+
+### Fixed
+- **Node.js and Python apps were killed at start on some servers.** The service's system call filter killed the process (SIGSYS) when it used a call the filter refuses (`pkey_alloc` for Node on CPUs with memory protection keys, `setgroups` for Gunicorn). App and process services now get a plain error instead (`SystemCallErrorNumber=EPERM`). An app written by an older version picks this up on its next deploy or restart.
+- **A deploy that did not start was reported as live.** A Git deploy and an artifact activation now wait until the app answers on its port (about 16 seconds at most); if it does not, the previous release is put back and the failed one is deleted.
+- **Removing the Python component could take most of the system with it.** On a real server `apt-get remove python3 gunicorn` also removed 68 packages, among them certbot, cloud-init, netplan.io and unattended-upgrades. `python3` and `curl` are never removed now, apt is asked first what a removal would take and it is refused if that is more than the component's own packages, and Node.js or Python cannot be removed while an app site uses it.
+- A deploy of a Node.js or Python app is refused before anything is downloaded when its runtime is not installed, and a failed download says why (git's own message).
+- The schema-only push refused every plan on MariaDB 11 because `mariadb-dump` 11 starts its output with a `/*M!999999\- enable the sandbox mode */` line; that exact line is now accepted.
+
+### Added
+- **Schema-only staging push** (`site.push` with `database: "schema"`, `site.push.plan`): adds the new tables, columns, indexes and constraints of the staging database to live and keeps the live rows. It refuses everything else (anything only on live, changed types, views, triggers, functions). Run on a real server with MariaDB 11.8 and PostgreSQL 17; MariaDB 10.11 and PostgreSQL 15 and 16 were not tried.
+- **MariaDB primary and replica replication** with an assisted, fenced promote (`mdbrepl.*`, `josjis replication mariadb`). Only tested with fakes, not on two real servers.
+- **MongoDB 9.0** from MongoDB's own repository as an explicit step with a pinned signing key (Debian 12 and 13 on amd64, Ubuntu 24.04 on amd64 and arm64), with databases, users and encrypted backups. Only tested with fakes.
+- **One-click Nextcloud** (pinned release, a closed web-server preset for Nginx, Apache and Caddy) and **n8n** (an image pinned by digest, in a locked-down container). Only tested with fakes. Laravel has guidance only: Composer cannot be pinned.
+- **ICMP ping monitors** in uptime, using an unprivileged ICMP socket in the panel (no new privilege). Run on a real server.
+- **A light theme**, chosen on the Account page (dark stays the default; "follow the system" is offered). Looked at in a browser on the main pages only.
+- Deploy from Git says on the Deployments page and in [docs/deploy-git.md](docs/deploy-git.md) what works (static, Go, Node.js, Python) and what does not (PHP, anything that has to build or install on the server).
+
+### Changed
+- `local` and `config` are reserved database names. MongoDB is left out of auto-heal.
+- docs/deploy-git.md now describes what the code does; the old design text was replaced.
+
 ## [0.35.1] - 2026-12-03
 
 **Security release. Upgrade from 0.35.0 (and 0.34.x where noted).** An independent-style review of 0.35.0 by three read-only AI reviewers (not a human audit) found problems in code that runs as root. Two of them reached the same critical issue separately; the race behind it was proved with tests. Everything below was fixed and re-checked; what ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md).
