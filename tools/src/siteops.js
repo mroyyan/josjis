@@ -130,19 +130,45 @@ window.JJSite = (function () {
   }
 
   function confirmRemove(s) {
-    J.ask({ title: 'Remove ' + s.domain + '?', text: 'The site stops answering on this server and its web server settings and certificate are removed. Its files and databases are kept.', confirm: 'Remove site', danger: true, type: s.domain }).then(function (ok) {
-      if (ok) { remove(s); }
+    J.ask({
+      title: 'Remove ' + s.domain + '?',
+      text: 'The site stops answering on this server and its web server settings and certificate are removed. Its files, system user and logs are kept unless you tick the box below. Its backups and databases are never deleted here.',
+      details: ['Ticked, these are deleted too: the site’s folder (code, uploads, releases, environment file), the copies set aside for it after a restore or a push, its system user and group, its web server logs and its page cache.'],
+      check: 'Also delete the site’s files, its system user and its logs (cannot be undone)',
+      confirm: 'Remove site', danger: true, type: s.domain
+    }).then(function (ok) {
+      if (ok) { remove(s, !!ok.checked); }
     });
   }
 
-  function remove(s) {
+  // What the removal sends: a body only when the files are to be deleted too.
+  function removeRequest(deleteFiles) {
+    var o = { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' } };
+    if (deleteFiles) {
+      o.headers['Content-Type'] = 'application/json';
+      o.body = JSON.stringify({ delete_files: true });
+    }
+    return o;
+  }
+
+  // The parts of the site's files that were kept, and why ("folder: kept: ...").
+  function keptParts(files) {
+    var names = { folder: 'folder', set_aside: 'set-aside copies', user: 'system user', logs: 'logs', page_cache: 'page cache' };
+    return Object.keys(files || {}).filter(function (k) { return String(files[k]).indexOf('kept') === 0; }).map(function (k) {
+      return (names[k] || k) + ': ' + String(files[k]).replace(/^kept: /, '');
+    });
+  }
+
+  function remove(s, deleteFiles) {
     J.withCode(function () {
-      return fetch('/api/v1/sites/' + encodeURIComponent(s.domain), {
-        method: 'DELETE', credentials: 'same-origin',
-        headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
-      }).then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
+      return fetch('/api/v1/sites/' + encodeURIComponent(s.domain), removeRequest(deleteFiles))
+        .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); });
     }).then(function (r) {
       if (r.status !== 200) { J.toast(r.data.error || 'Could not remove the website.', true); return; }
+      if (deleteFiles) {
+        var left = keptParts(r.data.files);
+        J.toast(left.length ? 'The site was removed. Not deleted: ' + left.join('; ') + '.' : 'The site and its files were deleted.', left.length > 0);
+      }
       J.go('/sites');
     }).catch(function (e) { if (e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
@@ -153,5 +179,5 @@ window.JJSite = (function () {
     }).catch(function (e) { if (e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
 
-  return { editHosts: editHosts, enableTLS: enableTLS, installWordPress: installWordPress, restartApp: restartApp, confirmRemove: confirmRemove };
+  return { editHosts: editHosts, enableTLS: enableTLS, installWordPress: installWordPress, restartApp: restartApp, confirmRemove: confirmRemove, keptParts: keptParts };
 })();

@@ -564,7 +564,8 @@ window.JJ = (function () {
   }
 
   // A confirmation like the others. o: { title, text, details: [lines], confirm: 'Delete', cancel: 'Cancel',
-  // danger: bool, type: 'text the person must type first' }. Resolves true when confirmed, false when not.
+  // danger: bool, type: 'text the person must type first', check: 'label of a box, unticked at first' }.
+  // Resolves true when confirmed, false when not; with check, it resolves { checked: bool } when confirmed.
   function ask(o) {
     return new Promise(function (resolve) {
       var done = false;
@@ -576,6 +577,13 @@ window.JJ = (function () {
         var ul = el('ul', 'jj-confirm-list');
         o.details.forEach(function (d) { ul.appendChild(el('li', '', d)); });
         dlg.appendChild(ul);
+      }
+      var box = null;
+      if (o.check) {
+        var cl = el('label', 'jj-wpcheck jj-ask-check');
+        box = document.createElement('input'); box.type = 'checkbox'; box.checked = false;
+        cl.appendChild(box); cl.appendChild(el('span', '', o.check));
+        dlg.appendChild(cl);
       }
       var input = null;
       if (o.type) {
@@ -593,8 +601,9 @@ window.JJ = (function () {
       if (input) { yes.disabled = true; input.addEventListener('input', function () { yes.disabled = input.value.trim() !== o.type; }); }
       function finish(v) { if (done) { return; } done = true; if (dlg.open) { dlg.close(); } resolve(v); }
       no.addEventListener('click', function () { finish(false); });
-      yes.addEventListener('click', function () { if (!yes.disabled) { finish(true); } });
-      if (input) { input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !yes.disabled) { e.preventDefault(); finish(true); } }); }
+      function confirmed() { return box ? { checked: !!box.checked } : true; }
+      yes.addEventListener('click', function () { if (!yes.disabled) { finish(confirmed()); } });
+      if (input) { input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !yes.disabled) { e.preventDefault(); finish(confirmed()); } }); }
       dlg.addEventListener('cancel', function () { done = done || false; });
       dlg.addEventListener('close', function () { if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); } finish(false); });
       row.appendChild(no); row.appendChild(yes);
