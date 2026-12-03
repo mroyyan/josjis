@@ -122,7 +122,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a replace-everything database push, with a pre-push backup and an undo). Not built: the schema-only push. Run on a real server for static sites, and for PHP with MariaDB and Python-style apps with PostgreSQL through the database loader (copy, push, undo); Go/Node/Python app sites are unit-tested only.
 - [x] Malware scan on a schedule, with an alert.
-- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is still not offered (why: same file).
+- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is planned as an opt-in (see "To build").
 
 ### F. Team and automation
 - [x] Users with access to chosen sites only.
@@ -143,8 +143,12 @@ Decided to build, in no fixed order. Each one still needs a short design first.
 - [ ] MariaDB replication.
 - [ ] ICMP ping in uptime monitors (needs raw sockets).
 - [ ] Light theme.
+- [ ] Automatic database failover, as an option that is off by default (needs a third vantage point to avoid split-brain; see [replication.md](replication.md#why-there-is-no-automatic-mode)).
+- [ ] Previews made by a push without a person, with a cap on how many and how long they live.
+- [ ] A built-in mail server (needs a design first: IP reputation, SPF, DKIM, DMARC, spam, and a closed list of actions).
+- [ ] ModSecurity with the Core Rule Set, as an opt-in next to the fixed request filter (watch false positives and memory on small servers).
 
 ### Not planned
-A shell in the browser, free-text web server configuration, and a built-in mail server: each one gives a stolen session too much. Also not planned: ModSecurity with the Core Rule Set (the fixed request filter replaces it), fail2ban (CrowdSec already does that job), and automatic database failover (on purpose, see [replication.md](replication.md)).
+A shell in the browser and free-text web server configuration: each one gives a stolen session too much. Also not planned: PHP settings that weaken the sandbox, and fail2ban (CrowdSec already does that job).
 
 The list of known gaps, untested areas and small jobs that follow 0.35.1 is in [todo.md](todo.md).
