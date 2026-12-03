@@ -35,7 +35,17 @@ const (
 // suryCodenames are the releases the repository is known to serve and that Josjis supports.
 var suryCodenames = map[string]bool{"bookworm": true, "trixie": true, "noble": true}
 
-func suryEnabled(env *Env) bool { return env.Files != nil && env.Files.Exists(suryList) }
+// suryEnabled: see mongoRepoEnabled; /etc/apt is read through env.Proc.
+func suryEnabled(env *Env) bool { return systemFileExists(env, suryList) }
+
+// systemFileExists says whether a file the system reader may read is there.
+func systemFileExists(env *Env, path string) bool {
+	if env.Proc == nil {
+		return false
+	}
+	_, err := env.Proc.ReadFile(path)
+	return err == nil
+}
 
 // osCodename reads VERSION_CODENAME from /etc/os-release.
 func osCodename(env *Env) string {

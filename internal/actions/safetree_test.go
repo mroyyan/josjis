@@ -410,6 +410,51 @@ func TestStripSymlinksByDescriptor(t *testing.T) {
 	}
 }
 
+// Nextcloud 35's release has 121 links "x.js.map.license -> x.js.license";
+// its integrity check reported all of them missing after they were stripped
+// (real server, 2026-12-03). Same-folder links to small files become copies;
+// nothing else does.
+func TestCopySiblingLinksCopiesOnlySmallFilesOfTheSameFolder(t *testing.T) {
+	l := newSiteLayout(t)
+	d := filepath.Join(l.pub, "dist")
+	mustT(t, os.MkdirAll(filepath.Join(d, "sub"), 0o755))
+	mustT(t, os.WriteFile(filepath.Join(d, "a.js.license"), []byte("SPDX: AGPL"), 0o644))
+	mustT(t, os.Symlink("a.js.license", filepath.Join(d, "a.js.map.license")))
+	mustT(t, os.WriteFile(filepath.Join(l.outside, "secret"), []byte("x"), 0o600))
+	mustT(t, os.Symlink(filepath.Join(l.outside, "secret"), filepath.Join(d, "abs")))
+	mustT(t, os.Symlink("../a.js.license", filepath.Join(d, "sub", "up")))
+	mustT(t, os.Symlink("sub", filepath.Join(d, "dirlink")))
+	mustT(t, os.Symlink("missing", filepath.Join(d, "dangling")))
+	mustT(t, os.WriteFile(filepath.Join(d, "big"), make([]byte, maxSiblingCopy+1), 0o644))
+	mustT(t, os.Symlink("big", filepath.Join(d, "tobig")))
+	mustT(t, os.Symlink("..", filepath.Join(d, "dotdot")))
+
+	n, err := l.fs.CopySiblingLinks(l.pub)
+	if err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
+	}
+	b, err := os.ReadFile(filepath.Join(d, "a.js.map.license"))
+	if err != nil || string(b) != "SPDX: AGPL" {
+		t.Fatalf("the link was not replaced by a copy: %q %v", b, err)
+	}
+	if fi, _ := os.Lstat(filepath.Join(d, "a.js.map.license")); fi.Mode()&os.ModeSymlink != 0 || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v", fi.Mode())
+	}
+	for _, still := range []string{"abs", "sub/up", "dirlink", "dangling", "tobig", "dotdot"} {
+		fi, err := os.Lstat(filepath.Join(d, still))
+		if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("%s should still be a link (left for StripSymlinks)", still)
+		}
+	}
+	m, err := l.fs.StripSymlinks(l.pub)
+	if err != nil || m != 6 {
+		t.Fatalf("strip %d %v", m, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(l.outside, "secret")); string(b) != "x" {
+		t.Error("a file outside was touched")
+	}
+}
+
 // ---- tar streams ------------------------------------------------------------
 
 func tarOf(t *testing.T, add func(tw *tar.Writer)) []byte {

@@ -119,7 +119,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] Auto-heal: restart a stopped managed service, per-service opt-in, at most 3 attempts in 15 minutes, then alert ([autoheal.md](autoheal.md)). Not built: fail2ban (CrowdSec already does that job) and healing on other servers.
 
 ### E. Apps
-- [x] One-click Joomla and Nextcloud from pinned releases (Nextcloud with its own closed web server preset, its data outside the web root and a memory check), and n8n from its Docker image pinned by digest behind a reverse-proxy site (unit-tested only). Laravel is deliberately not a one-click app (no release with its dependencies, and Composer would run unpinned code on the server): build-elsewhere guidance in apps-and-processes.md instead. Not built: Drupal and Ghost (dropped from scope).
+- [x] One-click Joomla and Nextcloud from pinned releases (Nextcloud with its own closed web server preset, its data outside the web root and a memory check), and n8n from its Docker image pinned by digest behind a reverse-proxy site (Nextcloud checked on a real server with Nginx; n8n partly, by hand, because the panel refuses it on 1 GB beside MariaDB). Laravel is deliberately not a one-click app (no release with its dependencies, and Composer would run unpinned code on the server): build-elsewhere guidance in apps-and-processes.md instead. Not built: Drupal and Ghost (dropped from scope).
 - [x] Python (WSGI, through Gunicorn) apps next to Go and Node.js.
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a database push that either replaces everything or, with schema only, adds the new tables, columns, indexes and constraints and keeps the live rows, with a pre-push backup and an undo). The schema-only push is unit-tested only; it has not run on a real server. Run on a real server for static sites, and for PHP with MariaDB and Python-style apps with PostgreSQL through the database loader (copy, push, undo); Go/Node/Python app sites are unit-tested only.
@@ -138,9 +138,9 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 
 ### To build
 Decided to build, in no fixed order. Each one still needs a short design first.
-- [x] MongoDB, from the vendor's repository: built, not tested on a real system yet.
+- [x] MongoDB, from the vendor's repository: built, checked on Debian 13 amd64 (2026-12-03); Ubuntu and arm64 not yet.
 - [x] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)): built and run on a real server for MariaDB 11.8 and PostgreSQL 17.
-- [x] More one-click apps: Nextcloud and n8n built (unit-tested only); Laravel is guidance only, because Composer cannot be pinned; Drupal and Ghost were dropped.
+- [x] More one-click apps: Nextcloud (checked on a real server with Nginx) and n8n (checked partly by hand; the panel refuses it on 1 GB beside MariaDB) built; Laravel is guidance only, because Composer cannot be pinned; Drupal and Ghost were dropped.
 - [x] MariaDB replication with an assisted promote: built, not tested on two real servers.
 - [x] ICMP ping in uptime monitors: built with an unprivileged socket and run on a real server.
 - [x] Light theme: built, checked in a browser on the main pages only.

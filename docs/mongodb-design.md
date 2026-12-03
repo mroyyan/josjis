@@ -1,6 +1,6 @@
 # MongoDB
 
-> Status: built, **not tested on a real system**. Everything below is covered by unit tests with a fake system (`internal/actions/mongodb_test.go`); no MongoDB was installed, started, backed up or restored on a server while it was written. Test it on a throwaway Debian 13 amd64 and an Ubuntu 24.04 arm64 server before relying on it (see "What still has to be checked").
+> Status: built and **checked on a real Debian 13 amd64 server** (MongoDB 9.0.8, 2026-12-03; see "Checked on a real system" at the end). Two bugs were found there and fixed. Ubuntu 24.04, Debian 12 and arm64 are still untested.
 
 MongoDB is not packaged by Debian or Ubuntu, so it is the second component (after extra PHP versions from Sury) that needs a third-party repository. It follows the same rules: an explicit step an administrator confirms with a fresh code, a signing key built into the program, trust for that one source only, a low priority.
 
@@ -44,7 +44,7 @@ The vendor's own instructions write the line without `arch=` for Debian and with
 - The fingerprint, `mongoKeyFingerprint` in `internal/actions/mongorepo.go`. Before installing the key the agent parses the file itself (a small OpenPGP packet reader, `pgpkey.go`) and refuses unless it holds exactly one primary key with that fingerprint, so a second key slipped into the file is refused too. The parser is checked against Sury's key, whose fingerprint is known from Debian.
 - The series (`9.0`), the repository URL, and the table of releases and architectures.
 
-Nothing is downloaded and trusted at run time: the agent never fetches a key. There is no TODO-PIN guard because the key could be fetched and cross-checked while writing this. **The lead should still compare the fingerprint above with a source of their own** (for example `curl -fsSL https://pgp.mongodb.com/server-9.asc | gpg --show-keys`, and the MongoDB security page or a second keyserver) before release. Moving to MongoDB 10 means a new key and a code change, on purpose.
+Nothing is downloaded and trusted at run time: the agent never fetches a key. There is no TODO-PIN guard because the key could be fetched and cross-checked while writing this. **The lead should still compare the fingerprint above with a source of their own** (for example `curl -fsSL https://pgp.mongodb.com/server-9.asc | gpg --show-keys`, and the MongoDB security page or a second keyserver) before release. Done once on 2026-12-03 from another machine: `pgp.mongodb.com` and `keyserver.ubuntu.com` give the same fingerprint, and the dearmored file is byte-identical to the built-in one. Moving to MongoDB 10 means a new key and a code change, on purpose.
 
 ## The steps
 
@@ -76,11 +76,22 @@ MongoDB databases are refused by everything written for SQL: the SQL loader, Adm
 
 Never on a command line. Every client runs in a throwaway `systemd-run` unit with a dynamic user, no capabilities, a read-only system, no view of `/var/www` or of the agent's and panel's folders, and only the loopback address (the bootstrap unit runs as `mongodb` with only unix sockets). `mongosh` gets its script with `--eval` (fixed text; database names are validated identifiers and are quoted as JSON on top) and passwords as environment variables from root-only files that systemd reads (`/var/lib/josjis-agent/mongodb-admin.env`, and a one-off file per new password, removed afterwards). `mongodump` and `mongorestore` get the password in a YAML `--config` file passed as a systemd credential (`LoadCredential`), which only that unit can read.
 
-## What still has to be checked on a real system
+## Checked on a real system (Debian 13 amd64, 939 MB, 2026-12-03)
 
-- That `mongosh --nodb --eval` with `connect()` and `process.env` works as written in mongosh 2.x, and that `HOME=/tmp` with a private `/tmp` is enough for it.
-- That `IPAddressDeny=any` without `IPAddressAllow` really keeps 127.0.0.1 closed during the bootstrap, and that the localhost exception works over the unix socket.
-- That mongod starts under the drop-in (in particular `ProtectClock`, `ProtectKernelTunables` and `RestrictNamespaces`, and the transparent huge pages warning MongoDB 8+ prints).
-- `LoadCredential` with `--unit` and `DynamicUser` (systemd 252 on Debian 12, 257 on Debian 13, 255 on Ubuntu 24.04) and the credential path `/run/credentials/<unit>.service/mongo`.
-- A backup and a restore of a real database, and a restore of a database with indexes and validators (`dbAdmin` is expected to be enough).
-- The memory estimate against a measured idle mongod on a 1 GB and a 2 GB server.
+The repository held 9.0.8 (mongosh 2.14.3, database tools 100.20.1) by then. What the list of open points said, and what turned out true:
+
+- **True:** `mongosh --nodb --eval` with `connect()` and `process.env` works as written (mongosh 2.14.3), and `HOME=/tmp` with a private `/tmp` is enough: setup, new databases, new passwords and drops all ran through it.
+- **True:** with `IPAddressDeny=any` and no `IPAddressAllow`, 127.0.0.1 is closed during the bootstrap (checked again by hand: a client on 127.0.0.1 timed out), and the localhost exception works over the unix socket (`josjis-admin` was made there, the log shows only socket connections until the restart). The socket is 0700: another user gets `EACCES`.
+- **True:** mongod starts under the drop-in; `ProtectClock`, `ProtectKernelTunables` and `RestrictNamespaces` cause no error. MongoDB 9 prints startup warnings about transparent huge pages and its memory allocator ("We suggest setting the contents of sysfsFile to 0"); they are advice, not failures.
+- **True on systemd 257 (Debian 13):** `LoadCredential` with `--unit` and `DynamicUser`, and the path `/run/credentials/<unit>.service/mongo`, work for `mongodump` and `mongorestore`. Debian 12 (252) and Ubuntu 24.04 (255) not checked.
+- **True:** a backup and a restore of a real database with a `$jsonSchema` validator, a unique and a TTL index: everything came back, `dbAdmin` was enough, and the throwaway import user was dropped.
+- **The estimate is on the safe side:** an idle mongod used 154 MB resident (236 MB peak in its cgroup) against 446 MB estimated (cache 266 MB plus 180), with a small database. A busy one fills the cache; a 2 GB server was not measured.
+
+Also seen: a client without a login gets `Unauthorized`; `$where` is refused; a database's user cannot write another database; port 27017 is closed from outside and on the private address; reinstalling over the kept data reuses the admin password.
+
+**Found and fixed there:**
+
+- The install answered "Add the MongoDB repository first" right after the repository had been added: the agent looked for the list in `/etc/apt` through its own file system, which may not see `/etc/apt`, so the answer was always no (the Sury check had the same flaw, hidden by its fallback to apt's package list). The lists are now read through the agent's read-only system reader.
+- Removing the component left mongod running from the deleted program (the vendor's package does not stop it), using memory the budget no longer counted. Removal now stops and disables mongod first and removes the drop-in; the configuration, the data and the admin password stay, as for the other databases.
+
+Still to check: Ubuntu 24.04 on amd64 and arm64, Debian 12, the refusal on a real Debian arm64 machine, a busy mongod and a 2 GB server.

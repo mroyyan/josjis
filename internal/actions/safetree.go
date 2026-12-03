@@ -493,6 +493,127 @@ func stripAt(fd int, n *int, depth int) error {
 	return nil
 }
 
+// maxSiblingCopy is the largest file CopySiblingLinks copies in place of a link.
+const maxSiblingCopy = 1 << 20
+
+// CopySiblingLinks replaces every symlink under dir whose target is a plain
+// name in the same folder (no "/", not "." or "..") and is a regular file of
+// at most 1 MiB with a copy of that file. Other links are left for
+// StripSymlinks. A pinned release can ship such links (Nextcloud 35 has 121
+// "x.js.map.license -> x.js.license"); removing them makes its own integrity
+// check report missing files.
+func (f OSFS) CopySiblingLinks(dir string) (int, error) {
+	if err := f.check(dir); err != nil {
+		return 0, err
+	}
+	fd, err := f.openDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	defer unix.Close(fd)
+	n := 0
+	err = copySiblingsAt(fd, &n, 0)
+	return n, err
+}
+
+// siblingTarget says whether a link target names an entry of the same folder.
+func siblingTarget(t string) bool {
+	return t != "" && t != "." && t != ".." && !strings.ContainsRune(t, '/') && !strings.ContainsRune(t, 0)
+}
+
+func copySiblingsAt(fd int, n *int, depth int) error {
+	if depth > maxTreeDepth {
+		return errTreeTooDeep
+	}
+	names, err := readNames(fd)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		var st unix.Stat_t
+		if err := unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+			if errors.Is(err, unix.ENOENT) {
+				continue
+			}
+			return err
+		}
+		switch {
+		case isType(&st, unix.S_IFLNK):
+			ok, err := copySibling(fd, name)
+			if err != nil {
+				return err
+			}
+			if ok {
+				*n++
+			}
+		case isType(&st, unix.S_IFDIR):
+			sub, err := openDirFD(fd, name)
+			if err == errIsLink {
+				continue // StripSymlinks removes it
+			}
+			if err != nil {
+				return err
+			}
+			err = copySiblingsAt(sub, n, depth+1)
+			unix.Close(sub)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// copySibling replaces the link name in fd with a copy of its sibling target,
+// when the target is a small regular file; it reports whether it did.
+func copySibling(fd int, name string) (bool, error) {
+	buf := make([]byte, unix.PathMax)
+	k, err := unix.Readlinkat(fd, name, buf)
+	if err != nil || k >= len(buf) || !siblingTarget(string(buf[:k])) {
+		return false, nil
+	}
+	src, err := unix.Openat(fd, string(buf[:k]), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return false, nil // a link to a link, or to nothing
+	}
+	defer unix.Close(src)
+	var st unix.Stat_t
+	if unix.Fstat(src, &st) != nil || !isType(&st, unix.S_IFREG) || st.Size > maxSiblingCopy {
+		return false, nil
+	}
+	data := make([]byte, st.Size+1)
+	got := 0
+	for got < len(data) {
+		m, err := unix.Read(src, data[got:])
+		if err != nil {
+			return false, err
+		}
+		if m == 0 {
+			break
+		}
+		got += m
+	}
+	if int64(got) != st.Size {
+		return false, nil // changed while it was read
+	}
+	if err := unix.Unlinkat(fd, name, 0); err != nil {
+		return false, err
+	}
+	dst, err := unix.Openat(fd, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
+	if err != nil {
+		return false, err
+	}
+	for off := 0; off < got; {
+		m, err := unix.Write(dst, data[off:got])
+		if err != nil {
+			unix.Close(dst)
+			return false, err
+		}
+		off += m
+	}
+	return true, unix.Close(dst)
+}
+
 // StripSymlinks removes symlinks from a downloaded tree. A link in a
 // repository could point at any file on the server, and the web server would
 // follow it.

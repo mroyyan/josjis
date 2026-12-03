@@ -36,7 +36,12 @@ type Component struct {
 	// them, and ignored when it does not (Debian 13 splits the Docker command
 	// line into docker-cli; Ubuntu 24.04 ships it inside docker.io).
 	Optional []string `json:"-"`
-	Service  string   `json:"service,omitempty"` // key in serviceUnits
+	// Leftovers are packages apt installs with the component that keep
+	// running after it is removed (Docker's containerd). They go with it only
+	// when apt itself lists them as no longer needed: installed automatically
+	// and needed by nothing else.
+	Leftovers []string `json:"-"`
+	Service   string   `json:"service,omitempty"` // key in serviceUnits
 	// Repo names a third-party repository the packages may need ("sury", or
 	// "mongodb", whose packages exist only there).
 	Repo string `json:"repo,omitempty"`
@@ -47,7 +52,7 @@ var catalog = []Component{
 	{ID: "certbot-dns-cloudflare", Name: "Certbot DNS for Cloudflare", Desc: "Lets certbot prove a domain through Cloudflare DNS, for wildcard certificates (*.example.com); needs a Cloudflare API token", Kind: KindTool, RAMMB: 0, Packages: []string{"python3-certbot-dns-cloudflare"}},
 	{ID: "clamav", Name: "ClamAV", Desc: "Malware scanner; needs about 1.2 GB of free memory", Kind: KindTool, RAMMB: 0, Packages: []string{"clamav", "clamav-freshclam"}},
 	{ID: "nftables", Name: "nftables", Desc: "The firewall the panel manages, and the network limits for sites", Kind: KindTool, RAMMB: 0, Packages: []string{"nftables"}},
-	{ID: "docker", Name: "Docker", Desc: "Runs containers with fixed limits", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Service: "docker"},
+	{ID: "docker", Name: "Docker", Desc: "Runs containers with fixed limits", Kind: KindTool, RAMMB: 80, Packages: []string{"docker.io"}, Optional: []string{"docker-cli"}, Leftovers: []string{"containerd", "runc", "tini"}, Service: "docker"},
 	{ID: "crowdsec", Name: "CrowdSec", Desc: "Bans addresses that attack the server", Kind: KindTool, RAMMB: 100, Packages: []string{"crowdsec", "crowdsec-firewall-bouncer"}, Service: "crowdsec"},
 	{ID: "keepalived", Name: "Keepalived", Desc: "A floating address shared by two servers", Kind: KindTool, RAMMB: 5, Packages: []string{"keepalived"}, Service: "keepalived"},
 	{ID: "git", Name: "Git", Desc: "Lets sites deploy from a Git repository", Kind: KindTool, RAMMB: 0, Packages: []string{"git"}},
@@ -314,9 +319,23 @@ var ComponentRemove = &Def{
 			if err := removalStaysInside(ctx, env, c.Name, pkgs); err != nil {
 				return nil, err
 			}
+			if c.ID == "mongodb" {
+				// MongoDB's package does not stop mongod when it is removed: on a
+				// real server mongod kept running from the deleted program (about
+				// 180 MB) and the memory budget no longer counted it (2026-12-03).
+				if _, err := env.Run.Run(ctx, systemctl, "disable", "--now", "--", mongoUnit); err != nil {
+					return nil, &Error{Code: CodeFailed, Message: "MongoDB could not be stopped, so nothing was removed"}
+				}
+			}
 			args := append([]string{"remove", "-y", "--"}, pkgs...)
 			if err := aptRun(ctx, env, args...); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+			}
+			if c.ID == "mongodb" {
+				// The sandbox drop-in belongs to the unit that is gone; the
+				// configuration, the data and the admin password stay.
+				_ = env.Files.Remove(mongodDropIn)
+				_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
 			}
 		}
 		for _, o := range c.Optional {
@@ -324,8 +343,39 @@ var ComponentRemove = &Def{
 				_ = aptRun(ctx, env, "remove", "-y", "--", o)
 			}
 		}
+		removeLeftovers(ctx, env, c)
 		return map[string]string{"id": c.ID, "result": "removed"}, nil
 	},
+}
+
+// removeLeftovers removes the component's Leftovers that apt's own autoremove
+// plan lists (a simulation; nothing else from that plan is touched). Removing
+// Docker left containerd running (about 30 MB) on a real server, 2026-12-03.
+func removeLeftovers(ctx context.Context, env *Env, c Component) {
+	if len(c.Leftovers) == 0 {
+		return
+	}
+	out, err := aptOut(ctx, env, 300, "-s", "-o", "Debug::NoLocking=1", "autoremove")
+	if err != nil {
+		return
+	}
+	unneeded := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && f[0] == "Remv" {
+			pkg, _, _ := strings.Cut(f[1], ":")
+			unneeded[pkg] = true
+		}
+	}
+	var rm []string
+	for _, l := range c.Leftovers {
+		if unneeded[l] {
+			rm = append(rm, l)
+		}
+	}
+	if len(rm) == 0 || removalStaysInside(ctx, env, c.Name, rm) != nil {
+		return
+	}
+	_ = aptRun(ctx, env, append([]string{"remove", "-y", "--"}, rm...)...)
 }
 
 // appsOnRuntime lists the app sites that run on a runtime (node or python).

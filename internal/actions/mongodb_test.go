@@ -208,11 +208,11 @@ func TestMongoRepositoryIsAddedOnlyWhereTheVendorBuildsTheServer(t *testing.T) {
 func TestMongoInstallNeedsTheRepositoryASupportedSystemAndEnoughMemory(t *testing.T) {
 	restoreArch(t)
 	ctx := context.Background()
-	e, fs, r := mongoEnv("trixie", "amd64")
+	e, _, r := mongoEnv("trixie", "amd64")
 	if _, err := ComponentInstall.Run(ctx, e, []byte(`{"id":"mongodb"}`)); err == nil || !strings.Contains(err.Error(), "MongoDB repository first") {
 		t.Fatalf("without the repository: %v", err)
 	}
-	fs.files[mongoList] = []byte("deb x\n")
+	e.Proc.(fakeProc).files[mongoList] = "deb x\n"
 	// withOS gives the server 512 MB: MongoDB does not fit.
 	if _, err := ComponentInstall.Run(ctx, e, []byte(`{"id":"mongodb"}`)); err == nil || !strings.Contains(err.Error(), "not enough memory") {
 		t.Fatalf("on 512 MB: %v", err)
@@ -229,10 +229,54 @@ func TestMongoInstallNeedsTheRepositoryASupportedSystemAndEnoughMemory(t *testin
 	}
 	// A release the vendor does not build the server for is refused even with
 	// a repository line in place.
-	e2, fs2, _ := mongoEnv("trixie", "arm64")
-	fs2.files[mongoList] = []byte("deb x\n")
+	e2, _, _ := mongoEnv("trixie", "arm64")
+	e2.Proc.(fakeProc).files[mongoList] = "deb x\n"
 	if _, err := ComponentInstall.Run(ctx, e2, []byte(`{"id":"mongodb","force":true}`)); err == nil || !strings.Contains(err.Error(), "amd64") {
 		t.Fatalf("arm64 Debian: %v", err)
+	}
+}
+
+// On a real server the install answered "Add the MongoDB repository first"
+// right after the repository was added: the list is in /etc/apt, which the
+// agent's file system (DefaultFS) cannot see. It is read through OSProc now.
+func TestTheRepositoryListsAreLookedUpWhereTheAgentCanSeeThem(t *testing.T) {
+	for _, p := range []string{mongoList, suryList} {
+		if DefaultFS().Exists(p) {
+			t.Fatalf("%s is visible to DefaultFS; this test assumes it is not", p)
+		}
+		if _, err := (OSProc{}).ReadFile(p); err != nil && strings.Contains(err.Error(), "is not readable") {
+			t.Errorf("OSProc refuses %s", p)
+		}
+	}
+	e, fs, _ := mongoEnv("trixie", "amd64")
+	fs.files[mongoList] = []byte("deb x\n") // where the old code looked
+	if mongoRepoEnabled(e) {
+		t.Error("the repository counts as added without its list")
+	}
+	e.Proc.(fakeProc).files[mongoList] = "deb x\n"
+	if !mongoRepoEnabled(e) {
+		t.Error("the added repository is not seen")
+	}
+}
+
+// On a real server mongod kept running after the component was removed (the
+// vendor's package does not stop it). It is stopped and disabled first now.
+func TestRemovingMongoDBStopsMongodFirstAndKeepsItsData(t *testing.T) {
+	restoreArch(t)
+	e, fs, r := mongoEnv("trixie", "amd64")
+	fs.files[mongodDropIn] = []byte("x")
+	fs.files[mongoAdminEnv] = []byte("JJ_MONGO_PASS=x\n")
+	if _, err := ComponentRemove.Run(context.Background(), e, []byte(`{"id":"mongodb"}`)); err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(r.calls, "\n")
+	stop := strings.Index(all, "disable --now -- mongod.service")
+	rm := strings.Index(all, "apt-get remove -y -- mongodb-org-server mongodb-mongosh mongodb-database-tools")
+	if stop < 0 || rm < 0 || stop > rm {
+		t.Fatalf("mongod must be stopped before the packages go:\n%s", all)
+	}
+	if fs.Exists(mongodDropIn) || !fs.Exists(mongoAdminEnv) {
+		t.Error("the drop-in must go and the admin password stay")
 	}
 }
 
