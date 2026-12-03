@@ -79,7 +79,11 @@ func mongoSupported(env *Env) (string, mongoRelease, string) {
 	return "", mongoRelease{}, "MongoDB publishes its " + mongoSeries + " server for this release only on " + strings.Join(rel.arches, " and ") + ", not on " + hostArch + ". Ubuntu 24.04 has it for arm64"
 }
 
-func mongoRepoEnabled(env *Env) bool { return env.Files != nil && env.Files.Exists(mongoList) }
+// mongoRepoEnabled looks the list up through the read-only system reader:
+// /etc/apt is not one of the folders the agent's file system may touch, so
+// env.Files.Exists always said no and the install was refused on a real
+// server right after the repository was added (2026-12-03).
+func mongoRepoEnabled(env *Env) bool { return systemFileExists(env, mongoList) }
 
 // mongoRepoFiles are the apt source line and preferences for one release.
 func mongoRepoFiles(code string, rel mongoRelease, arch string) (list, prefs string) {

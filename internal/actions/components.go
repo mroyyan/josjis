@@ -319,9 +319,23 @@ var ComponentRemove = &Def{
 			if err := removalStaysInside(ctx, env, c.Name, pkgs); err != nil {
 				return nil, err
 			}
+			if c.ID == "mongodb" {
+				// MongoDB's package does not stop mongod when it is removed: on a
+				// real server mongod kept running from the deleted program (about
+				// 180 MB) and the memory budget no longer counted it (2026-12-03).
+				if _, err := env.Run.Run(ctx, systemctl, "disable", "--now", "--", mongoUnit); err != nil {
+					return nil, &Error{Code: CodeFailed, Message: "MongoDB could not be stopped, so nothing was removed"}
+				}
+			}
 			args := append([]string{"remove", "-y", "--"}, pkgs...)
 			if err := aptRun(ctx, env, args...); err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the removal failed"}
+			}
+			if c.ID == "mongodb" {
+				// The sandbox drop-in belongs to the unit that is gone; the
+				// configuration, the data and the admin password stay.
+				_ = env.Files.Remove(mongodDropIn)
+				_, _ = env.Run.Run(ctx, systemctl, "daemon-reload")
 			}
 		}
 		for _, o := range c.Optional {
