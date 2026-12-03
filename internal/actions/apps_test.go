@@ -104,28 +104,16 @@ func TestJoomlaIsInstalledFromThePinnedReleaseWithoutAWebInstaller(t *testing.T)
 	if fs.modes[staged] != 0o600 {
 		t.Errorf("configuration.php is %o", fs.modes[staged])
 	}
-	all := strings.Join(r.calls, "\n")
 	// Root never walks a tree the site user can still change by path: the tree is taken
-	// from the user with fd-based tools, worked on, and only then handed back.
+	// from the user by a walk on file descriptors, worked on, and only then handed back.
 	stage := "/var/www/cms.example.com/.josjis-app"
-	order := []string{
-		"/usr/bin/chown -R -h root:root -- " + stage,
-		"/usr/bin/chmod -R u=rwX,g=,o= -- " + stage,
-		"/usr/bin/chmod -R u=rwX,g=rX,o= -- " + stage,
-		"/usr/bin/chown -R -h 990:989 -- " + stage,
-		"/usr/bin/chown -h 990:",
+	if want := []string{stage + " 0:0 700/600", stage + " 990:989 750/640"}; strings.Join(fs.trees, "|") != strings.Join(want, "|") {
+		t.Fatalf("tree walks: %q", fs.trees)
 	}
-	at := 0
-	for _, want := range order {
-		i := strings.Index(all[at:], want)
-		if i < 0 {
-			t.Fatalf("missing or out of order: %q\n%s", want, all)
-		}
-		at += i + len(want)
+	if o := fs.owner[staged]; o[0] != 990 {
+		t.Errorf("configuration.php belongs to %v", o)
 	}
-	if i, j := strings.Index(all, "joomla.php install"), strings.Index(all, "chown -R -h root:root"); i < 0 || j < i {
-		t.Error("the tree must be locked only after the installer ran")
-	}
+	all := strings.Join(r.calls, "\n")
 	// The download is pinned, https only and sandboxed; unpacking has no network.
 	for _, want := range []string{"--proto =https --proto-redir =https", oneClicks["joomla"].URL, "--property=User=65534", "--property=PrivateNetwork=yes " + tarBin} {
 		if !strings.Contains(all, want) {

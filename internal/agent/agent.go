@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"josjis/internal/actions"
@@ -42,10 +43,18 @@ type Server struct {
 	IdleTimeout    time.Duration // wait for a request, default 20s
 	FrameTimeout   time.Duration // read of a full frame, default 5s
 	MaxConcurrency int           // actions running at once, default 4
+	// AbandonAfter is how long past its time limit an action that ignores its
+	// deadline (stuck in a system call, say) may keep its slot; then the
+	// caller gets a timeout and the slot is freed, default 60s.
+	AbandonAfter time.Duration
+	// MaxAbandoned is how many such actions may run on without a slot at
+	// once; beyond it they keep theirs, default 8.
+	MaxAbandoned int
 
-	sem  chan struct{}
-	conn chan struct{}
-	wg   sync.WaitGroup
+	sem       chan struct{}
+	conn      chan struct{}
+	wg        sync.WaitGroup
+	abandoned atomic.Int64
 }
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -71,6 +80,12 @@ func (s *Server) init() {
 	}
 	if s.MaxConcurrency == 0 {
 		s.MaxConcurrency = 4
+	}
+	if s.AbandonAfter == 0 {
+		s.AbandonAfter = 60 * time.Second
+	}
+	if s.MaxAbandoned == 0 {
+		s.MaxAbandoned = 8
 	}
 	s.sem = make(chan struct{}, s.MaxConcurrency)
 	s.conn = make(chan struct{}, s.MaxConns)
@@ -222,18 +237,19 @@ func (s *Server) process(req *wire.Request) wire.Response {
 		return fail(id, actions.CodeFailed, "the action was not performed")
 	}
 
-	s.sem <- struct{}{}
-	defer func() { <-s.sem }()
-	ctx, cancel := context.WithTimeout(context.Background(), def.Timeout)
-	defer cancel()
-	result, err := s.safeRun(ctx, def, req.Params)
+	result, abandoned, err := s.runInSlot(def, req.Params)
+	if abandoned {
+		s.Log.Error("an action ignored its time limit and was left running", "action", req.Action)
+		_ = s.audit(req, target, "error", "timeout")
+		return fail(id, actions.CodeTimeout, "the action took too long")
+	}
 	if err != nil {
 		var ae *actions.Error
 		switch {
 		case errors.As(err, &ae):
 			_ = s.audit(req, target, "error", ae.Code)
 			return fail(id, ae.Code, ae.Message)
-		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		case errors.Is(err, context.DeadlineExceeded):
 			_ = s.audit(req, target, "error", "timeout")
 			return fail(id, actions.CodeTimeout, "the action took too long")
 		default:
@@ -249,6 +265,56 @@ func (s *Server) process(req *wire.Request) wire.Response {
 	}
 	_ = s.audit(req, target, "ok", "")
 	return wire.Response{ID: id, OK: true, Result: raw}
+}
+
+// runInSlot runs an action in one of the MaxConcurrency slots with its time
+// limit. An action that does not return within AbandonAfter after its limit is
+// abandoned: the caller is told it timed out and, unless MaxAbandoned such
+// actions already run, its slot is freed so that one stuck action (a read
+// that never returns) cannot block the agent. It keeps running and frees
+// nothing else when it ends.
+func (s *Server) runInSlot(def *actions.Def, params json.RawMessage) (any, bool, error) {
+	s.sem <- struct{}{}
+	var once sync.Once
+	release := func() { once.Do(func() { <-s.sem }) }
+	ctx, cancel := context.WithTimeout(context.Background(), def.Timeout)
+	type outcome struct {
+		res any
+		err error
+	}
+	ch := make(chan outcome, 1)
+	go func() {
+		defer release()
+		defer cancel()
+		res, err := s.safeRun(ctx, def, params)
+		if err != nil && ctx.Err() != nil && !errors.Is(err, context.DeadlineExceeded) {
+			var ae *actions.Error
+			if !errors.As(err, &ae) {
+				err = fmt.Errorf("%w: %v", context.DeadlineExceeded, err)
+			}
+		}
+		ch <- outcome{res, err}
+	}()
+	select {
+	case o := <-ch:
+		return o.res, false, o.err
+	case <-ctx.Done():
+	}
+	t := time.NewTimer(s.AbandonAfter)
+	defer t.Stop()
+	select {
+	case o := <-ch:
+		return o.res, false, o.err
+	case <-t.C:
+	}
+	if s.abandoned.Add(1) <= int64(s.MaxAbandoned) {
+		release()
+	}
+	go func() {
+		<-ch
+		s.abandoned.Add(-1)
+	}()
+	return nil, true, context.DeadlineExceeded
 }
 
 // safeTarget describes the target for the audit log. A bug in an action must

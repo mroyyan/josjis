@@ -5,7 +5,6 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"regexp"
 	"sort"
@@ -346,7 +345,7 @@ var AppInstall = &Def{
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the files could not be handed to the site user"}
 		}
-		if err := rootTool(ctx, env, "/usr/bin/chown", "-h", fmt.Sprintf("%d:%d", uid, ugid), "--", stage+"/"+app.Marker); err != nil {
+		if err := env.Files.Chown(stage+"/"+app.Marker, uid, ugid); err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "the configuration could not be protected"}
 		}
@@ -392,29 +391,31 @@ func init() {
 	permissionDocs["oneclick.list"] = permissionInfo{EffectRead, "Lists the one-click apps and the release of each that the panel installs."}
 }
 
-// rootTool runs one fixed program as root in a throwaway unit. GNU chown and
-// chmod walk a tree by file descriptor and never follow a link they meet, which
-// a walk by path in this program cannot promise.
-func rootTool(ctx context.Context, env *Env, bin string, args ...string) error {
-	argv := append([]string{"--quiet", "--pipe", "--wait", "--collect", "--property=PrivateTmp=yes", bin}, args...)
-	_, err := env.Run.Run(ctx, systemdRun, argv...)
-	return err
-}
+// These walk a tree by file descriptor from the allowed folder down (see
+// safetree.go): no link is followed, neither one given as dir nor one swapped in
+// while the walk runs. (They used to call GNU chmod -R, which follows a link
+// named on its command line.)
 
 // lockTree makes a tree root's own: owner root, no access for anyone else.
-func lockTree(ctx context.Context, env *Env, dir string) error {
-	if err := rootTool(ctx, env, "/usr/bin/chown", "-R", "-h", "root:root", "--", dir); err != nil {
-		return err
-	}
-	return rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,g=,o=", "--", dir)
+func lockTree(_ context.Context, env *Env, dir string) error {
+	return env.Files.SetTree(dir, TreeSpec{UID: 0, GID: 0, DirMode: 0o700, FileMode: 0o600, KeepExec: true})
 }
 
-// handTree normalizes the modes of a root-owned tree (owner everything, the web
-// server's group read-only, nobody else anything) and gives it to the site user
-// and the web server's group. Modes are set first, while the tree is still root's.
-func handTree(ctx context.Context, env *Env, dir string, uid, gid int) error {
-	if err := rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,g=rX,o=", "--", dir); err != nil {
-		return err
-	}
-	return rootTool(ctx, env, "/usr/bin/chown", "-R", "-h", fmt.Sprintf("%d:%d", uid, gid), "--", dir)
+// handTree normalizes the modes of a tree (owner everything, the web server's
+// group read-only, nobody else anything) and gives it to the site user and the
+// web server's group. Each entry gets its mode before its new owner.
+func handTree(_ context.Context, env *Env, dir string, uid, gid int) error {
+	return env.Files.SetTree(dir, TreeSpec{UID: uid, GID: gid, DirMode: 0o750, FileMode: 0o640, KeepExec: true})
+}
+
+// releaseOwnedByRoot gives a release to root and removes group and other write
+// (owner root:root, folders 0755, files 0644 or 0755).
+func releaseOwnedByRoot(env *Env, dir string) error {
+	return env.Files.SetTree(dir, TreeSpec{UID: 0, GID: 0, DirMode: 0o755, FileMode: 0o644, KeepExec: true})
+}
+
+// releaseModes makes a root-owned tree readable by everyone and writable by
+// root only (chmod -R u=rwX,go=rX), without changing owners.
+func releaseModes(env *Env, dir string) error {
+	return env.Files.SetTree(dir, TreeSpec{UID: -1, GID: -1, DirMode: 0o755, FileMode: 0o644, KeepExec: true})
 }

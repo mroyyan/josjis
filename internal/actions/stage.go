@@ -412,7 +412,8 @@ func freeAppPort(list []Site, from int) (int, error) {
 
 // tarCopyVia streams a tar made by bin (the site's own user in a sandboxed unit,
 // or root's tar for a folder only root writes) into dest, extracted as root
-// without keeping owners or modes. The caller normalizes them afterwards.
+// without keeping owners or modes. The caller normalizes them afterwards. The
+// stream is capped by what dest's disk can take (see tarcap.go).
 func tarCopyVia(ctx context.Context, sr StreamRunner, pr PipeRunner, bin string, argv []string, dest string) error {
 	rd, wr := io.Pipe()
 	done := make(chan error, 1)
@@ -421,7 +422,9 @@ func tarCopyVia(ctx context.Context, sr StreamRunner, pr PipeRunner, bin string,
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := pr.RunPipe(ctx, tarBinary, rd, "--extract", "--file", "-", "-C", dest, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions")
+	in, stop := guardTarStream(rd, dest)
+	err := pr.RunPipe(ctx, tarBinary, in, "--extract", "--file", "-", "-C", dest, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions")
+	_ = stop()
 	_ = rd.Close()
 	cerr := <-done
 	if err != nil {
@@ -485,7 +488,7 @@ func copyRelease(ctx context.Context, env *Env, sr StreamRunner, pr PipeRunner, 
 		return fail("the copied release could not be checked")
 	}
 	// A release is root's: the web server and the app only read it.
-	if rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,go=rX", "--", dest) != nil {
+	if releaseModes(env, dest) != nil {
 		return fail("the copied release could not be prepared")
 	}
 	return dest, nil

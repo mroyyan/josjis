@@ -453,7 +453,7 @@ func TestPushFailureAtEveryStepPutsTheLiveSiteBack(t *testing.T) {
 		{"staging files unpacked", "pipe " + tarBinary, 0, nil},
 		{"live files kept: read", "stream " + systemdRun, 2, nil},
 		{"live files kept: unpacked", "pipe " + tarBinary, 1, nil},
-		{"files given to the site's user", "chmod", 0, nil},
+		{"files given to the site's user", "settree", 0, nil},
 		{"maintenance on", "caddy validate", 0, nil},
 		{"database wipe", "DROP TABLE", 0, nil},
 		{"database dump of staging", "stream " + mariadbDump, 1, nil},
@@ -823,7 +823,7 @@ func TestPushStaticFailureRemovesTheNewReleaseAndKeepsTheLink(t *testing.T) {
 	for _, f := range []failPoint{
 		{"read", "stream " + tarBinary, 1, nil},
 		{"unpack", "pipe " + tarBinary, 0, nil},
-		{"chmod", "chmod", 0, nil},
+		{"chmod", "settree", 0, nil},
 	} {
 		t.Run(f.name, func(t *testing.T) {
 			w, _ := stagedWorld(t, "static")
@@ -975,7 +975,7 @@ func TestPushAppFailureAtEveryStepPutsTheLiveAppBack(t *testing.T) {
 	points := []failPoint{
 		{"release read", "stream " + tarBinary, 0, nil},
 		{"release unpacked", "pipe " + tarBinary, 0, nil},
-		{"release made readable", "chmod", 0, nil},
+		{"release made readable", "settree", 0, nil},
 		{"maintenance on", "caddy validate", 0, nil},
 		{"database wipe", "DROP TABLE", 0, nil},
 		{"database load", "pipe " + mariadbBin, 0, nil},

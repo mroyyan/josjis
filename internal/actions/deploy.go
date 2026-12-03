@@ -263,6 +263,13 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the repository could not be downloaded; check the address, the branch and the deploy key"}
 		}
+		// The release was written by the unprivileged downloader. It becomes
+		// root's, writable by root only, before anything else looks at it, so no
+		// process of that user can change it any more (a walk on descriptors).
+		if err := releaseOwnedByRoot(env, dest); err != nil {
+			cleanup()
+			return nil, &Error{Code: CodeFailed, Message: "the downloaded files could not be prepared"}
+		}
 		_ = env.Files.RemoveAll(dest + "/.git")
 		if _, err := env.Files.StripSymlinks(dest); err != nil {
 			cleanup()
