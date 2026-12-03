@@ -66,8 +66,29 @@ Any failure removes the staged files, the data folder and the database, and puts
 
 **Not tested on a real system.** The rules and the install are covered by unit tests only; the order of the two hidden questions and the Apache `PATH_INFO` handling come from reading Nextcloud's and Apache's code and documentation.
 
+### Laravel (decision: guidance, not a one-click install)
+
+**Why not a button.** A one-click install here means: one file, its checksum published by the project, compiled into Josjis, checked before anything runs. Laravel cannot be installed that way:
+
+- `laravel/laravel` is a skeleton without its dependencies. Its GitHub release (v13.11.0 when this was written) has no release file at all, only the source archive, and the repository has no `composer.lock`, so the exact set of about a hundred packages (`laravel/framework`, Symfony, Guzzle, Monolog...) is chosen by Composer at install time from whatever Packagist lists that day.
+- Composer would have to run on the server with network access. Pinning `composer.phar` itself is easy (it is one file with a published signature), but it does not pin what it downloads: Packagist's metadata for GitHub-hosted packages carries an empty `shasum` (checked for `laravel/framework` v13.45.0: `"shasum":""`), so Composer checks each archive only against TLS and the commit reference, not against a hash anyone published. Restricting the sandbox to "Packagist only" is not possible either: the archives come from `api.github.com`/`codeload.github.com`, and systemd's address filters work on IP addresses, not names.
+- Composer runs package scripts and plugins (`post-autoload-dump` runs `artisan package:discover`, which loads every package's code) as the site's user during the install.
+
+So a button would run code from a hundred unpinned sources on the server, which is exactly what Josjis refuses to do for Git deploys ("nothing from a repository is ever executed on the server"). It would be dishonest to show it next to Joomla and Nextcloud as if it had the same guarantee.
+
+**What to do instead (build elsewhere, serve here).**
+
+1. Create a PHP site on PHP 8.3+ and choose the **Laravel** preset on its Performance tab (web root `public/public`, only `index.php` runs, `.env` and the code are never served).
+2. On your own machine or in CI, where your `composer.lock` is committed and reviewed: `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build` if you use Vite, then pack the project (without `.env`, `storage/logs/*`, `node_modules`) as a `.tar.gz` or `.zip`.
+3. Upload it to the site's folder through an SFTP account of the site (key only) or the file manager, and unpack it with the file manager (links and unsafe names are skipped; one unpack takes at most 20,000 files and 512 MB, enough for a `--no-dev` vendor folder). The app goes in the site's `public/` folder, so its own `public/` becomes the web root.
+4. Create the database on the Databases tab and write `.env` in the file manager (`APP_KEY` made with `php artisan key:generate --show` on your machine, `APP_ENV=production`, `APP_DEBUG=false`, the database name, user and password).
+5. Database migrations, the queue worker and the scheduler: a Process or scheduled task runs a `.php` file of the site, so add a small wrapper file to your app (for example `bin/migrate.php` that runs `artisan migrate --force`) and run that; a queue worker is a Process on a wrapper for `queue:work`.
+
+**The trade-off, plainly.** Your build machine resolves and runs the dependencies, so you decide when they change and you can review `composer.lock`; the server only receives files. Josjis does not check what is inside the upload. Artifact deploys (with an inert waiting build and an activation by a person) exist for static sites and apps only; for PHP sites they are on the list in [artifact-deploy-design.md](artifact-deploy-design.md).
+
 **Not shipped:**
 
+- A one-click Laravel install (see above), and Drupal and Ghost (dropped from scope).
 - A read-only code mode for Joomla: the WordPress one keeps `wp-content/uploads` writable and is not right for Joomla's folders.
 
 ## Scheduled malware scans
