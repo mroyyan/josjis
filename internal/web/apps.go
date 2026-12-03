@@ -8,7 +8,7 @@ import (
 	"josjis/internal/store"
 )
 
-// One-click apps from pinned releases (Joomla). The install is a background
+// One-click apps from pinned releases (Joomla, Nextcloud, n8n). The install is a background
 // job that needs a fresh second factor; the admin password goes to the agent
 // only, never into the job record or the audit log.
 

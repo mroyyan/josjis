@@ -56,6 +56,11 @@ type oneClick struct {
 	// Preset is the web server preset the app needs (perf.go, apppresets.go).
 	// It is set before the files go live and put back if anything fails.
 	Preset string
+	// Image is a container image named by digest (apps_n8n.go); such an app
+	// goes behind a reverse-proxy site instead of into a PHP site. ContainerMB
+	// is its memory limit.
+	Image       string
+	ContainerMB int
 	// Install runs the app's own installer in the staging folder and returns
 	// its output (for an error message).
 	Install func(ctx context.Context, env *Env, s Site, stage string, p appInstallParams, db, dbPass string) ([]byte, error)
@@ -87,6 +92,15 @@ var oneClicks = map[string]*oneClick{
 		DBPrefix: "nc", Marker: "config/config.php", DataDir: nextcloudDataDir, Preset: "nextcloud",
 		Install: nextcloudInstall, Finish: func(*Env, string, string) error { return nil }, Login: "/index.php/login",
 	},
+	"n8n": {
+		ID: "n8n", Name: "n8n", Version: "3.4.3",
+		// The digest Docker Hub lists for n8nio/n8n:3.4.3 (also "stable" and "latest"
+		// on 2026-12-03), a multi-architecture index for amd64 and arm64:
+		// https://hub.docker.com/v2/repositories/n8nio/n8n/tags/3.4.3 ("digest").
+		// It was read from the registry, not pulled here.
+		Image:       "docker.io/n8nio/n8n@sha256:ea94f42e49abeab5071e578052090c82d408d7aa993552b037a768f28d3f61b3",
+		ContainerMB: 1024, MemMB: 640, Login: "/signin",
+	},
 }
 
 // pinPending is the placeholder of a checksum nobody has copied from the
@@ -99,6 +113,9 @@ const nextcloudDataDir = "nextcloud-data"
 // pinned tells whether exactly one well-formed checksum is set.
 func (a *oneClick) pinned() bool {
 	hexOK := func(s string, n int) bool { return len(s) == n && strings.Trim(s, "0123456789abcdef") == "" }
+	if a.Image != "" {
+		return a.URL == "" && a.SHA512 == "" && a.SHA256 == "" && pinnedImageRe.MatchString(a.Image)
+	}
 	switch {
 	case a.SHA512 != "" && a.SHA256 == "":
 		return hexOK(a.SHA512, 128)
@@ -369,6 +386,9 @@ var AppInstall = &Def{
 			return nil, err
 		}
 		app := oneClicks[p.App]
+		if app.Image != "" {
+			return n8nInstall(ctx, env, p, app)
+		}
 		sitesMu.Lock()
 		list, lerr := loadSites(env)
 		sitesMu.Unlock()
@@ -604,7 +624,7 @@ var AppCatalog = &Def{
 
 func init() {
 	RegisterDefs(AppInstall, AppCatalog)
-	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app (Joomla or Nextcloud) into an empty PHP site: a pinned release checked against the checksum built into the program, a new database, the app's own installer run as the site's user with the admin account chosen in the panel, and for Nextcloud a data folder outside the web root and the site's Nextcloud web server preset."}
+	permissionDocs["oneclick.install"] = permissionInfo{EffectChange, "Installs a one-click app. Joomla or Nextcloud into an empty PHP site: a pinned release checked against the checksum built into the program, a new database, the app's own installer run as the site's user with the admin account chosen in the panel, and for Nextcloud a data folder outside the web root and the site's Nextcloud web server preset. n8n behind a reverse-proxy site: the Docker image pinned by digest, published on 127.0.0.1 at the site's port only, a data volume of its own, an encryption key kept by the agent, and the owner account set from the panel."}
 	permissionDocs["oneclick.list"] = permissionInfo{EffectRead, "Lists the one-click apps and the release of each that the panel installs."}
 }
 

@@ -258,7 +258,7 @@ These routes are added from `internal/web/procs.go`, `apps.go` and `scans.go` (t
 | `POST /sites/{domain}/processes/{id}/{start,stop,restart}`, `DELETE /sites/{domain}/processes/{id}` | admin | delete needs fresh 2FA |
 | `GET /sites/{domain}/processes/{id}/log?lines=` | admin | the last 1 to 500 lines (default 100) of its journal, at most 32 KB |
 | `GET /apps` | viewer | **token** `sites:read`. The one-click apps and their pinned versions |
-| `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` (or `"app":"nextcloud"`) into an empty PHP site on PHP 8.3+; the catalog says which releases are `pinned` |
+| `POST /sites/{domain}/apps` | admin | fresh 2FA; a job. `{"app":"joomla","title","admin_user","admin_password","admin_email"}` (or `"app":"nextcloud"`) into an empty PHP site on PHP 8.3+; `"app":"n8n"` for a reverse-proxy site (Docker; the user name, email and password become the n8n owner, the title is not used); the catalog says which releases are `pinned` |
 | `GET /sites/{domain}/scan/schedule` | operator | **token** `sites:read`. `{"schedule":{"enabled","engine","every","day","time"},"last":{...}}` |
 | `PUT /sites/{domain}/scan/schedule` | admin | `{"enabled":true,"engine":"clamav","every":"weekly","day":"Sun","time":"04:00"}`; engine `clamav` or `builtin`, every `daily` or `weekly`. Only for the server the panel runs on |
 | `GET /sites/{domain}/sync` | operator | **token** `sites:read`. `{"plan":{"enabled","target","uploads","every_hours"},"servers":[...],"last":{"at","ok","verified","release","files","bytes","skipped","error"},"copy":{"current","releases":[...]}}`; `copy` is what the target says it holds. Only for the server the panel runs on |

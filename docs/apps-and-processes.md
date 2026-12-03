@@ -86,6 +86,34 @@ So a button would run code from a hundred unpinned sources on the server, which 
 
 **The trade-off, plainly.** Your build machine resolves and runs the dependencies, so you decide when they change and you can review `composer.lock`; the server only receives files. Josjis does not check what is inside the upload. Artifact deploys (with an inert waiting build and an activation by a person) exist for static sites and apps only; for PHP sites they are on the list in [artifact-deploy-design.md](artifact-deploy-design.md).
 
+### n8n (design and as built)
+
+**What is pinned, and why Docker.** n8n's npm package (`n8n`) has a checksum of its own in the npm registry, but installing it pulls several hundred dependencies, plus native modules that download prebuilt binaries, none of them covered by a checksum n8n publishes; that is the same problem as Laravel. n8n's official Docker image, on the other hand, can be named by its digest, and Docker refuses an image whose content does not hash to that digest, so the whole file system (n8n, Node.js and every dependency) is fixed. Josjis therefore runs `docker.io/n8nio/n8n@sha256:ea94f42e…8d3f61b3` (the full value is in `internal/actions/apps.go`): the multi-architecture (amd64, arm64) index Docker Hub lists for the tag `3.4.3`, which was also `stable` and `latest` on 2026-12-03. The digest was read from Docker Hub's tag API (`hub.docker.com/v2/repositories/n8nio/n8n/tags/3.4.3`), not pulled here.
+
+**The trade-off, plainly.** The digest guarantees the image is the one n8n pushed under that tag; it does not say what is inside. You trust n8n's build of the image and its Docker Hub account, as you would trust their npm account, but nothing is resolved or built on your server and the content cannot change under the same pin.
+
+**What the installer does**, for an existing **reverse-proxy site** (add the domain as a reverse proxy to a free local port first; site Overview, "Install n8n"):
+
+1. checks Docker is installed (Components), the memory budget (about 640 MB on top of the installed components' estimates), that the panel has no n8n container for this site, that its data volume does not exist, and that no old encryption key is kept for it; anything left over is refused, never reused;
+2. pulls the image by digest;
+3. makes a random encryption key and keeps it in `/var/lib/josjis-agent/n8n/<container>.env` (root only, 0600, folder 0700), so the container can be made again with the same key; n8n also writes it into its own data. The panel never sees the key;
+4. creates a Docker volume `josjis-n8n-<id>` (the names are a hash of the domain) for `/home/node/.n8n` (SQLite database, settings);
+5. starts the container with the hardening of the Docker page and more: no capabilities at all (`--cap-drop ALL`), `no-new-privileges`, 1 GB of memory and no swap, one CPU, 512 processes, no host folder, no host network, `--restart unless-stopped`, and only `127.0.0.1:<site port>` published, so it is reachable through the site's web server only;
+6. passes a closed environment on standard input (never on a command line): `N8N_HOST` and `WEBHOOK_URL`/`N8N_EDITOR_BASE_URL` as `https://<domain>/`, `N8N_PROTOCOL=https`, `N8N_PROXY_HOPS=1`, `N8N_PUSH_BACKEND=sse` (the site's proxy passes no WebSocket upgrade), `DB_TYPE=sqlite`, diagnostics and version checks off, `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, and the owner account: `N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true` with the email, the user name as first name, and a bcrypt hash (cost 12) of the password, so the owner exists before the first visitor arrives and the plain password is never stored;
+7. checks that the container is running.
+
+Any failure removes the container, the volume and the key.
+
+**What it refuses.** Any site that is not a reverse-proxy site, an isolated site, a server without Docker or with too little memory, a second install, a leftover volume or key, and every field outside the closed rules (no image, port, volume or variable comes from the client).
+
+**Web server rules.** None of its own: the reverse-proxy site already passes `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`, and its access rules (password, address rules) apply in front of n8n. Webhooks are `https://<domain>/webhook/...`; leave the request filter's "request methods" group off if your webhooks use PUT or DELETE.
+
+**Why SQLite, not PostgreSQL.** The container runs on Docker's bridge network; the server's PostgreSQL listens on 127.0.0.1, which a container cannot reach without opening PostgreSQL to the Docker network. SQLite in the volume keeps the database inside the container's own data.
+
+**Left to the administrator, and limits.** While the owner is managed this way n8n overwrites the owner's details at every start and locks them in its UI, and the panel has no action yet to change them (it is on the to-do list). Removing the container on the Docker page keeps the volume and the key. Updating n8n means a new Josjis release with a new pin. Anyone with an n8n account can run code (the Code node) inside the container, which has outbound network access: it is contained by the container's limits, not by n8n. Backups of the panel do not include the Docker volume.
+
+**Not tested on a real system.** Unit tests only (fake Docker). Not run: a real pull by digest, n8n 3.4.3 accepting `N8N_INSTANCE_OWNER_*` with a Go bcrypt (`$2a$`) hash, `N8N_PUSH_BACKEND=sse` through Nginx, Apache and Caddy (Nginx may buffer the event stream), the container with no capabilities at all (the image runs as the `node` user and should need none), and the 640 MB estimate.
+
 **Not shipped:**
 
 - A one-click Laravel install (see above), and Drupal and Ghost (dropped from scope).
