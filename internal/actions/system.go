@@ -6,10 +6,36 @@ import (
 	"context"
 	"encoding/json"
 	"net/netip"
+	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
+
+// rootDiskUsage reports the size and use of /; tests replace it.
+var rootDiskUsage = func() (total, used uint64, ok bool) {
+	var st syscall.Statfs_t
+	if syscall.Statfs("/", &st) != nil || st.Blocks == 0 {
+		return 0, 0, false
+	}
+	bs := uint64(st.Bsize)
+	return st.Blocks * bs, (st.Blocks - st.Bfree) * bs, true
+}
+
+// osPrettyName is PRETTY_NAME from os-release, or "".
+func osPrettyName(b []byte) string {
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
+			v = strings.Trim(strings.TrimSpace(v), `"'`)
+			if len(v) > 60 {
+				v = v[:60]
+			}
+			return v
+		}
+	}
+	return ""
+}
 
 // serviceUnits maps the short names used by the panel to systemd units. The
 // map is the only place unit names come from: a value sent by a client is
@@ -127,6 +153,17 @@ var SystemInfo = &Def{
 		info := map[string]any{}
 		if h, err := env.Proc.Hostname(); err == nil {
 			info["hostname"] = h
+		}
+		// CPU, system and disk are this server's own: a panel that manages
+		// several servers shows these through their agents, never its own.
+		info["cpu_cores"] = runtime.NumCPU()
+		if b, err := env.Proc.ReadFile("/etc/os-release"); err == nil {
+			if d := osPrettyName(b); d != "" {
+				info["distro"] = d
+			}
+		}
+		if total, used, ok := rootDiskUsage(); ok {
+			info["disk_total"], info["disk_used"] = total, used
 		}
 		if b, err := env.Proc.ReadFile("/proc/meminfo"); err == nil {
 			mem := parseMeminfo(b)

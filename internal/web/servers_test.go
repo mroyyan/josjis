@@ -145,7 +145,7 @@ func TestSelectingAServerSendsEveryCallThereAndLocalStaysLocal(t *testing.T) {
 	if w := admin.do("POST", "/api/v1/servers", map[string]string{"name": "alpha", "addr": addr, "fingerprint": fp}); w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, body(w))
 	}
-	if w := admin.do("GET", "/api/v1/system", nil); !strings.Contains(body(w), `"ok":true`) {
+	if w := admin.do("GET", "/api/v1/system", nil); !strings.Contains(body(w), `"ok":true`) || !strings.Contains(body(w), `"cpu_cores"`) {
 		t.Fatalf("local call: %s", body(w))
 	}
 	if w := admin.do("POST", "/api/v1/servers/select", map[string]string{"name": "nosuch"}); w.Code != 404 {
@@ -157,6 +157,13 @@ func TestSelectingAServerSendsEveryCallThereAndLocalStaysLocal(t *testing.T) {
 	w := admin.do("GET", "/api/v1/system", nil)
 	if !strings.Contains(body(w), `"server":"alpha"`) || !strings.Contains(body(w), `"action":"system.info"`) {
 		t.Fatalf("the call did not reach the remote agent: %s", body(w))
+	}
+	// The panel's own CPU, system and disk are never shown as another server's
+	// (seen on two real servers: the remote server showed the panel's disk).
+	for _, k := range []string{"cpu_cores", "disk_total", "distro"} {
+		if strings.Contains(body(w), `"`+k+`"`) {
+			t.Fatalf("the panel's own %s was added to another server's answer: %s", k, body(w))
+		}
 	}
 	// A sensitive action on the remote server carries the actor and the reauth time like a local one.
 	if w := admin.do("GET", "/api/v1/sites", nil); !strings.Contains(body(w), `"action":"site.list"`) {

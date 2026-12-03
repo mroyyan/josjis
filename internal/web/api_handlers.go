@@ -87,21 +87,31 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The agent reports memory, load and uptime; the panel adds what any user
-	// may read itself: CPU count and disk use of /.
+	// The agent reports its own server's facts, CPU and disk included. An older
+	// agent leaves CPU, system and disk out; the panel fills them in from its
+	// own machine only when that is the server shown (for another server they
+	// would be this machine's numbers, seen on two real servers).
 	var info map[string]any
 	if err := json.Unmarshal(res, &info); err != nil {
 		info = map[string]any{}
 	}
-	info["cpu_cores"] = runtime.NumCPU()
-	if d := distroName(); d != "" {
-		info["distro"] = d
-	}
-	var st syscall.Statfs_t
-	if syscall.Statfs("/", &st) == nil && st.Blocks > 0 {
-		bs := uint64(st.Bsize)
-		info["disk_total"] = st.Blocks * bs
-		info["disk_used"] = (st.Blocks - st.Bfree) * bs
+	if s.selectedServer(r) == "" {
+		if _, ok := info["cpu_cores"]; !ok {
+			info["cpu_cores"] = runtime.NumCPU()
+		}
+		if _, ok := info["distro"]; !ok {
+			if d := distroName(); d != "" {
+				info["distro"] = d
+			}
+		}
+		if _, ok := info["disk_total"]; !ok {
+			var st syscall.Statfs_t
+			if syscall.Statfs("/", &st) == nil && st.Blocks > 0 {
+				bs := uint64(st.Bsize)
+				info["disk_total"] = st.Blocks * bs
+				info["disk_used"] = (st.Blocks - st.Bfree) * bs
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, info)
 }
