@@ -180,11 +180,11 @@
     save.disabled = !isAdmin();
     save.addEventListener('click', function () {
       save.disabled = true; msg.textContent = '';
-      send('PUT', '/api/v1/uptime/page', { enabled: on.value() === 'on', title: title.value, intro: intro.value }).then(function (r) {
+      J.withCode(function () { return send('PUT', '/api/v1/uptime/page', { enabled: on.value() === 'on', title: title.value, intro: intro.value }); }).then(function (r) {
         save.disabled = !isAdmin();
         if (r.status !== 200) { msg.textContent = (r.data && r.data.error) || 'Could not save.'; return; }
         J.toast(on.value() === 'on' ? 'The status page is on.' : 'The status page is off.'); load();
-      });
+      }).catch(function (e) { save.disabled = !isAdmin(); if (e && e.message !== 'Cancelled.') { msg.textContent = e.message; } });
     });
     c.appendChild(save);
     if (data.page.enabled) {

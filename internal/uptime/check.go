@@ -263,6 +263,12 @@ func (c *Checker) run(ctx context.Context, t Target) Result {
 			}
 			// Refuse early, with a clear reason; the dialer checks again.
 			if t.Local {
+				// A local check always dials this machine, so a redirect may only stay on the
+				// monitored host: another name would reach a different site or a loopback-only
+				// virtual host here. A move to https on the same name is fine.
+				if !sameHost(r.URL, t.Host) {
+					return errors.New(ErrRedirect)
+				}
 				return nil
 			}
 			if _, err := c.resolve(r.Context(), r.URL.Hostname()); err != nil {
@@ -307,4 +313,9 @@ func unwrapURL(err error) error {
 		return ue
 	}
 	return err
+}
+
+// sameHost reports whether a redirect target names the monitored host.
+func sameHost(u *url.URL, host string) bool {
+	return strings.EqualFold(strings.TrimSuffix(u.Hostname(), "."), strings.TrimSuffix(host, "."))
 }

@@ -237,7 +237,7 @@
           pol.type = 'button';
           pol.addEventListener('click', function () {
             pol.disabled = true;
-            send('PUT', '/api/v1/account/passkeys/policy', { refuse_synced: !j.refuse_synced }).then(function (r) {
+            J.withCode(function () { return send('PUT', '/api/v1/account/passkeys/policy', { refuse_synced: !j.refuse_synced }); }).then(function (r) {
               if (r.status !== 200) { throw new Error(r.data.error || 'Could not change the setting.'); }
               loadPasskeys();
             }).catch(function (e) { pol.disabled = false; fail(e); });

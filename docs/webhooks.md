@@ -13,7 +13,7 @@ An administrator can let a site redeploy itself when its branch is pushed.
 * It can only redeploy the repository, branch and folder the administrator fixed. There is no parameter to choose another, and the agent refuses anything that was not set up.
 * It never runs anything from the repository, same as a manual deploy.
 * GitHub requests are checked with HMAC-SHA256; GitLab requests with the secret token, in constant time. A wrong signature, an unknown site and a site without auto-deploy all answer `404`.
-* A delivery id is remembered for an hour, so a replayed request does nothing. Requests are rate limited per address and bodies over 10 MB are refused.
+* A delivery id and a hash of the signed body are remembered for an hour (at most about 500 of each), so a replayed request does nothing, even with a changed `X-GitHub-Delivery` header (which the signature does not cover). Two pushes with exactly the same body within the hour count as one. The sender's address follows the rule in [security.md](security.md#behind-a-reverse-proxy-review-of-0350). Requests are rate limited per address and bodies over 10 MB are refused.
 * Deployments run one at a time. A push that arrives while another task runs waits up to 10 minutes; a failure raises the usual alert.
 * Everything is written to the audit log under the actor `webhook`.
 

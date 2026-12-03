@@ -36,8 +36,8 @@ func TestHookClientIPCountsFromTheRight(t *testing.T) {
 		{"zero means one", get("127.0.0.1:1", 0, "198.51.100.1, 203.0.113.9"), "203.0.113.9"},
 		{"CDN and a local proxy", get("127.0.0.1:1", 2, "198.51.100.1, 203.0.113.9"), "198.51.100.1"},
 		{"a forged left entry is ignored", get("127.0.0.1:1", 2, "6.6.6.6, 198.51.100.1, 203.0.113.9"), "198.51.100.1"},
-		{"fewer entries than hops: the connection", get("127.0.0.1:1", 3, "198.51.100.1, 203.0.113.9"), "127.0.0.1"},
-		{"not an address: the connection", get("127.0.0.1:1", 2, "garbage, 203.0.113.9"), "127.0.0.1"},
+		{"fewer entries than hops: proxied-unknown", get("127.0.0.1:1", 3, "198.51.100.1, 203.0.113.9"), proxiedUnknown},
+		{"not an address: proxied-unknown", get("127.0.0.1:1", 2, "garbage, 203.0.113.9"), proxiedUnknown},
 		{"several header lines count as one list", get("127.0.0.1:1", 2, "198.51.100.1", "203.0.113.9"), "198.51.100.1"},
 		{"from outside the header means nothing", get("192.0.2.5:1", 2, "198.51.100.1, 203.0.113.9"), "192.0.2.5"},
 		{"no header", get("127.0.0.1:1", 2), "127.0.0.1"},
@@ -53,6 +53,7 @@ func TestHookClientIPCountsFromTheRight(t *testing.T) {
 // everybody shares the CDN's address and one noisy visitor blocks the rest; with two they do not.
 func TestStatusPageRateLimitFollowsTrustedProxyHops(t *testing.T) {
 	u := uptimeFixture(t)
+	u.admin.reauthed("owner")
 	if w := u.admin.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "T"}); w.Code != 200 {
 		t.Fatal(body(w))
 	}

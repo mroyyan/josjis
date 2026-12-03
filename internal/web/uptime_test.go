@@ -347,6 +347,7 @@ func TestStatusPageIsOffByDefault(t *testing.T) {
 		}
 	}
 	// Turning it on and off again closes it again at once.
+	u.admin.reauthed("owner")
 	if w := u.admin.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "Acme status"}); w.Code != 200 {
 		t.Fatal(body(w))
 	}
@@ -378,6 +379,7 @@ func TestStatusPageShowsOnlyWhatIsPublicAndLeaksNothing(t *testing.T) {
 	off["name"] = "Paused thing"
 	off["enabled"] = false
 	u.add(off)
+	u.admin.reauthed("owner")
 	if w := u.admin.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "Acme", "intro": "We are small.\nSecond line."}); w.Code != 200 {
 		t.Fatal(body(w))
 	}
@@ -467,6 +469,7 @@ func TestStatusPageEscapesHostileIncidentText(t *testing.T) {
 
 func TestStatusPageIsRateLimitedAndOnlyGET(t *testing.T) {
 	u := uptimeFixture(t)
+	u.admin.reauthed("owner")
 	if w := u.admin.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "T"}); w.Code != 200 {
 		t.Fatal(body(w))
 	}
@@ -500,6 +503,7 @@ func TestStatusPageIsRateLimitedAndOnlyGET(t *testing.T) {
 
 func TestStatusPageRefusesUnknownHostsLikeTheRestOfThePanel(t *testing.T) {
 	u := uptimeFixture(t)
+	u.admin.reauthed("owner")
 	if w := u.admin.do("PUT", "/api/v1/uptime/page", map[string]any{"enabled": true, "title": "T"}); w.Code != 200 {
 		t.Fatal(body(w))
 	}

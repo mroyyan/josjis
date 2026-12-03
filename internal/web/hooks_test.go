@@ -164,6 +164,10 @@ func TestGitHubPushDeploysOnlyWithAValidSignatureOnTheConfiguredBranch(t *testin
 	if w := f.hookPost("example.com", push, hdr(push, "push", "d1")); !strings.Contains(body(w), "duplicate") {
 		t.Fatalf("replay of a delivery: %s", body(w))
 	}
+	// A replay under a fresh delivery id (the header is not signed) is still a duplicate.
+	if w := f.hookPost("example.com", push, hdr(push, "push", "forged-new-id")); !strings.Contains(body(w), "duplicate") {
+		t.Fatalf("replay with a new delivery id: %s", body(w))
+	}
 	if w := f.hookPost("example.com", push, hdr(push, "issues", "d2")); !strings.Contains(body(w), "ignored") {
 		t.Fatalf("other event: %s", body(w))
 	}
