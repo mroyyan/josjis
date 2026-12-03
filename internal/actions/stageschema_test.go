@@ -106,6 +106,52 @@ func TestMariaDBSchemaPlanOnlyAdds(t *testing.T) {
 	}
 }
 
+// The real output of mariadb-dump 11.8 (Debian 13) starts with a sandbox
+// comment and a trailing space; the first build refused it as an unknown
+// statement, so no MariaDB 11 server could plan a push.
+func TestMariaDBSchemaParserReadsRealMariaDB11Output(t *testing.T) {
+	real := "/*M!999999\\- enable the sandbox mode */ \n" +
+		"/*!40101 SET @saved_cs_client     = @@character_set_client */;\n" +
+		"/*!40101 SET character_set_client = utf8mb4 */;\n" +
+		"CREATE TABLE `items` (\n" +
+		"  `id` int(11) NOT NULL AUTO_INCREMENT,\n" +
+		"  `name` varchar(100) NOT NULL,\n" +
+		"  `price` decimal(10,2) NOT NULL DEFAULT 0.00,\n" +
+		"  `created` timestamp NOT NULL DEFAULT current_timestamp(),\n" +
+		"  `note` text DEFAULT NULL COMMENT 'free text, with a comma',\n" +
+		"  PRIMARY KEY (`id`),\n" +
+		"  KEY `name_idx` (`name`),\n" +
+		"  KEY `created_idx` (`created`)\n" +
+		") ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;\n" +
+		"/*!40101 SET character_set_client = @saved_cs_client */;\n" +
+		"/*!40101 SET @saved_cs_client     = @@character_set_client */;\n" +
+		"/*!40101 SET character_set_client = utf8mb4 */;\n" +
+		"CREATE TABLE `orders` (\n" +
+		"  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,\n" +
+		"  `item_id` int(11) NOT NULL,\n" +
+		"  `qty` int(11) NOT NULL DEFAULT 1 CHECK (`qty` > 0),\n" +
+		"  `status` enum('new','paid','sent') NOT NULL DEFAULT 'new',\n" +
+		"  PRIMARY KEY (`id`),\n" +
+		"  KEY `item_idx` (`item_id`),\n" +
+		"  CONSTRAINT `orders_item` FOREIGN KEY (`item_id`) REFERENCES `items` (`id`) ON DELETE CASCADE\n" +
+		") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci COMMENT='orders table';\n" +
+		"/*!40101 SET character_set_client = @saved_cs_client */;\n"
+	d, err := parseMariaSchema(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(d.Order, ",") != "items,orders" || len(d.Tables["items"].Items) != 8 || len(d.Tables["orders"].Items) != 7 {
+		t.Fatalf("%v %d %d", d.Order, len(d.Tables["items"].Items), len(d.Tables["orders"].Items))
+	}
+	// Only that exact comment is skipped; another /*M! line is still refused.
+	if _, err := parseMariaSchema("/*M!999999\\- enable the sandbox mode */ DROP TABLE x;\n"); err == nil {
+		t.Error("a statement after the sandbox comment was accepted")
+	}
+	if _, err := parseMariaSchema("/*M!100000 DROP TABLE x */\n"); err == nil {
+		t.Error("another versioned comment was accepted")
+	}
+}
+
 func TestMariaDBSchemaPlanRefusesWhatWouldDropOrChange(t *testing.T) {
 	for _, c := range []struct {
 		name, stg, live, want string

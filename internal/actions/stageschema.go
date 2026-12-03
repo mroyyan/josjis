@@ -183,6 +183,8 @@ var (
 	mAutoIncRe   = regexp.MustCompile(` AUTO_INCREMENT=[0-9]+`)
 )
 
+const mSandboxLine = `/*M!999999\- enable the sandbox mode */`
+
 // parseMariaSchema reads the output of mariadb-dump --no-data --compact: one
 // CREATE TABLE per table, each column, key and option on a line of its own (the
 // server's SHOW CREATE TABLE writes them so). Anything of another shape is an
@@ -211,6 +213,11 @@ func parseMariaSchema(text string) (*schemaDB, error) {
 			}
 			// The client character set lines of the dump, and nothing else.
 			if strings.HasPrefix(s, "/*!") && strings.HasSuffix(s, "*/;") && !strings.Contains(strings.ToUpper(s), "CREATE") {
+				continue
+			}
+			// mariadb-dump of MariaDB 10.11.8+ and 11.x starts with this
+			// comment (it puts the client in sandbox mode when loaded).
+			if s == mSandboxLine {
 				continue
 			}
 			return nil, errors.New("the schema has a statement the push does not handle: " + clipSchema(s))
