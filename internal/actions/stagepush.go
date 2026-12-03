@@ -885,15 +885,17 @@ func undoFiles(ctx context.Context, env *Env, pr PipeRunner, live Site, lp *Last
 		if err != nil {
 			return &Error{Code: CodeFailed, Message: "the web server's account could not be found"}
 		}
+		// The previous tree is normalised while it still sits in a folder only
+		// root can reach, and only then moved into place.
+		if err := handTree(ctx, env, prev, uid, gid); err != nil {
+			return &Error{Code: CodeFailed, Message: "the previous files could not be given back to the site's user"}
+		}
 		if err := env.Files.Rename(pub, undone); err != nil {
 			return &Error{Code: CodeFailed, Message: "the current files could not be set aside"}
 		}
 		if err := env.Files.Rename(prev, pub); err != nil {
 			_ = env.Files.Rename(undone, pub)
 			return &Error{Code: CodeFailed, Message: "the previous files could not be put in place"}
-		}
-		if err := handTree(ctx, env, pub, uid, gid); err != nil {
-			return &Error{Code: CodeFailed, Message: "the previous files could not be given back to the site's user"}
 		}
 		res["files_set_aside_at"] = strings.TrimPrefix(undone, webRoot+"/")
 		return nil

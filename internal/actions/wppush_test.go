@@ -311,6 +311,14 @@ func (p *pushFS) Rename(from, to string) error {
 	return p.memFS.Rename(from, to)
 }
 
+// SetTree is logged like a command, so a test can fail it with failOn "settree".
+func (p *pushFS) SetTree(dir string, s TreeSpec) error {
+	if err := p.r.log(fmt.Sprintf("settree %s %d:%d %o/%o", dir, s.UID, s.GID, s.DirMode, s.FileMode)); err != nil {
+		return err
+	}
+	return p.memFS.SetTree(dir, s)
+}
+
 // memSites is the race-safe site file access, over the in-memory files.
 type memSites struct {
 	fs         *memFS
@@ -617,7 +625,7 @@ func TestWPPushScopesAndOptions(t *testing.T) {
 	if _, err := wpCall(WPPush, w.e, `{"domain":"`+stgD+`","scope":"files"}`); err != nil {
 		t.Fatal(err)
 	}
-	if w.fs.files[livePubPath()+"/"+readOnlyMarker] == nil || indexOf(w.r.calls, "u=rwX,g=rX,o=rX -- /var/www/.push-"+liveD) < 0 {
+	if w.fs.files[livePubPath()+"/"+readOnlyMarker] == nil || indexOf(w.r.calls, "settree /var/www/.push-"+liveD+" -1:-1 755/644") < 0 {
 		t.Errorf("read-only mode lost\n%s", strings.Join(w.r.calls, "\n"))
 	}
 	// A live site that was already in maintenance mode stays so.

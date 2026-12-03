@@ -268,11 +268,11 @@ func TestActivateUnpacksSwitchesAndKeepsTheOldRelease(t *testing.T) {
 		t.Fatalf("meta: %v %+v", err, meta)
 	}
 	var chmod bool
-	for _, c := range g.r.calls {
-		chmod = chmod || strings.Contains(c, "/usr/bin/chmod -R u=rwX,go=rX -- /var/www/example.com/releases/20261201-103002")
+	for _, c := range g.fs.trees {
+		chmod = chmod || c == "/var/www/example.com/releases/20261201-103002 -1:-1 755/644"
 	}
 	if !chmod {
-		t.Fatalf("modes were not set: %v", g.r.calls)
+		t.Fatalf("modes were not set: %v", g.fs.trees)
 	}
 	if entries, _ := os.ReadDir(artifactCopyDir); len(entries) != 0 {
 		t.Fatalf("the agent's copy was left behind: %v", entries)

@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -122,7 +123,9 @@ func siteRunsCode(kind string) bool { return kind == "php" || kind == "app" }
 // repairSiteTmp gives a code-running site's own temp folder back to the site's
 // user. A site made by an older build can have it owned by root, which the
 // archive (run as the site) could not open. It is best effort and does nothing
-// when the folder or the user is missing.
+// when the folder or the user is missing. The site's code can rearrange its tmp
+// folder while this runs: the walk is done on file descriptors from /var/www
+// down, never follows a link and cannot leave the folder (safetree.go).
 func repairSiteTmp(env *Env, s Site) {
 	if env == nil || env.Files == nil || !siteRunsCode(s.Kind) {
 		return
@@ -211,10 +214,27 @@ func repackSite(tw *tar.Writer, tr *tar.Reader, domain string) error {
 		if err != nil {
 			return err
 		}
-		h.Name = "./" + domain + "/" + strings.TrimPrefix(h.Name, "./")
-		if h.Typeflag == tar.TypeLink {
-			h.Linkname = "./" + domain + "/" + strings.TrimPrefix(h.Linkname, "./")
+		name, ok := repackName(h.Name)
+		if !ok {
+			return fmt.Errorf("backup: the archive of %s has a member name that leaves its folder", domain)
 		}
+		switch h.Typeflag {
+		case tar.TypeLink:
+			target, ok := repackName(h.Linkname)
+			if !ok || target == "" {
+				return fmt.Errorf("backup: the archive of %s has a hard link that leaves its folder", domain)
+			}
+			h.Linkname = "./" + domain + "/" + target
+		case tar.TypeSymlink:
+			// A link that points out of the site would point into another site
+			// (or anywhere) once the all-sites archive is unpacked. It is left out;
+			// a restore strips links anyway.
+			if !symlinkStaysInside(name, h.Linkname) {
+				slog.Warn("a link that leaves its site was left out of the backup", "site", domain)
+				continue
+			}
+		}
+		h.Name = "./" + domain + "/" + name
 		if err := tw.WriteHeader(h); err != nil {
 			return err
 		}
@@ -222,6 +242,35 @@ func repackSite(tw *tar.Writer, tr *tar.Reader, domain string) error {
 			return err
 		}
 	}
+}
+
+// repackName checks a member name of one site's archive and returns it without
+// its leading "./" (a folder keeps its trailing slash; "" is the site's folder
+// itself). Absolute names, ".." parts, backslashes and NUL are refused.
+func repackName(n string) (string, bool) {
+	if strings.ContainsAny(n, "\x00\\") || strings.HasPrefix(n, "/") {
+		return "", false
+	}
+	n = strings.TrimPrefix(n, "./")
+	if n == "." {
+		return "", true
+	}
+	for _, part := range strings.Split(strings.TrimSuffix(n, "/"), "/") {
+		if part == ".." {
+			return "", false
+		}
+	}
+	return n, true
+}
+
+// symlinkStaysInside reports whether a link at name (relative to the site's
+// folder) with this target resolves inside that folder.
+func symlinkStaysInside(name, target string) bool {
+	if target == "" || strings.HasPrefix(target, "/") || strings.ContainsRune(target, 0) {
+		return false
+	}
+	p := path.Join(path.Dir(strings.TrimSuffix(name, "/")), target)
+	return p != ".." && !strings.HasPrefix(p, "../")
 }
 
 func writeBackup(ctx context.Context, env *Env, name string, key []byte, produce func(io.Writer) error) error {

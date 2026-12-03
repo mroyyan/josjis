@@ -63,11 +63,29 @@ var (
 type OSSiteFiles struct{}
 
 func (OSSiteFiles) OpenRoot(dir string) (SiteRoot, error) {
-	r, err := os.OpenRoot(dir)
+	r, err := openSiteRoot(webRoot, dir)
 	if err != nil {
 		return nil, err
 	}
 	return osRoot{r}, nil
+}
+
+// openSiteRoot opens dir. A folder inside a site (its public folder, say) is
+// opened from the site's own folder base/<domain>, which only root can replace:
+// if the site swapped the folder for a link, the link may lead elsewhere in the
+// site, never out of it (static sites serve through such a link, "current").
+func openSiteRoot(base, dir string) (*os.Root, error) {
+	if rest, ok := strings.CutPrefix(dir, base+"/"); ok {
+		if domain, sub, ok := strings.Cut(rest, "/"); ok && domain != "" && sub != "" {
+			site, err := os.OpenRoot(base + "/" + domain)
+			if err != nil {
+				return nil, err
+			}
+			defer site.Close()
+			return site.OpenRoot(sub)
+		}
+	}
+	return os.OpenRoot(dir)
 }
 
 type osRoot struct{ r *os.Root }

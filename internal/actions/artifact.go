@@ -327,7 +327,7 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 		return nil, err
 	}
 	// The release is root's; the web server and the app only read it.
-	if err := rootTool(ctx, env, "/usr/bin/chmod", "-R", "u=rwX,go=rX", "--", dest); err != nil {
+	if err := releaseModes(env, dest); err != nil {
 		cleanup()
 		return nil, &Error{Code: CodeFailed, Message: "the release could not be prepared"}
 	}

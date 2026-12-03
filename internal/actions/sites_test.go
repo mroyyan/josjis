@@ -23,6 +23,8 @@ type memFS struct {
 	modes map[string]os.FileMode
 	// symlinksInTree is what StripSymlinks pretends to find.
 	symlinksInTree int
+	// trees records SetTree calls as "dir uid:gid dirmode/filemode".
+	trees []string
 }
 
 func newMemFS() *memFS {
@@ -122,6 +124,16 @@ func (m *memFS) ChownTree(p string, u, g int) error { m.owner[p+"/**"] = [2]int{
 func (m *memFS) ChownTreeMode(p string, u, g int, d, f os.FileMode) error {
 	m.owner[p+"/**"] = [2]int{u, g}
 	m.modes[p+"/**"] = d
+	return nil
+}
+func (m *memFS) SetTree(p string, s TreeSpec) error {
+	if s.UID >= 0 {
+		m.owner[p+"/**"] = [2]int{s.UID, s.GID}
+	}
+	if s.DirMode != 0 {
+		m.modes[p+"/**"] = s.DirMode
+	}
+	m.trees = append(m.trees, fmt.Sprintf("%s %d:%d %o/%o", p, s.UID, s.GID, s.DirMode, s.FileMode))
 	return nil
 }
 func (m *memFS) Chmod(p string, mode os.FileMode) error { m.modes[p] = mode; return nil }

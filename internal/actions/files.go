@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // FS is the small set of file operations actions may use. The real
@@ -30,6 +33,9 @@ type FS interface {
 	ChownTree(dir string, uid, gid int) error
 	// ChownTreeMode also sets every folder to dirMode and every file to fileMode.
 	ChownTreeMode(dir string, uid, gid int, dirMode, fileMode os.FileMode) error
+	// SetTree applies spec to dir and everything in it, by file descriptor:
+	// it never follows a link and never leaves dir (see safetree.go).
+	SetTree(dir string, spec TreeSpec) error
 	// Chmod sets the mode of one folder or file.
 	Chmod(path string, mode os.FileMode) error
 	// Rename moves a file or folder; both ends must be inside allowed folders.
@@ -47,12 +53,20 @@ type FS interface {
 	Append(path string, data []byte, size int64) error
 }
 
-// OSFS is the real file system, limited to Roots.
-type OSFS struct{ Roots []string }
+// OSFS is the real file system, limited to Roots. Under the folders in
+// NoFollow (the sites' own, which a site's code can rearrange while root works
+// there) every operation is done by file descriptor from the allowed folder
+// down, refuses a link anywhere on the way and never follows a final link (see
+// safetree.go). Tree walks (SetTree, ChownTree, ListFiles, StripSymlinks)
+// work that way everywhere.
+type OSFS struct {
+	Roots    []string
+	NoFollow []string
+}
 
 // DefaultFS allows exactly the places the agent writes to.
 func DefaultFS() OSFS {
-	return OSFS{Roots: []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/systemd/system", "/etc/ssh", "/etc/nginx", "/etc/apache2", "/etc/letsencrypt", "/etc/josjis-certs", "/etc/josjis-redis", "/var/lib/josjis-sftp", "/var/backups/josjis", "/var/www", "/var/lib/josjis-agent", "/usr/local/bin", "/etc/keepalived", "/var/cache/nginx/josjis"}}
+	return OSFS{NoFollow: []string{"/var/www"}, Roots: []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/systemd/system", "/etc/ssh", "/etc/nginx", "/etc/apache2", "/etc/letsencrypt", "/etc/josjis-certs", "/etc/josjis-redis", "/var/lib/josjis-sftp", "/var/backups/josjis", "/var/www", "/var/lib/josjis-agent", "/usr/local/bin", "/etc/keepalived", "/var/cache/nginx/josjis"}}
 }
 
 func (f OSFS) check(p string) error {
@@ -83,6 +97,9 @@ func (f OSFS) ReadFile(p string) ([]byte, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
 	}
+	if f.strict(p) {
+		return f.strictReadFile(p)
+	}
 	return os.ReadFile(p)
 }
 
@@ -100,6 +117,9 @@ func (f OSFS) Exists(p string) bool {
 func (f OSFS) MkdirAll(p string, mode os.FileMode) error {
 	if err := f.checkRead(p); err != nil {
 		return err
+	}
+	if f.strict(p) && f.check(p) == nil {
+		return f.strictMkdirAll(p, mode)
 	}
 	for _, r := range f.Roots {
 		if p == r { // an allowed folder itself: create only that one, never its parents
@@ -139,6 +159,9 @@ func (f OSFS) Remove(p string) error {
 	if err := f.check(p); err != nil {
 		return err
 	}
+	if f.strict(p) {
+		return f.strictRemove(p)
+	}
 	return os.Remove(p)
 }
 
@@ -147,6 +170,9 @@ func (f OSFS) Remove(p string) error {
 func (f OSFS) WriteAtomic(p string, data []byte, mode os.FileMode) error {
 	if err := f.check(p); err != nil {
 		return err
+	}
+	if f.strict(p) {
+		return f.strictWriteAtomic(p, data, mode)
 	}
 	if st, err := os.Lstat(p); err == nil && st.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("actions: %q is a symlink", p)
@@ -178,6 +204,9 @@ func (f OSFS) ReadDir(p string) ([]string, error) {
 	if err := f.checkRead(p); err != nil {
 		return nil, err
 	}
+	if f.strict(p) {
+		return f.strictReadDir(p)
+	}
 	ents, err := os.ReadDir(p)
 	if err != nil {
 		return nil, err
@@ -193,6 +222,9 @@ func (f OSFS) Readlink(p string) (string, error) {
 	if err := f.check(p); err != nil {
 		return "", err
 	}
+	if f.strict(p) {
+		return f.strictReadlink(p)
+	}
 	return os.Readlink(p)
 }
 
@@ -200,6 +232,9 @@ func (f OSFS) Readlink(p string) (string, error) {
 func (f OSFS) Symlink(target, link string) error {
 	if err := f.check(link); err != nil {
 		return err
+	}
+	if f.strict(link) {
+		return f.strictSymlink(target, link)
 	}
 	tmp := link + ".josjis-tmp"
 	_ = os.Remove(tmp)
@@ -217,6 +252,9 @@ func (f OSFS) RemoveAll(p string) error {
 	if err := f.check(p); err != nil {
 		return err
 	}
+	if f.strict(p) {
+		return f.strictRemoveAll(p)
+	}
 	return os.RemoveAll(p)
 }
 
@@ -224,40 +262,10 @@ func (f OSFS) Chown(p string, uid, gid int) error {
 	if err := f.check(p); err != nil {
 		return err
 	}
+	if f.strict(p) {
+		return f.strictChown(p, uid, gid)
+	}
 	return os.Lchown(p, uid, gid)
-}
-
-// StripSymlinks removes symlinks from a downloaded tree. A link in a
-// repository could point at any file on the server, and the web server would
-// follow it.
-func (f OSFS) StripSymlinks(dir string) (int, error) {
-	if err := f.check(dir); err != nil {
-		return 0, err
-	}
-	n := 0
-	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			n++
-			return os.Remove(p)
-		}
-		return nil
-	})
-	return n, err
-}
-
-func (f OSFS) ChownTree(dir string, uid, gid int) error {
-	if err := f.check(dir); err != nil {
-		return err
-	}
-	return filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		return os.Lchown(p, uid, gid)
-	})
 }
 
 type atomicFile struct {
@@ -301,12 +309,34 @@ func (f OSFS) Open(p string) (io.ReadCloser, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
 	}
-	return os.Open(p)
+	if f.strict(p) {
+		return f.strictOpen(p)
+	}
+	// Never wait on a pipe someone put in place of a file.
+	fh, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := fh.Stat(); err != nil || !st.Mode().IsRegular() {
+		fh.Close()
+		return nil, &os.PathError{Op: "open", Path: p, Err: ErrNotRegular}
+	}
+	return fh, nil
 }
 
 func (f OSFS) Size(p string) (int64, error) {
 	if err := f.check(p); err != nil {
 		return 0, err
+	}
+	if f.strict(p) {
+		st, err := f.strictLstat(p)
+		if err != nil {
+			return 0, err
+		}
+		if !isType(&st, unix.S_IFREG) {
+			return 0, &os.PathError{Op: "stat", Path: p, Err: ErrNotRegular}
+		}
+		return st.Size, nil
 	}
 	st, err := os.Stat(p)
 	if err != nil {
@@ -315,31 +345,12 @@ func (f OSFS) Size(p string) (int64, error) {
 	return st.Size(), nil
 }
 
-func (f OSFS) ChownTreeMode(dir string, uid, gid int, dirMode, fileMode os.FileMode) error {
-	if err := f.check(dir); err != nil {
-		return err
-	}
-	return filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if err := os.Lchown(p, uid, gid); err != nil {
-			return err
-		}
-		switch {
-		case d.Type()&os.ModeSymlink != 0:
-			return nil // never follow or change where a link points
-		case d.IsDir():
-			return os.Chmod(p, dirMode)
-		default:
-			return os.Chmod(p, fileMode)
-		}
-	})
-}
-
 func (f OSFS) Chmod(p string, mode os.FileMode) error {
 	if err := f.check(p); err != nil {
 		return err
+	}
+	if f.strict(p) {
+		return f.strictChmod(p, mode)
 	}
 	return os.Chmod(p, mode)
 }
@@ -351,43 +362,21 @@ func (f OSFS) Rename(from, to string) error {
 	if err := f.check(to); err != nil {
 		return err
 	}
-	return os.Rename(from, to)
-}
-
-func (f OSFS) ListFiles(dir string, limit int) ([]string, bool, error) {
-	if err := f.checkRead(dir); err != nil {
-		return nil, false, err
+	if f.strict(from) || f.strict(to) {
+		return f.strictRename(from, to)
 	}
-	var out []string
-	truncated := false
-	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil // unreadable entries are skipped, not fatal
-		}
-		if d.Type()&os.ModeSymlink != 0 || d.IsDir() {
-			return nil
-		}
-		if len(out) >= limit {
-			truncated = true
-			return filepath.SkipAll
-		}
-		rel, rerr := filepath.Rel(dir, p)
-		if rerr == nil {
-			out = append(out, rel)
-		}
-		return nil
-	})
-	return out, truncated, err
+	return os.Rename(from, to)
 }
 
 func (f OSFS) ReadChunk(p string, off int64, n int) ([]byte, error) {
 	if err := f.check(p); err != nil {
 		return nil, err
 	}
-	fh, err := os.Open(p)
+	rc, err := f.Open(p)
 	if err != nil {
 		return nil, err
 	}
+	fh := rc.(*os.File)
 	defer fh.Close()
 	buf := make([]byte, n)
 	m, err := fh.ReadAt(buf, off)

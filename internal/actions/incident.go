@@ -446,7 +446,11 @@ func restoreSiteTree(ctx context.Context, env *Env, pr PipeRunner, s Site, r io.
 	if err := env.Files.MkdirAll(staging, 0o700); err != nil {
 		return "", &Error{Code: CodeFailed, Message: "the staging folder could not be created"}
 	}
-	if err := pr.RunPipe(ctx, tarBinary, r, "--extract", "--file", "-", "-C", staging, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions"); err != nil {
+	// The stream is capped by what the disk can take (see tarcap.go).
+	in, stop := guardTarStream(r, staging)
+	err := pr.RunPipe(ctx, tarBinary, in, "--extract", "--file", "-", "-C", staging, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions")
+	_ = stop()
+	if err != nil {
 		_ = env.Files.RemoveAll(staging)
 		return "", &Error{Code: CodeFailed, Message: "the backup could not be unpacked; nothing was changed"}
 	}

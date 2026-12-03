@@ -362,6 +362,36 @@ func TestTimeoutAndInternalErrorsDoNotLeak(t *testing.T) {
 	}
 }
 
+// An action stuck in a call that ignores its deadline (a read of a pipe, say)
+// must not keep its concurrency slot for ever: after its time limit and a grace
+// period the caller gets a timeout and the next action runs.
+func TestAStuckActionDoesNotHoldItsSlotForEver(t *testing.T) {
+	stuck := make(chan struct{})
+	t.Cleanup(func() { close(stuck) })
+	hang := &actions.Def{Name: "test.hang", MinRole: actions.RoleViewer, Timeout: 50 * time.Millisecond,
+		Run: func(ctx context.Context, e *actions.Env, p json.RawMessage) (any, error) {
+			<-stuck // ignores ctx
+			return nil, nil
+		}}
+	h := start(t, func(s *Server) { s.MaxConcurrency = 1; s.AbandonAfter = 50 * time.Millisecond }, hang)
+	if _, err := h.do("test.hang", nil, op, 0); code(err) != actions.CodeTimeout {
+		t.Fatalf("stuck action: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.do("service.status", map[string]string{"service": "nginx"}, op, 0)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the only slot is still held by the stuck action")
+	}
+}
+
 func TestConcurrentRequests(t *testing.T) {
 	h := start(t, nil)
 	var wg sync.WaitGroup

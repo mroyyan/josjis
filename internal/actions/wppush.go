@@ -306,7 +306,9 @@ func (r *pushRun) tarCopy(srcDomain string, create []string, dest string) error 
 		wr.CloseWithError(err)
 		done <- err
 	}()
-	err := r.pr.RunPipe(r.ctx, tarBinary, rd, "--extract", "--file", "-", "-C", dest, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions")
+	in, stop := guardTarStream(rd, dest)
+	err := r.pr.RunPipe(r.ctx, tarBinary, in, "--extract", "--file", "-", "-C", dest, "--no-overwrite-dir", "--no-same-owner", "--no-same-permissions")
+	_ = stop()
 	_ = rd.Close()
 	cerr := <-done
 	if err != nil {
@@ -428,7 +430,7 @@ func (r *pushRun) keepLiveFiles() error {
 		}
 		return nil
 	}
-	if rootTool(r.ctx, r.env, "/usr/bin/chmod", "-R", "u=rwX,g=rX,o=rX", "--", r.newDir) != nil {
+	if releaseModes(r.env, r.newDir) != nil {
 		return fail
 	}
 	if r.env.Files.Chown(r.newDir+"/wp-config.php", 0, r.sgid) != nil || r.env.Files.Chmod(r.newDir+"/wp-config.php", 0o640) != nil {
