@@ -289,7 +289,7 @@
 
   // ---- Auto-heal ---------------------------------------------------------------------
   var heal = J.card('Auto-heal', 'Restart a service that stopped');
-  var healNote = el('p', 'jj-fhint', 'Off for every service until you turn it on. Once a minute the panel checks the services you turned on; one that is stopped or failed is restarted, at most 3 times in 15 minutes with a growing pause. Then it stops and sends the service.heal_failed alert. It never edits configuration, and every attempt is written to the audit log. A service you stop on purpose will be started again while its rule is on: turn the rule off first.');
+  var healNote = el('p', 'jj-fhint', 'Off for every service until you turn it on. Once a minute the panel checks the services you turned on; one that is stopped or failed is restarted, at most 3 times in 15 minutes with a growing pause. Then it stops and sends the service.heal_failed alert. It never edits configuration, and every attempt is written to the audit log. A service you stop on purpose will be started again while its rule is on: press Pause for it first. A paused service is left alone until you resume it or start it again from the panel. Nothing is restarted while a package install or removal is running.');
   var healMsg = el('div', 'jj-dmsg'); healMsg.setAttribute('role', 'alert');
   var healList = el('div', 'jj-wplist jj-sh-pkgs');
   var healRows = [];
@@ -314,7 +314,8 @@
         var n = el('div', 'jj-compname2');
         n.appendChild(el('strong', '', r.service));
         var sub = r.enabled ? 'On.' : 'Off.';
-        if (r.enabled && r.gave_up) { sub = 'On, but it gave up after ' + j.max_attempts + ' restarts; the service is still down.'; }
+        if (r.paused) { sub = (r.enabled ? 'On, but paused' : 'Off, and paused') + ': it is in maintenance and will not be restarted.'; }
+        else if (r.enabled && r.gave_up) { sub = 'On, but it gave up after ' + j.max_attempts + ' restarts; the service is still down.'; }
         else if (r.enabled && r.down) { sub = 'On. Down now; restart attempts so far: ' + r.attempts + '.'; }
         else if (r.enabled && r.last_result) { sub = 'On. Last restart attempt ' + (r.last_result === 'ok' ? 'went through' : 'failed') + '.'; }
         n.appendChild(el('small', '', sub));
@@ -329,6 +330,19 @@
             loadHeal();
           });
         });
+        var pb = el('button', 'fm-btn', r.paused ? 'Resume' : 'Pause'); pb.type = 'button';
+        pb.disabled = role !== 'admin';
+        pb.addEventListener('click', function () {
+          pb.disabled = true; healMsg.textContent = '';
+          fetch('/api/v1/autoheal/pause', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }, body: JSON.stringify({ service: r.service, paused: !r.paused }) })
+            .then(function (x) { return x.json().catch(function () { return {}; }).then(function (d) { return { status: x.status, data: d }; }); })
+            .then(function (x) {
+              if (x.status !== 200) { healMsg.textContent = (x.data && x.data.error) || 'Could not save.'; pb.disabled = false; return; }
+              J.toast(r.service + (r.paused ? ' is watched again.' : ' is paused for maintenance.'));
+              loadHeal();
+            });
+        });
+        line.appendChild(pb);
         line.appendChild(b);
         healList.appendChild(line);
       });

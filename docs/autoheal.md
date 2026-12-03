@@ -14,6 +14,12 @@ Once a minute the panel looks at each service whose rule is on and whose compone
 
 `activating`, `deactivating` and `unknown` states are not a verdict and are left alone, so a service that is still starting is not restarted.
 
+## Maintenance (Pause)
+
+An administrator can press **Pause** for a service in the Auto-heal card. A paused service is skipped completely (no alert, no restart) until it is **resumed** (the same button) or **started again from the panel** (the restart action on the services route clears the pause). The pause is stored with the panel's settings, so it survives a panel restart, and it is independent of the on/off rule. Pausing and resuming are audit entries `autoheal.pause` and `autoheal.resume`. While a component install or removal job is running, **every** service is skipped, because packages stop and start services on purpose; checks resume with the next minute after the job ends.
+
+The panel has no separate "stop service" button today (a service is stopped from a shell, or removed through Components, which is a job and so is covered), so press Pause before stopping a service by hand.
+
 ## Which services
 
 A closed list taken from the component catalog: the web servers (`nginx`, `caddy`, `apache`), databases and Redis (`mariadb`, `postgresql`, `redis`), every PHP-FPM version (`php8.x-fpm`) and `crowdsec`. Docker, Keepalived and the CrowdSec bouncer are not on the list, and fail2ban is not a Josjis component (CrowdSec is). A service whose component is not installed is not touched, and a stored rule for any other name is ignored.
@@ -28,11 +34,11 @@ Alerts go to the webhook under Notifications: `service.down` (held back for 15 m
 
 ## Limits and cautions
 
-- A service you stop on purpose will be started again while its rule is on. Turn the rule off first.
+- A service you stop on purpose will be started again while its rule is on, unless you put it in maintenance first (below).
 - A service that is installed but never enabled shows as `inactive`; leave its rule off.
 - It heals this server only. It does nothing for servers added under Servers.
 - Restarting cannot fix a broken configuration: after three failures the alert is the point, and the service's logs are where to look.
 
 ## API
 
-`GET /api/v1/autoheal` (operator, session) lists the services with `installed`, `enabled`, and what the scheduler has seen (`state`, `down`, `gave_up`, `attempts`, `last_attempt`, `last_result`). `PUT /api/v1/autoheal` (administrator, session) takes `{"services":{"nginx":true}}`; a name outside the list is a 400 and only `true` entries are kept. API tokens do not reach either route.
+`GET /api/v1/autoheal` (operator, session) lists the services with `installed`, `enabled`, and what the scheduler has seen (`state`, `down`, `gave_up`, `attempts`, `last_attempt`, `last_result`). `PUT /api/v1/autoheal/pause` (administrator, session) takes `{"service":"nginx","paused":true}`; rows also carry `paused`, and the list has `job_running`. `PUT /api/v1/autoheal` (administrator, session) takes `{"services":{"nginx":true}}`; a name outside the list is a 400 and only `true` entries are kept. API tokens do not reach either route.

@@ -337,6 +337,23 @@ func VerifyAssertion(publicKey []byte, alg int, clientDataJSON, authenticatorDat
 // counts reports 0 every time, which is accepted. Otherwise the counter must
 // grow: a value that is not higher means the credential may have been copied.
 func CheckCounter(stored, got uint32) error {
+	_, err := CheckCounterFor(stored, got, false)
+	return err
+}
+
+// CheckCounterFor is CheckCounter with the exception for synced credentials: several synced
+// authenticators misreport the counter (a stale or lower value from another device), so for a synced
+// credential a counter that does not rise is accepted and reported through the first result, which
+// the caller should write to the audit log. For a credential that is not synced the rule is strict.
+func CheckCounterFor(stored, got uint32, synced bool) (anomaly bool, err error) {
+	err = checkCounterStrict(stored, got)
+	if err != nil && synced {
+		return true, nil
+	}
+	return false, err
+}
+
+func checkCounterStrict(stored, got uint32) error {
 	if stored == 0 && got == 0 {
 		return nil
 	}

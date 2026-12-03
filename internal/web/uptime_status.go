@@ -276,7 +276,7 @@ func statusHeaders(w http.ResponseWriter) {
 
 func (s *Server) statusGate(w http.ResponseWriter, r *http.Request) ([]byte, []byte, bool) {
 	statusHeaders(w)
-	if !s.uptime.limiter().Allow(hookClientIP(r)) {
+	if !s.uptime.limiter().Allow(s.hookClientIP(r)) {
 		w.Header().Set("Retry-After", "10")
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusTooManyRequests)

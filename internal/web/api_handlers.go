@@ -120,6 +120,9 @@ func (s *Server) handleServiceRestart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if s.selectedServer(r) == "" {
+		s.healResumeAfterStart(r.Context(), userFrom(r).Username, r.PathValue("service"))
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }

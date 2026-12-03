@@ -70,6 +70,13 @@ func (j *jobs) begin(action, target string, now time.Time) (*job, bool) {
 	return jb, true
 }
 
+// busy reports whether a package or other background job is running.
+func (j *jobs) busy() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.running
+}
+
 func (j *jobs) finish(id string, now time.Time, err string, result ...json.RawMessage) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
