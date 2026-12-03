@@ -20,7 +20,7 @@ type appInstallRequest struct {
 	AdminEmail    string `json:"admin_email"`
 }
 
-var appIDRe = regexp.MustCompile(`^[a-z]{1,20}$`)
+var appIDRe = regexp.MustCompile(`^[a-z][a-z0-9]{0,19}$`)
 
 func (s *Server) handleAppInstall(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.deploySite(w, r)
