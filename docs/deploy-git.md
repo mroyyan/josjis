@@ -2,6 +2,21 @@
 
 > **What is built.** The panel downloads a branch or tag into a new release and switches the site to it. It does **not** detect the project or run a build step: nothing from a repository is ever executed on the server. Commit the files to serve (static sites) or the finished program (apps: a Go binary named `app`, or the Node entry file). Releases live in `/var/www/<domain>/releases/`. Deploys can also run on push, see [webhooks.md](webhooks.md). The sections below are the original design; where they mention detection, builds, health checks or `/srv/sites`, that is not what the code does.
 
+## What works and what does not
+
+Deploy from Git copies the files of a branch or tag into a new release and switches the site to it. **It builds and installs nothing on the server.** The panel shows the same text on the Deployments page.
+
+| Site | Works | What to commit |
+|---|---|---|
+| Static (React, Vue, Svelte, Astro, Hugo, plain HTML) | Yes | The finished files, for example the `dist` or `build` folder |
+| Go app | Yes | A compiled program named `app` |
+| Node.js app | Yes | The entry file, with `node_modules` committed (nothing runs `npm install`) |
+| Python app | Yes | The module file the runtime starts (nothing runs `pip install`) |
+| PHP (Laravel, Symfony, WordPress custom) | **No** | Use SFTP or the file manager |
+| Java, .NET, Ruby on Rails | **No** | No runtime for them in Josjis |
+
+Also not done on the server: `npm install`, `composer install`, `pip install`, `go build`, asset compilation, and database migrations. If the project needs any of them, run them in CI and offer the result as a build ([artifact mode](#deploying-a-build-from-ci-artifact-mode)), which works for static sites and Go, Node.js and Python apps; PHP sites are not covered by it yet.
+
 ## Flow
 
 1. **Connect the repo.** The panel generates a dedicated SSH key pair for that repo. The user adds the public key as a read-only *deploy key* on GitHub or GitLab.

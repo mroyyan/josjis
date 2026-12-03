@@ -19,6 +19,17 @@
   document.getElementById('site').textContent = site;
   document.getElementById('env-link').href = '/sites/' + encodeURIComponent(site) + '/env';
 
+  // What Deploy from Git can and cannot do, said up front so nobody expects a build.
+  (function () {
+    var row = document.querySelector('.dkey');
+    if (!row || !row.parentNode) { return; }
+    var note = J.el('p', 'm', 'Deploy from Git downloads the files of a branch or tag and switches the site to them. It builds and installs nothing on the server. ' +
+      'Works for: static sites (commit the finished files, for example the dist or build folder), Go apps (a compiled program named app), Node.js apps (the entry file, with node_modules committed) and Python apps (the module file). ' +
+      'Does not work for: PHP sites (use SFTP or the file manager), or anything that needs npm install, composer install, pip install, go build or database migrations on the server. ' +
+      'If your project needs a build, run it in CI and offer the result to this site as a build (the Builds from CI card).');
+    row.parentNode.insertBefore(note, row);
+  })();
+
   function line(t) {
     var d = J.el('div', '', new Date().toLocaleTimeString([], { hour12: false }) + '  ' + t);
     log.appendChild(d);
