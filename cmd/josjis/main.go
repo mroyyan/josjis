@@ -39,6 +39,8 @@ func main() {
 		err = runRelayInfo(os.Args[2:])
 	case "relay-authorize":
 		err = runRelayAuthorize(os.Args[2:])
+	case "probe-tcp":
+		err = runProbeTCP(os.Args[2:])
 	case "rollback":
 		err = runRollback(os.Args[2:])
 	case "setup":

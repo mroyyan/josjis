@@ -7,6 +7,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ### Fixed
 - **MariaDB replication setup refused every real dump** ("it has no GTID position"): `mariadb-dump` writes the position at the end of the dump, not in its header, and writes it empty (`''`) when the primary has logged nothing since the binary log was switched on (the normal first setup). Found on two real servers.
 
+- **The probe from a replica's agent always said "unreachable"** (PostgreSQL and MariaDB). The agent's unit allows only Unix sockets, so it could not open a TCP connection at all: the replica's view of the primary in the failover verdict was blind, and the agent's last check before a promote (does the old primary still answer?) could never refuse. The connection is now made by a throwaway unit (dynamic user, no capabilities, IPv4 only, only that one address reachable) running `josjis probe-tcp`. Found on two real servers.
+- The MariaDB status of a primary showed no replicas: MariaDB lists a replica by host name when it can resolve one, and only addresses were accepted.
+
 ## [0.36.0] - 2026-12-03
 
 New features, and fixes found by running Deploy from Git and the schema push on a real server (Debian 13, 442 MB). What ran on a real server and what only ran against fakes is in [docs/todo.md](docs/todo.md); read it before relying on a new feature.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -273,6 +274,8 @@ var MdbReplDisable = &Def{
 	},
 }
 
+var mdbHostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
+
 // MdbReplStatus reports this server's MariaDB role and, for a replica, its
 // threads, lag, errors and GTID positions.
 var MdbReplStatus = &Def{
@@ -335,7 +338,9 @@ var MdbReplStatus = &Def{
 			reps := []string{}
 			for _, h := range strings.Split(hosts, "\n") {
 				h, _, _ = strings.Cut(strings.TrimSpace(h), ":")
-				if _, err := privateV4(h); err == nil {
+				// MariaDB shows a replica by its name when it can resolve
+				// one (seen on a real server), by its address otherwise.
+				if _, err := privateV4(h); err == nil || (len(h) <= 253 && mdbHostRe.MatchString(h)) {
 					reps = append(reps, h)
 				}
 			}
@@ -377,7 +382,7 @@ var MdbReplProbe = &Def{
 		if err != nil {
 			return nil, err
 		}
-		ok, why := probePort(ctx, a, mdbPort)
+		ok, why := probePort(ctx, env, a, mdbPort)
 		out := map[string]any{"addr": p.Addr, "reachable": ok}
 		if why != "" {
 			out["reason"] = why

@@ -459,24 +459,72 @@ var PgReplStatus = &Def{
 }
 
 // replDial tries one TCP connection; tests replace it. It sends nothing.
-var replDial = func(ctx context.Context, addr string) error {
-	d := net.Dialer{Timeout: 3 * time.Second}
-	c, err := d.DialContext(ctx, "tcp", addr)
+//
+// The agent itself may only use Unix sockets (RestrictAddressFamilies=AF_UNIX
+// in its unit), so a dial from this process always fails; seen on a real
+// server, where every probe from a replica's agent said "unreachable" for a
+// primary that was streaming to it. The connection is made by a throwaway
+// unit instead: a dynamic user, no capabilities, IPv4 only, and only this one
+// address reachable. Its program is this binary's own `probe-tcp`.
+var replDial = func(ctx context.Context, env *Env, addr string) error {
+	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return err
 	}
-	return c.Close()
+	out, err := env.Run.Run(ctx, "/usr/bin/systemd-run", probeArgv(host, addr)...)
+	switch strings.TrimSpace(string(out)) {
+	case "ok":
+		return nil
+	case "refused":
+		return syscall.ECONNREFUSED
+	case "timeout":
+		return context.DeadlineExceeded
+	}
+	if err == nil {
+		err = errors.New("the probe did not answer")
+	}
+	return err
+}
+
+// probeArgv is the throwaway unit for one probe.
+func probeArgv(host, addr string) []string {
+	return []string{
+		"--quiet", "--pipe", "--wait", "--collect",
+		"--property=DynamicUser=yes",
+		"--property=NoNewPrivileges=yes", "--property=ProtectSystem=strict",
+		"--property=ProtectHome=yes", "--property=PrivateTmp=yes", "--property=PrivateDevices=yes",
+		"--property=RestrictAddressFamilies=AF_INET", "--property=IPAddressDeny=any", "--property=IPAddressAllow=" + host,
+		"--property=CapabilityBoundingSet=", "--property=TimeoutStartSec=15",
+		"/usr/local/bin/josjis", "probe-tcp", addr,
+	}
+}
+
+// ProbeTCP is what `josjis probe-tcp ADDR:PORT` prints: one word for one TCP
+// connection, nothing sent. It runs in the throwaway unit above.
+func ProbeTCP(ctx context.Context, addr string) string {
+	d := net.Dialer{Timeout: 3 * time.Second}
+	c, err := d.DialContext(ctx, "tcp4", addr)
+	switch {
+	case err == nil:
+		_ = c.Close()
+		return "ok"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "refused"
+	case errors.Is(err, context.DeadlineExceeded), os.IsTimeout(err):
+		return "timeout"
+	}
+	return "unreachable"
 }
 
 // probePrimary reports whether something accepts connections on PostgreSQL's
 // port at a private address, and in one word why not.
-func probePrimary(ctx context.Context, addr netip.Addr) (bool, string) {
-	return probePort(ctx, addr, replPort)
+func probePrimary(ctx context.Context, env *Env, addr netip.Addr) (bool, string) {
+	return probePort(ctx, env, addr, replPort)
 }
 
 // probePort is probePrimary for a fixed database port.
-func probePort(ctx context.Context, addr netip.Addr, port int) (bool, string) {
-	err := replDial(ctx, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
+func probePort(ctx context.Context, env *Env, addr netip.Addr, port int) (bool, string) {
+	err := replDial(ctx, env, net.JoinHostPort(addr.String(), strconv.Itoa(port)))
 	if err == nil {
 		return true, ""
 	}
@@ -517,7 +565,7 @@ var PgReplProbe = &Def{
 		if err != nil {
 			return nil, err
 		}
-		ok, why := probePrimary(ctx, a)
+		ok, why := probePrimary(ctx, env, a)
 		out := map[string]any{"addr": p.Addr, "reachable": ok}
 		if why != "" {
 			out["reason"] = why
@@ -563,7 +611,7 @@ var PgReplPromote = &Def{
 			if perr != nil {
 				return nil, perr
 			}
-			if up, _ := probePrimary(ctx, a); up {
+			if up, _ := probePrimary(ctx, env, a); up {
 				return nil, invalid("the old primary at %s still answers on port %d from this server; stop it (or cut it off) first. Two primaries would diverge", m[1], replPort)
 			}
 		}

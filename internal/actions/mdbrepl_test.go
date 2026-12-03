@@ -102,7 +102,7 @@ func (r *mdbRunner) RunInput(ctx context.Context, bin string, in []byte, args ..
 	case has("SELECT 1;"):
 		out = "1"
 	case has("PROCESSLIST"):
-		out = "10.0.0.3:41234"
+		out = "10.0.0.3:41234\nip-10-0-0-4.ap-southeast-3.compute.internal:56406\nbad host; DROP:1"
 	case has("COUNT(*) FROM mysql.user"):
 		out = "1"
 	}
@@ -703,7 +703,7 @@ func promoteEnv(conf string) (*Env, *memFS, *mdbRunner) {
 func withProbe(t *testing.T, up bool) *[]string {
 	var dialed []string
 	old := replDial
-	replDial = func(ctx context.Context, addr string) error {
+	replDial = func(ctx context.Context, env *Env, addr string) error {
 		dialed = append(dialed, addr)
 		if up {
 			return nil
@@ -849,7 +849,7 @@ func TestMariaDBStatusOfAReplicaAndAPrimary(t *testing.T) {
 	r.slave = nil
 	res, _ = mdbRun(MdbReplStatus, e, `{}`)
 	out = res.(map[string]any)
-	if out["role"] != "primary" || out["copy_account"] != true || len(out["replicas"].([]string)) != 1 {
+	if out["role"] != "primary" || out["copy_account"] != true || len(out["replicas"].([]string)) != 2 {
 		t.Fatalf("%v", out)
 	}
 	r.down = true

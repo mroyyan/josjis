@@ -179,7 +179,7 @@ var MdbReplPromote = &Def{
 			if err != nil {
 				return nil, &Error{Code: CodeFailed, Message: "the primary this replica follows could not be read, so it cannot be checked"}
 			}
-			if up, _ := probePort(ctx, a, mdbPort); up {
+			if up, _ := probePort(ctx, env, a, mdbPort); up {
 				return nil, invalid("the old primary at %s still answers on port %d from this server; stop it (or cut it off) first. Two primaries would diverge", a, mdbPort)
 			}
 		}

@@ -314,7 +314,7 @@ func TestProbeOnlyDialsPostgresPortOnAPrivateAddress(t *testing.T) {
 	var dialed []string
 	old := replDial
 	defer func() { replDial = old }()
-	replDial = func(ctx context.Context, addr string) error {
+	replDial = func(ctx context.Context, env *Env, addr string) error {
 		dialed = append(dialed, addr)
 		if strings.HasPrefix(addr, "10.0.0.9") {
 			return &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}
@@ -347,7 +347,7 @@ func TestFencedPromoteRefusesWhileTheOldPrimaryAnswers(t *testing.T) {
 	old := replDial
 	defer func() { replDial = old }()
 	answers := true
-	replDial = func(ctx context.Context, addr string) error {
+	replDial = func(ctx context.Context, env *Env, addr string) error {
 		if answers {
 			return nil
 		}
