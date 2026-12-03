@@ -17,7 +17,7 @@ Interface: create vhost, reverse proxy, SSL, reload, configuration check.
 | Caddy | MVP | Automatic HTTPS, simplest configuration |
 | Nginx | Built | Most widely used |
 | Apache | Built | |
-| OpenLiteSpeed | Planned, design only ([openlitespeed-design.md](openlitespeed-design.md)) | Not in the distribution repositories; installed from the vendor's repository as an explicit step with a pinned key. WebAdmin, `.htaccess` and lsphp stay off; PHP through the sites' PHP-FPM |
+| OpenLiteSpeed | Not planned | Decided not to build; a design is kept in [openlitespeed-design.md](openlitespeed-design.md) |
 
 ## Application runtime
 

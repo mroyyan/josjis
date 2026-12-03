@@ -105,7 +105,7 @@ Automatic promotion was considered and **not built**. A safe automatic switch ne
 
 A longer confirmation window does not fix either. If you have the third vote and a power or cloud fence, put them in a tool built for it (Patroni, repmgr with a witness) and use Josjis for the rest. The assisted flow above keeps the part a person is good at, "is it really off?", with a person.
 
-An optional, off-by-default automatic mode is now **designed, not built**: [failover-auto-design.md](failover-auto-design.md). It answers these two points only partly (a required witness server, and self-fencing by lease instead of a power fence) and says which risks remain.
+An optional, off-by-default automatic mode was **designed and then not planned** (decided 2026-12-03): [failover-auto-design.md](failover-auto-design.md). It answers these two points only partly (a required witness server, and self-fencing by lease instead of a power fence) and says which risks remain.
 
 #### Putting the old primary back as a replica
 

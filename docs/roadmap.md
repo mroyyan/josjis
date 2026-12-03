@@ -65,7 +65,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Per-site Redis instances (opt-in: a sandboxed service per site on its own unix socket, with its own memory cap and ACL, so a runaway Lua script blocks only that site; the watchdog restarts a blocked instance). Checked on a real server (Redis 8: switch on, WordPress caching through the socket, a stuck script killed, switch off); no card on the System page shows the watchdog yet
 - [x] Apache
 - [x] MongoDB 9.0 from MongoDB's own repository as an explicit step with a pinned signing key, on Debian 12/13 amd64 and Ubuntu 24.04 amd64/arm64: install, locked-down configuration and sandbox, databases with their own users, encrypted backups and restores, tuning and the memory check ([mongodb-design.md](mongodb-design.md)). Unit-tested only, **not tested on a real system yet**
-- [ ] OpenLiteSpeed: planned (see "To build" below). It is not in the Debian and Ubuntu repositories, so it would be installed from the vendor's repository as an explicit step with a pinned signing key, the way MongoDB is (see [decisions.md](decisions.md)). Design and open questions: [openlitespeed-design.md](openlitespeed-design.md)
+- [ ] OpenLiteSpeed: not planned (decided 2026-12-03: not important enough for users; a design is kept in [openlitespeed-design.md](openlitespeed-design.md))
 - [x] File manager (PHP sites)
 - [x] Docker (containers the panel creates, with fixed limits)
 - [x] Per-branch preview: a staging-style copy per branch on its own address, protected, removed when the branch is deleted or after a set time, with a memory-aware limit; Caddy only ([artifact-deploy-design.md](artifact-deploy-design.md); unit-tested, not yet run on a real server)
@@ -124,7 +124,7 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 - [x] A process manager for workers and queues: named processes with a fixed start command per app, run like the app services.
 - [x] Staging in one click with a push back to live. WordPress (`wp.clone` staging and `wp.push`, docs/staging-design.md) and static, PHP and app sites (`site.stage`, `site.push`, docs/staging-generic-design.md: files, chosen environment variables and a database push that either replaces everything or, with schema only, adds the new tables, columns, indexes and constraints and keeps the live rows, with a pre-push backup and an undo). The schema-only push is unit-tested only; it has not run on a real server. Run on a real server for static sites, and for PHP with MariaDB and Python-style apps with PostgreSQL through the database loader (copy, push, undo); Go/Node/Python app sites are unit-tested only.
 - [x] Malware scan on a schedule, with an alert.
-- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is planned as an opt-in next to the filter (see "To build"); design, Apache on Debian 12/13 first, not built: [modsecurity-design.md](modsecurity-design.md).
+- [x] A request filter (a small, fixed set of rule groups in front of the site, on Nginx, Apache and Caddy): docs/waf-design.md. ModSecurity with the Core Rule Set is not planned (decided 2026-12-03); a design is kept in [modsecurity-design.md](modsecurity-design.md).
 
 ### F. Team and automation
 - [x] Users with access to chosen sites only.
@@ -139,20 +139,16 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 ### To build
 Decided to build, in no fixed order. Each one still needs a short design first.
 - [x] MongoDB, from the vendor's repository: built, not tested on a real system yet.
-- [ ] OpenLiteSpeed, from the vendor's repository (pinned key, explicit step); needs its own configuration and permission model. Designed in [openlitespeed-design.md](openlitespeed-design.md), which recommends a one-day spike before deciding to build it.
 - [ ] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)).
 - [ ] More one-click apps: Nextcloud, Drupal, Laravel, Ghost.
 - [ ] MariaDB replication.
 - [ ] ICMP ping in uptime monitors (needs raw sockets).
 - [ ] Light theme.
-- [ ] Automatic database failover, only with conditions: off by default, a witness server, a long threshold, so that split-brain cannot happen (see [replication.md](replication.md#why-there-is-no-automatic-mode)). Design written: [failover-auto-design.md](failover-auto-design.md) (self-fencing by lease, dry-run first; not built).
-- [ ] Previews made by a push without a person, with a cap on how many and how long they live. Design: [preview-auto-design.md](preview-auto-design.md) (opt-in per site, branch prefixes only, static sites first).
-- [ ] ModSecurity with the Core Rule Set, as an opt-in next to the fixed request filter (watch false positives and memory on small servers).
 
 ### Postponed
 - A built-in mail server: the work that matters is operational (IP reputation, SPF, DKIM, DMARC, spam, blacklists), not code. A smaller option may come first: sending mail through an external SMTP relay.
 
 ### Not planned
-A shell in the browser and free-text web server configuration: each one gives a stolen session too much. Also not planned: PHP settings that weaken the sandbox, and fail2ban (CrowdSec already does that job).
+A shell in the browser and free-text web server configuration: each one gives a stolen session too much. Also not planned: PHP settings that weaken the sandbox, and fail2ban (CrowdSec already does that job). Decided not to build on 2026-12-03, because they are not important enough for users (designs are kept): OpenLiteSpeed ([openlitespeed-design.md](openlitespeed-design.md)), ModSecurity with the Core Rule Set ([modsecurity-design.md](modsecurity-design.md)), automatic database failover ([failover-auto-design.md](failover-auto-design.md)), and previews made by a push without a person ([preview-auto-design.md](preview-auto-design.md)).
 
 The list of known gaps, untested areas and small jobs that follow 0.35.1 is in [todo.md](todo.md).
