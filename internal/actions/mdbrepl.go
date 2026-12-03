@@ -30,11 +30,16 @@ import (
 // deliberate action that the panel fences first.
 
 const (
-	mdbReplUser   = "josjis_repl"
-	mdbCopyUser   = "josjis_copy"
-	mdbPort       = 3306
-	mdbConfPath   = "/etc/mysql/mariadb.conf.d/98-josjis-replication.cnf"
-	mdbTLSDir     = "/etc/mysql/josjis-repl"
+	mdbReplUser = "josjis_repl"
+	mdbCopyUser = "josjis_copy"
+	mdbPort     = 3306
+	mdbConfPath = "/etc/mysql/mariadb.conf.d/98-josjis-replication.cnf"
+	mdbTLSDir   = "/etc/mysql/josjis-repl"
+	// The binary log lives in MariaDB's data folder (a name without a folder
+	// is relative to it). Not /var/log/mysql: Debian 13's package does not make
+	// that folder, MariaDB then refuses to start, and the agent may not create
+	// folders in /var/log (seen on a real server).
+	mdbLogBin     = "mariadb-bin"
 	mdbCertPath   = mdbTLSDir + "/server-cert.pem"
 	mdbKeyPath    = mdbTLSDir + "/server-key.pem"
 	mdbCAPath     = mdbTLSDir + "/primary-ca.pem"
@@ -240,8 +245,15 @@ func mdbConf(id uint32, listen string, primary, readOnly bool) string {
 	var b strings.Builder
 	b.WriteString("# Managed by JosJis (MariaDB replication). Changes made here are overwritten.\n[mysqld]\n")
 	fmt.Fprintf(&b, "server_id = %d\n", id)
-	b.WriteString("log_bin = /var/log/mysql/mariadb-bin\nlog_bin_index = /var/log/mysql/mariadb-bin.index\n" +
-		"binlog_format = ROW\nlog_slave_updates = ON\ngtid_strict_mode = ON\nbinlog_expire_logs_seconds = 604800\n")
+	b.WriteString("log_bin = " + mdbLogBin + "\nlog_bin_index = " + mdbLogBin + ".index\n" +
+		"binlog_format = ROW\nlog_slave_updates = ON\ngtid_strict_mode = ON\nbinlog_expire_logs_seconds = 604800\n" +
+		// With a binary log, MariaDB refuses CREATE TRIGGER and CREATE FUNCTION
+		// from accounts without SUPER (error 1419): the first copy, loaded as each
+		// database's own account, stopped at its first trigger, and sites on the
+		// primary would lose the same right (seen on a real server). With ROW
+		// events the bodies are not replayed on the replica, so trusting them is
+		// what MariaDB's own documentation allows.
+		"log_bin_trust_function_creators = ON\n")
 	if primary {
 		fmt.Fprintf(&b, "bind_address = 127.0.0.1,%s\nssl_cert = %s\nssl_key = %s\n", listen, mdbCertPath, mdbKeyPath)
 	}
