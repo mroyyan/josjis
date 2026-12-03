@@ -18,7 +18,7 @@ func (g gitRunner) Run(ctx context.Context, bin string, args ...string) ([]byte,
 }
 func (g gitRunner) RunInput(ctx context.Context, bin string, in []byte, args ...string) ([]byte, error) {
 	if bin == dpkgQuery {
-		return []byte("php-fpm ii  2:8.4\nphp-cli ii  2:8.4\ncurl ii  8.14\nmariadb-server ii  1:11.8\npostgresql ii  16\npython3 ii  3.12\nnodejs ii  20\ngit ii  1:2.47\n"), nil
+		return []byte("php-fpm ii  2:8.4\nphp-cli ii  2:8.4\ncurl ii  8.14\nmariadb-server ii  1:11.8\npostgresql ii  16\npython3 ii  3.12\ngunicorn ii  23\nnodejs ii  20\ngit ii  1:2.47\n"), nil
 	}
 	return g.stageRunner.RunInput(ctx, bin, in, args...)
 }

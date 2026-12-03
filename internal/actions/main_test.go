@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bufio"
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"testing"
@@ -13,7 +14,12 @@ import (
 // The guard on tar streams (tarcap.go) would refuse those, so in tests it lets
 // a stream through unchanged when its first block is not a tar header; a real
 // archive still goes through the real guard.
+//
+// Most fake runners do not answer systemctl is-active or curl, so the check
+// after an app starts on a new release passes by default; the tests in
+// deploy_health_test.go put the real check back.
 func TestMain(m *testing.M) {
+	deployAppHealthy = func(context.Context, *Env, Site) error { return nil }
 	real := guardTarStream
 	guardTarStream = func(r io.Reader, dest string) (io.Reader, func() error) {
 		br := bufio.NewReaderSize(r, 512)

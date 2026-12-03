@@ -234,8 +234,14 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := installedPackages(ctx, env)["git"]; !ok {
+		pkgs := installedPackages(ctx, env)
+		if _, ok := pkgs["git"]; !ok {
 			return nil, invalid("install Git from Components first")
+		}
+		if site.Kind == "app" {
+			if err := appRuntimeMissing(pkgs, site); err != nil {
+				return nil, err
+			}
 		}
 		keyPath := keysDir + "/" + keyDomain
 		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
@@ -253,15 +259,19 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if err := env.Files.MkdirAll(dest, 0o755); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
 		}
-		cleanup := func() { _ = env.Files.RemoveAll(dest) }
+		cleanup := func() { _ = env.Files.RemoveAll(dest); _ = env.Files.Remove(dest + ".json") }
 		// The downloader runs as an unprivileged user and must own its target.
 		if err := env.Files.Chown(dest, unprivileged, unprivileged); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be prepared"}
 		}
-		if _, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...); err != nil {
+		if out, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...); err != nil {
 			cleanup()
-			return nil, &Error{Code: CodeFailed, Message: "the repository could not be downloaded; check the address, the branch and the deploy key"}
+			msg := "the repository could not be downloaded; check the address, the branch and the deploy key"
+			if why := gitFailure(out); why != "" {
+				msg += " (git: " + why + ")"
+			}
+			return nil, &Error{Code: CodeFailed, Message: msg}
 		}
 		// The release was written by the unprivileged downloader. It becomes
 		// root's, writable by root only, before anything else looks at it, so no
@@ -298,18 +308,60 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
 		}
+		prev, _ := env.Files.Readlink(base + "/current")
 		if err := env.Files.Symlink(link, base+"/current"); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched to the new release"}
 		}
-		pruneReleases(env, base, link)
 		if site.Kind == "app" {
-			if err := startApp(ctx, env, p.Domain); err != nil {
+			if err := startOrPutBack(ctx, env, site, base, prev); err != nil {
+				cleanup()
 				return nil, err
 			}
 		}
+		pruneReleases(env, base, link)
 		return map[string]string{"release": id, "result": "live"}, nil
 	}
+}
+
+// startOrPutBack starts an app on the release current now points at and checks
+// that it runs and answers on its port. When it does not, current goes back to
+// prev and the app is started there again.
+func startOrPutBack(ctx context.Context, env *Env, site Site, base, prev string) error {
+	err := restartAppSite(ctx, env, site)
+	if err == nil {
+		err = deployAppHealthy(ctx, env, site)
+	}
+	if err == nil {
+		return nil
+	}
+	if prev != "" && releaseLinkOK(prev) {
+		_ = env.Files.Symlink(prev, base+"/current")
+		_ = startApp(ctx, env, site.Domain)
+		return &Error{Code: CodeFailed, Message: "the app did not start or did not answer on its port on the new release; the previous release was put back (see the app's logs)"}
+	}
+	return &Error{Code: CodeFailed, Message: "the app did not start or did not answer on its port (see the app's logs)"}
+}
+
+// gitFailure is git's own reason from the output of a failed clone: the last
+// "fatal:" line, printable ASCII only and short, for the deploy's error.
+func gitFailure(out []byte) string {
+	why := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "fatal: ") {
+			why = strings.TrimPrefix(line, "fatal: ")
+		}
+	}
+	clean := strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e {
+			return -1
+		}
+		return r
+	}, why)
+	if len(clean) > 160 {
+		clean = clean[:160] + "..."
+	}
+	return strings.TrimSpace(clean)
 }
 
 // checkAppRelease checks that a release folder holds what the app's runtime
@@ -436,7 +488,7 @@ var DeployRollback = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "the site could not be switched"}
 		}
 		if site.Kind == "app" {
-			if err := startApp(ctx, env, p.Domain); err != nil {
+			if err := restartAppSite(ctx, env, site); err != nil {
 				return nil, err
 			}
 		}

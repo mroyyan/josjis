@@ -170,6 +170,9 @@ func procService(env *Env, s Site, p Proc) string {
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
 	b.WriteString("RestrictNamespaces=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nSystemCallArchitectures=native\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\n")
+	if rt != "php" {
+		b.WriteString(syscallDenied) // as the app service: Node.js and Python die on SIGSYS otherwise
+	}
 	b.WriteString("RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6\nSocketBindDeny=any\n")
 	if rt == "php" {
 		fmt.Fprintf(&b, "TemporaryFileSystem=/var/www:ro\nBindPaths=%s\nReadWritePaths=%s\n", root, root)

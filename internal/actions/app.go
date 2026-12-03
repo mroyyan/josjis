@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -47,6 +48,13 @@ func (s Site) validateApp() error {
 	return nil
 }
 
+// syscallDenied makes a system call outside the filter fail with EPERM instead
+// of killing the process. Runtimes probe calls they can live without: Node.js
+// (V8) calls pkey_alloc on CPUs with memory protection keys, and Gunicorn's
+// workers call setgroups and ignore EPERM. With the default (SIGSYS) both die
+// at start; checked on a real Debian 13 server.
+const syscallDenied = "SystemCallErrorNumber=EPERM\n"
+
 // renderUnit writes the service for one application. Everything variable has
 // been validated; the command is fixed by the runtime, never free text.
 func renderUnit(s Site, srv tuning.Server) string {
@@ -70,6 +78,7 @@ func renderUnit(s Site, srv tuning.Server) string {
 	b.WriteString("NoNewPrivileges=yes\nCapabilityBoundingSet=\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\n")
 	b.WriteString("ProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nProtectClock=yes\nProtectHostname=yes\nProtectProc=invisible\nProcSubset=pid\n")
 	b.WriteString("RestrictNamespaces=yes\nRestrictRealtime=yes\nRestrictSUIDSGID=yes\nLockPersonality=yes\nSystemCallArchitectures=native\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\n")
+	b.WriteString(syscallDenied)
 	b.WriteString("RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\n")
 	fmt.Fprintf(&b, "MemoryDenyWriteExecute=%s\nReadWritePaths=%s/data\nMemoryMax=%dM\nTasksMax=256\n\n[Install]\nWantedBy=multi-user.target\n", mdwe, root, tuning.AppMemoryMax(srv))
 	return b.String()
@@ -127,6 +136,46 @@ func startApp(ctx context.Context, env *Env, domain string) error {
 	}
 	return nil
 }
+
+// restartAppSite writes the site's service again when this version renders it
+// differently (a unit written by an older version keeps its old sandbox
+// otherwise), then restarts it on the current release.
+func restartAppSite(ctx context.Context, env *Env, s Site) error {
+	path := unitsDir + "/" + appUnit(s.Domain)
+	want := []byte(renderUnit(s, serverFacts(env)))
+	if have, err := env.Files.ReadFile(path); err != nil || !bytes.Equal(have, want) {
+		if err := env.Files.WriteAtomic(path, want, 0o644); err != nil {
+			return &Error{Code: CodeFailed, Message: "the service could not be written"}
+		}
+		if _, err := env.Run.Run(ctx, systemctl, "daemon-reload"); err != nil {
+			return &Error{Code: CodeFailed, Message: "systemd did not accept the service"}
+		}
+	}
+	return startApp(ctx, env, s.Domain)
+}
+
+// appRuntimeMissing names the component an app's runtime needs when it is not
+// installed. Without it the service fails at every start while a deploy would
+// otherwise report the new release as live.
+func appRuntimeMissing(pkgs map[string]string, s Site) error {
+	switch s.Runtime {
+	case "node":
+		if _, ok := pkgs["nodejs"]; !ok {
+			return invalid("install Node.js from Components first")
+		}
+	case "python":
+		_, py := pkgs["python3"]
+		_, gu := pkgs["gunicorn"]
+		if !py || !gu {
+			return invalid("install Python from Components first")
+		}
+	}
+	return nil
+}
+
+// deployAppHealthy is the check after an app starts on a new release; a
+// variable so tests without a real service can replace it.
+var deployAppHealthy = appHealthy
 
 func findApp(env *Env, domain string) (Site, error) {
 	sitesMu.Lock()
@@ -186,10 +235,11 @@ var AppRestart = &Def{
 		if err != nil {
 			return nil, err
 		}
-		if _, err := findApp(env, d); err != nil {
+		s, err := findApp(env, d)
+		if err != nil {
 			return nil, err
 		}
-		if err := startApp(ctx, env, d); err != nil {
+		if err := restartAppSite(ctx, env, s); err != nil {
 			return nil, err
 		}
 		return map[string]string{"domain": d, "result": "restarted"}, nil

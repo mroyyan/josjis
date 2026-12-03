@@ -16,7 +16,7 @@ type argvRunner struct {
 
 func (a *argvRunner) Run(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	if bin == dpkgQuery {
-		return []byte("git ii  1:2.47.3-0\n"), nil
+		return []byte("git ii  1:2.47.3-0\npython3 ii  3.13\ngunicorn ii  23\nnodejs ii  20\n"), nil
 	}
 	c := bin + " " + strings.Join(args, " ")
 	a.calls = append(a.calls, c)

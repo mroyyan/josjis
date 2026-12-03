@@ -296,6 +296,11 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 	artifactMu.Lock()
 	defer artifactMu.Unlock()
 	base := webRoot + "/" + site.Domain
+	if site.Kind == "app" {
+		if err := appRuntimeMissing(installedPackages(ctx, env), site); err != nil {
+			return nil, err
+		}
+	}
 	copyPath, err := copyArtifact(srcDomain, sha)
 	if err != nil {
 		return nil, err
@@ -350,14 +355,10 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 		return nil, &Error{Code: CodeFailed, Message: "the site could not be switched to the new release"}
 	}
 	if site.Kind == "app" {
-		if err := startApp(ctx, env, site.Domain); err != nil {
-			// The app did not come up on the new release: put the old one back.
-			if prev != "" && releaseLinkOK(prev) {
-				_ = env.Files.Symlink(prev, base+"/current")
-				_ = startApp(ctx, env, site.Domain)
-			}
+		// The app must run and answer on its port, or the old release goes back.
+		if err := startOrPutBack(ctx, env, site, base, prev); err != nil {
 			cleanup()
-			return nil, &Error{Code: CodeFailed, Message: "the app did not start on the new release; the previous release was put back"}
+			return nil, err
 		}
 	}
 	pruneReleases(env, base, link)

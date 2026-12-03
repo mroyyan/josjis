@@ -57,7 +57,7 @@ func has(args []string, s string) bool { return slicesContains(args, s) }
 func (r *stageRunner) RunInput(ctx context.Context, bin string, in []byte, args ...string) ([]byte, error) {
 	switch {
 	case bin == dpkgQuery:
-		return []byte("php-fpm ii  2:8.4\nphp-cli ii  2:8.4\ncurl ii  8.14\nmariadb-server ii  1:11.8\npostgresql ii  16\npython3 ii  3.12\nnodejs ii  20\n"), nil
+		return []byte("php-fpm ii  2:8.4\nphp-cli ii  2:8.4\ncurl ii  8.14\nmariadb-server ii  1:11.8\npostgresql ii  16\npython3 ii  3.12\ngunicorn ii  23\nnodejs ii  20\n"), nil
 	case bin == systemctl && len(args) > 0 && args[0] == "is-active":
 		if err := r.log(bin + " " + strings.Join(args, " ")); err != nil {
 			return nil, err
