@@ -37,6 +37,14 @@
 
   function withCode(_c, fn) { return J.withCode(fn); }
 
+  // Where a release came from: the branch and the short commit of a Git
+  // deploy, the short hash of a CI build, or the placeholder page.
+  function source(r) {
+    if (r.ref) { return r.ref + (r.commit ? ' @ ' + r.commit.slice(0, 7) : '') + (r.dir ? ' · /' + r.dir : ''); }
+    if (r.artifact) { return 'build ' + r.artifact.slice(0, 12) + (r.branch ? ' · ' + r.branch : ''); }
+    return 'Initial page';
+  }
+
   function loadReleases() {
     return J.get(base + '/deployments').then(function (j) {
       var box = document.getElementById('releases');
@@ -45,13 +53,13 @@
       if (j.error) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'Could not load releases. Is the agent running?')); return; }
       var live = j.releases.filter(function (r) { return r.live; })[0];
       document.getElementById('live').textContent = live ? live.id : '–';
-      document.getElementById('live-sub').textContent = live && live.ref ? live.ref + ' · ' + (live.repo || '') : 'Placeholder page';
+      document.getElementById('live-sub').textContent = live && live.ref ? live.ref + (live.commit ? ' @ ' + live.commit.slice(0, 7) : '') + ' · ' + (live.repo || '') : live && live.artifact ? source(live) : 'Placeholder page';
       if (!j.releases.length) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'No releases yet.')); }
       j.releases.forEach(function (r) {
         var row = J.el('div', 'u12eby6b');
         var t = J.el('div', 'uckcaff');
         t.appendChild(J.el('div', 'm uc5cz4b', r.id));
-        t.appendChild(J.el('div', 'u5aig9x', r.ref ? r.ref + (r.dir ? ' · /' + r.dir : '') : 'Initial page'));
+        t.appendChild(J.el('div', 'u5aig9x', source(r)));
         row.appendChild(t);
         row.appendChild(J.el('span', r.live ? 'u157t3k7' : 'udsyzcy', r.live ? 'Live' : 'Kept'));
         var b = J.el('button', r.live ? 'uj6wsm7' : 'u1kqmo6m', 'Roll back');

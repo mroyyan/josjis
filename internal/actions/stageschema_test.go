@@ -345,6 +345,8 @@ type schemaRunner struct {
 	n       int
 	loads   []string // what each load was given
 	dumpArg []string
+	// failLoad, when set, is the error of the next load (then it is cleared).
+	failLoad func() error
 }
 
 func (r *schemaRunner) RunStream(ctx context.Context, bin string, w io.Writer, args ...string) error {
@@ -386,6 +388,10 @@ func (r *schemaRunner) Run(ctx context.Context, bin string, args ...string) ([]b
 func (r *schemaRunner) RunPipe(ctx context.Context, bin string, in io.Reader, args ...string) error {
 	b, _ := io.ReadAll(in)
 	r.loads = append(r.loads, string(b))
+	if f := r.failLoad; f != nil {
+		r.failLoad = nil
+		return f()
+	}
 	return r.stageRunner.RunPipe(ctx, bin, bytes.NewReader(b), args...)
 }
 

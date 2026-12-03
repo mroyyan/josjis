@@ -41,6 +41,9 @@ type ReleaseMeta struct {
 	// Branch the branch name it was tagged with (docs/artifact-deploy-design.md).
 	Artifact string `json:"artifact,omitempty"`
 	Branch   string `json:"branch,omitempty"`
+	// Commit is the full id of the commit a Git deploy checked out (HEAD after
+	// the clone, read in the same sandboxed unit); empty when git did not say.
+	Commit string `json:"commit,omitempty"`
 }
 
 type deployParams struct {
@@ -161,9 +164,38 @@ func cloneArgv(repo, ref, dest, keyPath string) []string {
 		a = append(a, "--property=LoadCredential=key:"+keyPath)
 		cfg = append(cfg, "-c", "core.sshCommand="+sshCommand(repo))
 	}
-	a = append(a, gitBin)
+	// The clone and the read of the commit it checked out run in the same
+	// unit, through a fixed script: every variable is a positional argument.
+	a = append(a, shBin, "-c", cloneScript, "sh", dest, gitBin)
 	a = append(a, cfg...)
 	return append(a, "clone", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules", "--branch", ref, "--", repo, dest)
+}
+
+// cloneScript runs the clone given as its arguments after the folder, then
+// prints the commit the folder's HEAD points at on a line of its own. A
+// failed clone exits with git's status; a failed read only leaves the line out.
+const cloneScript = `d=$1; shift; "$@" || exit; h=$(` + gitBin + ` -c core.hooksPath=/dev/null -C "$d" rev-parse --verify --quiet "HEAD^{commit}") || exit 0; printf '` + headMarker + `%s\n' "$h"`
+
+const (
+	shBin      = "/bin/sh"
+	headMarker = "josjis-head "
+)
+
+var commitRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// cloneCommit is the commit printed by cloneScript: the last marker line of
+// the output, kept only when it is a full 40-hex commit id.
+func cloneCommit(out []byte) string {
+	commit := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), headMarker); ok {
+			commit = rest
+		}
+	}
+	if !commitRe.MatchString(commit) {
+		return ""
+	}
+	return commit
 }
 
 // pinnedHostKeys are the published ed25519 host keys of the big git hosts. A
@@ -265,7 +297,8 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be prepared"}
 		}
-		if out, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...); err != nil {
+		out, err := env.Run.Run(ctx, systemdRun, cloneArgv(p.Repo, p.Ref, dest, keyPath)...)
+		if err != nil {
 			cleanup()
 			msg := "the repository could not be downloaded; check the address, the branch and the deploy key"
 			if why := gitFailure(out); why != "" {
@@ -303,7 +336,8 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 				return nil, err
 			}
 		}
-		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix()})
+		commit := cloneCommit(out)
+		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix(), Commit: commit})
 		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, 0o600); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
@@ -320,7 +354,11 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			}
 		}
 		pruneReleases(env, base, link)
-		return map[string]string{"release": id, "result": "live"}, nil
+		res := map[string]string{"release": id, "result": "live"}
+		if commit != "" {
+			res["commit"] = commit
+		}
+		return res, nil
 	}
 }
 
@@ -443,6 +481,9 @@ var DeployList = &Def{
 			if b, err := env.Files.ReadFile(base + "/releases/" + n + ".json"); err == nil {
 				_ = json.Unmarshal(b, &m)
 				m.ID = n
+				if !commitRe.MatchString(m.Commit) {
+					m.Commit = ""
+				}
 			}
 			out = append(out, row{m, live == "releases/"+n || strings.HasPrefix(live, "releases/"+n+"/")})
 		}
