@@ -22,6 +22,12 @@ What is known and not done after 0.33.1. Each item says why it matters and what 
 ## Product
 
 - **Staging for every site kind** (static, PHP, app): files, environment and database, a push back to live, an automatic rollback, and a manual "undo the last push" with an option to restore the database from the pre-push backup. For apps the push promotes the tested release. Designed in [staging-generic-design.md](staging-generic-design.md); build order there (steps 1-2 first: static and PHP copy, then push of files and environment). Not built.
+- **Roadmap features, in the order to build them:**
+  1. Staging for every site kind (the item above).
+  2. **Artifact mode for deploys.** The build runs in CI; the panel only receives the result through a narrow per-site upload key, and activation stays a human step. Designed in [artifact-deploy-design.md](artifact-deploy-design.md). Fits the app promotion in the staging design.
+  3. **Per-branch preview.** Each branch gets its own address. Caddy only; builds on staging and deploy, so after 1 and 2. Designed in [artifact-deploy-design.md](artifact-deploy-design.md).
+  4. **Per-site Redis instances.** The only full fix for a site's endless Lua script (the watchdog only limits the damage, and cannot kill a script that already wrote data). Big and security-sensitive.
+  5. **Keeping data in sync between servers** and a database that is not a single point of failure (file sync, automatic failover). PostgreSQL primary and replica with a manual promote exists, see [replication.md](replication.md). Biggest and least needed for one person, so last.
 - **Uptime "check this server directly"** is done (a site monitor can connect to this server on port 80/443 with the site name). Checked on the server: a name without DNS fails the normal way and passes the direct way in 3 ms.
 - **The e2e scripts** (`tools/e2e`, `api` and `mobile`) ran against the Lightsail panel through the tunnel: 14/14 API checks and 29/29 pages at 375 px with no sideways scroll, including the new site tabs. The `passkey` and `dialogs` scripts and `e2e.yml` on GitHub have not run against a real server.
 - **Site tabs** are grouped: Tasks, Performance, Processes, Activity and SFTP sit behind "More" (open by itself on one of those pages). Checked on the server at 1440 px; not yet at phone width.
