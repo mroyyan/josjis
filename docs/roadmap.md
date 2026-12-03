@@ -139,12 +139,11 @@ Ordered by how often people need it and how well it fits Josjis's rule of a clos
 ### To build
 Decided to build, in no fixed order. Each one still needs a short design first.
 - [x] MongoDB, from the vendor's repository: built, not tested on a real system yet.
-- [ ] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)).
-- [ ] More one-click apps: Nextcloud, Drupal, Laravel, Ghost.
-- [ ] MariaDB replication.
-- [ ] ICMP ping in uptime monitors (needs raw sockets).
-- [ ] Light theme.
-
+- [x] Schema-only push for staging (step 5 of [staging-generic-design.md](staging-generic-design.md)): built and run on a real server for MariaDB 11.8 and PostgreSQL 17.
+- [x] More one-click apps: Nextcloud and n8n built (unit-tested only); Laravel is guidance only, because Composer cannot be pinned; Drupal and Ghost were dropped.
+- [x] MariaDB replication with an assisted promote: built, not tested on two real servers.
+- [x] ICMP ping in uptime monitors: built with an unprivileged socket and run on a real server.
+- [x] Light theme: built, checked in a browser on the main pages only.
 - [ ] PHP sites in Deploy from Git and in artifact mode (Laravel, Symfony, WordPress custom): the build runs in CI, including `vendor/`; nothing from the repository runs on the server.
 - [ ] Python apps in Deploy from Git and in artifact mode that really work: define what a release holds (the code and a virtual environment that matches the server's Python and architecture, or wheels), check it, and run it on a real server. Today it is unit-tested only.
 - [ ] Run Node.js and Python deploys from Git on a real server, to see that what the docs list as supported works.
