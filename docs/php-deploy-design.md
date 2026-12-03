@@ -312,6 +312,7 @@ Built on 2026-12-03 with the recommended answer to every open question. **Unit t
 - A Git deploy of a PHP site refuses the `dir` (subfolder) option: deploy the top of a deploy branch.
 - `deploy.list` reports `live` from the record and `current_differs` when `current` disagrees.
 - Release mode can be turned off again before the first release (not in the design; cheap and useful for a wrong preset).
+- `releases/` itself is made root's (0755) when release mode is turned on and before every release (not in the design): a folder the site made there before would otherwise let it change releases in place. The site can still rename `releases/` aside, as the design says.
 - The front-controller preset defaults to `public/` and may use the release itself; plain PHP defaults to the release itself and may use `public/`.
 
 **Not built (phases 2 and 3, as planned):** prepared releases (`switch: false`), `release.switch`, `release.run` and migrations with a database backup, the FastCGI check before the switch, `site.releases.convert`, the WordPress theme or plugin folder deploy, staging, previews, sync and transfer of release-mode sites, rendering the panel's environment variables into `.env`, an FPM reload for `isolation: service` sites after a switch.

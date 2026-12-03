@@ -160,6 +160,9 @@ func TestAPHPReleaseIsCheckedLinkedSwitchedAndRecorded(t *testing.T) {
 	if fs.links[phpBase+"/current"] != "releases/20261201-103002" {
 		t.Fatalf("current: %v", fs.links)
 	}
+	if fs.owner[phpBase+"/releases"] != [2]int{0, 0} || fs.modes[phpBase+"/releases"] != 0o755 {
+		t.Fatalf("releases/ is not root's: %v %o", fs.owner[phpBase+"/releases"], fs.modes[phpBase+"/releases"])
+	}
 	// Links with fixed relative targets into data/, owned by the site's user.
 	want := map[string]string{
 		rel + "/storage":        "../../data/storage",
@@ -1035,6 +1038,19 @@ func TestReleaseLinksAreMadeWithoutFollowingAndNeverFollowedAfterwards(t *testin
 	if _, err := os.Lstat(l.rel); !os.IsNotExist(err) {
 		t.Fatalf("the oldest release was not pruned: %v", err)
 	}
+	l.outsideUntouched(t)
+}
+
+func TestAReleasesFolderSwappedForALinkIsNeverUsed(t *testing.T) {
+	l := newReleaseLayout(t)
+	e := l.e
+	mustT(t, lockReleasesDir(e, l.base))
+	mustT(t, os.Rename(filepath.Join(l.base, "releases"), filepath.Join(l.base, "releases.real")))
+	mustT(t, os.Symlink(l.outside, filepath.Join(l.base, "releases")))
+	if err := lockReleasesDir(e, l.base); err == nil {
+		t.Fatal("a releases folder that is a link was accepted")
+	}
+	pruneReleases(e, l.base, "releases/20261201-103002")
 	l.outsideUntouched(t)
 }
 

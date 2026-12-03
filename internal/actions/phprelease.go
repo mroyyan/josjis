@@ -459,6 +459,25 @@ func preparePHPRelease(env *Env, dest string, links []ReleaseLink, writable []st
 	return nil
 }
 
+// lockReleasesDir makes the site's releases/ folder root's, 0755, so the site
+// cannot write into it (a folder the site made there before release mode
+// becomes root's too). The site still owns the folder above it and could
+// rename releases/ aside; that weakness is documented, not fixed here.
+func lockReleasesDir(env *Env, base string) error {
+	dir := base + "/releases"
+	fail := &Error{Code: CodeFailed, Message: "the releases folder could not be made root's (it may have been replaced by a link, which is never followed)"}
+	if err := env.Files.MkdirAll(dir, 0o755); err != nil {
+		return fail
+	}
+	if err := env.Files.Chown(dir, releaseRootUID, releaseRootGID); err != nil {
+		return fail
+	}
+	if err := env.Files.Chmod(dir, 0o755); err != nil {
+		return fail
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------- switching
 
 // releaseApply changes one site's record and has the web server render,
@@ -633,6 +652,10 @@ func activatePHPRelease(ctx context.Context, env *Env, domain, id string, meta R
 	cleanup := func() { _ = env.Files.RemoveAll(dest); _ = env.Files.Remove(dest + ".json") }
 	s, err := phpReleaseSite(env, domain)
 	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	if err := lockReleasesDir(env, base); err != nil {
 		cleanup()
 		return nil, err
 	}
@@ -1046,6 +1069,9 @@ var SiteReleases = &Def{
 				return err
 			}
 			if err := ensureReleaseData(env, s, uid, webGID); err != nil {
+				return err
+			}
+			if err := lockReleasesDir(env, webRoot+"/"+s.Domain); err != nil {
 				return err
 			}
 			if s.Release == "" && s.Preset == "laravel" {
