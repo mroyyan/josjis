@@ -148,7 +148,7 @@ func cleanName(n string) (string, bool) {
 // password is a failure that counts towards the lock, and too many end the session.
 func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, user *store.User, sess *session.Session, action, password string) bool {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) || !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.ipLimit.AllowAddr(ip) || !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return false
@@ -157,10 +157,9 @@ func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, user *s
 	if err == nil && ok {
 		return true
 	}
-	now := s.cfg.DB.Now().Unix()
-	n, _ := s.cfg.DB.RecordFailure(r.Context(), user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
+	locked := s.countFailure(r.Context(), user, ip)
 	s.audit(r.Context(), user.Username, action, "", ip, "denied", "wrong password")
-	if n >= lockAfter {
+	if locked {
 		_ = s.cfg.Sessions.RevokeID(r.Context(), sess.ID)
 	}
 	writeError(w, http.StatusForbidden, "the password is wrong")
@@ -433,7 +432,7 @@ func assertionOptions(rpID string, ch []byte, allow []store.Passkey) map[string]
 // handlePasskeyOptions starts the passkey step after the password.
 func (s *Server) handlePasskeyOptions(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -442,7 +441,7 @@ func (s *Server) handlePasskeyOptions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
@@ -478,7 +477,7 @@ func (s *Server) handlePasskeyOptions(w http.ResponseWriter, r *http.Request) {
 // handlePasskeyOptionsDiscoverable starts passwordless sign-in. No account is
 // named: the authenticator offers the passkeys it holds for this site.
 func (s *Server) handlePasskeyOptionsDiscoverable(w http.ResponseWriter, r *http.Request) {
-	if !s.ipLimit.Allow(clientIP(r)) {
+	if !s.ipLimit.AllowAddr(clientIP(r)) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -562,7 +561,7 @@ func (s *Server) verifyPasskey(r *http.Request, req *passkeyAssertRequest, user 
 		if err != nil || len(handle) == 0 || string(h) != string(handle) {
 			return user, "user handle mismatch", errUncounted
 		}
-		if !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+		if !s.userAllowed(user.Username, clientIP(r)) || s.accountLocked(r.Context(), user, clientIP(r)) {
 			return user, "locked or rate limited", errUncounted
 		}
 	}
@@ -605,7 +604,7 @@ func (s *Server) verifyPasskey(r *http.Request, req *passkeyAssertRequest, user 
 // of an authenticator code. Failures count exactly like wrong codes.
 func (s *Server) handlePasskey(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -618,7 +617,7 @@ func (s *Server) handlePasskey(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
@@ -635,7 +634,7 @@ func (s *Server) handlePasskey(w http.ResponseWriter, r *http.Request) {
 // factor, and the passkey itself for the password.
 func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return

@@ -4,7 +4,6 @@ import (
 	"context"
 	"josjis/internal/actions"
 	"net/http"
-	"time"
 
 	"josjis/internal/accounts"
 	"josjis/internal/auth"
@@ -12,26 +11,6 @@ import (
 	"josjis/internal/store"
 	"josjis/internal/validate"
 )
-
-const (
-	lockAfter   = 5                // failures before an account is locked
-	maxLockTime = 60 * time.Minute // upper limit of the lock
-)
-
-// lockDuration doubles from one minute with every failure past the threshold.
-func lockDuration(failures int) time.Duration {
-	if failures < lockAfter {
-		return 0
-	}
-	d := time.Minute
-	for i := lockAfter; i < failures && d < maxLockTime; i++ {
-		d *= 2
-	}
-	if d > maxLockTime {
-		d = maxLockTime
-	}
-	return d
-}
 
 // One message for every credential problem, so responses do not reveal which
 // accounts exist or which are locked.
@@ -62,7 +41,7 @@ type loginRequest struct {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	defer s.releaseSoon()
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -78,9 +57,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
 	}
-	if !s.userLimit.Allow(req.Username) {
-		w.Header().Set("Retry-After", "30")
-		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
+	if !s.userAllowed(req.Username, ip) {
+		tooMany(w)
 		return
 	}
 
@@ -90,16 +68,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		hash = user.PassHash
 	}
 	ok, rehash, verr := auth.VerifyPassword(req.Password, hash)
-	now := s.cfg.DB.Now().Unix()
-	locked := err == nil && user.LockedUntil > now
+	locked := err == nil && s.accountLocked(ctx, user, ip)
 	if err != nil || verr != nil || !ok || locked || user.Disabled {
 		if err == nil && !locked && !user.Disabled {
-			n, _ := s.cfg.DB.RecordFailure(ctx, user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
+			s.countFailure(ctx, user, ip)
 			s.audit(ctx, req.Username, "login", "password", ip, "denied", "")
-			if n+0 == lockAfter {
-				s.audit(ctx, req.Username, "account.lock", "", ip, "denied", "too many failures")
-				s.notifier.Notify("account.locked", req.Username, "Account "+req.Username+" was locked after repeated wrong passwords (from "+ip+").")
-			}
 		} else if err != nil {
 			s.audit(ctx, "unknown", "login", "password", ip, "denied", "no such user")
 		} else {
@@ -158,10 +131,9 @@ func (s *Server) failSecondFactor(w http.ResponseWriter, r *http.Request, user *
 // passkey that did not verify) towards the lock. detail goes to the audit log only.
 func (s *Server) failSecondFactorDetail(w http.ResponseWriter, r *http.Request, user *store.User, token, how, detail string) {
 	ctx := r.Context()
-	now := s.cfg.DB.Now().Unix()
-	n, _ := s.cfg.DB.RecordFailure(ctx, user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
+	locked := s.countFailure(ctx, user, clientIP(r))
 	s.audit(ctx, user.Username, "login", how, clientIP(r), "denied", detail)
-	if n >= lockAfter {
+	if locked {
 		// Too many wrong codes ends the pending session so the password must be entered again.
 		_ = s.cfg.Sessions.Revoke(ctx, token)
 		s.clearCookie(w, s.pendName)
@@ -179,7 +151,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, user *store
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	_ = s.cfg.DB.ResetFailures(ctx, user.ID)
+	s.recordSuccess(ctx, user, clientIP(r))
 	s.clearCookie(w, s.pendName)
 	s.setCookie(w, s.cookieName, token, int(s.cfg.Sessions.Absolute.Seconds()))
 	s.audit(ctx, user.Username, "login", how, clientIP(r), "ok", "")
@@ -191,7 +163,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, user *store
 
 func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -204,7 +176,7 @@ func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
@@ -232,7 +204,7 @@ func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRecovery(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	if !s.ipLimit.Allow(ip) {
+	if !s.ipLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -245,7 +217,7 @@ func (s *Server) handleRecovery(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
@@ -296,7 +268,7 @@ func itoa(n int) string {
 func (s *Server) handleReauth(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	user, sess := userFrom(r), sessionFrom(r)
-	if !s.ipLimit.Allow(ip) || !s.userLimit.Allow(user.Username) || user.LockedUntil > s.cfg.DB.Now().Unix() {
+	if !s.ipLimit.AllowAddr(ip) || !s.userAllowed(user.Username, ip) || s.accountLocked(r.Context(), user, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return
@@ -316,16 +288,15 @@ func (s *Server) handleReauth(w http.ResponseWriter, r *http.Request) {
 		valid = err == nil && won
 	}
 	if !valid {
-		now := s.cfg.DB.Now().Unix()
-		n, _ := s.cfg.DB.RecordFailure(r.Context(), user.ID, now+int64(lockDuration(user.FailedCount+1).Seconds()))
+		locked := s.countFailure(r.Context(), user, ip)
 		s.audit(r.Context(), user.Username, "reauth", "", ip, "denied", "")
-		if n >= lockAfter {
+		if locked {
 			_ = s.cfg.Sessions.RevokeID(r.Context(), sess.ID)
 		}
 		writeError(w, http.StatusUnauthorized, "invalid code")
 		return
 	}
-	_ = s.cfg.DB.ResetFailures(r.Context(), user.ID)
+	s.recordSuccess(r.Context(), user, ip)
 	at := s.cfg.DB.Now().Unix()
 	if err := s.cfg.DB.SetReauth(r.Context(), sess.ID, at); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")

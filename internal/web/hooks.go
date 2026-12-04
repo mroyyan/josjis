@@ -219,7 +219,7 @@ func verifyGitLab(secret, header string) bool {
 // configured branch redeploys exactly what the administrator set up.
 func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 	ip := s.hookClientIP(r)
-	if !s.hookLimit.Allow(ip) {
+	if !s.hookLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many requests")
 		return

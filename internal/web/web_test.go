@@ -485,19 +485,25 @@ func TestLoginRateLimitPerAddress(t *testing.T) {
 	}
 }
 
-func TestPerAccountRateLimitStopsDistributedGuessing(t *testing.T) {
+func TestPerAccountRateLimitIsPerSource(t *testing.T) {
 	f := setup(t, false)
 	f.s.userLimit = ratelimit.New(6, 3, 100)
+	// One source spends its own budget on the account...
+	b := f.browser()
 	limited := false
 	for i := 0; i < 8; i++ {
-		b := f.browser()
-		b.ip = "192.0.2." + itoa(i+1) + ":1" // a different address every time
 		if w := b.do("POST", "/api/v1/auth/login", map[string]string{"username": "owner", "password": "guess-number-" + itoa(i)}); w.Code == 429 {
 			limited = true
 		}
 	}
 	if !limited {
-		t.Fatal("guessing one account from many addresses was not throttled")
+		t.Fatal("guessing one account from one address was not throttled")
+	}
+	// ...which must not stop the owner from another address.
+	o := f.browser()
+	o.ip = "198.51.100.7:1"
+	if w := o.do("POST", "/api/v1/auth/login", map[string]string{"username": "owner", "password": f.pass["owner"]}); w.Code != 200 {
+		t.Fatalf("a stranger spent the owner's rate limit: %d %s", w.Code, body(w))
 	}
 }
 

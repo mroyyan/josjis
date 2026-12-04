@@ -3,6 +3,7 @@
 package ratelimit
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -107,3 +108,24 @@ func (l *Limiter) Len() int {
 	defer l.mu.Unlock()
 	return len(l.m)
 }
+
+// Bucket is the key a client address is limited under: an IPv4 address as it is, an IPv6 address
+// as its /64 (one subscriber, who can switch between 2^64 addresses at no cost). Anything that is
+// not an address is returned unchanged.
+func Bucket(addr string) string {
+	a, err := netip.ParseAddr(addr)
+	if err != nil {
+		return addr
+	}
+	a = a.Unmap().WithZone("")
+	if a.Is6() {
+		p, err := a.Prefix(64)
+		if err == nil {
+			return p.String()
+		}
+	}
+	return a.String()
+}
+
+// AllowAddr is Allow for a client address: see Bucket.
+func (l *Limiter) AllowAddr(addr string) bool { return l.Allow(Bucket(addr)) }

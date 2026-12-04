@@ -4,6 +4,7 @@
 //	josjis agent         privileged helper, listens on a unix socket
 //	josjis setup         install the binary and systemd units
 //	josjis init-admin    create the first administrator on the server
+//	josjis unlock-user   clear the failures and the lock of one account
 //	josjis audit-verify  check an audit log for tampering
 package main
 
@@ -47,6 +48,8 @@ func main() {
 		err = runSetup(os.Args[2:])
 	case "init-admin":
 		err = runInitAdmin(os.Args[2:])
+	case "unlock-user":
+		err = runUnlockUser(os.Args[2:])
 	case "audit-verify":
 		err = runAuditVerify(os.Args[2:])
 	case "version", "--version", "-v":
@@ -92,6 +95,7 @@ Usage:
   josjis rollback     go back to the previous program after an update (root)
   josjis backup-decrypt --key FILE --in FILE [--out FILE]
   josjis init-admin   [--data DIR] [--user NAME]
+  josjis unlock-user  --user NAME [--data DIR]   clear the lock of an account (root or the josjis user)
   josjis audit-verify (--db FILE | --file FILE)
   josjis version
 `)

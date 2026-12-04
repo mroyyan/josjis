@@ -287,6 +287,20 @@ var migrations = []string{
 		revoked    INTEGER NOT NULL DEFAULT 0
 	);
 	CREATE INDEX artifact_keys_domain ON artifact_keys(domain);`,
+	// 13: sign-in failures are counted per (account, source address bucket), so strangers cannot
+	// lock an account out for its owner. users.failed_count / locked_until stay as the
+	// account-wide total (a much higher threshold, not applied to addresses that signed in
+	// before); failed_at lets the total decay.
+	`ALTER TABLE users ADD COLUMN failed_at INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE login_failures (
+		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		bucket       TEXT NOT NULL,
+		failed_count INTEGER NOT NULL DEFAULT 0,
+		locked_until INTEGER NOT NULL DEFAULT 0,
+		last_failure INTEGER NOT NULL DEFAULT 0,
+		last_success INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user_id, bucket)
+	) WITHOUT ROWID;`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

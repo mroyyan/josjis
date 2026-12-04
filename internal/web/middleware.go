@@ -105,7 +105,7 @@ func (s *Server) sameOrigin(r *http.Request) bool {
 // public wraps endpoints used before a session exists.
 func (s *Server) public(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.apiLimit.Allow(clientIP(r)) {
+		if !s.apiLimit.AllowAddr(clientIP(r)) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return
@@ -156,7 +156,7 @@ func (s *Server) cookieValue(r *http.Request, name string) string {
 func (s *Server) authed(min store.Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
-		if !s.apiLimit.Allow(ip) {
+		if !s.apiLimit.AllowAddr(ip) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return

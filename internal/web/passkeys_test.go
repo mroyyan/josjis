@@ -226,8 +226,8 @@ func TestPasskeyFailuresCountAndLockLikeCodes(t *testing.T) {
 				t.Fatalf("%s: pending session kept after lock: %d", name, w.Code)
 			}
 			u, _ := f.db.UserByName(t.Context(), "ops")
-			if u.LockedUntil <= f.now.Unix() {
-				t.Fatal("account not locked")
+			if _, until := f.db.BucketFailures(t.Context(), u.ID, "192.0.2.10"); until <= f.now.Unix() {
+				t.Fatal("account not locked for this address")
 			}
 		}
 		n++
@@ -444,13 +444,13 @@ func TestPasswordlessIsRefusedForLockedOrDisabledAccounts(t *testing.T) {
 	s.do("POST", "/api/v1/account/passkeys/login", map[string]any{"enabled": true, "password": f.pass["ops"]})
 	handle := handleOf(t, f, "ops")
 	u, _ := f.db.UserByName(t.Context(), "ops")
-	_ = f.db.SetLock(t.Context(), u.ID, f.now.Unix()+600)
+	_ = f.db.SetBucketLock(t.Context(), u.ID, "192.0.2.10", f.now.Unix()+600)
 	b := f.pkBrowser()
 	o, _ := getOptions(t, b, "/api/v1/auth/passkey/login/options", nil)
 	if w := b.do("POST", "/api/v1/auth/passkey/login", assertionBody(a, good(o, t), handle)); w.Code != 401 {
 		t.Fatalf("locked: %d", w.Code)
 	}
-	_ = f.db.SetLock(t.Context(), u.ID, 0)
+	_ = f.db.SetBucketLock(t.Context(), u.ID, "192.0.2.10", 0)
 	admin := f.pkBrowser()
 	admin.signIn("owner")
 	admin.reauthed("owner")

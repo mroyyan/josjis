@@ -34,7 +34,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if !s.userLimit.Allow(user.Username) {
+	if !s.userAllowed(user.Username, ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return

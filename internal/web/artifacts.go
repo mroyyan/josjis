@@ -88,7 +88,7 @@ func (s *Server) artifactDir(domain string) string {
 func (s *Server) artifactKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
-		if !s.apiLimit.Allow(ip) {
+		if !s.apiLimit.AllowAddr(ip) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return
