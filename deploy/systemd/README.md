@@ -20,6 +20,8 @@ ssh -L PORT:127.0.0.1:PORT you@server   # PORT: see /etc/josjis/panel.env (8888 
 
 Then open `http://127.0.0.1:PORT`.
 
+The panel unit passes `$JOSJIS_EXTRA` (unbraced, so it is empty and dropped when unset) to the panel. `josjis public enable` writes the flags of the opt-in public mode there, in `/etc/josjis/panel.env`; see [docs/public-mode.md](../../docs/public-mode.md).
+
 Check the sandbox:
 
 ```sh

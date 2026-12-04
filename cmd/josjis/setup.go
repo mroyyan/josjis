@@ -36,6 +36,14 @@ type setupEnv struct {
 	Addrs    func() []netip.Addr
 	Outbound func() netip.Addr
 	SudoUser string
+	// Public, when set, also sets up the public mode (setup --public).
+	Public *setupPublic
+}
+
+// setupPublic is the public mode requested with setup --public.
+type setupPublic struct {
+	Env  publicEnv
+	Opts publicOpts
 }
 
 // writableDirs are the folders the agent's unit lists as writable.
@@ -53,15 +61,32 @@ const (
 func runSetup(args []string) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
+	public := fs.Bool("public", false, "also set up the opt-in public mode (needs --domain); see docs/public-mode.md")
+	domain, email, skipDNS, ips := publicFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
+	}
+	var sp *setupPublic
+	if *public {
+		o, err := parsePublicFlags("setup", []string{"--domain", *domain, "--email", *email})
+		if err != nil {
+			return err
+		}
+		if o.Domain == "" {
+			return usageError("--public needs --domain NAME (the name that points to this server)")
+		}
+		o.SkipDNS, o.ExtraIPs = *skipDNS, *ips
+		sp = &setupPublic{Env: realPublicEnv(), Opts: o}
+	} else if *domain != "" || *email != "" || *skipDNS || len(*ips) > 0 {
+		return usageError("--domain, --email, --skip-dns-check and --public-ip belong to --public")
 	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	return doSetup(setupEnv{
-		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
+		Public: sp,
+		Self:   self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -137,6 +162,18 @@ func doSetup(e setupEnv) error {
 	}
 	if err := e.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
+	}
+	if e.Public != nil {
+		// The services are not started by setup, so nothing is exposed before the administrator
+		// exists; if the panel is already running (a repeated run), the administrator is required.
+		pe := e.Public.Env
+		pe.Root, pe.IsUID, pe.Out = e.Root, e.IsUID, e.Out
+		fmt.Fprint(e.Out, "Installed. Now the public mode.\n\n")
+		return enablePublic(pe, e.Public.Opts)
+	}
+	if c, ok := (publicEnv{Root: e.Root}).readPanelEnv(); ok && c.isPublic() {
+		fmt.Fprintf(e.Out, "Installed.\n\nThe panel is in public mode and stays so: %s\nSee: josjis public status   (turn it off: sudo josjis public disable)\n", c.origin())
+		return nil
 	}
 	addrs, outbound := e.Addrs, e.Outbound
 	if addrs == nil {

@@ -11,7 +11,9 @@ Type=simple
 #   ssh -L PORT:127.0.0.1:PORT you@server
 Environment=JOSJIS_LISTEN=127.0.0.1:8888
 EnvironmentFile=-/etc/josjis/panel.env
-ExecStart=/usr/local/bin/josjis panel --listen ${JOSJIS_LISTEN} --data /var/lib/josjis --agent-socket /run/josjis/agent.sock
+# $JOSJIS_EXTRA (unbraced, so systemd splits it into words and drops it when it is not set) holds
+# the flags of the opt-in public mode, written by `josjis public enable`; see docs/public-mode.md.
+ExecStart=/usr/local/bin/josjis panel --listen ${JOSJIS_LISTEN} --data /var/lib/josjis --agent-socket /run/josjis/agent.sock $JOSJIS_EXTRA
 Restart=on-failure
 RestartSec=2s
 

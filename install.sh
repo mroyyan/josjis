@@ -6,7 +6,13 @@
 #   sudo sh install.sh [vX.Y.Z]
 #
 # Nothing is started. After this, create the administrator and enable the services
-# as printed at the end.
+# as printed at the end. The panel is private (loopback only) unless you opt in:
+#
+#   sudo sh install.sh --public --domain panel.example.com [--email you@example.com]
+#
+# sets up the public mode as well (HTTPS with Let's Encrypt on the panel's own port; the name must
+# already point to this server). Other options for it: --skip-dns-check, --public-ip ADDRESS.
+# Read docs/public-mode.md first.
 set -eu
 
 REPO="mroyyan/josjis"
@@ -35,7 +41,31 @@ else
   die "curl or wget is required"
 fi
 
-TAG="${1:-}"
+# Arguments: an optional version, then the options of the public mode, passed on to `josjis setup`.
+TAG=""
+PUBLIC=0
+DOMAIN=""
+n=$#
+while [ "$n" -gt 0 ]; do
+  a="$1"; shift; n=$((n - 1))
+  case "$a" in
+    v[0-9]*) [ -z "$TAG" ] || die "more than one version given"; TAG="$a" ;;
+    --public) PUBLIC=1; set -- "$@" "$a" ;;
+    --domain|--email|--public-ip)
+      [ "$n" -gt 0 ] || die "$a needs a value"
+      v="$1"; shift; n=$((n - 1))
+      [ "$a" != "--domain" ] || DOMAIN="$v"
+      set -- "$@" "$a" "$v" ;;
+    --domain=*) DOMAIN="${a#--domain=}"; set -- "$@" "$a" ;;
+    --email=*|--public-ip=*|--skip-dns-check) set -- "$@" "$a" ;;
+    *) die "unknown argument '$a' (usage: sh install.sh [vX.Y.Z] [--public --domain NAME [--email ADDRESS]])" ;;
+  esac
+done
+if [ "$PUBLIC" -eq 1 ]; then
+  [ -n "$DOMAIN" ] || die "--public needs --domain NAME (a name that points to this server)"
+elif [ $# -gt 0 ]; then
+  die "$1 belongs to --public (see the top of this script)"
+fi
 [ -n "$TAG" ] || TAG="$(latest)"
 case "$TAG" in
   v[0-9]*) ;;
@@ -85,4 +115,4 @@ provenance "$TMP/$NAME"
 
 chmod 0755 "$TMP/$NAME"
 "$TMP/$NAME" version >/dev/null || die "the downloaded binary does not run on this system"
-"$TMP/$NAME" setup
+"$TMP/$NAME" setup "$@"

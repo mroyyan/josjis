@@ -514,6 +514,8 @@ func TestDefaultPanelURLReadsThePortOfThisMachine(t *testing.T) {
 		"JOSJIS_LISTEN=0.0.0.0:23456\n":   DefaultURL, // only loopback is ever written
 		"JOSJIS_LISTEN=127.0.0.1:80\n":    DefaultURL,
 		"garbage":                         DefaultURL,
+		"JOSJIS_LISTEN=0.0.0.0:23456\nJOSJIS_EXTRA=--allow-public --tls-cert /a --tls-key /b --public-origin https://p.example.com:23456 --allow-host p.example.com:23456\n": "https://p.example.com:23456",
+		"JOSJIS_LISTEN=127.0.0.1:23456\nJOSJIS_EXTRA=\n": "http://127.0.0.1:23456",
 	} {
 		panelEnvFile = filepath.Join(dir, "panel.env")
 		if err := os.WriteFile(panelEnvFile, []byte(text), 0o644); err != nil {

@@ -46,6 +46,10 @@ func main() {
 		err = runRollback(os.Args[2:])
 	case "setup":
 		err = runSetup(os.Args[2:])
+	case "public":
+		err = runPublic(os.Args[2:])
+	case "count-users":
+		err = runCountUsers(os.Args[2:])
 	case "init-admin":
 		err = runInitAdmin(os.Args[2:])
 	case "ssh-keys":
@@ -88,7 +92,10 @@ Usage:
   josjis panel        [--listen 127.0.0.1:8888] [--data DIR] [--agent-socket PATH] [--allow-host HOST:PORT]...
                       [--tls-cert FILE --tls-key FILE]
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
-  josjis setup        install the binary and systemd units (root)
+  josjis setup        [--public --domain NAME [--email ADDRESS]]
+                      install the binary and systemd units (root); --public also sets up the opt-in public mode
+  josjis public       enable --domain NAME [--email ADDRESS] [--skip-dns-check] [--public-ip ADDR] | disable | status
+                      the opt-in public mode of the panel: HTTPS with Let's Encrypt (root, see docs/public-mode.md)
   josjis relay        let another server's panel manage this one (off by default)
   josjis relay-info   show this server's fingerprint for pinning
   josjis relay-authorize  allow one panel to connect
