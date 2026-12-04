@@ -63,7 +63,7 @@ less install.sh     # read it first
 sudo sh install.sh
 ```
 
-It checks the download against its published checksum, installs the program, and starts nothing. Then follow the two lines it prints:
+It checks the download against its published checksum, installs the program, and starts nothing. On a terminal it asks how you want to reach the panel (SSH tunnel, or the public address); `--access ssh|public` answers that up front. Then follow the two lines it prints:
 
 ```sh
 sudo -u josjis josjis init-admin --data /var/lib/josjis     # create the first administrator
@@ -76,7 +76,7 @@ The panel is **private**: it listens on `127.0.0.1` only, on a random port that 
 ssh -L PORT:127.0.0.1:PORT you@your-server
 ```
 
-Cannot reach it? Use the tunnel above, or Tailscale, or the opt-in **public mode** (a domain, HTTPS with Let's Encrypt, its own port; off by default, one command to turn it off): `sudo sh install.sh --public --domain panel.example.com`, or `sudo josjis public enable --domain panel.example.com` on an existing install. Read [public mode](docs/public-mode.md) first.
+Cannot reach it? Use the tunnel above, or Tailscale, or the opt-in **public mode** (HTTPS with a Let's Encrypt certificate for the server's public IP address, on the panel's own port; off by default, one command to turn it off): answer "public address" in the install menu, run `sudo sh install.sh --access public`, or `sudo josjis public enable` on an existing install. A domain name can be set later in Settings. Read [public mode](docs/public-mode.md) first.
 
 Sign in with the administrator you made and your authenticator app. The dashboard starts empty: its "Choose what to install" link opens a setup page where you pick the web server, runtime and database you want, with what each will cost in memory. Then, for WordPress, use **Sites → Add website → WordPress**.
 
