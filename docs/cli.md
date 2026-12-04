@@ -81,6 +81,17 @@ sudo josjis access tailscale enable | status | disable
 
 `TS_AUTHKEY` in the environment (`sudo TS_AUTHKEY=... josjis access tailscale enable`) signs a server in to Tailscale without a link. `josjis setup` takes `--access public|wireguard|tailscale` (and `--client NAME`; for public also `--ip` and `--email`; `--public` still works as an alias of `--access public`). The installer takes `--access ssh|wireguard|tailscale|public` and, for WireGuard, `--client NAME` (the first device). Only one way is on at a time; `enable` switches cleanly.
 
+## On the server: public mode
+
+```
+sudo josjis public enable [--ip ADDR | --domain NAME] [--email ADDRESS] [--skip-dns-check]
+sudo josjis public status [--json]
+sudo josjis public renew [--force]
+sudo josjis public disable
+```
+
+The opt-in public address of the panel (HTTPS, Let's Encrypt). All options and what each step does are in [public-mode.md](public-mode.md). A domain name can also be set later in Settings, Panel address.
+
 ## On the server: unlock an account
 
 `sudo -u josjis josjis unlock-user --user NAME [--data /var/lib/josjis]` clears every failure count and lock of the account (all source addresses and the account-wide total) and writes an `account.unlock` row to the audit log. It works on the database directly and is the way back in for a locked-out owner; run it as root or as the user that owns the data directory (the same as `init-admin`). It does not reset the password or the second factor.
