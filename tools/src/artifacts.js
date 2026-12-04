@@ -98,7 +98,12 @@
       var name = el('input', 'field'); name.placeholder = 'github-actions'; name.maxLength = 40; name.autocomplete = 'off'; name.spellcheck = false;
       body.appendChild(frow('Name', name, 'So you can tell the keys apart later.'));
       var days = el('input', 'field'); days.placeholder = '90'; days.inputMode = 'numeric'; days.autocomplete = 'off';
-      body.appendChild(frow('Valid for (days)', days, 'Up to 365. Empty means 90.'));
+      body.appendChild(frow('Valid for (days)', days, 'Up to 365. Empty means 90. A key with a branch, or made while automatic activation is on, is limited to 30 days (empty means 30).'));
+      var branch = el('input', 'field'); branch.placeholder = 'main'; branch.maxLength = 100; branch.autocomplete = 'off'; branch.spellcheck = false;
+      if (CI.auto && CI.auto.enabled && CI.auto.branch) { branch.value = CI.auto.branch; }
+      body.appendChild(frow('Branch (optional)', branch, 'Pins the key to one branch for good: it can only upload builds of that branch, and only such a key can go live by itself. Empty: the key may tag any branch.'));
+      var sources = el('input', 'field'); sources.placeholder = '203.0.113.7, 198.51.100.0/24'; sources.autocomplete = 'off'; sources.spellcheck = false;
+      body.appendChild(frow('Allowed addresses (optional)', sources, 'Addresses or ranges the key may be used from, separated by commas (up to 16). For GitHub-hosted runners leave it empty, their addresses change. Empty: from anywhere.'));
       body.appendChild(el('p', 'jj-fhint', 'The key is shown once and only its hash is stored.'));
       var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
       var go = el('button', 'fm-btn fm-primary jj-addgo', 'Create the key'); go.type = 'button';
@@ -106,6 +111,9 @@
         var req = { name: name.value.trim() };
         if (days.value.trim() !== '') { req.expires_days = parseInt(days.value, 10); }
         if (!req.name) { msg.textContent = 'Give the key a name.'; return; }
+        if (branch.value.trim() !== '') { req.branch = branch.value.trim(); }
+        var src = sources.value.split(/[\s,]+/).filter(function (x) { return x !== ''; });
+        if (src.length) { req.allowed_sources = src; }
         go.disabled = true; msg.textContent = '';
         send('POST', '/artifact-keys', req).then(function (r) {
           go.disabled = false;
@@ -260,7 +268,7 @@
         var kl = el('div', 'jj-keylist');
         keys.forEach(function (k) {
           var row = el('div', 'jj-wptask');
-          row.appendChild(el('div', 'jj-act-sub', k.name + ' · ' + k.prefix + '… · ' + (k.active ? 'expires ' + day(k.expires) : 'not active') + ' · last used ' + day(k.last_used)));
+          row.appendChild(el('div', 'jj-act-sub', k.name + ' · ' + k.prefix + '… · ' + (k.active ? 'expires ' + day(k.expires) : 'not active') + (k.branch ? ' · branch ' + k.branch : '') + (k.allowed_sources && k.allowed_sources.length ? ' · from ' + k.allowed_sources.join(', ') : '') + ' · last used ' + day(k.last_used)));
           if (k.active) {
             var b = el('button', 'fm-btn fm-danger', 'Revoke'); b.type = 'button';
             b.addEventListener('click', function () { revoke(k); });
