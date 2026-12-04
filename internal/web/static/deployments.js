@@ -46,24 +46,6 @@
     var colL = J.el('div', 'jj-colL');
     card.parentNode.insertBefore(colL, card);
     colL.appendChild(card);
-    // The output is a terminal: dark, monospace, with its own bar, shown only when it has lines.
-    var term = J.el('div', 'jj-term');
-    term.hidden = true;
-    var th = J.el('div', 'jj-term-head');
-    var dots = J.el('span', 'jj-term-dots');
-    ['#FF5F57', '#FEBC2E', '#28C840'].forEach(function (c) { var s = J.el('i'); s.style.background = c; dots.appendChild(s); });
-    th.appendChild(dots);
-    th.appendChild(J.el('span', 'jj-term-title', site + ' · output'));
-    var clear = J.el('button', 'jj-term-clear', 'Clear'); clear.type = 'button';
-    clear.addEventListener('click', function () { log.textContent = ''; });
-    th.appendChild(clear);
-    term.appendChild(th);
-    term.appendChild(log);
-    card.appendChild(term);
-    new MutationObserver(function () {
-      term.hidden = !log.textContent.trim();
-      log.scrollTop = log.scrollHeight;
-    }).observe(log, { childList: true, subtree: true, characterData: true });
     var live = document.querySelector('.u984eq7');
     if (live) { live.hidden = true; }
   })();
@@ -82,9 +64,33 @@
     row.parentNode.insertBefore(note, row);
   })();
 
+  // The output of a deploy or of the app's logs is a terminal in a dialog.
+  var out = null; // the log element of the open dialog
+  function showTerm(title) {
+    var dlg = J.modal(title, function (body) {
+      var term = J.el('div', 'jj-term');
+      var th = J.el('div', 'jj-term-head');
+      var dots = J.el('span', 'jj-term-dots');
+      ['#FF5F57', '#FEBC2E', '#28C840'].forEach(function (c) { var s = J.el('i'); s.style.background = c; dots.appendChild(s); });
+      th.appendChild(dots);
+      th.appendChild(J.el('span', 'jj-term-title', site));
+      var clear = J.el('button', 'jj-term-clear', 'Clear'); clear.type = 'button';
+      th.appendChild(clear);
+      term.appendChild(th);
+      out = J.el('div', 'm dlog');
+      out.setAttribute('role', 'log'); out.setAttribute('aria-live', 'polite');
+      term.appendChild(out);
+      clear.addEventListener('click', function () { out.textContent = ''; });
+      body.appendChild(term);
+    }, 'jj-termdlg');
+    dlg.addEventListener('close', function () { out = null; });
+    return dlg;
+  }
   function line(t) {
+    if (!out) { showTerm('Output'); }
     var d = J.el('div', '', new Date().toLocaleTimeString([], { hour12: false }) + '  ' + t);
-    log.appendChild(d);
+    out.appendChild(d);
+    out.scrollTop = out.scrollHeight;
   }
 
   function withCode(_c, fn) { return J.withCode(fn); }
@@ -215,9 +221,9 @@
   document.getElementById('logs-btn').addEventListener('click', function () {
     J.get(base + '/app/logs').then(function (j) {
       if (!j) { return; }
-      log.textContent = '';
+      showTerm('App logs');
       if (j.error) { line('There are no logs: this site is not an app, or you are not an administrator.'); return; }
-      log.appendChild(J.el('div', '', j.logs || 'No log lines yet.'));
+      out.appendChild(J.el('div', '', j.logs || 'No log lines yet.'));
     });
   });
 

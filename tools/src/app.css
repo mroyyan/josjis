@@ -1130,7 +1130,7 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-prepare-opt { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; color: #E6E6E6; font: 500 14px 'DM Sans', system-ui, sans-serif; }
 
 /* The output of a deploy or the app's logs, as a terminal. */
-.jj-term { order: 1; border-radius: 18px; border: 1.5px solid #2C2C32; background: #0B0B0D; overflow: hidden; }
+.jj-term { border-radius: 18px; border: 1.5px solid #2C2C32; background: #0B0B0D; overflow: hidden; }
 .jj-term[hidden] { display: none; }
 .jj-term-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #151519; border-bottom: 1.5px solid #2C2C32; }
 .jj-term-dots { display: inline-flex; gap: 6px; }
@@ -1139,3 +1139,5 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-term-clear { border: 0; background: transparent; color: #8C8C94; font: 600 12px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .jj-term-clear:hover { color: #CFFF4A; }
 .jj-term .dlog { display: block; margin: 0; padding: 14px 16px; min-height: 90px; max-height: 300px; overflow: auto; color: #D7D7DB; font: 400 12.5px/1.65 'DM Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; border: 0; background: transparent; }
+.jj-termdlg { width: min(94vw, 760px); }
+.jj-termdlg .jj-term .dlog { min-height: 260px; max-height: 60vh; }

@@ -1133,7 +1133,7 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-prepare-opt { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--jj-fg-e6e6e6); font: 500 14px 'DM Sans', system-ui, sans-serif; }
 
 /* The output of a deploy or the app's logs, as a terminal. */
-.jj-term { order: 1; border-radius: 18px; border: 1.5px solid var(--jj-bd-2c2c32); background: var(--jj-bg-0b0b0d); overflow: hidden; }
+.jj-term { border-radius: 18px; border: 1.5px solid var(--jj-bd-2c2c32); background: var(--jj-bg-0b0b0d); overflow: hidden; }
 .jj-term[hidden] { display: none; }
 .jj-term-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--jj-bg-151519); border-bottom: 1.5px solid var(--jj-bd-2c2c32); }
 .jj-term-dots { display: inline-flex; gap: 6px; }
@@ -1142,6 +1142,8 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-term-clear { border: 0; background: transparent; color: var(--jj-fg-8c8c94); font: 600 12px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .jj-term-clear:hover { color: var(--jj-fg-cfff4a); }
 .jj-term .dlog { display: block; margin: 0; padding: 14px 16px; min-height: 90px; max-height: 300px; overflow: auto; color: var(--jj-fg-d7d7db); font: 400 12.5px/1.65 'DM Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; border: 0; background: transparent; }
+.jj-termdlg { width: min(94vw, 760px); }
+.jj-termdlg .jj-term .dlog { min-height: 260px; max-height: 60vh; }
 
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
