@@ -19,13 +19,13 @@ An administrator can let a site redeploy itself when its branch is pushed.
 
 ## Making the panel reachable
 
-The panel listens on a private address on purpose, so GitHub cannot reach it. Put a reverse proxy in front that exposes **only** `/hooks/`, and tell the panel which host name to accept:
+The panel is private by default, so GitHub cannot reach it. (In [public mode](public-mode.md) it can, but then the whole sign-in page is exposed too; a proxy that exposes only `/hooks/` is the narrower choice.) Put a reverse proxy in front that exposes **only** `/hooks/`, and tell the panel which host name to accept. In the examples `PORT` is the panel's port from `/etc/josjis/panel.env` (a random one on a new install, 8888 on an older one):
 
 ```
 # Caddy, on the same server
 deploy.example.com {
 	handle /hooks/* {
-		reverse_proxy 127.0.0.1:8888
+		reverse_proxy 127.0.0.1:PORT
 	}
 	respond 404
 }
@@ -36,7 +36,7 @@ Add the host name to the panel with a drop-in (`sudo systemctl edit josjis-panel
 ```
 [Service]
 ExecStart=
-ExecStart=/usr/local/bin/josjis panel --listen 127.0.0.1:8888 --data /var/lib/josjis --agent-socket /run/josjis/agent.sock --allow-host deploy.example.com
+ExecStart=/usr/local/bin/josjis panel --listen ${JOSJIS_LISTEN} --data /var/lib/josjis --agent-socket /run/josjis/agent.sock $JOSJIS_EXTRA --allow-host deploy.example.com
 ```
 
 The proxy must pass the sender's address in `X-Forwarded-For` (Caddy does); the panel uses the last entry of that header, and only for requests that arrive from this machine, to rate limit each sender separately. With a CDN or a second proxy in front of the local one, start the panel with `--trusted-proxy-hops N` (N proxies between the sender and the panel, default 1, from 1 to 10): the sender is then the N-th entry from the right. The same setting is used for the public status page ([uptime.md](uptime.md)).

@@ -194,4 +194,4 @@ No: the panel keeps its own random port, so it is not the first thing scanned an
 **What if I forget my authenticator?**
 Use a recovery code. On the server, `sudo -u josjis josjis unlock-user --user NAME` clears a lock.
 
-Not yet tested on a real server: this mode was built with unit tests and fakes (including a fake certificate authority); see the [changelog](../CHANGELOG.md) for what has been run for real.
+**What ran on a real server** (AWS Lightsail, by IP address, 2026-12-04): a certificate issued by Let's Encrypt for the IP address, the secure headers and cookies, sign-in with two-factor, a renewal with a forced issuance (`renew --force`), the certificate reloaded without a restart, and the temporary block next to a running nginx. **Not run on a real server:** the Apache and Caddy variants of the port 80 block, setting a domain name from Settings (`panel/address`), the `curl | sudo sh` install end to end, and the browser view of the Settings card. See [todo.md](todo.md) and the [changelog](../CHANGELOG.md).

@@ -177,7 +177,7 @@ An independent review of the code added in 0.33.0 found nothing that bypasses th
 
 ## Public exposure
 
-The panel's listener is meant to be reachable from the internet (`--allow-public` with HTTPS, or a reverse proxy). A review of 2026-12-04 found what an unauthenticated visitor could do to it; these are fixed in the panel's web layer:
+By default the panel is private (loopback, a tunnel or a private network). When the owner opts in, its listener is reachable from the internet (`--allow-public` with HTTPS, which [public mode](public-mode.md) sets up, or a reverse proxy); this section is about that case. A review of 2026-12-04 found what an unauthenticated visitor could do to it; these are fixed in the panel's web layer:
 
 | Finding | What is done |
 |---|---|

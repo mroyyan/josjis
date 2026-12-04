@@ -17,7 +17,7 @@ scrape_configs:
       type: Bearer
       credentials_file: /etc/prometheus/josjis.token
     static_configs:
-      - targets: ["panel.example.net:8888"]
+      - targets: ["panel.example.net:PORT"]
 ```
 
 The panel only accepts requests whose Host header it serves (see [security.md](security.md)); scrape through the address you already use for the panel.

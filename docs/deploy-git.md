@@ -1,8 +1,84 @@
-# Deploy from Git
+# Deploying: builds from CI, and Git
+
+There are two ways to put a finished site on the server. **Builds from CI is the main one** (first section below): CI builds and tests, then uploads one archive with an artifact key, and the server only unpacks it. **Deploy from Git** (second section) is the secondary path: the panel downloads a branch with a deploy key. In both, nothing from your repository is built or run on the server as part of a deploy.
+
+For a CI runner to reach the panel the panel must be reachable from the runner: use the [public mode](public-mode.md) or a private network the runner is on. A panel reached only through your own SSH tunnel cannot take CI uploads (the Deployments tab reminds you of this next to the workflow it generates).
 
 > **What is built.** The panel downloads a branch or tag into a new release and switches the site to it. It does **not** detect the project or run a build step: nothing from a repository is executed on the server as part of a deploy (a PHP site in release mode can have one framework command from a fixed list run by an administrator as a separate step, [below](#release-commands-phase-2-run-on-a-real-server-with-nginx-2026-12-04)). Commit the files to serve (static sites), the finished program (apps: a Go binary named `app`, the Node.js entry file with `node_modules`, or the Python package), or, for a PHP site in release mode, the PHP application with `vendor/` and its built assets. Releases live in `/var/www/<domain>/releases/`. Deploys can also run on push, see [webhooks.md](webhooks.md).
 
-## What works and what does not
+## Deploying a build from CI (artifact mode)
+
+Building on the server costs memory and gives build tools access to the host. The alternative: build in CI and hand the server a finished `.tar.gz`. The design is in [artifact-deploy-design.md](artifact-deploy-design.md); in short:
+
+1. An administrator makes an **artifact key** for the site (Deployments tab, "Artifact keys", or `josjis artifacts key-new SITE --name github`), with a fresh authenticator code. It is shown once. It can do one thing: `PUT /api/v1/sites/{domain}/artifacts/{sha256}`. It cannot deploy, read anything or call another route, and it expires in 90 days unless you choose otherwise. When you make it you can **pin it to one branch** (an upload for another branch is refused) and to **allowed source addresses** (CIDR ranges the key may be used from); a key used for auto-activation lives at most 30 days.
+2. CI uploads the build. The panel checks that the body's SHA-256 is the one in the address, that the file is a gzip tar of at most 256 MiB with only files and folders (no absolute names, `..`, links or device files), and keeps it **inert** in its own folder. The site keeps serving the old release.
+3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. (With auto-activation on for its branch it goes live by itself; see below.) Otherwise an administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback. For an app, the same check as a Git deploy follows the start: an app that does not run and answer on its port is put back to the previous release.
+
+An API token can never start a deploy, and neither can an artifact key: unless you turn on auto-activation (below), the only way a build goes live is a person's code.
+
+### Auto-activation: push, test, build, live, with no one in the loop (opt-in)
+
+Off by default, per site. An administrator turns it on for **one branch** (Deployments tab, or `josjis artifacts auto SITE --on --branch main --yes`), with a fresh authenticator code and the site's domain typed again. From then on a build uploaded with `?branch=main` (the `branch` tag) is activated by the server itself, as soon as it is stored: the same unpacking, health check and put-back of the previous release as an administrator's activation, the old release kept for rollback. A build with another branch, or none, still waits for an administrator. Turn it off with `josjis artifacts auto SITE --off` (a code is asked for).
+
+What you give up: **whoever holds the artifact key can change what the site serves**, by uploading a build tagged with that branch. So: use a protected branch, give the key only to workflow runs on that branch (a GitHub environment with required branches), never to runs on pull requests from forks, and revoke the key if it leaks. Three failed activations in a row (a build that does not start, a broken archive) switch it off by itself and send a notification; every activation is in the audit log as "artifact key NAME" with the build's hash and branch. If another task is running when the build arrives, it stays waiting (a notification says so); activate it by hand. **A PHP site in release mode is only switched: no migration runs**, so a release that needs one must be deployed by hand (prepare, migrate, switch), or leave auto-activation off for that site. Details and the threat model: [artifact-deploy-design.md](artifact-deploy-design.md#as-built-auto-activation).
+
+```yaml
+name: test-build-deploy
+on:
+  push:
+    branches: [main]            # the branch the site is set to auto-activate
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production     # holds the secrets; restrict it to the main branch
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test && npm run build   # tests first: a failing test stops the upload
+      - run: tar -czf build.tar.gz -C dist .
+      - name: Upload; the server activates it
+        env:
+          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
+          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
+        run: ./josjis artifacts upload example.com build.tar.gz --branch "${{ github.ref_name }}"
+```
+
+### GitHub Actions
+
+The Deployments tab generates a workflow for you after you make a key (it uploads with `curl`, so the runner needs nothing but the key and the panel's address; the `josjis` command line client does the same). Status: the key, the upload and the automatic go-live ran on real servers with uploads made by `curl` like the generated workflow; a real GitHub Actions run against a real panel has not been done.
+
+Store the key as the repository secret `JOSJIS_ARTIFACT_KEY` and the panel's address as `JOSJIS_URL` (the panel must be reachable from the runner, for example through its HTTPS address; use `--allow-host` on the panel for that name). The `josjis` binary is the same one that runs the panel; download it from the release and verify it as in [verifying-releases.md](verifying-releases.md).
+
+```yaml
+name: build-and-offer
+on:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build        # or: go build -o app ./cmd/app
+      - run: tar -czf build.tar.gz -C dist .   # for an app, the folder holding the "app" program
+      - name: Offer the build to the server
+        env:
+          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
+          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
+        run: ./josjis artifacts upload example.com build.tar.gz --branch "${GITHUB_REF_NAME}"
+```
+
+Without the CLI, the same thing with `curl` (the hash goes in the address):
+
+```sh
+sha=$(sha256sum build.tar.gz | cut -d' ' -f1)
+curl --fail-with-body -X PUT --data-binary @build.tar.gz \
+  -H "Authorization: Bearer $JOSJIS_ARTIFACT_KEY" -H "Content-Type: application/gzip" \
+  "$JOSJIS_URL/api/v1/sites/example.com/artifacts/$sha?branch=$GITHUB_REF_NAME"
+```
+
+Never run a workflow that uses the key on a pull request from a fork: it would hand your key to an outsider's code. Use `on: push` (as above) or `pull_request` only from the same repository, and keep the key in an environment with required reviewers if you can.
+
+## Deploy from Git (secondary): what works and what does not
 
 Deploy from Git copies the files of a branch or tag into a new release and switches the site to it. **It builds and installs nothing on the server.** The panel shows the same text on the Deployments page.
 
@@ -161,76 +237,6 @@ jobs:
 ```
 
 For Symfony use the front-controller preset, `APP_ENV=prod composer install --no-dev --optimize-autoloader`, and `--exclude=./var --exclude=./.env.local` (do not run `composer dump-env prod` in CI: it writes the runner's secrets into `.env.local.php`). For Deploy from Git, commit the same tree to a deploy branch (a workflow that pushes the built tree, `vendor/` and `public/build/` included, to `deploy/main`), never `storage/` or `.env`, and deploy that branch. The PHP extensions the app needs must be installed on the server (Components); the build's PHP version should match the site's. Never run a workflow that uses the key on a pull request from a fork.
-
-## Deploying a build from CI (artifact mode)
-
-Building on the server costs memory and gives build tools access to the host. The alternative: build in CI and hand the server a finished `.tar.gz`. The design is in [artifact-deploy-design.md](artifact-deploy-design.md); in short:
-
-1. An administrator makes an **artifact key** for the site (Deployments tab, "Artifact keys", or `josjis artifacts key-new SITE --name github`), with a fresh authenticator code. It is shown once. It can do one thing: `PUT /api/v1/sites/{domain}/artifacts/{sha256}`. It cannot deploy, read anything or call another route, and it expires in 90 days unless you choose otherwise.
-2. CI uploads the build. The panel checks that the body's SHA-256 is the one in the address, that the file is a gzip tar of at most 256 MiB with only files and folders (no absolute names, `..`, links or device files), and keeps it **inert** in its own folder. The site keeps serving the old release.
-3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. (With auto-activation on for its branch it goes live by itself; see below.) Otherwise an administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback. For an app, the same check as a Git deploy follows the start: an app that does not run and answer on its port is put back to the previous release.
-
-An API token can never start a deploy, and neither can an artifact key: unless you turn on auto-activation (below), the only way a build goes live is a person's code.
-
-### Auto-activation: push, test, build, live, with no one in the loop (opt-in)
-
-Off by default, per site. An administrator turns it on for **one branch** (Deployments tab, or `josjis artifacts auto SITE --on --branch main --yes`), with a fresh authenticator code and the site's domain typed again. From then on a build uploaded with `?branch=main` (the `branch` tag) is activated by the server itself, as soon as it is stored: the same unpacking, health check and put-back of the previous release as an administrator's activation, the old release kept for rollback. A build with another branch, or none, still waits for an administrator. Turn it off with `josjis artifacts auto SITE --off` (a code is asked for).
-
-What you give up: **whoever holds the artifact key can change what the site serves**, by uploading a build tagged with that branch. So: use a protected branch, give the key only to workflow runs on that branch (a GitHub environment with required branches), never to runs on pull requests from forks, and revoke the key if it leaks. Three failed activations in a row (a build that does not start, a broken archive) switch it off by itself and send a notification; every activation is in the audit log as "artifact key NAME" with the build's hash and branch. If another task is running when the build arrives, it stays waiting (a notification says so); activate it by hand. **A PHP site in release mode is only switched: no migration runs**, so a release that needs one must be deployed by hand (prepare, migrate, switch), or leave auto-activation off for that site. Details and the threat model: [artifact-deploy-design.md](artifact-deploy-design.md#as-built-auto-activation).
-
-```yaml
-name: test-build-deploy
-on:
-  push:
-    branches: [main]            # the branch the site is set to auto-activate
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: production     # holds the secrets; restrict it to the main branch
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci && npm test && npm run build   # tests first: a failing test stops the upload
-      - run: tar -czf build.tar.gz -C dist .
-      - name: Upload; the server activates it
-        env:
-          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
-          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
-        run: ./josjis artifacts upload example.com build.tar.gz --branch "${{ github.ref_name }}"
-```
-
-### GitHub Actions
-
-Store the key as the repository secret `JOSJIS_ARTIFACT_KEY` and the panel's address as `JOSJIS_URL` (the panel must be reachable from the runner, for example through its HTTPS address; use `--allow-host` on the panel for that name). The `josjis` binary is the same one that runs the panel; download it from the release and verify it as in [verifying-releases.md](verifying-releases.md).
-
-```yaml
-name: build-and-offer
-on:
-  push:
-    branches: [main]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci && npm run build        # or: go build -o app ./cmd/app
-      - run: tar -czf build.tar.gz -C dist .   # for an app, the folder holding the "app" program
-      - name: Offer the build to the server
-        env:
-          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
-          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
-        run: ./josjis artifacts upload example.com build.tar.gz --branch "${GITHUB_REF_NAME}"
-```
-
-Without the CLI, the same thing with `curl` (the hash goes in the address):
-
-```sh
-sha=$(sha256sum build.tar.gz | cut -d' ' -f1)
-curl --fail-with-body -X PUT --data-binary @build.tar.gz \
-  -H "Authorization: Bearer $JOSJIS_ARTIFACT_KEY" -H "Content-Type: application/gzip" \
-  "$JOSJIS_URL/api/v1/sites/example.com/artifacts/$sha?branch=$GITHUB_REF_NAME"
-```
-
-Never run a workflow that uses the key on a pull request from a fork: it would hand your key to an outsider's code. Use `on: push` (as above) or `pull_request` only from the same repository, and keep the key in an environment with required reviewers if you can.
 
 ## Per-branch previews
 

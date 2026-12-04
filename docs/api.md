@@ -67,6 +67,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET`/`PUT`/`DELETE /sites/{domain}/env[/{name}]`, `POST .../reveal` | admin | fresh 2FA; values are never listed |
 | `GET /sites/{domain}/app`, `POST .../app/restart`, `GET .../app/logs` | operator, operator, admin | apps run as systemd services |
 | `GET /sites/{domain}/files`, `POST .../files/{read,write,upload,mkdir,delete,rename,copy,chmod,zip,extract}`, `GET .../files/download` | admin | PHP and static sites, files up to 256 KB to edit; fresh 2FA except listing; a download needs fresh 2FA too |
+| `GET /sites/{domain}/sftp`, `POST /sites/{domain}/sftp`, `DELETE /sites/{domain}/sftp/{name}` | operator (list, token with `sites:read`), admin | SFTP-only accounts of a site ([sftp-design.md](sftp-design.md)); changes need a fresh 2FA |
 | `GET /databases`, `POST /databases`, `POST /databases/{engine}/{name}/password`, `POST /databases/{engine}/{name}/drop` | operator, admin, admin, admin | engine `postgresql`, `mariadb` or `mongodb`; create, a new password (shown once) and drop need fresh 2FA. Adminer and staging copies are for the SQL engines only |
 | `GET /backups`, `POST /backups`, `POST /backups/{file}/verify`, `DELETE /backups/{file}`, `POST /backups/key`, `POST /backups/{file}/restore` | operator ... admin | the key, delete and restore need fresh 2FA |
 | `GET /tuning`, `POST /tuning/{component}/apply` | viewer, admin | database tuning profiles |
@@ -212,7 +213,7 @@ Planned: progress events over SSE and cancellation.
 Read the server's facts with a token (create one in Settings > API tokens):
 
 ```bash
-curl -sS http://127.0.0.1:8888/api/v1/system -H "Authorization: Bearer $PANEL_TOKEN"
+curl -sS http://127.0.0.1:PORT/api/v1/system -H "Authorization: Bearer $PANEL_TOKEN"
 ```
 
 ## Deliberately omitted

@@ -8,7 +8,7 @@
 | Self-hosted, the panel is installed on the user's server | Data and credentials never pass through third parties |
 | Panel is empty on install, the user chooses components | Clean server, small attack surface |
 | Security takes priority over features | The panel has root access, so it is a target |
-| Panel access through a private network (Tailscale first) | The panel port is not visible from the internet. **WireGuard and Tailscale are both built** ([private-access.md](private-access.md)), next to the SSH tunnel, in the installer and with `josjis access`. Changing the way is done on the server only |
+| Panel access through a private network | The panel port is not visible from the internet. **WireGuard and Tailscale are both built** ([private-access.md](private-access.md)), next to the SSH tunnel, in the installer and with `josjis access`. Changing the way is done on the server only. Neither has been run on a real server yet |
 | Josjis does not install Tailscale or add its repository | A third-party repository needs a built-in signing key whose fingerprint is verified from two independent official sources; for Tailscale only the package server itself serves the key, so there is none. Josjis prints Tailscale's own install instructions and waits (2026-12-04). It can be revisited when Tailscale publishes a fingerprint on a second channel |
 | WireGuard: the first device's key is made on the server | A beginner needs no tools: the key is shown once as a QR code and text, never stored, and only the public key and a preshared key stay on the server |
 | CrowdSec for IP protection | Community blocklists, agent and bouncer architecture |
@@ -16,8 +16,13 @@
 | Go, one binary with two modes (panel and agent) | Static binary, lightweight, easy to audit |
 | Static pages built from the designs, small vanilla JS on the JSON API, embedded | No framework or third-party script, one API for UI and tokens, strict CSP without inline code, no Node on the server |
 | Pure-Go SQLite for panel data | No database server, binary stays static |
-| First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
+| First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet. This is the default; the installer offers the other ways |
+| A fresh install picks a random panel port (20000 to 31999, kept in `/etc/josjis/panel.env`); installs from before keep 8888 | A fixed well-known port is the first thing scanned and a collision with another service is common; an update must not move a port people already use (2026-12-04) |
 | The panel stays private by default; public access is an explicit opt-in at the server's public IP address (`josjis public enable`, [public-mode.md](public-mode.md)); a domain comes later, from Settings | A new user is not left wondering why it cannot be opened, and an owner who wants it gets a safe, reversible setup: an address Josjis confirms with the owner, Let's Encrypt certificates made by Josjis itself (certbot cannot do IP certificates on current Debian), the panel's own port, an administrator with two-factor required first |
+| Public mode uses Josjis' own ACME client, not certbot | Let's Encrypt issues certificates for IP addresses (short-lived, about 6 days) and certbot supports them only from 5.3, newer than Debian 13's package. One less dependency, a renewal timer of its own, a self-signed fallback with a fingerprint to compare (2026-12-04) |
+| Builds from CI are the main deployment path; Git deploy and the deploy key are secondary | Building on the server costs memory and runs repository code on the host. CI builds and uploads a finished archive; the server only unpacks it |
+| Automatic go-live of a CI build is an opt-in, per site, for one branch, off by default, with a brake after 3 failures in a row | It removes the person from the loop, so it must be a deliberate choice with a fresh code and the typed domain; a leaked key can then change that site's code, and the docs say so |
+| Artifact keys are pinned to a branch and to allowed source addresses, and live at most 30 days when used for auto-activation | A key that can only upload for one branch from known addresses limits what a leak is worth (2026-12-04) |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |
 | Components come from the distribution's own repositories; a third-party repository only as an explicit, confirmed step with a built-in key | Signed and patched by the distribution. The exceptions are Sury (extra PHP versions, decision 9) and MongoDB's own repository (decision 10). OpenLiteSpeed is not planned (a design is kept in [openlitespeed-design.md](openlitespeed-design.md)) |
 | An install that would not fit in memory is refused unless forced | A kernel out-of-memory kill takes the database down; a refusal costs nothing. Measured on 256 and 512 MB servers |
@@ -35,7 +40,7 @@ Not a panel decision, but a per-app user choice. What remains to be decided is w
 
 ### 2. Optional private network
 
-An interface not locked to a single provider is already decided. Still open: which component gets its driver written first (WireGuard, Tailscale, or Headscale).
+Decided and built: WireGuard and Tailscale (Tailscale as guidance only, see the table). Headscale works through the Tailscale mode but is not set up by Josjis.
 
 ### 3. Tuning profile thresholds
 

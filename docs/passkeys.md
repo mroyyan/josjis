@@ -29,7 +29,7 @@ A session that signed in with a passkey has not shown the authenticator code, so
 
 A passkey is bound to a *relying party id*, the host name of the panel, and to the full origin (scheme, host, port). Browsers refuse a bare IP address, and refuse passkeys on plain HTTP except at `localhost`. Therefore:
 
-- Over the SSH tunnel, open `http://localhost:8888`, not `http://127.0.0.1:8888`. Passkeys registered at `localhost` work only there.
+- Over the SSH tunnel, open `http://localhost:PORT`, not `http://127.0.0.1:PORT` (PORT is the one the installer printed, also in `/etc/josjis/panel.env`). Passkeys registered at `localhost` work only there.
 - On a domain, the panel must be served over HTTPS (`--tls-cert`/`--tls-key`), or sit behind an HTTPS proxy.
 
 The panel never trusts a request to say where it is. The origin and id come from its own configuration:
@@ -78,7 +78,7 @@ See [api.md](api.md). Registration and sign-in are two-step: an `options` call r
 
 ## Trying it
 
-Chrome and Edge have a virtual authenticator (DevTools, More tools, WebAuthn) that can stand in for a device while you try the pages at `http://localhost:8888`. The unit tests use a software authenticator instead (`internal/webauthn/webauthntest`); a real device has not been tested in a browser by the author of this feature, so try one before you rely on it.
+Chrome and Edge have a virtual authenticator (DevTools, More tools, WebAuthn) that can stand in for a device while you try the pages at `http://localhost:PORT`. The unit tests use a software authenticator instead (`internal/webauthn/webauthntest`); a real device has not been tested in a browser by the author of this feature, so try one before you rely on it.
 
 ## Not covered
 

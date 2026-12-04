@@ -10,6 +10,8 @@ Josjis keeps its control panel **closed to the internet**. You choose how you ge
 
 In all three the panel listens on a private address only (`127.0.0.1` for the tunnel, `10.88.0.1` for WireGuard, your `100.x.y.z` Tailscale address). The internet cannot reach it. The address starts with `http://` on purpose: inside an SSH tunnel, a WireGuard tunnel or Tailscale the traffic is already encrypted end to end, and a certificate would only add warnings. (A passkey needs `https://`, so on these addresses sign in with the authenticator code.)
 
+**Status:** WireGuard and Tailscale are built and unit-tested with fakes. Neither has been run on a real server yet; the SSH tunnel is what the real-server tests used.
+
 The installer asks (see [What the installer shows](installer-screens.md) for the exact screens), or you choose by hand:
 
 ```

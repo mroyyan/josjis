@@ -2,8 +2,10 @@
 
 `josjis mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on standard input and output, so an AI assistant can look at your server. It talks to the panel with an API token, so it can never do more than a token can.
 
+`PORT` is your panel's port (`/etc/josjis/panel.env`; reach it through your tunnel or private address).
+
 ```sh
-JOSJIS_URL=http://127.0.0.1:8888 JOSJIS_TOKEN=jj_... josjis mcp
+JOSJIS_URL=http://127.0.0.1:PORT JOSJIS_TOKEN=jj_... josjis mcp
 ```
 
 Example for a client that starts servers from a config file:
@@ -14,7 +16,7 @@ Example for a client that starts servers from a config file:
     "josjis": {
       "command": "josjis",
       "args": ["mcp"],
-      "env": { "JOSJIS_URL": "http://127.0.0.1:8888", "JOSJIS_TOKEN": "jj_..." }
+      "env": { "JOSJIS_URL": "http://127.0.0.1:PORT", "JOSJIS_TOKEN": "jj_..." }
     }
   }
 }

@@ -32,7 +32,7 @@ Any Debian 13 or Ubuntu 24.04 machine works; a throwaway VM is best. A 512 MB VM
 2. Copy it to the server and run `sudo ./josjis setup`.
 3. Create the administrator: `sudo -u josjis josjis init-admin --data /var/lib/josjis`
 4. Start the services: `sudo systemctl enable --now josjis-agent josjis-panel`
-5. Open an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`) and sign in.
+5. Open an SSH tunnel with the port the setup printed (it is also in `/etc/josjis/panel.env`): `ssh -L PORT:127.0.0.1:PORT you@server`, then sign in at `http://localhost:PORT`.
 6. Exercise each area: install a web server, add a site, install Git and a database engine, create and drop a database, deploy a public repository, roll back, set an environment variable, create a token.
 7. Check the sandbox: `systemd-analyze security josjis-agent.service josjis-panel.service`, and look for blocked system calls with `sudo dmesg | grep type=1326`. The syscall number is in the line; `ausyscall <number>` names it.
 

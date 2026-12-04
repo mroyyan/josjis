@@ -66,7 +66,7 @@ The panel listens on a private address on purpose, and refuses requests whose `H
 status.example.com {
 	@page path /status /status.json
 	handle @page {
-		reverse_proxy 127.0.0.1:8888
+		reverse_proxy 127.0.0.1:PORT
 	}
 	respond 404
 }
