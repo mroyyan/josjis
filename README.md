@@ -7,14 +7,18 @@ Josjis runs websites, WordPress, databases and containers on your own Debian or 
 > **Status: pre-1.0, no outside security review.** Josjis follows [Semantic Versioning](docs/versioning.md); the last release is **v0.38.0**. Parts of it ran on real servers and parts are only unit-tested: every feature below says which, and [docs/todo.md](docs/todo.md) keeps the long account. Back up before you rely on it and read the [threat model](docs/threat-model.md).
 
 <p align="center">
-  <img src="docs/img/dashboard.png" alt="Dashboard: load, memory, disk, network, services and requests" width="49%">
-  <img src="docs/img/sites.png" alt="Websites" width="49%">
+  <img src="docs/img/dashboard.png" alt="Dashboard: load, memory, disk and network tiles, services and requests" width="49%">
+  <img src="docs/img/sites.png" alt="Websites: the list with a logo for each kind of site" width="49%">
 </p>
 <p align="center">
-  <img src="docs/img/wordpress.png" alt="A WordPress site: login, plugins, themes, settings" width="49%">
-  <img src="docs/img/monitoring.png" alt="Monitoring: CPU, memory, disk and network history" width="49%">
+  <img src="docs/img/add-site-type.png" alt="The Add website wizard on its type step: static, PHP, WordPress, Laravel and Symfony, each with its logo" width="49%">
+  <img src="docs/img/deployments.png" alt="A Laravel site's Deployments page: live release, builds from CI, releases and previews" width="49%">
 </p>
-<p align="center"><sub>Screenshots of the running panel, with sample data.</sub></p>
+<p align="center">
+  <img src="docs/img/wordpress.png" alt="A WordPress site: login, plugins, themes and settings" width="49%">
+  <img src="docs/img/settings.png" alt="Settings: the Panel address card, with the panel private by default" width="49%">
+</p>
+<p align="center"><sub>Screenshots of the running panel, with sample data. Retake them with <code>node tools/e2e/readme-shots.mjs</code> (set <code>PANEL_URL</code>, <code>JJ_USER</code>, <code>JJ_PASSWORD</code> and <code>JJ_TOTP_SECRET</code>; see <a href="tools/e2e/README.md">tools/e2e</a>) against a panel that has sample sites.</sub></p>
 
 ## Who it is for
 
