@@ -319,7 +319,9 @@
   fetch('/api/v1/sites', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     var s = j && (j.sites || []).filter(function (x) { return x.domain === site; })[0];
     if (!s || s.kind !== 'php') { return; }
-    col.insertBefore(host, col.firstChild);
+    // Left column, under the Deploy card, so the right one keeps the lists.
+    var left = document.querySelector('.jj-colL');
+    if (left) { left.appendChild(host); } else { col.insertBefore(host, col.firstChild); }
     return J.get(base + '/releases').then(function (info) {
       if (!info || info.error) { host.textContent = ''; return; }
       draw(info);

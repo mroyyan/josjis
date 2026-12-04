@@ -42,6 +42,10 @@
     var h = J.el('div', 'jj-card-head');
     h.appendChild(J.el('h2', 'd jj-card-title', 'Deploy from Git'));
     card.insertBefore(h, card.firstChild);
+    // Two real columns, so a card that grows (the log, a dialog's result) never moves another one across.
+    var colL = J.el('div', 'jj-colL');
+    card.parentNode.insertBefore(colL, card);
+    colL.appendChild(card);
     var live = document.querySelector('.u984eq7');
     if (live) { live.hidden = true; }
   })();

@@ -1111,14 +1111,14 @@ body.pg-PanelDeployDark section.u1epn4fs { align-self: flex-start; }
 
 /* Deployments as a bento: a row of tiles, then cards in two columns. */
 body.pg-PanelDeployDark .jj-deploytiles { margin: 0; } /* the page frame already puts its gap between rows */
-body.pg-PanelDeployDark .ul7e0yt { display: block; column-count: 2; column-gap: 20px; }
-body.pg-PanelDeployDark .ul7e0yt > *, body.pg-PanelDeployDark .u18p3o6 > * { break-inside: avoid; margin: 0 0 20px; width: 100%; box-sizing: border-box; }
-body.pg-PanelDeployDark .u18p3o6 { display: contents; }
+body.pg-PanelDeployDark .ul7e0yt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+body.pg-PanelDeployDark .jj-colL, body.pg-PanelDeployDark .u18p3o6 { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+body.pg-PanelDeployDark .jj-colL > *, body.pg-PanelDeployDark .u18p3o6 > * { width: 100%; box-sizing: border-box; margin: 0; flex: none; }
 body.pg-PanelDeployDark section.u1epn4fs { background: var(--jj-bg-1b1b1f) !important; border: 1.5px solid var(--jj-bd-2c2c32); border-radius: 36px; }
 body.pg-PanelDeployDark .dlog { min-height: 0; max-height: 300px; }
 body.pg-PanelDeployDark .dlog:empty { display: none; }
 body.pg-PanelDeployDark .uvqb0ve { flex: none; }
-@media (max-width: 900px) { body.pg-PanelDeployDark .ul7e0yt { column-count: 1; } }
+@media (max-width: 900px) { body.pg-PanelDeployDark .ul7e0yt { grid-template-columns: 1fr; } }
 body.pg-PanelDeployDark section.u1epn4fs > .jj-card-head { order: -3; margin-bottom: 0; }
 body.pg-PanelDeployDark section.u1epn4fs { gap: 14px; }
 body.pg-PanelDeployDark .dkey { flex-direction: column; flex-wrap: nowrap; gap: 0; }
@@ -1127,7 +1127,7 @@ body.pg-PanelDeployDark .dkey .jj-act[hidden] { display: none; }
 .jj-act .jj-actgo { background: #CFFF4A; border-color: #CFFF4A; color: #111; font-weight: 700; }
 body.pg-PanelDeployDark section.u1epn4fs > .jj-card-head { order: -5; }
 body.pg-PanelDeployDark section.u1epn4fs > .dform { order: -4; }
-body.pg-PanelDeployDark section.u1epn4fs > .dlog { order: -3; }
+body.pg-PanelDeployDark section.u1epn4fs > .dlog { order: 1; padding-top: 14px; border-top: 1px solid var(--jj-bd-26262b); }
 body.pg-PanelDeployDark section.u1epn4fs > .jj-morewrap { order: -2; }
 body.pg-PanelDeployDark section.u1epn4fs > .dkey { order: -1; }
 body.pg-PanelDeployDark #deploy { display: none; }
