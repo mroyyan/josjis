@@ -1145,6 +1145,12 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-linkbtn { margin: -6px 0 8px; padding: 0; border: 0; background: transparent; color: var(--jj-fg-9a9aa2); font: 600 13px 'DM Sans', system-ui, sans-serif; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .jj-linkbtn:hover { color: var(--jj-fg-cfff4a); }
 
+.jj-act .jj-stepdot { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid var(--jj-bd-3a3a40); color: var(--jj-fg-8c8c94); font: 700 12px 'DM Sans', system-ui, sans-serif; }
+.jj-act .jj-stepdot.done { background: #CFFF4A; border-color: #CFFF4A; color: #111; }
+.jj-act .jj-act-text { flex: 1 1 auto; min-width: 0; }
+.jj-sub-title { margin: 18px 0 8px; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--jj-fg-8c8c94); }
+.jj-keylist { margin-top: 6px; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }

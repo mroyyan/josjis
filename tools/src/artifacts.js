@@ -130,11 +130,151 @@
     }).catch(fail);
   }
 
+  var siteInfo = { kind: '', runtime: '' };
+  var CI = { auto: null };
+
+  // What the build step of the workflow looks like for this kind of site.
+  function buildCommand() {
+    if (siteInfo.kind === 'static') { return 'npm ci && npm test && npm run build && tar -czf build.tar.gz -C dist .'; }
+    if (siteInfo.kind === 'app' && siteInfo.runtime === 'go') { return 'go test ./... && go build -o app . && tar -czf build.tar.gz app'; }
+    if (siteInfo.kind === 'app' && siteInfo.runtime === 'node') { return 'npm ci --omit=dev && tar -czf build.tar.gz --exclude=./.git .'; }
+    if (siteInfo.kind === 'app') { return 'tar -czf build.tar.gz --exclude=./.git .'; }
+    return 'composer install --no-dev --optimize-autoloader --no-interaction && npm ci && npm run build && tar -czf build.tar.gz --exclude=./.git --exclude=./node_modules --exclude=./storage --exclude=./.env --exclude=./tests .';
+  }
+
+  function workflowText(branch) {
+    return 'name: deploy\n' +
+      'on:\n  push:\n    branches: [' + branch + ']\n' +
+      'jobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n' +
+      '      - uses: actions/checkout@v4\n' +
+      '      # Your tests and your build; the last command packs the finished files.\n' +
+      '      - run: ' + buildCommand() + '\n' +
+      '      - name: Send the build to the server\n' +
+      '        env:\n' +
+      '          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}\n' +
+      '          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}\n' +
+      '        run: |\n' +
+      '          sha=$(sha256sum build.tar.gz | cut -d\' \' -f1)\n' +
+      '          curl --fail-with-body -X PUT --data-binary @build.tar.gz \\\n' +
+      '            -H "Authorization: Bearer $JOSJIS_ARTIFACT_KEY" -H "Content-Type: application/gzip" \\\n' +
+      '            "$JOSJIS_URL/api/v1/sites/' + site + '/artifacts/$sha?branch=${GITHUB_REF_NAME}"\n';
+  }
+
+  function workflowDialog() {
+    var branch = (CI.auto && CI.auto.branch) || 'main';
+    J.modal('Workflow for GitHub Actions', function (body) {
+      body.appendChild(el('p', 'jj-dtext', 'Save this as .github/workflows/deploy.yml in your repository. Then add two secrets under Settings, Secrets and variables, Actions:'));
+      var ul = el('div', 'jj-dtext');
+      ul.appendChild(el('div', 'm', 'JOSJIS_ARTIFACT_KEY  the key from "New key"'));
+      ul.appendChild(el('div', 'm', 'JOSJIS_URL  the address of this panel'));
+      body.appendChild(ul);
+      var pre = el('pre', 'jj-logbox jj-revealbox', workflowText(branch));
+      body.appendChild(pre);
+      body.appendChild(el('p', 'jj-fhint', 'The runner has to be able to reach the panel at JOSJIS_URL. Replace the build line with your own commands; keep the last one that packs build.tar.gz. Do not run this on pull requests from forks: it would hand your key to someone else\'s code.'));
+      var b = el('button', 'fm-btn fm-primary jj-addgo', 'Copy workflow'); b.type = 'button';
+      b.addEventListener('click', function () { J.copy(workflowText(branch), b); });
+      body.appendChild(b);
+    }, 'jj-termdlg');
+  }
+
+  function autoDialog() {
+    var on = !!(CI.auto && CI.auto.enabled);
+    J.modal(on ? 'Automatic go-live' : 'Turn on automatic go-live', function (body, close) {
+      function frow(label, node, hint) {
+        var r = el('div', 'jj-frow');
+        r.appendChild(el('label', 'jj-flabel', label));
+        r.appendChild(node);
+        if (hint) { r.appendChild(el('div', 'jj-fhint', hint)); }
+        return r;
+      }
+      body.appendChild(el('p', 'jj-dtext', 'A build that CI uploads from the branch below goes live by itself, with no code from you. A build from any other branch still waits for you.'));
+      var br = el('input', 'field'); br.value = (CI.auto && CI.auto.branch) || 'main'; br.autocomplete = 'off'; br.spellcheck = false; br.maxLength = 100;
+      body.appendChild(frow('Branch', br, 'Only this branch goes live by itself.'));
+      body.appendChild(el('p', 'jj-fhint', 'Anyone who holds the CI key, or can run your workflow, can then change this site. The previous release is put back if the site does not answer after the switch, and after three failures in a row this option turns itself off.'));
+      var cf = el('input', 'field'); cf.placeholder = site; cf.autocomplete = 'off'; cf.spellcheck = false;
+      body.appendChild(frow('Type the domain to confirm', cf));
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      function put(req, btn) {
+        btn.disabled = true; msg.textContent = '';
+        send('PUT', '/artifacts/auto', req).then(function (r) {
+          btn.disabled = false;
+          if (r.status !== 200) { throw new Error((r.data && r.data.error) || 'Could not change it.'); }
+          close(); load();
+        }).catch(function (e) { btn.disabled = false; msg.textContent = e.message === 'Cancelled.' ? '' : e.message; });
+      }
+      var go = el('button', 'fm-btn fm-primary jj-addgo', on ? 'Save' : 'Turn on'); go.type = 'button';
+      go.addEventListener('click', function () {
+        if (!br.value.trim()) { msg.textContent = 'Name the branch.'; return; }
+        if (cf.value.trim() !== site) { msg.textContent = 'Type ' + site + ' to confirm.'; cf.focus(); return; }
+        put({ enabled: true, branch: br.value.trim(), confirm: site }, go);
+      });
+      body.appendChild(go);
+      if (on) {
+        var row = el('div', 'jj-ask-row');
+        var off = el('button', 'fm-btn jj-confirm-go', 'Turn it off'); off.type = 'button';
+        off.addEventListener('click', function () {
+          if (cf.value.trim() !== site) { msg.textContent = 'Type ' + site + ' to confirm.'; cf.focus(); return; }
+          put({ enabled: false, branch: '', confirm: site }, off);
+        });
+        row.appendChild(off);
+        body.appendChild(row);
+      }
+    });
+  }
+
+  function stepRow(n, done, title, text, label, onClick) {
+    var r = el('div', 'jj-act');
+    var dot = el('span', 'jj-stepdot' + (done ? ' done' : ''), done ? '✓' : String(n));
+    r.appendChild(dot);
+    var t = el('div', 'jj-act-text');
+    t.appendChild(el('div', 'jj-act-title', title));
+    t.appendChild(el('div', 'jj-act-sub', text));
+    r.appendChild(t);
+    if (label) {
+      var b = el('button', 'envlink iconbtn', label); b.type = 'button';
+      b.addEventListener('click', onClick);
+      r.appendChild(b);
+    }
+    return r;
+  }
+
   function draw(arts, keys) {
     host.textContent = '';
-    var c = J.card('Builds from CI', 'Offered with an artifact key; you activate them');
+    var c = J.card('Builds from CI', 'push, CI builds, upload, live');
+    var activeKeys = (keys || []).filter(function (k) { return k.active; });
+    if (keys === null) {
+      c.appendChild(el('div', 'jj-act-sub', 'Only administrators set up CI.'));
+    } else {
+      c.appendChild(stepRow(1, activeKeys.length > 0, 'Upload key',
+        activeKeys.length ? activeKeys.length + ' active: ' + activeKeys.map(function (k) { return k.name; }).join(', ') + '.' : 'Your CI needs a key to upload builds to this site.',
+        'New key', newKey));
+      var n = 2;
+      if (CI.auto) {
+        c.appendChild(stepRow(n, !!CI.auto.enabled, 'Go live by itself',
+          CI.auto.enabled ? 'On for branch ' + CI.auto.branch + '. Builds from other branches wait for you.' : 'Off: every build waits until you activate it with your code.',
+          CI.auto.enabled ? 'Change' : 'Turn on', autoDialog));
+        n++;
+      }
+      c.appendChild(stepRow(n, false, 'Workflow', 'The file for GitHub Actions, with this site and the right commands filled in.', 'Show workflow', workflowDialog));
+      if (activeKeys.length) {
+        var kl = el('div', 'jj-keylist');
+        keys.forEach(function (k) {
+          var row = el('div', 'jj-wptask');
+          row.appendChild(el('div', 'jj-act-sub', k.name + ' · ' + k.prefix + '… · ' + (k.active ? 'expires ' + day(k.expires) : 'not active') + ' · last used ' + day(k.last_used)));
+          if (k.active) {
+            var b = el('button', 'fm-btn fm-danger', 'Revoke'); b.type = 'button';
+            b.addEventListener('click', function () { revoke(k); });
+            row.appendChild(b);
+          }
+          kl.appendChild(row);
+        });
+        c.appendChild(J.more('', [], 'Keys'));
+        c.lastChild.querySelector('details').appendChild(kl);
+      }
+    }
+    c.appendChild(el('div', 'jj-sub-title', 'Waiting for you'));
     if (!arts.length) {
-      c.appendChild(el('div', 'jj-act-sub', 'No build is waiting. CI offers one with: josjis artifacts upload ' + site + ' build.tar.gz'));
+      c.appendChild(el('div', 'jj-act-sub', 'No build is waiting.'));
     }
     arts.forEach(function (a) {
       var row = el('div', 'jj-wptask');
@@ -155,7 +295,6 @@
         acts.appendChild(pr);
       }
       if (a.branch && window.JJPreview) {
-        // A build tagged with a branch can be tried on its own address first (Caddy only; the card below says if it cannot).
         var pv = el('button', 'fm-btn', 'Preview'); pv.type = 'button';
         pv.title = 'Make or refresh the preview of ' + a.branch + ' from this build; the live site is not touched';
         pv.addEventListener('click', function () { window.JJPreview.create(a.branch, a.sha256); });
@@ -166,33 +305,16 @@
       c.appendChild(row);
     });
     host.appendChild(c);
-
-    var kc = J.card('Artifact keys', 'One site, one job: upload');
-    if (keys === null) {
-      kc.appendChild(el('div', 'jj-act-sub', 'Only administrators manage artifact keys.'));
-    } else {
-      if (!keys.length) { kc.appendChild(el('div', 'jj-act-sub', 'No keys yet.')); }
-      keys.forEach(function (k) {
-        var row = el('div', 'jj-wptask');
-        row.appendChild(el('div', 'jj-act-sub', k.name + ' · ' + k.prefix + '… · ' + (k.active ? 'expires ' + day(k.expires) : 'not active') + ' · last used ' + day(k.last_used)));
-        if (k.active) {
-          var b = el('button', 'fm-btn fm-danger', 'Revoke'); b.type = 'button';
-          b.addEventListener('click', function () { revoke(k); });
-          row.appendChild(b);
-        }
-        kc.appendChild(row);
-      });
-      var nb = el('button', 'fm-btn', 'New key'); nb.type = 'button';
-      nb.addEventListener('click', newKey);
-      kc.appendChild(nb);
-    }
-    host.appendChild(kc);
+    if (window.JJDeploy) { window.JJDeploy.setCI({ keys: activeKeys.length, auto: CI.auto || null, waiting: arts.length }); }
   }
 
   function load() {
-    Promise.all([J.get(base + '/artifacts'), J.get(base + '/artifact-keys')]).then(function (r) {
+    Promise.all([J.get(base + '/artifacts'), J.get(base + '/artifact-keys'), J.get('/api/v1/sites')]).then(function (r) {
       var arts = r[0] && r[0].artifacts;
       if (!arts) { host.textContent = ''; return; } // another server is selected, or the feature is not available
+      CI.auto = r[0].auto || null; // only when this version of the server can do it
+      var s = r[2] && (r[2].sites || []).filter(function (x) { return x.domain === site; })[0];
+      if (s) { siteInfo = { kind: s.kind, runtime: s.runtime || '' }; }
       draw(arts, r[1] && r[1].keys ? r[1].keys : null);
     });
   }

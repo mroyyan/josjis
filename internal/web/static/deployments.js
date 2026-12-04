@@ -22,6 +22,8 @@
   var grid = document.querySelector('.ul7e0yt');
   if (grid && grid.parentNode) { grid.parentNode.insertBefore(tilesHost, grid); }
   var hookState = null;
+  var ciInfo = null;
+  window.JJDeploy = { setCI: function (i) { ciInfo = i; if (lastReleases) { drawTiles(lastReleases); } } };
   function drawTiles(j) {
     var rel = (j && j.releases) || [];
     var live = rel.filter(function (r) { return r.live; })[0];
@@ -30,7 +32,8 @@
     tilesHost.appendChild(J.tiles([
       { key: 'live', color: 'lime', label: 'Live now', value: live ? live.id : 'None', sub: live ? source(live) : 'The placeholder page answers.' },
       { key: 'kept', color: 'dark', label: 'Releases kept', value: String(kept), sub: kept ? 'You can roll back to them.' : 'Nothing to roll back to yet.' },
-      { key: 'auto', color: 'purple', label: 'Auto-deploy', value: hookState && hookState.enabled ? 'On' : 'Off', sub: hookState && hookState.enabled ? 'On a push to ' + hookState.ref + ' (' + hookState.provider + ').' : 'Deploys only when you press Deploy.' }
+      { key: 'ci', color: 'purple', label: 'Builds from CI', value: ciInfo ? (ciInfo.auto && ciInfo.auto.enabled ? 'Auto' : ciInfo.keys ? 'Manual' : 'Not set up') : '…', sub: ciInfo ? (ciInfo.auto && ciInfo.auto.enabled ? 'Branch ' + ciInfo.auto.branch + ' goes live by itself.' : ciInfo.waiting ? ciInfo.waiting + ' build waiting for you.' : ciInfo.keys ? 'Builds wait for your code.' : 'Make a key to start.') : '' },
+      { key: 'auto', color: 'yellow', label: 'Git auto-deploy', value: hookState && hookState.enabled ? 'On' : 'Off', sub: hookState && hookState.enabled ? 'On a push to ' + hookState.ref + ' (' + hookState.provider + ').' : 'Deploys only when you press Deploy.' }
     ]));
   }
   function loadHook() { return J.get(base + '/webhook').then(function (st) { hookState = st && !st.error ? st : null; if (lastReleases) { drawTiles(lastReleases); } }); }
