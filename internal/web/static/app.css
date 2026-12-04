@@ -1151,6 +1151,11 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-sub-title { margin: 18px 0 8px; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--jj-fg-8c8c94); }
 .jj-keylist { margin-top: 6px; }
 
+.jj-arow { display: flex; gap: 16px; align-items: baseline; margin: 0 0 8px; }
+.jj-arow .jj-flabel { flex: 0 0 120px; margin: 0; }
+.jj-arow .jj-avalue { color: var(--jj-fg-f4f2ec); font: 500 14px/1.5 'DM Sans', system-ui, sans-serif; word-break: break-all; }
+.jj-warnline { color: var(--jj-fg-ffc76a); }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }

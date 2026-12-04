@@ -1147,3 +1147,8 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-act .jj-act-text { flex: 1 1 auto; min-width: 0; }
 .jj-sub-title { margin: 18px 0 8px; font: 700 11px 'DM Sans', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8C8C94; }
 .jj-keylist { margin-top: 6px; }
+
+.jj-arow { display: flex; gap: 16px; align-items: baseline; margin: 0 0 8px; }
+.jj-arow .jj-flabel { flex: 0 0 120px; margin: 0; }
+.jj-arow .jj-avalue { color: #F4F2EC; font: 500 14px/1.5 'DM Sans', system-ui, sans-serif; word-break: break-all; }
+.jj-warnline { color: #FFC76A; }
