@@ -85,6 +85,8 @@ sudo josjis access tailscale enable | status | disable
 
 `sudo -u josjis josjis unlock-user --user NAME [--data /var/lib/josjis]` clears every failure count and lock of the account (all source addresses and the account-wide total) and writes an `account.unlock` row to the audit log. It works on the database directly and is the way back in for a locked-out owner; run it as root or as the user that owns the data directory (the same as `init-admin`). It does not reset the password or the second factor.
 
+## Other options worth knowing
+
 `josjis artifacts key-new SITE --name NAME [--days N] [--branch NAME]` pins the key to the one branch it may auto-activate (such a key lives at most 30 days).
 
 `josjis panel` also takes `--trusted-proxy ADDR|CIDR` (repeatable): reverse proxies, besides loopback, whose `X-Forwarded-For` is believed.
