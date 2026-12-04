@@ -482,7 +482,7 @@ func enableWireGuard(e publicEnv, o wgOpts) error {
 	if err := e.writeDropin(wgUnit); err != nil {
 		return err
 	}
-	c, err := e.setPanelListen(hostPort(w.ServerAddress, port), "")
+	c, err := e.setPanelListen(hostPort(w.ServerAddress, port), "--only-from "+w.Subnet)
 	if err != nil {
 		return err
 	}

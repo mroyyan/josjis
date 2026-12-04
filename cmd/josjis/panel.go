@@ -49,6 +49,8 @@ func runPanel(args []string) error {
 	proxyHops := fs.Int("trusted-proxy-hops", 1, "reverse proxies in front of the panel (1 to 10); the address of a visitor to /hooks and /status is that many entries from the right of X-Forwarded-For (1 = the last, a CDN plus a local proxy = 2)")
 	var trustedProxy listFlag
 	fs.Var(&trustedProxy, "trusted-proxy", "address or CIDR range of a reverse proxy whose X-Forwarded-For is believed, besides loopback (repeatable); a request from any other address is limited and logged by its own address and its proxy headers are ignored")
+	var onlyFrom listFlag
+	fs.Var(&onlyFrom, "only-from", "address or CIDR range that may connect, besides loopback (repeatable); every other peer is closed at once. Used with a private network so that only the tunnel's range reaches the panel")
 	artifactMB := fs.Int("artifact-max-mb", 256, "largest build (.tar.gz) a CI artifact key may upload, in MiB (1 to 2048)")
 	publicOrigin := fs.String("public-origin", "", "address people open the panel at, for example https://panel.example.com; passkeys are bound to it (default: the Host of the request)")
 	if err := fs.Parse(args); err != nil {
@@ -114,6 +116,10 @@ func runPanel(args []string) error {
 		return usageError(err.Error())
 	}
 	proxies, err := web.ParseTrustedProxies(trustedProxy)
+	if err != nil {
+		return usageError(err.Error())
+	}
+	allowedFrom, err := parseOnlyFrom(onlyFrom)
 	if err != nil {
 		return usageError(err.Error())
 	}
@@ -222,6 +228,7 @@ func runPanel(args []string) error {
 		}
 		// At most 256 connections at once and 16 from one address (loopback and trusted proxies
 		// are exempt from the second), so idle or slow ones cannot use up the descriptors.
+		ln = onlyFromListener(ln, allowedFrom)
 		ln = web.LimitListener(ln, web.MaxConns, web.MaxConnsPerAddr, proxies)
 		log.Info("panel listening", "addr", *listen, "tls", useTLS)
 		if useTLS {

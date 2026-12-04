@@ -324,7 +324,7 @@ func TestWireGuardEnableCreatesEverythingAndPrintsTheKeyOnce(t *testing.T) {
 		t.Fatalf("clients %+v", w.Clients)
 	}
 	// panel.env: the wg address, the old port, nothing else
-	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=10.88.0.1:23456\n" {
+	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=10.88.0.1:23456\nJOSJIS_EXTRA=--only-from 10.88.0.0/24\n" {
 		t.Errorf("panel.env %q", got)
 	}
 	if got := n.read(dropinFile); !strings.Contains(got, "After=wg-quick@wg-josjis.service") || !strings.Contains(got, "Wants=wg-quick@wg-josjis.service") {
@@ -959,7 +959,7 @@ func (n *netHost) checkClean(t *testing.T, mode, trail string) {
 			t.Errorf("%s: public leftovers %+v %+v", trail, s, n.accessState())
 		}
 	case "wireguard":
-		if cfg.Listen != "10.88.0.1:23456" || cfg.Extra != "" || !s.dropin || !strings.Contains(n.read(dropinFile), "wg-quick") || n.accessState().Tailscale != nil {
+		if cfg.Listen != "10.88.0.1:23456" || cfg.Extra != "--only-from 10.88.0.0/24" || !s.dropin || !strings.Contains(n.read(dropinFile), "wg-quick") || n.accessState().Tailscale != nil {
 			t.Errorf("%s: wireguard state %+v", trail, s)
 		}
 	case "tailscale":

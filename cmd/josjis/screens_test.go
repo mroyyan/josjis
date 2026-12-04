@@ -57,7 +57,7 @@ func TestSetupWithAPrivateNetworkSetsItUp(t *testing.T) {
 	if !strings.Contains(out, "Installed. Now the private network.") || !strings.Contains(out, "DEVICE \"phone\"") || !strings.Contains(out, "http://10.88.0.1:23456") {
 		t.Errorf("%s", out)
 	}
-	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=10.88.0.1:23456\n" {
+	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=10.88.0.1:23456\nJOSJIS_EXTRA=--only-from 10.88.0.0/24\n" {
 		t.Errorf("panel.env %q", got)
 	}
 	if strings.Contains(out, "ssh -L") {
