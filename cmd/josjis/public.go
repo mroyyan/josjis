@@ -77,6 +77,24 @@ type publicEnv struct {
 	FirewallInfo func() (bool, map[int]bool)
 	// Admins counts the accounts in the panel's database.
 	Admins func() (int, error)
+
+	// The private-network modes (wireguard, tailscale) use these as well; see netaccess.go.
+	// FirewallUDP opens or closes the WireGuard UDP port in the project's firewall if it is on.
+	FirewallUDP func(port int, add bool) (string, error)
+	// LookPath finds a program on the system's path.
+	LookPath func(name string) (string, error)
+	// Capture runs a command with the text on its standard input (may be empty) and returns its
+	// standard output and error together. Secrets are given this way, never as arguments.
+	Capture func(stdin, name string, args ...string) (string, error)
+	// Outbound is the address the system uses for the internet (invalid if unknown).
+	Outbound func() netip.Addr
+	// UDPFree returns nil if nothing uses the UDP port; RandInt returns a random number in [0, n).
+	UDPFree func(port int) error
+	RandInt func(n int) int
+	// Rand is the source of keys; nil means crypto/rand.
+	Rand io.Reader
+	// Getenv reads the environment of the caller (TS_AUTHKEY); nil means the real one.
+	Getenv func(string) string
 }
 
 func (e publicEnv) path(p string) string { return filepath.Join(e.Root, p) }
@@ -606,6 +624,10 @@ func enableCore(e publicEnv, o publicOpts) (publicResult, error) {
 		}
 	}
 
+	// Another way of reaching the panel (WireGuard, Tailscale) is switched off cleanly first.
+	if _, err := e.leaveNetworkModes("public"); err != nil {
+		return zero, err
+	}
 	changed, err := e.ensureUnitAndEnv(port, id)
 	if err != nil {
 		return zero, err
@@ -758,6 +780,10 @@ func disablePublic(e publicEnv) error {
 	cur, ok := e.readPanelEnv()
 	port := e.currentPort()
 	if !ok || !cur.isPublic() {
+		if ok && cur.Listen != "" && !strings.HasPrefix(cur.Listen, "127.") {
+			e.say("The public mode is not on: the panel listens on %s, a private network (see: josjis access status). Nothing changed.\n", cur.Listen)
+			return nil
+		}
 		e.say("The panel is already private (127.0.0.1:%d). Nothing changed.\n", port)
 		_, _ = e.Firewall(port, false) // a rule left by an earlier public mode
 		return nil
@@ -1211,6 +1237,26 @@ func realPublicEnv() publicEnv {
 		},
 		FirewallInfo: func() (bool, map[int]bool) { return actions.FirewallPortInfo(realActionsEnv()) },
 		Admins:       countAccounts,
+		FirewallUDP: func(port int, add bool) (string, error) {
+			return actions.FirewallWireGuardPort(context.Background(), realActionsEnv(), port, add)
+		},
+		LookPath: exec.LookPath,
+		Capture: func(stdin, name string, a ...string) (string, error) {
+			c := exec.Command(name, a...)
+			c.Env = runEnv
+			c.Stdin = strings.NewReader(stdin)
+			out, err := c.CombinedOutput()
+			return string(out), err
+		},
+		Outbound: outboundAddr,
+		UDPFree: func(port int) error {
+			l, err := net.ListenPacket("udp", fmt.Sprintf(":%d", port))
+			if err != nil {
+				return err
+			}
+			return l.Close()
+		},
+		Getenv: os.Getenv,
 	}
 	if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
 		tty.Close()

@@ -48,6 +48,8 @@ func main() {
 		err = runSetup(os.Args[2:])
 	case "public":
 		err = runPublic(os.Args[2:])
+	case "access":
+		err = runAccessCmd(os.Args[2:])
 	case "count-users":
 		err = runCountUsers(os.Args[2:])
 	case "init-admin":
@@ -96,6 +98,8 @@ Usage:
                       install the binary and systemd units (root); --public also sets up the opt-in public mode
   josjis public       enable --domain NAME [--email ADDRESS] [--skip-dns-check] [--public-ip ADDR] | disable | status
                       the opt-in public mode of the panel: HTTPS with Let's Encrypt (root, see docs/public-mode.md)
+  josjis access       status [--json] | ssh enable | wireguard enable|add-client NAME|remove-client NAME|list|disable | tailscale enable|disable
+                      how the panel is reached: SSH tunnel, a private network (WireGuard, Tailscale) or public (root, see docs/private-access.md)
   josjis relay        let another server's panel manage this one (off by default)
   josjis relay-info   show this server's fingerprint for pinning
   josjis relay-authorize  allow one panel to connect
