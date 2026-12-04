@@ -91,7 +91,7 @@ func (s *Server) api(min store.Role, scope string, next http.Handler) http.Handl
 			return
 		}
 		ip := clientIP(r)
-		if !s.apiLimit.Allow(ip) {
+		if !s.apiLimit.AllowAddr(ip) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return
@@ -140,7 +140,7 @@ func (s *Server) api(min store.Role, scope string, next http.Handler) http.Handl
 }
 
 func (s *Server) badToken(w http.ResponseWriter, ip string) {
-	if !s.ipLimit.Allow(ip) { // failed guesses draw from the sign-in budget
+	if !s.ipLimit.AllowAddr(ip) { // failed guesses draw from the sign-in budget
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return

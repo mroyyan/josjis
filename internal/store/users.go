@@ -43,11 +43,13 @@ type User struct {
 	TOTPSecret   []byte // sealed
 	TOTPEnabled  bool
 	TOTPLastStep int64
-	FailedCount  int
-	LockedUntil  int64
-	Disabled     bool
-	CreatedAt    int64
-	MustChange   bool
+	// FailedCount and LockedUntil are the account-wide totals over every source address (see
+	// loginlock.go); the lock a visitor meets is LoginLocked, which looks at their own address too.
+	FailedCount int
+	LockedUntil int64
+	Disabled    bool
+	CreatedAt   int64
+	MustChange  bool
 	// PasskeyLogin lets the user sign in with a discoverable passkey alone.
 	PasskeyLogin bool
 }
@@ -118,35 +120,8 @@ func (d *DB) CountUsers(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// RecordFailure increments the failure counter and returns the new count.
-func (d *DB) RecordFailure(ctx context.Context, id int64, lockUntil int64) (int, error) {
-	tx, err := d.sql.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET failed_count = failed_count + 1, locked_until = MAX(locked_until, ?) WHERE id = ?`, lockUntil, id); err != nil {
-		return 0, err
-	}
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT failed_count FROM users WHERE id = ?`, id).Scan(&n); err != nil {
-		return 0, err
-	}
-	return n, tx.Commit()
-}
-
 func (d *DB) SetTOTPSecret(ctx context.Context, id int64, sealed []byte) error {
 	_, err := d.sql.ExecContext(ctx, `UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?`, sealed, id)
-	return err
-}
-
-func (d *DB) ResetFailures(ctx context.Context, id int64) error {
-	_, err := d.sql.ExecContext(ctx, `UPDATE users SET failed_count = 0, locked_until = 0 WHERE id = ?`, id)
-	return err
-}
-
-func (d *DB) SetLock(ctx context.Context, id int64, until int64) error {
-	_, err := d.sql.ExecContext(ctx, `UPDATE users SET locked_until = ? WHERE id = ?`, until, id)
 	return err
 }
 
@@ -230,9 +205,12 @@ var ErrLastAdmin = errors.New("store: the last active administrator cannot be ch
 // SetPassword stores a new hash. mustChange forces the user to pick another
 // password at the next sign-in.
 func (d *DB) SetPassword(ctx context.Context, id int64, hash string, mustChange bool) error {
-	_, err := d.sql.ExecContext(ctx, `UPDATE users SET pass_hash = ?, must_change = ?, failed_count = 0, locked_until = 0 WHERE id = ?`,
+	_, err := d.sql.ExecContext(ctx, `UPDATE users SET pass_hash = ?, must_change = ?, failed_count = 0, locked_until = 0, failed_at = 0 WHERE id = ?`,
 		hash, boolInt(mustChange), id)
-	return err
+	if err != nil {
+		return err
+	}
+	return d.ResetFailures(ctx, id)
 }
 
 // ReplaceRecoveryCodes discards every recovery code of a user and stores new ones.

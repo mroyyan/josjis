@@ -97,3 +97,13 @@ func (d *DB) TouchToken(ctx context.Context, id, now int64) error {
 	_, err := d.sql.ExecContext(ctx, `UPDATE api_tokens SET last_used = ? WHERE id = ?`, now, id)
 	return err
 }
+
+// RevokeUserTokens revokes every API token of a user (after a password change or reset, or when
+// the account is under a distributed guessing attack) and returns how many were still active.
+func (d *DB) RevokeUserTokens(ctx context.Context, userID int64) (int64, error) {
+	res, err := d.sql.ExecContext(ctx, `UPDATE api_tokens SET revoked = 1 WHERE user_id = ? AND revoked = 0`, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

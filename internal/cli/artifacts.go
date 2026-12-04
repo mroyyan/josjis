@@ -21,12 +21,12 @@ import (
 //	josjis artifacts SITE                                   builds waiting for this site
 //	josjis artifacts activate SITE SHA256                   needs a session and a code
 //	josjis artifacts discard SITE SHA256
-//	josjis artifacts keys SITE | key-new SITE --name N [--days D] | key-revoke SITE ID
+//	josjis artifacts keys SITE | key-new SITE --name N [--days D] [--branch B] | key-revoke SITE ID
 //	josjis artifacts auto SITE                              whether a tagged build goes live by itself
 //	josjis artifacts auto SITE --on --branch B --yes        turn that on (a code is asked for)
 //	josjis artifacts auto SITE --off                        turn it off
 
-const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 [--prepare] | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] | artifacts key-revoke SITE ID | artifacts auto SITE [--on --branch NAME --yes | --off]"
+const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 [--prepare] | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] [--branch NAME] | artifacts key-revoke SITE ID | artifacts auto SITE [--on --branch NAME --yes | --off]"
 
 // artifactKey reads the artifact key from a file or the environment, never from
 // an argument, where ps would show it.
@@ -166,6 +166,9 @@ func (e *Env) artifacts(ctx context.Context, c *panelclient.Client, o *opts, pos
 		body := map[string]any{"name": o.name}
 		if o.days > 0 {
 			body["expires_days"] = o.days
+		}
+		if o.branch != "" {
+			body["branch"] = o.branch // the one branch this key may auto-activate, fixed for its life
 		}
 		if err := c.Do(ctx, "POST", "/api/v1/sites/"+segment(pos[1])+"/artifact-keys", body, &out); err != nil {
 			return err

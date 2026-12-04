@@ -24,3 +24,23 @@ func TestSiteListCarriesTheProduct(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, body(w))
 	}
 }
+
+// A task is asked about with the site of the address as well, so the agent can refuse an id that belongs to another site.
+func TestTaskCallsCarryTheSiteOfTheAddress(t *testing.T) {
+	f := scopeSetup(t)
+	f.agent.replies["cron.log"] = `{"log":""}`
+	f.agent.replies["cron.run"] = `{}`
+	f.agent.replies["cron.delete"] = `{}`
+	owner := f.browser()
+	owner.signIn("owner")
+	owner.do("GET", "/api/v1/sites/a.example/tasks/0123abcd/log", nil)
+	var got string
+	for _, c := range f.agent.calls {
+		if strings.HasPrefix(c, "cron.log ") {
+			got = c
+		}
+	}
+	if !strings.Contains(got, `"id":"0123abcd"`) || !strings.Contains(got, `"domain":"a.example"`) {
+		t.Fatalf("cron.log params: %q", got)
+	}
+}

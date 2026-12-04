@@ -85,7 +85,7 @@ func (s *Server) handleNotifySet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleNotifyTest(w http.ResponseWriter, r *http.Request) {
-	if !s.apiLimit.Allow("notify-test") {
+	if !s.apiLimit.AllowAddr("notify-test") {
 		writeError(w, http.StatusTooManyRequests, "too many requests")
 		return
 	}

@@ -65,7 +65,7 @@ func buildOpenAPI(t *testing.T) []byte {
 		"components": map[string]any{"securitySchemes": map[string]any{
 			"session":     map[string]any{"type": "apiKey", "in": "cookie", "name": "session"},
 			"token":       map[string]any{"type": "http", "scheme": "bearer", "description": "An API token (jj_...). Never more than an operator; cannot run actions that need a second factor."},
-			"artifactKey": map[string]any{"type": "http", "scheme": "bearer", "description": "An artifact key (jja_...) for one site. Good for the upload route that carries it and nothing else; it cannot deploy."},
+			"artifactKey": map[string]any{"type": "http", "scheme": "bearer", "description": "An artifact key (jja_...) for one site. Good for the upload route that carries it and no other route; it cannot activate a build, read or list anything. Where an administrator turned on auto-activation for the site (off by default), a build uploaded with it for the configured branch goes live without a person, so on such a site the key lives at most 30 days, can be pinned to one branch when it is made (branch) and can be limited to source addresses (allowed_sources)."},
 		}},
 	}
 	out, err := json.MarshalIndent(doc, "", "  ")

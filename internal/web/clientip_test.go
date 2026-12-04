@@ -75,8 +75,8 @@ func TestVisitorAddr(t *testing.T) {
 		{"proxied loopback is the visitor", get("127.0.0.1:1", 1, xff), "203.0.113.9"},
 		{"IPv6 loopback proxied", get("[::1]:1", 2, xff), "198.51.100.1"},
 		{"forged header from outside is ignored", get("192.0.2.5:1", 1, xff), "192.0.2.5"},
-		{"proxy without X-Forwarded-For is not the tunnel bucket", get("127.0.0.1:1", 1, map[string]string{"X-Real-Ip": "203.0.113.9"}), proxiedUnknown},
-		{"unusable header is not the tunnel bucket", get("127.0.0.1:1", 3, xff), proxiedUnknown},
+		{"proxy without X-Forwarded-For is not the tunnel bucket", get("127.0.0.1:1", 1, map[string]string{"X-Real-Ip": "203.0.113.9"}), proxiedUnknown + ":127.0.0.1"},
+		{"unusable header is not the tunnel bucket", get("127.0.0.1:1", 3, xff), proxiedUnknown + ":127.0.0.1"},
 		{"mapped v4 is normalised", get("127.0.0.1:1", 1, map[string]string{"X-Forwarded-For": "::ffff:203.0.113.9"}), "203.0.113.9"},
 	}
 	for _, c := range cases {

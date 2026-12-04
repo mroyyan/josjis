@@ -115,16 +115,23 @@ func (s *Server) handleSiteRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	// Nothing the panel kept about the site may pass to a new site that gets the same name.
 	s.forgetSite(r.Context(), r.PathValue("domain"))
+	// On another server the hook's key is "server/domain"; forgetSite cleared the local one.
+	if scoped := s.scoped(r, r.PathValue("domain")); scoped != r.PathValue("domain") {
+		_ = s.cfg.DB.DeleteSetting(r.Context(), hookKey(scoped))
+	}
 	s.forgetArtifacts(r.Context(), r.PathValue("domain"))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
 
 // forgetSite removes a deleted site from what the panel keeps by site name: the
-// sites users are limited to, and the schedule and results of its malware scans.
+// sites users are limited to, its webhook secret, and the schedule and results of its malware scans.
 // (An API token's list is fixed when it is made and cannot change; a token limited
 // to a site that no longer exists reaches nothing until the name is used again.)
 func (s *Server) forgetSite(ctx context.Context, domain string) {
+	// The webhook secret of a removed site must not outlive it: a new site with the same name
+	// would otherwise be deployable with the old secret.
+	_ = s.cfg.DB.DeleteSetting(ctx, hookKey(domain))
 	if all, err := s.cfg.DB.AllUserSites(ctx); err == nil {
 		for id, list := range all {
 			keep := make([]string, 0, len(list))

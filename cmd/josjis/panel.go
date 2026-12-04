@@ -24,6 +24,7 @@ import (
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
+	"josjis/internal/tlsreload"
 	"josjis/internal/version"
 	"josjis/internal/web"
 )
@@ -38,14 +39,16 @@ func runPanel(args []string) error {
 	listen := fs.String("listen", "127.0.0.1:8888", "address to listen on (loopback or private network only)")
 	data := fs.String("data", "/var/lib/josjis", "data directory")
 	sock := fs.String("agent-socket", "/run/josjis/agent.sock", "agent socket")
-	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS)")
+	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS); read again when the file changes, so a renewal needs no restart")
 	keyFile := fs.String("tls-key", "", "TLS key")
-	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address")
+	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address; refused unless HTTPS is in effect (--tls-cert and --tls-key, or an https --public-origin)")
 	backupAt := fs.String("backup-daily", "", "make encrypted backups every day at this local time (HH:MM); off by default")
 	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
 	var extra listFlag
 	fs.Var(&extra, "allow-host", "additional Host header value to accept, for example panel.example.com:8888 (repeatable)")
 	proxyHops := fs.Int("trusted-proxy-hops", 1, "reverse proxies in front of the panel (1 to 10); the address of a visitor to /hooks and /status is that many entries from the right of X-Forwarded-For (1 = the last, a CDN plus a local proxy = 2)")
+	var trustedProxy listFlag
+	fs.Var(&trustedProxy, "trusted-proxy", "address or CIDR range of a reverse proxy whose X-Forwarded-For is believed, besides loopback (repeatable); a request from any other address is limited and logged by its own address and its proxy headers are ignored")
 	artifactMB := fs.Int("artifact-max-mb", 256, "largest build (.tar.gz) a CI artifact key may upload, in MiB (1 to 2048)")
 	publicOrigin := fs.String("public-origin", "", "address people open the panel at, for example https://panel.example.com; passkeys are bound to it (default: the Host of the request)")
 	if err := fs.Parse(args); err != nil {
@@ -110,6 +113,10 @@ func runPanel(args []string) error {
 	if err != nil {
 		return usageError(err.Error())
 	}
+	proxies, err := web.ParseTrustedProxies(trustedProxy)
+	if err != nil {
+		return usageError(err.Error())
+	}
 	origin := ""
 	if *publicOrigin != "" {
 		o, err := web.ParsePublicOrigin(*publicOrigin)
@@ -125,6 +132,11 @@ func runPanel(args []string) error {
 	// An https public origin means a reverse proxy ends TLS for the browser: the session cookie must then
 	// be Secure with the __Host- prefix and the panel must send HSTS, even though it listens on plain http.
 	secure := cookieSecure(useTLS, origin)
+	// A public address without HTTPS would send passwords over the internet in clear text and set
+	// cookies that are not Secure: --allow-public does not excuse that.
+	if err := netpolicy.CheckPublicTLS(*listen, secure); err != nil {
+		return err
+	}
 
 	rm, err := remote.New(db, *data)
 	if err != nil {
@@ -132,7 +144,7 @@ func runPanel(args []string) error {
 	}
 	srv := web.New(web.Config{
 		DB: db, Box: box, Sessions: session.NewManager(db), Agent: agentclient.New(*sock),
-		Log: log, AllowedHosts: hosts, CookieSecure: secure, PublicOrigin: origin, TrustedProxyHops: hops, Version: version.Current(), Remote: rm,
+		Log: log, AllowedHosts: hosts, CookieSecure: secure, PublicOrigin: origin, TrustedProxyHops: hops, TrustedProxies: proxies, Version: version.Current(), Remote: rm,
 		DataDir: *data, ArtifactMaxBytes: int64(*artifactMB) << 20,
 	})
 	// Hashing the dummy password at start-up used 19 MiB, which the Go runtime
@@ -140,7 +152,12 @@ func runPanel(args []string) error {
 	debug.FreeOSMemory()
 	hs := srv.HTTPServer(*listen)
 	if useTLS {
-		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		// The pair is read again when its files change (a renewal), checked at most once a minute.
+		rl, err := tlsreload.New(*certFile, *keyFile, func(msg string, err error) { log.Warn(msg, "err", err) })
+		if err != nil {
+			return fmt.Errorf("TLS certificate: %w", err)
+		}
+		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: rl.GetCertificate}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -198,11 +215,19 @@ func runPanel(args []string) error {
 
 	errc := make(chan error, 1)
 	go func() {
+		ln, err := net.Listen("tcp", *listen)
+		if err != nil {
+			errc <- err
+			return
+		}
+		// At most 256 connections at once and 16 from one address (loopback and trusted proxies
+		// are exempt from the second), so idle or slow ones cannot use up the descriptors.
+		ln = web.LimitListener(ln, web.MaxConns, web.MaxConnsPerAddr, proxies)
 		log.Info("panel listening", "addr", *listen, "tls", useTLS)
 		if useTLS {
-			errc <- hs.ListenAndServeTLS(*certFile, *keyFile)
+			errc <- hs.ServeTLS(ln, "", "")
 		} else {
-			errc <- hs.ListenAndServe()
+			errc <- hs.Serve(ln)
 		}
 	}()
 	select {

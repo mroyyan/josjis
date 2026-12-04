@@ -22,7 +22,24 @@ import (
 	"josjis/internal/wire"
 )
 
-const maxHookBody = 10 << 20
+// maxHookBody is the largest webhook payload read; GitHub and GitLab push payloads are far smaller.
+// maxHookInflight is how many deliveries may be read and checked at once, in all, so a flood of
+// big bodies cannot hold the panel's memory.
+const (
+	maxHookBody     = 1 << 20
+	maxHookInflight = 4
+)
+
+// hookSignatureShape says whether a GitHub signature header has the shape of one (sha256= and 64
+// hexadecimal digits): a cheap check that needs no body.
+func hookSignatureShape(h string) bool {
+	const p = "sha256="
+	if len(h) != len(p)+64 || !strings.HasPrefix(h, p) {
+		return false
+	}
+	_, err := hex.DecodeString(h[len(p):])
+	return err == nil
+}
 
 func hookKey(key string) string     { return "hook:" + key }
 func hookContext(key string) string { return "hook:" + key }
@@ -139,9 +156,10 @@ func (s *Server) handleHookClear(w http.ResponseWriter, r *http.Request) {
 
 // hookGuard remembers recent delivery ids and bounds how many deployments wait.
 type hookGuard struct {
-	mu      sync.Mutex
-	seen    map[string]time.Time
-	waiting atomic.Int32
+	mu       sync.Mutex
+	seen     map[string]time.Time
+	waiting  atomic.Int32
+	inflight atomic.Int32 // deliveries being read and checked
 }
 
 func (g *hookGuard) fresh(id string, now time.Time) bool {
@@ -190,7 +208,7 @@ func ParseTrustedProxyHops(n int) (int, error) {
 // not loopback the header is ignored. Without this, one noisy sender would use up the shared rate
 // limit and block real deliveries.
 func (s *Server) hookClientIP(r *http.Request) string {
-	return hookClientIPHops(r, s.cfg.TrustedProxyHops)
+	return visitorAddrTrusted(r, s.cfg.TrustedProxyHops, s.cfg.TrustedProxies)
 }
 
 func hookClientIPHops(r *http.Request, hops int) string { return visitorAddr(r, hops) }
@@ -219,7 +237,7 @@ func verifyGitLab(secret, header string) bool {
 // configured branch redeploys exactly what the administrator set up.
 func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 	ip := s.hookClientIP(r)
-	if !s.hookLimit.Allow(ip) {
+	if !s.hookLimit.AllowAddr(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "too many requests")
 		return
@@ -249,20 +267,48 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 		notFound()
 		return
 	}
+	// What can be checked without the body is checked first, and every failure looks like "no such site".
+	var event, delivery string
+	valid := false
+	switch hs.Provider {
+	case "github":
+		if !hookSignatureShape(r.Header.Get("X-Hub-Signature-256")) {
+			s.cfg.Log.Warn("webhook refused", "site", d, "ip", ip)
+			notFound()
+			return
+		}
+		event, delivery = r.Header.Get("X-GitHub-Event"), r.Header.Get("X-GitHub-Delivery")
+	case "gitlab":
+		// The token is the whole proof: nothing is read for a wrong one.
+		if !verifyGitLab(hs.Secret, r.Header.Get("X-Gitlab-Token")) {
+			s.cfg.Log.Warn("webhook refused", "site", d, "ip", ip)
+			notFound()
+			return
+		}
+		valid = true
+		event, delivery = r.Header.Get("X-Gitlab-Event"), r.Header.Get("X-Gitlab-Event-UUID")
+	default:
+		notFound()
+		return
+	}
+	if r.ContentLength > maxHookBody {
+		writeError(w, http.StatusRequestEntityTooLarge, "payload too large")
+		return
+	}
+	if s.hooks.inflight.Add(1) > maxHookInflight {
+		s.hooks.inflight.Add(-1)
+		w.Header().Set("Retry-After", "10")
+		writeError(w, http.StatusServiceUnavailable, "too many deliveries at once")
+		return
+	}
+	defer s.hooks.inflight.Add(-1)
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxHookBody))
 	if err != nil {
 		writeError(w, http.StatusRequestEntityTooLarge, "payload too large")
 		return
 	}
-	var event, delivery string
-	valid := false
-	switch hs.Provider {
-	case "github":
+	if hs.Provider == "github" {
 		valid = verifyGitHub(hs.Secret, body, r.Header.Get("X-Hub-Signature-256"))
-		event, delivery = r.Header.Get("X-GitHub-Event"), r.Header.Get("X-GitHub-Delivery")
-	case "gitlab":
-		valid = verifyGitLab(hs.Secret, r.Header.Get("X-Gitlab-Token"))
-		event, delivery = r.Header.Get("X-Gitlab-Event"), r.Header.Get("X-Gitlab-Event-UUID")
 	}
 	if !valid {
 		s.cfg.Log.Warn("webhook refused", "site", d, "ip", ip)

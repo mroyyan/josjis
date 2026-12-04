@@ -59,10 +59,8 @@ ReadWritePaths=/var/lib/josjis
 Environment=GOMEMLIMIT=48MiB
 MemoryMax=96M
 TasksMax=128
-# The listener may be reachable from the internet: bound the descriptors one
-# flood of connections can use (the default of 1024 soft / 524288 hard is
-# either too tight for load or no bound at all).
-LimitNOFILE=8192
+# The panel caps its own connections (256, 16 per address); this is the backstop for descriptors.
+LimitNOFILE=4096
 
 [Install]
 WantedBy=multi-user.target

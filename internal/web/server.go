@@ -6,6 +6,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -57,6 +58,8 @@ type Config struct {
 	// TrustedProxyHops is how many reverse proxies stand between visitors and the panel; the visitor's
 	// address for rate limits is that many entries from the right of X-Forwarded-For. 0 means 1.
 	TrustedProxyHops int
+	// TrustedProxies are further reverse proxies (besides loopback) whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
 	// Version is shown to signed-in users.
 	Version string
 	// Notifier sends alerts to the webhook; nil builds one from the stored setting.
@@ -70,28 +73,31 @@ type Config struct {
 }
 
 type Server struct {
-	cfg        Config
-	hosts      map[string]bool
-	ipLimit    *ratelimit.Limiter // login attempts per client address
-	userLimit  *ratelimit.Limiter // login attempts per account name
-	apiLimit   *ratelimit.Limiter // general API requests per client address
-	jobs       *jobs
-	dummyHash  string
-	static     fs.FS
-	cookieName string
-	adminer    adminerLinks
-	pendName   string
-	notifier   *notify.Notifier
-	hookLimit  *ratelimit.Limiter // webhook deliveries per client address
-	freeing    atomic.Bool
-	hooks      hookGuard
-	prom       promCache
-	alertSnap  alertSnapshot
-	heal       healState
-	redisWatch redisWatchState
-	ceremonies *webauthn.Ceremonies // outstanding passkey challenges
-	uptime     uptimeRuntime
-	artifacts  artifactState
+	cfg         Config
+	hosts       map[string]bool
+	ipLimit     *ratelimit.Limiter // login attempts per client address
+	userLimit   *ratelimit.Limiter // login attempts per account name
+	apiLimit    *ratelimit.Limiter // general API requests per client address
+	jobs        *jobs
+	dummyHash   string
+	anon        anonAudit // aggregates the audit rows of failed anonymous sign-ins
+	hashes      hashGate  // bounds the password checks running at once
+	static      fs.FS
+	cookieName  string
+	adminer     adminerLinks
+	pendName    string
+	notifier    *notify.Notifier
+	hookLimit   *ratelimit.Limiter // webhook deliveries per client address
+	freeing     atomic.Bool
+	proxyWarned atomic.Int64 // Unix time of the last warning about an unreadable X-Forwarded-For
+	hooks       hookGuard
+	prom        promCache
+	alertSnap   alertSnapshot
+	heal        healState
+	redisWatch  redisWatchState
+	ceremonies  *webauthn.Ceremonies // outstanding passkey challenges
+	uptime      uptimeRuntime
+	artifacts   artifactState
 }
 
 func New(cfg Config) *Server {
@@ -111,6 +117,7 @@ func New(cfg Config) *Server {
 		jobs:      newJobs(),
 		artifacts: newArtifactState(),
 		dummyHash: dummyHash(),
+		hashes:    newHashGate(),
 	}
 	s.ceremonies = webauthn.NewCeremonies(cfg.DB.Now)
 	for _, h := range cfg.AllowedHosts {
@@ -290,7 +297,7 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, http.StatusNotFound, "not found")
 	})
 
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
+	mux.Handle("GET /static/", s.staticFiles())
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "logs.html") })
@@ -394,20 +401,65 @@ type visitorKey struct{}
 // through a proxy; one without comes straight from this machine (an SSH tunnel, curl).
 var proxyHeaders = []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "X-Forwarded-Proto", "X-Forwarded-Host"}
 
-// proxiedUnknown is the key of requests that came through a proxy but whose visitor address cannot
-// be told (too few entries or not an address). They share one bucket of their own, never the one of
-// the direct loopback users.
+// proxiedUnknown starts the key of requests that came through a trusted proxy but whose visitor
+// address cannot be told (too few entries or not an address). They share a bucket per proxy (the
+// key ends in the proxy's address), never the one of the direct loopback users, and a warning is
+// logged because every visitor behind that proxy now shares one budget.
 const proxiedUnknown = "proxied-unknown"
 
-// visitorAddr is the address rate limits and the audit log use for a request. From a non-loopback
-// peer it is the peer itself and every proxy header is ignored. From loopback with a proxy header it
-// is the visitor the trusted proxies saw (see hookClientIP), or proxiedUnknown. From loopback
-// without one it is the loopback address: an SSH-tunnel user or a local tool, who must not share a
-// bucket with strangers on the internet.
-func visitorAddr(r *http.Request, hops int) string {
+// MaxTrustedProxies is how many entries --trusted-proxy takes.
+const MaxTrustedProxies = 32
+
+// ParseTrustedProxies reads the --trusted-proxy values: addresses or CIDR ranges of the reverse
+// proxies whose X-Forwarded-For is believed (loopback always is). A range that would trust a large
+// part of the internet is refused.
+func ParseTrustedProxies(list []string) ([]netip.Prefix, error) {
+	if len(list) > MaxTrustedProxies {
+		return nil, fmt.Errorf("--trusted-proxy takes at most %d entries", MaxTrustedProxies)
+	}
+	var out []netip.Prefix
+	for _, v := range list {
+		v = strings.TrimSpace(v)
+		p, err := netip.ParsePrefix(v)
+		if err != nil {
+			a, aerr := netip.ParseAddr(v)
+			if aerr != nil {
+				return nil, fmt.Errorf("--trusted-proxy %q is not an address or a CIDR range", v)
+			}
+			p = netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen())
+		}
+		p = p.Masked()
+		if (p.Addr().Is4() && p.Bits() < 8) || (p.Addr().Is6() && p.Bits() < 16) {
+			return nil, fmt.Errorf("--trusted-proxy %q is far too wide: name the proxies, not a large part of the internet", v)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// visitorAddr is visitorAddrTrusted with loopback as the only trusted proxy.
+func visitorAddr(r *http.Request, hops int) string { return visitorAddrTrusted(r, hops, nil) }
+
+// visitorAddrTrusted is the address rate limits and the audit log use for a request. A trusted
+// proxy is a peer on loopback or inside one of the trusted ranges. From any other peer it is the
+// peer itself and every proxy header is ignored. From a trusted peer with a proxy header it is the
+// visitor the trusted proxies saw (see hookClientIP), or proxiedUnknown plus the peer. From a
+// trusted peer without one it is the peer: an SSH-tunnel user or a local tool, who must not share
+// a bucket with strangers on the internet.
+func visitorAddrTrusted(r *http.Request, hops int, trusted []netip.Prefix) string {
 	ip := connIP(r)
 	a, err := netip.ParseAddr(ip)
-	if err != nil || !a.IsLoopback() {
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap().WithZone("")
+	isTrusted := a.IsLoopback()
+	for _, p := range trusted {
+		if !isTrusted && p.Contains(a) {
+			isTrusted = true
+		}
+	}
+	if !isTrusted {
 		return ip
 	}
 	proxied := false
@@ -425,17 +477,32 @@ func visitorAddr(r *http.Request, hops int) string {
 	}
 	if parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ","); len(parts) >= hops {
 		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-hops])); err == nil {
-			return v.Unmap().String()
+			return v.Unmap().WithZone("").String()
 		}
 	}
-	return proxiedUnknown
+	return proxiedUnknown + ":" + a.String()
 }
 
 // withVisitor computes the visitor address once per request.
 func (s *Server) withVisitor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, visitorAddr(r, s.cfg.TrustedProxyHops))))
+		v := visitorAddrTrusted(r, s.cfg.TrustedProxyHops, s.cfg.TrustedProxies)
+		if strings.HasPrefix(v, proxiedUnknown) {
+			s.warnProxyOnce(v)
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, v)))
 	})
+}
+
+// warnProxyOnce logs at most one warning a minute about requests behind a trusted proxy whose
+// visitor address could not be read.
+func (s *Server) warnProxyOnce(key string) {
+	now := time.Now().Unix()
+	last := s.proxyWarned.Load()
+	if now-last >= 60 && s.proxyWarned.CompareAndSwap(last, now) {
+		s.cfg.Log.Warn("a request through a trusted proxy had no usable X-Forwarded-For; its visitors share one rate limit bucket "+
+			"(check the proxy sends X-Forwarded-For and --trusted-proxy-hops)", "bucket", key)
+	}
 }
 
 // clientIP is the visitor's address: see visitorAddr. Outside the server's handler chain it is the

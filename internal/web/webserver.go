@@ -134,7 +134,8 @@ func (s *Server) handleTaskSave(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) taskCall(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		res, ok := s.callAgent(w, r, action, map[string]string{"id": r.PathValue("id")})
+		// The site in the path goes along, so the agent refuses a task id that belongs to another site.
+		res, ok := s.callAgent(w, r, action, map[string]string{"id": r.PathValue("id"), "domain": r.PathValue("domain")})
 		if !ok {
 			return
 		}

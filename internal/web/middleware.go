@@ -38,12 +38,21 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 
 func dummyHash() string { return auth.DummyHash() }
 
+// loggablePath is a request path that may be written to a log: the address of a database
+// browser session is a bearer secret, so only its prefix is kept.
+func loggablePath(p string) string {
+	if strings.HasPrefix(p, adminerPrefix) {
+		return adminerPrefix + "[redacted]"
+	}
+	return p
+}
+
 // recoverer turns a panic into a plain 500 without leaking details.
 func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if v := recover(); v != nil {
-				s.cfg.Log.Error("panic in handler", "path", r.URL.Path)
+				s.cfg.Log.Error("panic in handler", "path", loggablePath(r.URL.Path))
 				writeError(w, http.StatusInternalServerError, "internal error")
 			}
 		}()
@@ -105,7 +114,7 @@ func (s *Server) sameOrigin(r *http.Request) bool {
 // public wraps endpoints used before a session exists.
 func (s *Server) public(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.apiLimit.Allow(clientIP(r)) {
+		if !s.apiLimit.AllowAddr(clientIP(r)) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return
@@ -156,7 +165,7 @@ func (s *Server) cookieValue(r *http.Request, name string) string {
 func (s *Server) authed(min store.Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
-		if !s.apiLimit.Allow(ip) {
+		if !s.apiLimit.AllowAddr(ip) {
 			w.Header().Set("Retry-After", "10")
 			writeError(w, http.StatusTooManyRequests, "too many requests")
 			return

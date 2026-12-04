@@ -71,3 +71,35 @@ func IsLoopback(addr string) bool {
 	ip, err := netip.ParseAddr(host)
 	return err == nil && ip.Unmap().IsLoopback()
 }
+
+// IsPrivate reports whether the host of a listen address is loopback or in a private range, the
+// addresses the panel accepts without --allow-public.
+func IsPrivate(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	for _, p := range allowedPrefixes {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrPublicWithoutTLS is returned for a public listen address when visitors would not be on HTTPS.
+var ErrPublicWithoutTLS = errors.New("netpolicy: a public listen address needs HTTPS (--tls-cert and --tls-key, or an https --public-origin for a proxy that ends TLS): without it passwords and session cookies would cross the internet in clear text")
+
+// CheckPublicTLS refuses a listen address that is not loopback or private unless tlsInEffect says
+// visitors reach the panel over HTTPS. Call it after CheckBind.
+func CheckPublicTLS(addr string, tlsInEffect bool) error {
+	if IsPrivate(addr) || tlsInEffect {
+		return nil
+	}
+	return ErrPublicWithoutTLS
+}
