@@ -33,7 +33,8 @@
       { key: 'auto', color: 'purple', label: 'Auto-deploy', value: hookState && hookState.enabled ? 'On' : 'Off', sub: hookState && hookState.enabled ? 'On a push to ' + hookState.ref + ' (' + hookState.provider + ').' : 'Deploys only when you press Deploy.' }
     ]));
   }
-  J.get(base + '/webhook').then(function (st) { hookState = st && !st.error ? st : null; if (lastReleases) { drawTiles(lastReleases); } });
+  function loadHook() { return J.get(base + '/webhook').then(function (st) { hookState = st && !st.error ? st : null; if (lastReleases) { drawTiles(lastReleases); } }); }
+  loadHook();
   var lastReleases = null;
   (function () {
     var card = document.querySelector('.u1epn4fs');
@@ -222,12 +223,14 @@
       }).then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); });
     }).then(function (r) {
       if (r.status !== 200) { throw new Error(r.data.error || 'Could not change auto-deploy.'); }
-      var out = document.getElementById('key-out');
       if (body) {
-        out.textContent = 'Payload URL: https://<your-public-address>' + r.data.path + '\nSecret: ' + r.data.secret +
-          '\nContent type: application/json (GitHub). Event: push only. The secret is shown once.';
-      } else { out.textContent = 'Auto-deploy is off.'; }
-      out.hidden = false;
+        var gh = v === 'github';
+        J.reveal('Webhook for ' + (gh ? 'GitHub' : 'GitLab'),
+          'In the repository open Settings, Webhooks, add a webhook, and paste these. The secret is shown only once. Replace <your-public-address> with the address people reach this panel\'s /hooks on.',
+          'Payload URL: https://<your-public-address>' + r.data.path + '\nSecret: ' + r.data.secret +
+          (gh ? '\nContent type: application/json\nEvents: just the push event' : '\nTrigger: push events'));
+      } else { J.toast('Auto-deploy is off.'); }
+      loadHook();
     }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
   hookBtn.addEventListener('click', function () {
@@ -235,11 +238,11 @@
       var on = st && st.enabled;
       J.modal('Auto-deploy', function (body, close) {
         body.appendChild(J.el('p', 'jj-dtext', on
-          ? 'Auto-deploy is on (' + st.provider + ', ' + st.ref + '). Choose a provider to set it up again, or turn it off.'
-          : 'Deploys by itself when you push to this branch. Choose where the push comes from.'));
+          ? 'Auto-deploy is on (' + st.provider + ', branch ' + st.ref + '). To change it, fill this in again and choose where the repository is; you get a new webhook address and secret.'
+          : 'Every push to the branch below deploys it by itself. You get a webhook address and a secret to paste into the repository\'s settings (Settings, Webhooks).'));
         var src = sourceFields(body);
         var row = J.el('div', 'jj-ask-row');
-        [['GitHub', 'github', 'fm-btn fm-primary'], ['GitLab', 'gitlab', 'fm-btn fm-primary']].forEach(function (p) {
+        [['Set up for GitHub', 'github', 'fm-btn fm-primary'], ['Set up for GitLab', 'gitlab', 'fm-btn']].forEach(function (p) {
           var b = J.el('button', p[2], p[0]); b.type = 'button';
           b.addEventListener('click', function () {
             var v = src.read();
