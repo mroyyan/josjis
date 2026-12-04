@@ -283,6 +283,19 @@ func cronTarget(raw json.RawMessage) string {
 	return p.Domain
 }
 
+// optionalDomainOK accepts no domain or a valid one. cron.run, cron.log and
+// cron.delete take the domain the caller means as an optional parameter: a
+// caller that names it (the panel does, from the site's page) cannot act on a
+// task of another site by passing that task's id.
+func optionalDomainOK(domain string) bool {
+	return domain == "" || validate.Domain(domain) == nil
+}
+
+// jobOfDomain is true when no domain was named, or the task belongs to it.
+func jobOfDomain(j CronJob, domain string) bool {
+	return domain == "" || j.Domain == domain
+}
+
 func siteForJob(env *Env, domain string) (Site, error) {
 	list, err := loadSites(env)
 	if err != nil {
@@ -395,7 +408,7 @@ var CronDelete = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if !jobIDRe.MatchString(p.ID) || p.Domain != "" || p.Name != "" || p.Kind != "" {
+		if !jobIDRe.MatchString(p.ID) || p.Name != "" || p.Kind != "" || !optionalDomainOK(p.Domain) {
 			return nil, invalid("that is not a task")
 		}
 		cronMu.Lock()
@@ -404,7 +417,7 @@ var CronDelete = &Def{
 		keep := all[:0]
 		found := false
 		for _, j := range all {
-			if j.ID == p.ID {
+			if j.ID == p.ID && jobOfDomain(j, p.Domain) {
 				found = true
 				continue
 			}
@@ -430,13 +443,13 @@ var CronRun = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if !jobIDRe.MatchString(p.ID) {
+		if !jobIDRe.MatchString(p.ID) || !optionalDomainOK(p.Domain) {
 			return nil, invalid("that is not a task")
 		}
 		cronMu.Lock()
 		defer cronMu.Unlock()
 		for _, j := range loadJobs(env) {
-			if j.ID == p.ID {
+			if j.ID == p.ID && jobOfDomain(j, p.Domain) {
 				if _, err := env.Run.Run(ctx, systemctl, "start", "--no-block", "--", jobUnit(p.ID)+".service"); err != nil {
 					return nil, &Error{Code: CodeFailed, Message: "the task could not be started"}
 				}
@@ -563,12 +576,12 @@ var CronLog = &Def{
 		if err := Decode(raw, &p); err != nil {
 			return nil, err
 		}
-		if !jobIDRe.MatchString(p.ID) {
+		if !jobIDRe.MatchString(p.ID) || !optionalDomainOK(p.Domain) {
 			return nil, invalid("that is not a task")
 		}
 		known := false
 		for _, j := range loadJobs(env) {
-			known = known || j.ID == p.ID
+			known = known || (j.ID == p.ID && jobOfDomain(j, p.Domain))
 		}
 		if !known {
 			return nil, invalid("no such task")
