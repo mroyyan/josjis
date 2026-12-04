@@ -34,7 +34,9 @@ It is short. It only accepts https, requires a checksum, test-runs the binary, a
 
 ## Updates
 
-The panel's own updater applies the same rule: it downloads over https, compares the file with the release's `SHA256SUMS` (exactly one matching line is required), starts the new program once in a sandbox, and only then replaces the old one, which stays available for `josjis rollback`. It does not check build provenance yet; verify a release by hand if you need that.
+The panel's own updater applies the same rule: it downloads over https, compares the file with the release's `SHA256SUMS` (exactly one matching line is required), starts the new program once in a sandbox, and only then replaces the old one, which stays available for `josjis rollback`. It does not check build provenance yet; verify a release by hand if you need that. The download is made by an unprivileged user in a folder that user owns, so the program is hashed and copied in one pass into a folder only root can write (`/var/www/.josjis-verified`), and only that copy is test-started, run as root for `setup --refresh-units`, and installed: the downloader cannot swap the file between the check and its use.
+
+**Future step: release signing.** The checksum list comes from the same place as the program, so anyone who can publish to the release (or the account that does) controls both, and the updater runs the result as root. The next step is a signature the updater checks against a public key built into the running program (for example a minisign or Sigstore signature made in the release workflow, with the key kept off the release page). It is not implemented; until then the updater trusts the release page over https, and a careful operator verifies the attestation (section 2) by hand.
 
 ## Reproducing the build
 

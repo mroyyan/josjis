@@ -234,8 +234,8 @@ func TestUpdateRefreshesUnitFilesFromTheNewProgramAndToleratesFailure(t *testing
 	for i, c := range r.calls {
 		if strings.Contains(c, "setup --refresh-units") {
 			refresh = i
-			if !strings.Contains(c, updateWork) {
-				t.Errorf("the units must come from the downloaded program: %s", c)
+			if !strings.Contains(c, updateVerified) || strings.Contains(c, updateWork) {
+				t.Errorf("the units must come from the verified copy, never from the downloader's folder: %s", c)
 			}
 		}
 		if strings.Contains(c, "--on-active=") {

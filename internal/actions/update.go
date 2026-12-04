@@ -3,8 +3,8 @@ package actions
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"regexp"
@@ -22,6 +22,9 @@ const (
 	// The unprivileged downloader must be able to reach it, which the agent's own
 	// state folder (mode 0700) does not allow.
 	updateWork = webRoot + "/.josjis-update"
+	// updateVerified holds the one checked copy of the new program, owned by
+	// root (the agent creates it), so what runs as root cannot be swapped.
+	updateVerified = webRoot + "/.josjis-verified"
 	// The binary is about 15 MB; anything much larger is not ours.
 	maxBinary = 60 << 20
 )
@@ -119,23 +122,18 @@ func copyFile(env *Env, from, to string, mode os.FileMode) error {
 	return w.Close()
 }
 
-// verifyDownload checks the binary against the release's SHA256SUMS. The file
-// is hashed as a stream and exactly one matching line must exist.
-func verifyDownload(env *Env, file, sums, name string) error {
+// verifyAndKeep checks the downloaded binary against the release's SHA256SUMS
+// and copies it into a folder only root can write, in the same pass: the bytes
+// that are hashed are the bytes written, read through a descriptor opened with
+// O_NOFOLLOW, so the unprivileged downloader (who owns the download folder
+// and could swap or rewrite the file after it was hashed) can change nothing
+// that is run afterwards. Only the copy is ever executed. Exactly one matching
+// line must exist in the sums. The copy is left in place only when it matches.
+func verifyAndKeep(env *Env, file, keep, sums, name string) error {
 	size, err := env.Files.Size(file)
 	if err != nil || size <= 0 || size > maxBinary {
 		return &Error{Code: CodeFailed, Message: "the downloaded file has an unexpected size"}
 	}
-	r, err := env.Files.Open(file)
-	if err != nil {
-		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
-	}
-	defer r.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, r); err != nil {
-		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
-	}
-	got := hex.EncodeToString(h.Sum(nil))
 	want, n := "", 0
 	for _, l := range strings.Split(sums, "\n") {
 		f := strings.Fields(l)
@@ -147,10 +145,16 @@ func verifyDownload(env *Env, file, sums, name string) error {
 	if n != 1 {
 		return &Error{Code: CodeFailed, Message: "the release has no usable checksum for this system"}
 	}
-	if want != got {
+	switch err := copyVerified(env, file, keep, 0o755, sha256.New(), want, maxBinary); {
+	case err == nil:
+		return nil
+	case errors.Is(err, errHashMismatch):
 		return &Error{Code: CodeFailed, Message: "the download did not match its published checksum, so it was discarded"}
+	case errors.Is(err, ErrTooBig):
+		return &Error{Code: CodeFailed, Message: "the downloaded file has an unexpected size"}
+	default:
+		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
 	}
-	return nil
 }
 
 func runsAs(ctx context.Context, env *Env, bin, want string) bool {
@@ -192,22 +196,31 @@ var UpdateApply = &Def{
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the checksum file could not be downloaded"}
 		}
-		if err := verifyDownload(env, dl, string(sums), name); err != nil {
+		// From here on only the verified copy in a root-owned folder is run
+		// (the test start as the unprivileged user, the unit refresh as root, the
+		// final copy to /usr/local/bin): the download folder belongs to the
+		// downloader. The folder is world-readable only so the test start can
+		// run the file; nobody but root can write there.
+		_ = env.Files.RemoveAll(updateVerified)
+		if err := env.Files.MkdirAll(updateVerified, 0o755); err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "the folder for the verified program could not be created"}
+		}
+		defer env.Files.RemoveAll(updateVerified)
+		ok := updateVerified + "/" + name
+		if err := verifyAndKeep(env, dl, ok, string(sums), name); err != nil {
 			return nil, err
 		}
-		if err := env.Files.Chmod(dl, 0o755); err != nil {
-			return nil, &Error{Code: CodeFailed, Message: "the download could not be prepared"}
-		}
-		if !runsAs(ctx, env, dl, want) {
+		_ = env.Files.RemoveAll(updateWork) // nothing of the downloader's is needed any more
+		if !runsAs(ctx, env, ok, want) {
 			return nil, &Error{Code: CodeFailed, Message: "the downloaded program did not start correctly, so nothing was changed"}
 		}
 		// New versions may change how a service is sandboxed. Rewrite the unit
 		// files from the new program now; they take effect at the restart below.
 		unitsNote := "refreshed"
-		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", dl, "setup", "--refresh-units"); err != nil {
+		if _, err := env.Run.Run(ctx, systemdRun, "--quiet", "--pipe", "--wait", "--collect", ok, "setup", "--refresh-units"); err != nil {
 			unitsNote = "not refreshed; run: sudo josjis setup"
 		}
-		if err := copyFile(env, dl, binNew, 0o755); err != nil {
+		if err := copyFile(env, ok, binNew, 0o755); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the new program could not be put in place"}
 		}
 		// Two renames inside one folder: the old program becomes .prev, the new one takes its name.
