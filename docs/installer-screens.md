@@ -72,7 +72,7 @@ https://github.com/mroyyan/josjis/blob/main/docs/private-access.md
 On a server that is already installed and has an administrator, the first-time steps are not shown again.
 
 ```text
-Josjis 0.38.0 is installed here and an administrator exists: your settings and data are unchanged.
+Josjis 0.39.0 is installed here and an administrator exists: your settings and data are unchanged.
 (The program and its unit files were refreshed. A running panel keeps the old version until it is
 restarted: sudo systemctl restart josjis-agent josjis-panel)
 

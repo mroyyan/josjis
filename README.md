@@ -4,7 +4,7 @@
 
 Josjis runs websites, WordPress, databases and containers on your own Debian or Ubuntu server from one clean web page, even on a 256 MB VPS. It is one Go program with a web panel that never runs commands and a small privileged helper that can only perform a fixed list of named actions.
 
-> **Status: pre-1.0, no outside security review.** Josjis follows [Semantic Versioning](docs/versioning.md); the last release is **v0.38.0**. Parts of it ran on real servers and parts are only unit-tested: every feature below says which, and [docs/todo.md](docs/todo.md) keeps the long account. Back up before you rely on it and read the [threat model](docs/threat-model.md).
+> **Status: pre-1.0, no outside security review.** Josjis follows [Semantic Versioning](docs/versioning.md); the last release is **v0.39.0**. Parts of it ran on real servers and parts are only unit-tested: every feature below says which, and [docs/todo.md](docs/todo.md) keeps the long account. Back up before you rely on it and read the [threat model](docs/threat-model.md).
 
 <p align="center">
   <img src="docs/img/dashboard.png" alt="Dashboard: load, memory, disk and network tiles, services and requests" width="49%">
@@ -164,7 +164,7 @@ Everything is indexed in **[docs/README.md](docs/README.md)**: getting started, 
 
 - **Report a vulnerability** privately, not in a public issue: see [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting: the repository's Security tab, Report a vulnerability).
 - **Contribute or build it:** [development](docs/development.md) (build, layout, checks) and [testing](docs/testing.md) (`make test`, fuzzing, end-to-end tests, trying a change on a real server).
-- **Versions:** SemVer, one `VERSION` file and a changelog entry for every change; the last release is v0.38.0 and the work since is listed under "Unreleased" in the [changelog](CHANGELOG.md).
+- **Versions:** SemVer, one `VERSION` file and a changelog entry for every change; the last release is v0.39.0 and the work since is listed under "Unreleased" in the [changelog](CHANGELOG.md).
 
 ## License
 
