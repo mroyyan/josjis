@@ -134,7 +134,7 @@ var SiteWPCron = &Def{
 			return nil, invalid("install PHP from Components first")
 		}
 		cfgPath := webRoot + "/" + p.Domain + "/public/wp-config.php"
-		old, err := env.Files.ReadFile(cfgPath)
+		old, err := readBounded(env, cfgPath, smallSiteFile)
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
 		}

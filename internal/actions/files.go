@@ -292,6 +292,12 @@ func (a *atomicFile) Close() error {
 	return os.Rename(a.File.Name(), a.dst)
 }
 
+// Abort drops the temporary file without putting it in place.
+func (a *atomicFile) Abort() {
+	a.File.Close()
+	os.Remove(a.File.Name())
+}
+
 // Create returns a writer for a new file. The data goes to a temporary file
 // beside it and is renamed into place on Close, so a backup that is cut short
 // never looks complete.

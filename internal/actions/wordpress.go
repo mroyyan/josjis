@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1" //nolint:gosec // WordPress publishes SHA-1 checksums; the download is also fetched over HTTPS from the same origin
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"josjis/internal/validate"
@@ -14,10 +13,12 @@ import (
 )
 
 const (
-	wpTarball  = "https://wordpress.org/latest.tar.gz"
-	wpChecksum = "https://wordpress.org/latest.tar.gz.sha1"
-	curlBin    = "/usr/bin/curl"
-	tarBin     = "/usr/bin/tar"
+	wpTarball = "https://wordpress.org/latest.tar.gz"
+	// wpTarballMax is the most the WordPress download may be.
+	wpTarballMax int64 = 100_000_000
+	wpChecksum         = "https://wordpress.org/latest.tar.gz.sha1"
+	curlBin            = "/usr/bin/curl"
+	tarBin             = "/usr/bin/tar"
 )
 
 // sandboxArgv builds a systemd-run command line for one short task: as the
@@ -272,7 +273,7 @@ func wpFetchAndUnpack(ctx context.Context, env *Env, base string, keepContent bo
 		return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
 	}
 	curl := func(url, out string) ([]byte, error) {
-		args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "100000000"}
+		args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", itoa64(wpTarballMax)}
 		if out != "" {
 			args = append(args, "-o", out)
 		}
@@ -286,16 +287,17 @@ func wpFetchAndUnpack(ctx context.Context, env *Env, base string, keepContent bo
 	if err != nil {
 		return &Error{Code: CodeFailed, Message: "the WordPress checksum could not be downloaded"}
 	}
-	data, err := env.Files.ReadFile(tarball)
+	// WordPress publishes only a SHA-1 for its download, so that is what is
+	// checked. The file is streamed (up to 100 MB; the agent has 64 MB).
+	got, err := hashFileStream(env, tarball, sha1.New(), wpTarballMax) //nolint:gosec
 	if err != nil {
 		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
 	}
-	h := sha1.Sum(data) //nolint:gosec
 	want := strings.ToLower(strings.TrimSpace(string(sum)))
 	if f := strings.Fields(want); len(f) > 0 {
 		want = f[0]
 	}
-	if want != hex.EncodeToString(h[:]) {
+	if want != got {
 		return &Error{Code: CodeFailed, Message: "the WordPress download did not match its published checksum, so it was discarded"}
 	}
 	args := []string{tarBin, "-xzf", tarball, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", extract}

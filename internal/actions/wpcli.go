@@ -3,7 +3,7 @@ package actions
 import (
 	"context"
 	"crypto/sha512"
-	"encoding/hex"
+	"errors"
 	"strings"
 )
 
@@ -17,6 +17,8 @@ const (
 	wpcliURL     = "https://github.com/wp-cli/wp-cli/releases/download/v" + wpcliVersion + "/wp-cli-" + wpcliVersion + ".phar"
 	wpcliPath    = "/usr/local/bin/josjis-wp-cli.phar"
 	phpBin       = "/usr/bin/php"
+	// wpcliMax is the most the WP-CLI download may be.
+	wpcliMax int64 = 20_000_000
 )
 
 // wpcliSHA512 is the SHA-512 of that release. It is a variable only so a test
@@ -24,12 +26,8 @@ const (
 var wpcliSHA512 = "1483f4d6e463633adf961044b8dee3d231e74a5b44351cc37705ae42d48314262bd8f026218347211fab8b515d270f678d9665b97359de90c050403c70b6b66d"
 
 func wpcliOK(env *Env) bool {
-	data, err := env.Files.ReadFile(wpcliPath)
-	if err != nil {
-		return false
-	}
-	sum := sha512.Sum512(data)
-	return hex.EncodeToString(sum[:]) == wpcliSHA512
+	got, err := hashFileStream(env, wpcliPath, sha512.New(), wpcliMax)
+	return err == nil && got == wpcliSHA512
 }
 
 // ensureWPCLI makes sure the pinned WP-CLI is in place and unchanged.
@@ -47,19 +45,15 @@ func ensureWPCLI(ctx context.Context, env *Env) error {
 		return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
 	}
 	file := work + "/wp-cli.phar"
-	args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "20000000", "-o", file, wpcliURL}
+	args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", itoa64(wpcliMax), "-o", file, wpcliURL}
 	if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(work, true, args...)...); err != nil {
 		return &Error{Code: CodeFailed, Message: "WP-CLI could not be downloaded"}
 	}
-	data, err := env.Files.ReadFile(file)
-	if err != nil {
-		return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
-	}
-	sum := sha512.Sum512(data)
-	if hex.EncodeToString(sum[:]) != wpcliSHA512 {
-		return &Error{Code: CodeFailed, Message: "the WP-CLI download did not match its pinned checksum, so it was discarded"}
-	}
-	if err := env.Files.WriteAtomic(wpcliPath, data, 0o644); err != nil {
+	// Checked and copied in one pass, in pieces: the file is up to 20 MB.
+	if err := copyVerified(env, file, wpcliPath, 0o644, sha512.New(), wpcliSHA512, wpcliMax); err != nil {
+		if errors.Is(err, errHashMismatch) {
+			return &Error{Code: CodeFailed, Message: "the WP-CLI download did not match its pinned checksum, so it was discarded"}
+		}
 		return &Error{Code: CodeFailed, Message: "WP-CLI could not be put in place"}
 	}
 	return nil

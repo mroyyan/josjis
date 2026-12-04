@@ -239,7 +239,7 @@ var WordPressVerify = &Def{
 			return nil, err
 		}
 		pub := webRoot + "/" + p.Domain + "/public"
-		vf, err := env.Files.ReadFile(pub + "/wp-includes/version.php")
+		vf, err := readBounded(env, pub+"/wp-includes/version.php", 64<<10)
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "WordPress's version file could not be read"}
 		}
@@ -373,7 +373,7 @@ var WordPressPlugins = &Def{
 			if !slugRe.MatchString(n) || len(out) >= 40 {
 				continue
 			}
-			head, err := env.Files.ReadFile(dir + "/" + n + "/" + n + ".php")
+			head, err := readHead(env, dir+"/"+n+"/"+n+".php", pluginHeadBytes)
 			if err != nil {
 				continue // not a plugin with the usual layout
 			}

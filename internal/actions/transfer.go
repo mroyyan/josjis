@@ -206,7 +206,11 @@ var TransferPack = &Def{
 		}
 		meta.Files, meta.FilesSH = hw.n, hex.EncodeToString(hw.h.Sum(nil))
 		// WordPress: its database.
-		if b, err := env.Files.ReadFile(dir + "/public/wp-config.php"); err == nil {
+		b, cfgErr := readBounded(env, dir+"/public/wp-config.php", smallSiteFile)
+		if errors.Is(cfgErr, ErrTooBig) {
+			return fail("wp-config.php is not in the form JosJis writes; move this site by hand")
+		}
+		if cfgErr == nil {
 			m := regexp.MustCompile(`define\(\s*'DB_NAME'\s*,\s*'([^']*)'`).FindSubmatch(b)
 			if m == nil {
 				return fail("wp-config.php is not in the form JosJis writes; move this site by hand")
@@ -352,7 +356,7 @@ var TransferImport = &Def{
 			return nil, &Error{Code: CodeFailed, Message: "importing is not available here"}
 		}
 		mp, _ := transferPath(p.ID, "meta")
-		mb, err := env.Files.ReadFile(mp)
+		mb, err := readBounded(env, mp, 1<<20)
 		if err != nil {
 			return nil, invalid("that transfer has not arrived")
 		}
@@ -446,7 +450,7 @@ var TransferImport = &Def{
 			}
 			// The database here has its own password; the copied wp-config.php must use it.
 			cfgPath := webRoot + "/" + meta.Domain + "/public/wp-config.php"
-			cfg, err := env.Files.ReadFile(cfgPath)
+			cfg, err := readBounded(env, cfgPath, smallSiteFile)
 			if err != nil {
 				undo()
 				return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}

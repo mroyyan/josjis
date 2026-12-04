@@ -31,7 +31,11 @@ import (
 // MariaDB) is not followed: that is what the restricted session is for.
 
 const (
-	guardMaxStatement = 64 << 20 // a statement that is not row data, in bytes
+	// guardMaxStatement caps a CREATE or a PostgreSQL INSERT (a routine, trigger or view body is one
+	// statement); guardMaxPlain caps any other statement that is not row data.
+	// The guard holds a statement three times over and the agent has 64 MiB.
+	guardMaxStatement = 4 << 20
+	guardMaxPlain     = 1 << 20
 	guardMaxDelimiter = 16
 )
 
@@ -129,8 +133,11 @@ func (g *sqlGuard) emit(b byte) {
 		return
 	}
 	g.raw.WriteByte(b)
-	if g.raw.Len() > guardMaxStatement {
-		g.refuse("a statement is larger than 64 MiB")
+	switch {
+	case g.raw.Len() > guardMaxStatement:
+		g.refuse("a statement is larger than 4 MiB (MariaDB INSERT rows and PostgreSQL COPY data are streamed and not limited)")
+	case g.raw.Len() > guardMaxPlain && g.first != "" && g.first != "CREATE" && g.first != "INSERT":
+		g.refuse("a statement that is not a CREATE, an INSERT or row data is larger than 1 MiB")
 	}
 }
 

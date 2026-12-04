@@ -24,7 +24,7 @@ import (
 // by the hardened loader (dbimport.go) behind the SQL guard.
 
 const (
-	schemaDumpLimit  = 32 << 20 // bytes of schema text read from one database
+	schemaDumpLimit  = 8 << 20 // (buffered, then copied twice, in a 64 MiB agent) bytes of schema text read from one database
 	schemaMaxChanges = 500
 )
 
@@ -314,7 +314,7 @@ func mariaSchemaDump(ctx context.Context, sr StreamRunner, db string) (string, e
 		return "", err
 	}
 	if buf.Len() > schemaDumpLimit {
-		return "", errors.New("the schema is larger than 32 MiB")
+		return "", errors.New("the schema is larger than 8 MiB")
 	}
 	return buf.String(), nil
 }
@@ -537,7 +537,7 @@ func pgNewTablesDump(ctx context.Context, sr StreamRunner, db string, tables []s
 		return "", err
 	}
 	if buf.Len() > schemaDumpLimit {
-		return "", errors.New("the schema is larger than 32 MiB")
+		return "", errors.New("the schema is larger than 8 MiB")
 	}
 	var out []string
 	for _, l := range strings.Split(buf.String(), "\n") {

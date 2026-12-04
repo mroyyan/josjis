@@ -4,6 +4,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Security (agent side of the public-listener audit)
+- **The agent no longer reads untrusted sizes into its 64 MiB of memory** (a real server saw the agent unit killed during a WordPress install). The WordPress download (up to 100 MB, SHA-1 is all WordPress publishes), WP-CLI (20 MB) and Adminer (2 MB) are hashed and copied in pieces; the copy is kept only if it matches. A read of a file a site can write (`ReadFile` under `/var/www`) is capped at 4 MiB instead of 64 MiB, `wp-config.php` and `version.php` reads at 256 KiB and 64 KiB, a plugin header read at 8 KiB, transfer metadata at 1 MiB. A dump statement the guard has to buffer is capped at 1 MiB (4 MiB for a CREATE or a PostgreSQL INSERT); MariaDB INSERT rows and PostgreSQL COPY data still stream without a limit. The staging schema dump is capped at 8 MiB (was 32).
+
 ### Changed
 - **A fresh install chooses a random port for the panel** (20000 to 31999, one nothing listens on) instead of 8888. It is printed at the end of `josjis setup` and kept in `/etc/josjis/panel.env`; the panel unit reads it (`${JOSJIS_LISTEN}`), so updates that rewrite the unit keep it. An install from before has no such file and stays on 8888. `josjis` on the server reads the port from that file when no address is given. The port is not a secret and the panel is still reached only through a tunnel or a private network; it only stops the default port from being the first one scanned.
 

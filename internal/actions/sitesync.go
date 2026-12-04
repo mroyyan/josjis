@@ -552,7 +552,7 @@ var SiteSyncReceive = &Def{
 			return nil, invalid("this server has not been told to take copies of %s; set the sync up again from the panel (an administrator accepts it with a fresh code)", p.Domain)
 		}
 		mp, _ := syncPartPath(p.ID, "meta")
-		mb, err := env.Files.ReadFile(mp)
+		mb, err := readBounded(env, mp, 1<<20)
 		if err != nil {
 			return nil, invalid("that pack has not arrived")
 		}

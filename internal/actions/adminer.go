@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -32,6 +33,9 @@ const (
 
 // adminerSHA512 is the SHA-512 of that release file. A variable only so a test
 // can stand in a small file.
+// adminerMax is the most the Adminer download may be.
+const adminerMax int64 = 2_000_000
+
 var adminerSHA512 = "8baad4487af6a62aae43b895be8af5afcc77b08a46b213156a5623b90ed7675f09695b367f053a1f0894398a745017ebc88c16d38fa4d618a8be158f4a16aa13"
 
 // adminerRouterPHP answers every request, and only when it carries the session
@@ -75,12 +79,8 @@ func saveAdminer(env *Env, l []adminerSession) {
 func adminerKeyFile(id string) string { return "/var/lib/josjis-agent/adminer-" + id + ".key" }
 
 func adminerOK(env *Env) bool {
-	data, err := env.Files.ReadFile(adminerPath)
-	if err != nil {
-		return false
-	}
-	sum := sha512.Sum512(data)
-	return hex.EncodeToString(sum[:]) == adminerSHA512
+	got, err := hashFileStream(env, adminerPath, sha512.New(), adminerMax)
+	return err == nil && got == adminerSHA512
 }
 
 // ensureAdminer puts the pinned Adminer and the router in place.
@@ -96,19 +96,14 @@ func ensureAdminer(ctx context.Context, env *Env) error {
 			return &Error{Code: CodeFailed, Message: "the work folder could not be prepared"}
 		}
 		file := work + "/adminer.php"
-		args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", "2000000", "-o", file, adminerURL}
+		args := []string{curlBin, "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", itoa64(adminerMax), "-o", file, adminerURL}
 		if _, err := env.Run.Run(ctx, systemdRun, sandboxArgv(work, true, args...)...); err != nil {
 			return &Error{Code: CodeFailed, Message: "Adminer could not be downloaded"}
 		}
-		data, err := env.Files.ReadFile(file)
-		if err != nil {
-			return &Error{Code: CodeFailed, Message: "the downloaded file could not be read"}
-		}
-		sum := sha512.Sum512(data)
-		if hex.EncodeToString(sum[:]) != adminerSHA512 {
-			return &Error{Code: CodeFailed, Message: "the Adminer download did not match its pinned checksum, so it was discarded"}
-		}
-		if err := env.Files.WriteAtomic(adminerPath, data, 0o644); err != nil {
+		if err := copyVerified(env, file, adminerPath, 0o644, sha512.New(), adminerSHA512, adminerMax); err != nil {
+			if errors.Is(err, errHashMismatch) {
+				return &Error{Code: CodeFailed, Message: "the Adminer download did not match its pinned checksum, so it was discarded"}
+			}
 			return &Error{Code: CodeFailed, Message: "Adminer could not be put in place"}
 		}
 	}

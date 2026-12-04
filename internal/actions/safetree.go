@@ -38,7 +38,9 @@ type TreeSpec struct {
 const maxTreeDepth = 512
 
 // maxStrictRead is the most ReadFile reads from a folder a site can write.
-const maxStrictRead = 64 << 20
+// The agent has 64 MiB in all and ReadAll can briefly hold twice the file, so
+// callers that need more stream the file with Open.
+const maxStrictRead = 4 << 20
 
 var (
 	errTreeTooDeep = errors.New("actions: the folder tree is too deep")

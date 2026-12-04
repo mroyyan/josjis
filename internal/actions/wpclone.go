@@ -44,7 +44,7 @@ var WPClone = &Def{
 			return nil, err
 		}
 		srcDir := webRoot + "/" + src.Domain
-		cfg, err := env.Files.ReadFile(srcDir + "/public/wp-config.php")
+		cfg, err := readBounded(env, srcDir+"/public/wp-config.php", smallSiteFile)
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
 		}
@@ -133,7 +133,7 @@ var WPClone = &Def{
 
 		// The copy's own database, password, keys and salts.
 		cfgPath := webRoot + "/" + p.Target + "/public/wp-config.php"
-		nc, err := env.Files.ReadFile(cfgPath)
+		nc, err := readBounded(env, cfgPath, smallSiteFile)
 		if err != nil {
 			undo()
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
@@ -213,7 +213,7 @@ var WPSnapshot = &Def{
 		if _, err := wordPressSite(env, p.Domain); err != nil {
 			return nil, err
 		}
-		cfg, err := env.Files.ReadFile(webRoot + "/" + p.Domain + "/public/wp-config.php")
+		cfg, err := readBounded(env, webRoot+"/"+p.Domain+"/public/wp-config.php", smallSiteFile)
 		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "wp-config.php could not be read"}
 		}
