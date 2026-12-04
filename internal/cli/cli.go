@@ -60,7 +60,8 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
                                     "sync run SITE", "sync drop SITE --yes" (deletes the other server's copy)
   josjis artifacts SITE             builds from CI waiting for a site; "artifacts upload SITE FILE.tar.gz [--branch B]" (an artifact key from
                                     JOSJIS_ARTIFACT_KEY or --key-file, no sign-in), "activate SITE SHA256" (asks for a code), "discard SITE SHA256",
-                                    "keys SITE", "key-new SITE --name N [--days D]", "key-revoke SITE ID"
+                                    "keys SITE", "key-new SITE --name N [--days D]", "key-revoke SITE ID",
+                                    "auto SITE" (shows), "auto SITE --on --branch B --yes" or "--off" (builds tagged with that branch go live by themselves)
   josjis previews SITE              per-branch previews (Caddy only): "previews create SITE BRANCH [--artifact SHA256]", "previews remove SITE PREVIEW",
                                     "previews config --preview-domain preview.example.com [--max N] [--days N]" or "config --off"
   josjis releases SITE              release mode of a PHP site and its releases; "releases on SITE [--preset laravel|front-controller|plain]
@@ -109,7 +110,7 @@ type opts struct {
 	preset, webDir, healthPath                 string
 	links                                      []string
 	release, backupDB, repo, ref               string
-	live, prepare                              bool
+	live, prepare, on                          bool
 }
 
 func (o *opts) register(fs *flag.FlagSet) {
@@ -125,7 +126,7 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.to, "to", "", "sync: the server that receives the copy (a name from `josjis servers`)")
 	fs.IntVar(&o.every, "every", 24, "sync: how often, in hours (1, 6, 12 or 24)")
 	fs.BoolVar(&o.uploads, "uploads", false, "sync: include the uploads folders")
-	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set)")
+	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set), or auto-activation off (artifacts auto)")
 	fs.BoolVar(&o.confirmOff, "confirm-primary-off", false, "failover promote: you have made sure the old primary is switched off or cut off")
 	fs.StringVar(&o.acceptLag, "accept-lag", "", "mariadb promote: the replica's server name, typed, to accept that the lost primary's last writes may be lost")
 	fs.StringVar(&o.confirm, "confirm", "", "mariadb abandon: the selected server's own host name, typed (shown by josjis replication mariadb)")
@@ -149,6 +150,7 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.repo, "repo", "", "releases prepare: the repository to download (https://... or git@host:owner/name.git)")
 	fs.StringVar(&o.ref, "ref", "", "releases prepare: the branch or tag to download")
 	fs.BoolVar(&o.prepare, "prepare", false, "artifacts activate: prepare the release only (a PHP site in release mode); switch to it later")
+	fs.BoolVar(&o.on, "on", false, "artifacts auto: let a build tagged with --branch go live by itself (needs --yes and a code)")
 	fs.BoolVar(&o.insecure, "insecure", false, "allow plain http to a public address (not recommended)")
 }
 
