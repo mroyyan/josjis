@@ -526,3 +526,15 @@ func TestDefaultPanelURLReadsThePortOfThisMachine(t *testing.T) {
 		}
 	}
 }
+
+// Every client command that Run dispatches must be in Names, or the main program prints the usage and exits
+// before Run is reached (`josjis releases` was missing once).
+func TestEveryClientCommandIsKnownToTheMainProgram(t *testing.T) {
+	for _, c := range []string{"login", "logout", "status", "sites", "services", "components", "servers", "replication", "sync",
+		"databases", "backups", "firewall", "hardening", "update", "audit", "users", "api", "mcp", "export", "apply",
+		"artifacts", "previews", "releases"} {
+		if !Names[c] {
+			t.Errorf("%q is a client command but not in Names", c)
+		}
+	}
+}

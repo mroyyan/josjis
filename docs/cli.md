@@ -98,7 +98,6 @@ These talk to a panel. Every one takes the global flags below; flags may come be
 | `apply [--file FILE] [--dry-run=false] [--prune --yes]` | compare the file (default `josjis.json`, `-` reads stdin) with the server; `--dry-run=false` makes the changes; `--prune` also deletes what the file's `managed` list owns | the codes of the routes it calls |
 | `mcp [--allow-write]` | an MCP server on standard input and output ([mcp.md](mcp.md)) | an API token |
 
-`josjis releases ...` is documented here as designed, but in this version the program does not accept the word: `releases` is missing from the table of client commands in `internal/cli/cli.go` (`Names`), so `josjis releases SITE` prints the usage and exits 2 (the tests call the code directly and do not see it). Use `josjis api` on `/api/v1/sites/SITE/releases` until it is fixed.
 
 ## Two ways to sign in
 

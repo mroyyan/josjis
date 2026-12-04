@@ -103,7 +103,8 @@ Usage:
   josjis relay        let another server's panel manage this one (off by default)
   josjis relay-info   show this server's fingerprint for pinning
   josjis relay-authorize  allow one panel to connect
-  josjis login | status | servers | sites | services | components | backups | firewall | hardening | update | audit | api | export | apply | mcp
+  josjis login | logout | status | servers | sites | services | components | databases | backups | firewall | hardening | update | audit | users | api | export | apply | mcp
+          replication | sync | artifacts | previews | releases
                       talk to a panel from the command line (see: josjis help)
   josjis rollback     go back to the previous program after an update (root)
   josjis backup-decrypt --key FILE --in FILE [--out FILE]

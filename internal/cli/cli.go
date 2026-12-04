@@ -75,7 +75,7 @@ func DefaultPanelURL() string {
 var Names = map[string]bool{
 	"login": true, "logout": true, "status": true, "sites": true, "services": true, "components": true,
 	"servers": true, "replication": true, "sync": true, "databases": true, "backups": true, "firewall": true, "hardening": true, "update": true, "audit": true,
-	"users": true, "api": true, "mcp": true, "export": true, "apply": true, "artifacts": true, "previews": true,
+	"users": true, "api": true, "mcp": true, "export": true, "apply": true, "artifacts": true, "previews": true, "releases": true,
 }
 
 // Usage is the help text for the client commands.
