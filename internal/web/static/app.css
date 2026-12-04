@@ -1109,6 +1109,18 @@ dialog.jj-dialog { scrollbar-gutter: auto; }
 body.pg-PanelDeployDark .dlog { flex: 0 0 auto; min-height: 120px; max-height: 340px; overflow: auto; }
 body.pg-PanelDeployDark section.u1epn4fs { align-self: flex-start; }
 
+/* Deployments as a bento: a row of tiles, then cards in two columns. */
+body.pg-PanelDeployDark .jj-deploytiles { margin: 0 0 20px; }
+body.pg-PanelDeployDark .ul7e0yt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+body.pg-PanelDeployDark .u18p3o6 { display: contents; }
+body.pg-PanelDeployDark section.u1epn4fs { background: var(--jj-bg-1b1b1f) !important; border: 1.5px solid var(--jj-bd-2c2c32); border-radius: 36px; }
+body.pg-PanelDeployDark .dlog { min-height: 0; max-height: 300px; }
+body.pg-PanelDeployDark .dlog:empty { display: none; }
+body.pg-PanelDeployDark .uvqb0ve { flex: none; }
+@media (max-width: 900px) { body.pg-PanelDeployDark .ul7e0yt { grid-template-columns: 1fr; } }
+body.pg-PanelDeployDark section.u1epn4fs > .jj-card-head { order: -3; margin-bottom: 0; }
+body.pg-PanelDeployDark section.u1epn4fs { gap: 14px; }
+
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }
 .jj-access .jj-wphead { grid-column: 1 / -1; }

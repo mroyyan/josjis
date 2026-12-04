@@ -16,6 +16,35 @@
   var site = decodeURIComponent((location.pathname.match(/^\/sites\/([^/]+)\/deployments$/) || [])[1] || '');
   var base = '/api/v1/sites/' + encodeURIComponent(site);
   var log = document.getElementById('log');
+  // The first row of the page: what is live, what is kept, how code gets here.
+  var tilesHost = J.el('div', 'jj-deploytiles');
+  tilesHost.setAttribute('data-jj-page', 'tiles'); // the site frame drops empty rows; this one is filled later
+  var grid = document.querySelector('.ul7e0yt');
+  if (grid && grid.parentNode) { grid.parentNode.insertBefore(tilesHost, grid); }
+  var hookState = null;
+  function drawTiles(j) {
+    var rel = (j && j.releases) || [];
+    var live = rel.filter(function (r) { return r.live; })[0];
+    var kept = rel.filter(function (r) { return !r.live && !r.prepared; }).length;
+    tilesHost.textContent = '';
+    tilesHost.appendChild(J.tiles([
+      { key: 'live', color: 'lime', label: 'Live now', value: live ? live.id : 'None', sub: live ? source(live) : 'The placeholder page answers.' },
+      { key: 'kept', color: 'dark', label: 'Releases kept', value: String(kept), sub: kept ? 'You can roll back to them.' : 'Nothing to roll back to yet.' },
+      { key: 'auto', color: 'purple', label: 'Auto-deploy', value: hookState && hookState.enabled ? 'On' : 'Off', sub: hookState && hookState.enabled ? 'On a push to ' + hookState.ref + ' (' + hookState.provider + ').' : 'Deploys only when you press Deploy.' }
+    ]));
+  }
+  J.get(base + '/webhook').then(function (st) { hookState = st && !st.error ? st : null; if (lastReleases) { drawTiles(lastReleases); } });
+  var lastReleases = null;
+  (function () {
+    var card = document.querySelector('.u1epn4fs');
+    if (!card) { return; }
+    var h = J.el('div', 'jj-card-head');
+    h.appendChild(J.el('h2', 'd jj-card-title', 'Deploy from Git'));
+    card.insertBefore(h, card.firstChild);
+    var live = document.querySelector('.u984eq7');
+    if (live) { live.hidden = true; }
+  })();
+
   document.getElementById('site').textContent = site;
   document.getElementById('env-link').href = '/sites/' + encodeURIComponent(site) + '/env';
 
@@ -61,6 +90,7 @@
       if (!j) { return; }
       box.textContent = '';
       if (j.error) { box.appendChild(J.el('div', 'u1qazhe3 empty', 'Could not load releases. Is the agent running?')); return; }
+      lastReleases = j; drawTiles(j);
       var live = j.releases.filter(function (r) { return r.live; })[0];
       document.getElementById('live').textContent = live ? live.id : '–';
       document.getElementById('live-sub').textContent = live && live.ref ? live.ref + (live.commit ? ' @ ' + live.commit.slice(0, 7) : '') + ' · ' + (live.repo || '') : live && live.artifact ? source(live) : 'Placeholder page';
