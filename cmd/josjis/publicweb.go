@@ -111,9 +111,12 @@ func (e publicEnv) issueCert(ctx context.Context, id, email string, pol stopPoli
 		return nil, fmt.Errorf("port 80 is in use by something Josjis does not manage%s\nLet's Encrypt checks the address through port 80. Josjis can work next to nginx, Apache and Caddy (it adds a small block for a few seconds and removes it), but not next to this. Nothing was touched. Stop what listens there for a minute, or choose the self-signed certificate", who)
 	}
 	label := webLabels[owner]
-	e.say("%s is on port 80: it stays running. Josjis adds a small temporary block for %s that passes only the Let's Encrypt check to a private listener, tests the configuration, reloads %s, and removes the block afterwards.\n", label, id, label)
+	e.say("%s is on port 80: it stays running.\n", label)
 	pc := &proxyChallenge{e: e, server: owner, id: id}
 	res, err := e.Issue(ctx, req, pc)
+	if err == nil && !pc.presented {
+		e.say("No new validation was needed: Let's Encrypt still trusts the earlier one, so %s was not touched.\n", label)
+	}
 	if err == nil || !pc.setupFailed {
 		return res, err
 	}
@@ -183,6 +186,8 @@ type proxyChallenge struct {
 	// setupFailed is set when the block could not be put in place; nothing is left behind then.
 	setupFailed bool
 	setupErr    error
+	// presented is set when Let's Encrypt actually asked for a validation (it may reuse an earlier one).
+	presented bool
 }
 
 func (p *proxyChallenge) fail(err error) (func(), error) {
@@ -192,6 +197,8 @@ func (p *proxyChallenge) fail(err error) (func(), error) {
 
 func (p *proxyChallenge) Present(path, body string) (func(), error) {
 	e := p.e
+	p.presented = true
+	e.say("Let's Encrypt asks for a validation: Josjis adds a small temporary block for %s that passes only the check to a private listener, tests the configuration, reloads %s, and removes the block afterwards.\n", p.id, webLabels[p.server])
 	if !validACMEName(p.id) {
 		return p.fail(fmt.Errorf("%q is not a name this block can be written for", p.id))
 	}

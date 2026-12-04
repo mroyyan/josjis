@@ -740,6 +740,30 @@ func TestRenewalRemovesALeftoverEvenWhenNothingIsDue(t *testing.T) {
 	}
 }
 
+// Let's Encrypt may reuse an earlier validation: then no block is put in and the message says so, and
+// when a validation does happen the message about the block is printed at that moment.
+func TestBlockMessageOnlyWhenAChallengeIsPresented(t *testing.T) {
+	h, e, o := ipHost(t)
+	h.useNginx(nil)
+	h.reuseAuthz = true
+	if err := enablePublic(e, o); err != nil {
+		t.Fatal(err)
+	}
+	out := h.out.String()
+	if strings.Contains(out, "temporary block") || !strings.Contains(out, "No new validation was needed") || h.count("systemctl reload nginx.service") != 0 {
+		t.Fatalf("reused validation: %s %v", out, h.calls)
+	}
+	h2, e2, o2 := ipHost(t)
+	h2.useNginx(nil)
+	if err := enablePublic(e2, o2); err != nil {
+		t.Fatal(err)
+	}
+	out = h2.out.String()
+	if !strings.Contains(out, "asks for a validation: Josjis adds a small temporary block") || strings.Contains(out, "No new validation") {
+		t.Fatalf("real validation: %s", out)
+	}
+}
+
 func TestNoBlockIsLeftWhenTheCertificateAuthorityFails(t *testing.T) {
 	h, e, o := ipHost(t)
 	h.useNginx(nil)

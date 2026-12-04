@@ -4,6 +4,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Fixed
+- Next to nginx, Apache or Caddy the command no longer claims to add a temporary block when Let's Encrypt reuses an earlier validation (it then says "No new validation was needed" and touches nothing); the block message is printed only when a challenge is actually presented.
+
 ### Added
 - `sudo josjis public renew --force` orders a new certificate although the current one is not due, to test the renewal on a real server. Let's Encrypt allows only a few duplicate orders per week; the unattended timer never uses it.
 

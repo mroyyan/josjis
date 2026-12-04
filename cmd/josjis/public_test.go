@@ -91,8 +91,10 @@ type fakeHost struct {
 	probeErr    error
 	probeOff    bool // no Probe at all
 	duringIssue func(cs pubcert.ChallengeServer)
-	standalone  int      // how often the standalone listener (port 80) was used
-	presented   []string // path|body of every challenge presented
+	// reuseAuthz: the CA still trusts an earlier validation, so the challenge is never presented.
+	reuseAuthz bool
+	standalone int      // how often the standalone listener (port 80) was used
+	presented  []string // path|body of every challenge presented
 }
 
 // fakeStandalone stands for the listener on port 80: it binds nothing.
@@ -176,7 +178,7 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 		Standalone: func() pubcert.ChallengeServer { return fakeStandalone{h} },
 		Issue: func(ctx context.Context, req pubcert.Request, cs pubcert.ChallengeServer) (*pubcert.Result, error) {
 			h.issued = append(h.issued, req)
-			if cs != nil {
+			if cs != nil && !h.reuseAuthz {
 				const path, body = "/.well-known/acme-challenge/tok123", "tok123.thumb"
 				h.presented = append(h.presented, path+"|"+body)
 				stop, err := cs.Present(path, body)
