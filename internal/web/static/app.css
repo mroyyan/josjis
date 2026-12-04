@@ -1142,6 +1142,8 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-term .dlog { display: block; margin: 0; padding: 14px 16px; min-height: 90px; max-height: 300px; overflow: auto; color: var(--jj-fg-d7d7db); font: 400 12.5px/1.65 'DM Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; border: 0; background: transparent; }
 .jj-termdlg { width: min(94vw, 760px); }
 .jj-termdlg .jj-term .dlog { min-height: 260px; max-height: 60vh; }
+.jj-linkbtn { margin: -6px 0 8px; padding: 0; border: 0; background: transparent; color: var(--jj-fg-9a9aa2); font: 600 13px 'DM Sans', system-ui, sans-serif; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.jj-linkbtn:hover { color: var(--jj-fg-cfff4a); }
 
 /* Access tab of a website */
 .jj-ov.jj-access { grid-template-columns: minmax(0, 1fr); }

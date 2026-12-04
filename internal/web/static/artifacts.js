@@ -16,7 +16,9 @@
 
   var host = el('div', 'jj-artifacts');
   host.id = 'artifacts';
-  col.appendChild(host);
+  // The main way of deploying: it leads the left column, above Deploy from Git.
+  var left = document.querySelector('.jj-colL');
+  if (left) { left.insertBefore(host, left.firstChild); } else { col.appendChild(host); }
 
   function send(method, path, body) {
     return J.withCode(function () {
