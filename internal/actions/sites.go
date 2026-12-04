@@ -125,6 +125,11 @@ type Site struct {
 	Release  string   `json:"release,omitempty"`
 	WebDir   string   `json:"web_dir,omitempty"`
 	Links    []string `json:"links,omitempty"`
+	// AutoActivate is the opt-in that lets a build from CI go live with no
+	// person present (artifactauto.go). Only artifact.auto.set (administrator,
+	// fresh second factor, typed domain) and the failure brake write it; no
+	// request body of site.add, site.options or any other action can carry it.
+	AutoActivate *AutoActivate `json:"auto_activate,omitempty"`
 }
 
 const maxHosts = 10
