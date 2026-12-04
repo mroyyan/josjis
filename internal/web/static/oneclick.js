@@ -25,6 +25,37 @@ window.JJApps = (function () {
     });
   }
 
+  function info(id) {
+    var a = APPS[id];
+    if (!a) { return null; }
+    return {
+      name: a.name, noTitle: !!a.noTitle, extra: a.extra || '',
+      intro: a.intro || 'Downloads ' + a.name + ' ' + a.version + ' from its official release and checks it against the checksum built into Josjis, creates its database, and runs its installer with the admin account below before the site goes live, so nobody else can claim it. The site must be empty and run PHP ' + a.php + ' or newer.'
+    };
+  }
+
+  // Starts the installation in an existing site and waits for it.
+  function run(domain, id, v) {
+    var body = { app: id, title: v.title, admin_user: v.admin_user, admin_password: v.admin_password, admin_email: v.admin_email };
+    return J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(domain) + '/apps', body); }).then(function (r) {
+      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the installation.'); }
+      return pollJob(r.data.job);
+    });
+  }
+
+  // The "it is ready" view with the sign-in details.
+  function ready(s, id, v, done) {
+    var a = APPS[id];
+    var w = el('div');
+    w.appendChild(el('h2', 'd jj-dtitle', a.name + ' is ready.'));
+    w.appendChild(el('p', 'jj-dtext', 'Sign in at https://' + s.domain + a.login + ' as ' + (a.byEmail ? v.admin_email : v.admin_user) + '. Copy the password now: it is not shown again.'));
+    w.appendChild(el('pre', 'jj-logbox', v.admin_password));
+    var ok = el('button', 'fm-btn fm-primary jj-addgo', 'Done'); ok.type = 'button';
+    ok.addEventListener('click', done);
+    w.appendChild(ok);
+    return w;
+  }
+
   function install(s, id, done) {
     var a = APPS[id];
     if (!a) { return; }
@@ -33,7 +64,7 @@ window.JJApps = (function () {
     var form = el('form');
     form.noValidate = true;
     form.appendChild(el('h2', 'd jj-dtitle', 'Install ' + a.name));
-    form.appendChild(el('p', 'jj-dtext', a.intro || 'Downloads ' + a.name + ' ' + a.version + ' from its official release and checks it against the checksum built into Josjis, creates its database, and runs its installer with the admin account below before the site goes live, so nobody else can claim it. The site must be empty and run PHP ' + a.php + ' or newer.'));
+    form.appendChild(el('p', 'jj-dtext', info(id).intro));
     if (a.extra) { form.appendChild(el('p', 'jj-dtext', a.extra)); }
     var f = window.JJWP.fields(form);
     if (a.noTitle) { f.rows[0].querySelector('input').value = a.name; f.rows[0].hidden = true; }
@@ -48,22 +79,10 @@ window.JJApps = (function () {
       var problem = f.check();
       if (problem) { msg.textContent = problem; return; }
       var v = f.values();
-      var body = { app: id, title: v.title, admin_user: v.admin_user, admin_password: v.admin_password, admin_email: v.admin_email };
       go.disabled = true; msg.textContent = ''; go.textContent = 'Installing ' + a.name + '…';
-      J.withCode(function () { return J.post('/api/v1/sites/' + encodeURIComponent(s.domain) + '/apps', body); }).then(function (r) {
-        if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the installation.'); }
-        return pollJob(r.data.job);
-      }).then(function () {
+      run(s.domain, id, v).then(function () {
         dlg.removeChild(form);
-        var w = el('div');
-        w.appendChild(el('h2', 'd jj-dtitle', a.name + ' is ready.'));
-        w.appendChild(el('p', 'jj-dtext', 'Sign in at https://' + s.domain + a.login + ' as ' + (a.byEmail ? v.admin_email : v.admin_user) + '. Copy the password now: it is not shown again.'));
-        var pw = el('pre', 'jj-logbox', v.admin_password);
-        w.appendChild(pw);
-        var ok = el('button', 'fm-btn fm-primary jj-addgo', 'Done'); ok.type = 'button';
-        ok.addEventListener('click', function () { dlg.close(); });
-        w.appendChild(ok);
-        dlg.appendChild(w);
+        dlg.appendChild(ready(s, id, v, function () { dlg.close(); }));
         dlg.addEventListener('close', function () { if (done) { done(); } });
       }).catch(function (err) {
         if (err.message !== 'Cancelled.') { msg.textContent = err.message; }
@@ -76,5 +95,5 @@ window.JJApps = (function () {
     dlg.showModal();
   }
 
-  return { install: install, apps: APPS };
+  return { install: install, apps: APPS, info: info, run: run, ready: ready };
 })();

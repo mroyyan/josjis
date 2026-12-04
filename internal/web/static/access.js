@@ -292,14 +292,8 @@
 
   function draw() {
     box.textContent = '';
-    var head = el('section', 'jj-card jj-wphead');
-    var top = el('div', 'jj-wptop');
-    var left = el('div', 'jj-wptitle');
-    left.appendChild(el('h2', 'd jj-wpname', 'Access'));
-    left.appendChild(el('div', 'jj-fwsub', cur.isolated ? 'This site is offline after an incident; these rules apply again when it is back.' : 'Who can open this site and how browsers should treat it. Certificate renewals are never blocked.'));
-    top.appendChild(left);
-    head.appendChild(top);
-    box.appendChild(head);
+    // No title card: the tab above already says Access. Only an offline site gets a note.
+    if (cur.isolated) { box.appendChild(el('div', 'jj-fwsub', 'This site is offline after an incident; these rules apply again when it is back.')); }
     var ac = cur.access || {};
     box.appendChild(J.tiles([
       { key: 'auth', color: ac.auth ? 'lime' : 'dark', label: 'Password', value: ac.auth ? 'On' : 'Off', sub: ac.auth ? (ac.auth.path ? 'Protects ' + ac.auth.path + '.' : 'Protects the whole site.') : 'Anyone can open the site.' },

@@ -28,7 +28,8 @@
   ];
   var BY_KIND = {
     static: ['overview', 'deployments', 'env', 'files', 'access', 'activity', 'staging'],
-    php: ['overview', 'deployments', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity', 'staging'],
+    // A PHP site that is not in release mode is changed with Files or SFTP; its Deployments page is opened from the Overview.
+    php: ['overview', 'wordpress', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity', 'staging'],
     // A PHP site in release mode: code comes from deploys; WordPress and staging do not apply.
     phprel: ['overview', 'deployments', 'files', 'tasks', 'processes', 'sftp', 'access', 'performance', 'protect', 'activity'],
     app: ['overview', 'deployments', 'env', 'processes', 'access', 'protect', 'activity', 'staging']
@@ -47,6 +48,18 @@
   back.href = '/sites';
   var head = el('div', 'jj-sitehead');
   var mark = el('span', 'jj-sitemark', domain.slice(0, 2).toUpperCase());
+  // The logo of what the site runs; the last known one is kept so it is there from the first frame.
+  var LOGO_KEY = 'jj-sitelogo-' + domain;
+  function paintMark(info) {
+    if (!info || !window.JJ.siteLogo) { return; }
+    var l = window.JJ.siteLogo(info, 28);
+    mark.textContent = ''; mark.classList.add('jj-sitemark-logo');
+    mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', l.name);
+    mark.appendChild(l.node);
+  }
+  try { paintMark(JSON.parse(window.sessionStorage.getItem(LOGO_KEY) || 'null')); } catch (e) { /* not kept */ }
+  var product0 = '';
+  try { product0 = (JSON.parse(window.sessionStorage.getItem(LOGO_KEY) || 'null') || {}).product || ''; } catch (e) { product0 = ''; }
   var name = el('h2', 'd jj-sitename', domain);
   var chips = el('div', 'jj-sitechips');
   head.appendChild(mark); head.appendChild(name); head.appendChild(chips);
@@ -55,33 +68,16 @@
   bar.appendChild(back); bar.appendChild(head); bar.appendChild(tabs);
   if (!bar.parentNode) { header.parentNode.insertBefore(bar, header.nextSibling); }
 
-  // Pages that are used now and then sit behind "More", so a PHP site shows six tabs, not ten.
-  var RARE = ['tasks', 'processes', 'activity', 'performance', 'sftp', 'staging'];
-  var openMore = RARE.indexOf(page) >= 0;
-  function drawTabs(kind) {
-    var keep = BY_KIND[kind] || ['overview'];
+  function drawTabs(kind, product) {
+    var keep = (BY_KIND[kind] || ['overview']).filter(function (k) { return k !== 'wordpress' || product === 'wordpress'; });
     tabs.textContent = '';
-    var rare = [];
     ALL.forEach(function (t) {
       if (keep.indexOf(t[0]) < 0 && t[0] !== page) { return; }
       var a = el('a', 'jj-sitetab' + (t[0] === page ? ' on' : ''), t[1]);
       a.href = t[2];
       if (t[0] === page) { a.setAttribute('aria-current', 'page'); }
-      if (RARE.indexOf(t[0]) >= 0) { a.classList.add('jj-sitetab-rare'); rare.push(a); }
       tabs.appendChild(a);
     });
-    if (rare.length > 1) {
-      var more = el('button', 'jj-sitetab jj-sitetab-more', '');
-      more.type = 'button';
-      var paint = function () {
-        more.textContent = openMore ? 'Less \u2039' : 'More \u203A';
-        more.setAttribute('aria-expanded', openMore ? 'true' : 'false');
-        rare.forEach(function (a) { a.hidden = !openMore; });
-      };
-      more.addEventListener('click', function () { openMore = !openMore; paint(); });
-      paint();
-      tabs.insertBefore(more, rare[0]);
-    }
     // A site with no other pages has nothing to switch to.
     tabs.hidden = tabs.children.length <= 1;
   }
@@ -89,7 +85,7 @@
   // when you move between a site's pages.
   var KIND_KEY = 'jj-sitekind-' + domain, kind0 = '';
   try { kind0 = window.sessionStorage.getItem(KIND_KEY) || ''; } catch (e) { kind0 = ''; }
-  drawTabs(kind0);
+  drawTabs(kind0, product0);
 
   // Leave out the page's own, older tab group and the small domain line above its title.
   Array.prototype.forEach.call(document.querySelectorAll('.uq77zq7, .uurj05q'), function (g) { g.hidden = true; });
@@ -112,7 +108,10 @@
     if (!s) { return; }
     var k = s.kind === 'php' && s.releases ? 'phprel' : s.kind;
     try { window.sessionStorage.setItem(KIND_KEY, k); } catch (e) { /* not kept */ }
-    drawTabs(k);
+    drawTabs(k, s.product || '');
+    var info = { kind: s.kind, runtime: s.runtime || '', product: s.product || '' };
+    try { window.sessionStorage.setItem(LOGO_KEY, JSON.stringify(info)); } catch (e) { /* not kept */ }
+    paintMark(info);
     if (s.isolated) { chips.appendChild(el('span', 'jj-chip jj-warn', 'Isolated')); }
   });
 })();

@@ -37,7 +37,7 @@
     var kinds = { static: 'Static files', php: 'PHP', proxy: 'Proxy to a local port', app: 'Application', balance: 'Shares traffic between servers' };
     var rows = [['Type', kinds[s.kind] || s.kind], ['Web server', web]];
     if (s.kind === 'proxy') { rows.push(['Forwards to', '127.0.0.1:' + s.port]); }
-    if (s.kind === 'app') { rows.push(['Runs', (s.runtime === 'node' ? 'Node.js' : 'Go') + (s.entry ? ' (' + s.entry + ')' : '') + ' on port ' + s.port]); }
+    if (s.kind === 'app') { rows.push(['Runs', (s.runtime === 'node' ? 'Node.js' : s.runtime === 'python' ? 'Python' : 'Go') + (s.entry ? ' (' + s.entry + ')' : '') + ' on port ' + s.port]); }
     if (s.kind === 'balance') {
       var ups = (s.upstreams || []).map(function (u, i) { var w = s.weights && s.weights[i] > 1 ? ' (share ' + s.weights[i] + ')' : ''; return u + w; });
       rows.push(['Servers', ups.join(', ')]);
@@ -56,7 +56,7 @@
       if (s.releases) {
         rows.push(['Code', 'comes from deploys (release mode): ' + (s.release ? 'release ' + s.release + ' is live' : 'no release yet') + '; the site writes only data/']);
       } else {
-        rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']);
+        if (s.product === 'wordpress') { rows.push(['WordPress cron', s.wpcron ? 'from a systemd timer' : 'on page loads']); }
         rows.push(['Code', s.readonly_code ? 'read-only for the site' : 'writable by the site']);
       }
     }
@@ -95,15 +95,10 @@
       add(actionRow('Deployments', 'Code comes from deploys: offer a build from CI or deploy a branch with vendor/ committed. The previous release is kept for rollback.', 'Deployments', function () { J.go('/sites/' + encodeURIComponent(s.domain) + '/deployments'); }));
     }
     if (s.kind === 'php' && !s.releases) {
-      add(actionRow('WordPress', 'Downloads and checks WordPress, creates its database and writes the configuration.', 'Install WordPress', function () { Ops.installWordPress(s, reload); }));
-      if (window.JJApps) {
-        add(actionRow('Joomla', 'Installs the pinned Joomla release into this empty site, with its database and your admin account. Needs PHP 8.3 or newer.', 'Install Joomla', function () { window.JJApps.install(s, 'joomla', reload); }));
-        add(actionRow('Nextcloud', 'Installs the pinned Nextcloud release into this empty site, with its database, a data folder outside the web root, its web server rules and your admin account. Needs PHP 8.3 or newer and about 512 MB of free memory.', 'Install Nextcloud', function () { window.JJApps.install(s, 'nextcloud', reload); }));
-      }
+      add(actionRow('Deploys', 'The code of this site is changed with Files or SFTP. To get it from Git or a build from CI instead, with a rollback, turn on release mode.', 'Release mode', function () { J.go('/sites/' + encodeURIComponent(s.domain) + '/deployments'); }));
     }
-    if (s.kind === 'proxy' && window.JJApps) {
-      add(actionRow('n8n', 'Runs the pinned n8n Docker image behind this site, on 127.0.0.1 at port ' + s.port + ' only, with its own data volume and your owner account. Needs Docker from Components.', 'Install n8n', function () { window.JJApps.install(s, 'n8n', reload); }));
-    }
+    // What a site runs is chosen when it is added; WordPress, Joomla, Nextcloud and n8n
+    // are no longer offered again here on an empty PHP or proxy site.
     if (s.kind === 'app') {
       add(actionRow('Restart', 'Restarts the application service. It is unavailable for a moment.', 'Restart app', function () { Ops.restartApp(s); }));
     }

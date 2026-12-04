@@ -23,12 +23,10 @@
   (function () {
     var row = document.querySelector('.dkey');
     if (!row || !row.parentNode) { return; }
-    var note = J.el('p', 'm', 'Deploy from Git downloads the files of a branch or tag and switches the site to them. It builds and installs nothing on the server. ' +
-      'Works for: static sites (commit the finished files, for example the dist or build folder), Go apps (a compiled program named app), Node.js apps (the entry file, with node_modules committed) and Python apps (the module file). ' +
-      'PHP sites work in release mode (Laravel, Symfony, plain PHP; commit vendor/ on a deploy branch, or offer a build from CI): see the Release mode card. ' +
-      'Does not work for: anything that needs npm install, composer install, pip install or go build on the server, or database migrations as part of a deploy ' +
-      '(a PHP site in release mode runs its framework\'s migration as a separate step, after a backup: see Prepared releases). ' +
-      'If your project needs a build, run it in CI and offer the result to this site as a build (the Builds from CI card).');
+    var note = J.more('Deploy from Git downloads a branch or tag and switches the site to it. Nothing is built or installed on the server.', [
+      'Works for: static sites (commit the finished files, for example the dist or build folder), Go apps (a compiled program named app), Node.js apps (the entry file, with node_modules committed) and Python apps (the module file). PHP sites work in release mode (Laravel, Symfony, plain PHP; commit vendor/ on a deploy branch, or offer a build from CI): see the Release mode card.',
+      'Does not work for: anything that needs npm install, composer install, pip install or go build on the server, or database migrations as part of a deploy (a PHP site in release mode runs its framework\'s migration as a separate step, after a backup: see Prepared releases). If your project needs a build, run it in CI and offer the result to this site as a build (the Builds from CI card).'
+    ], 'What works and what does not');
     row.parentNode.insertBefore(note, row);
   })();
 

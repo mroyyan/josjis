@@ -46,7 +46,20 @@
   function keyForm(acc) {
     J.modal(acc ? 'Add a key to ' + acc.name : 'New SFTP account', function (body, close) {
       var name = el('input', 'field'); name.placeholder = 'designer'; name.maxLength = 24; name.autocomplete = 'off'; name.spellcheck = false;
-      if (!acc) { row('Name', name, '2 to 24 lower-case letters, digits or dashes, starting with a letter. The login name is made from it.', body); }
+      var login = el('div', 'jj-fhint jj-sftplogin');
+      if (!acc) {
+        var nameRow = row('Name', name, '2 to 24 lower-case letters, digits or dashes, starting with a letter.', body);
+        nameRow.appendChild(login);
+        // The system user is made from the site and the name (sf + 10 hex digits of a SHA-256), the same way the server does it.
+        name.addEventListener('input', function () {
+          var n = name.value.trim();
+          if (!n || !window.crypto || !window.crypto.subtle) { login.textContent = ''; return; }
+          window.crypto.subtle.digest('SHA-256', new TextEncoder().encode('sftp\u0000' + site + '\u0000' + n)).then(function (h) {
+            var hex = Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+            if (name.value.trim() === n) { login.textContent = 'Login name: sf' + hex.slice(0, 10); }
+          }).catch(function () { login.textContent = ''; });
+        });
+      }
       var key = el('textarea', 'field jj-sftppaste'); key.placeholder = 'ssh-ed25519 AAAAC3Nza… you@laptop'; key.spellcheck = false; key.autocomplete = 'off';
       row('Public key', key, 'Paste one public key line (the .pub file): Ed25519, ECDSA, or RSA of 3072 bits or more, without options. There are no passwords.', body);
       var fp = el('div', 'jj-sftpfp jj-fhint'); body.appendChild(fp);

@@ -117,7 +117,10 @@
     host.textContent = '';
     var c = J.card('Previews', 'One temporary copy per branch');
     if (st.caddy === false) {
-      c.appendChild(el('div', 'jj-act-sub', st.caddy_note || 'Previews need Caddy as the web server.'));
+      var note = st.caddy_note || 'Previews need Caddy as the web server.';
+      var cut = note.indexOf('. ');
+      if (cut > 0 && cut < note.length - 2) { c.appendChild(J.more(note.slice(0, cut + 1), [note.slice(cut + 2)], 'Why')); }
+      else { c.appendChild(el('div', 'jj-act-sub', note)); }
       host.appendChild(c);
       return;
     }

@@ -219,7 +219,7 @@ const nav2 = (h) => h;
   h = must(h, /AUTO-RENEW \(LET'S ENCRYPT\)/, 'HTTPS CERTIFICATES');
   h = must(h, /(HTTPS CERTIFICATES<\/div>\s*<div class="d u14gvfhl")>[^<]*<\/div>/, '$1 id="n-https">–</div>');
   h = must(h, /<div class="u17z4wwy">[\s\S]*?<\/section>/, '<div id="sites"></div>\n  </section>');
-  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'Josjis · Websites', 'util.js,sites.js,wpinstall.js,addsite.js'));
+  fs.writeFileSync(path.join(DST, 'sites.html'), shell(h, 'Josjis · Websites', 'util.js,sites.js,wpinstall.js,addsite.js,oneclick.js'));
 }
 
 

@@ -104,8 +104,10 @@
     var c = J.card('Release mode', info.releases ? 'Code comes from deploys' : 'Off');
     if (!info.releases) {
       document.body.classList.add('jj-php-norel');
-      c.appendChild(el('p', 'jj-act-sub', 'This PHP site keeps its code in public/, changed with SFTP or the file manager. In release mode its code comes only from deploys (a build from CI or a Git branch with vendor/ committed), each release is read-only, the previous one is kept for rollback, and what the site writes lives in data/. ' +
-        'Release mode is for new or empty sites; staging, previews, site sync, moving to another server, WordPress tools and one-click installs are not available for it yet.'));
+      c.appendChild(J.more('Off. This site\'s code is changed with SFTP or the file manager. Turn on release mode to get it from Git or a CI build instead, with a rollback.', [
+        'In release mode the code comes only from deploys (a build from CI or a Git branch with vendor/ committed). Each release is read-only, the previous one is kept for rollback, and what the site writes lives in data/.',
+        'Release mode is for new or empty sites; staging, previews, site sync, moving to another server, WordPress tools and one-click installs are not available for it yet.'
+      ], 'How release mode works'));
       if (info.can_enable) {
         var b = el('button', 'fm-btn fm-primary', 'Use releases'); b.type = 'button';
         b.addEventListener('click', function () { settings(info); });
@@ -126,9 +128,10 @@
     row('Health check', info.health_path || '/');
     row('Live release', info.release || 'none yet (the placeholder page answers)');
     c.appendChild(dl);
-    c.appendChild(el('p', 'jj-act-sub', 'Nothing from a build runs as part of a deploy, so database migrations do not run by themselves. Prepare the release, run its migration from the list below ' +
-      '(a backup of the database comes first), then switch. With deploy-on-push, a pushed release goes live with no command and runs on the old schema until someone runs the migration. A rollback puts code back, never the database.'));
-    c.appendChild(el('p', 'jj-act-sub', 'Write .env (Laravel) or .env.local (Symfony) in data/ with the file manager; SFTP accounts land in data/ too. A build must leave out .git and the persistent paths (tar --exclude=./storage --exclude=./.env).'));
+    c.appendChild(J.more('Migrations do not run by themselves: prepare the release, run its migration (after a backup), then switch.', [
+      'Nothing from a build runs as part of a deploy. With deploy-on-push, a pushed release goes live with no command and runs on the old schema until someone runs the migration. A rollback puts code back, never the database.',
+      'Write .env (Laravel) or .env.local (Symfony) in data/ with the file manager; SFTP accounts land in data/ too. A build must leave out .git and the persistent paths (tar --exclude=./storage --exclude=./.env).'
+    ], 'Migrations and files'));
     var b2 = el('button', 'fm-btn', 'Change settings'); b2.type = 'button';
     b2.addEventListener('click', function () { settings(info); });
     c.appendChild(b2);
@@ -178,13 +181,13 @@
   function drawPrepared(info) {
     prepared.textContent = '';
     var c = J.card('Prepared releases', 'Not live yet: run their commands, then switch');
-    c.appendChild(el('p', 'jj-act-sub', 'A deploy or a build can stop before the switch ("Prepare"): the release is checked, made read-only and linked to data/, and waits up to ' +
-      info.prepared_hours + ' hours (at most ' + info.max_prepared + ' at once). Nothing from it runs until you run a command from the list below or switch to it. ' +
-      'Switching asks the new release through PHP-FPM first (a 500 switches nothing), then checks the site over HTTP and puts the previous release back if it fails.'));
+    c.appendChild(J.more('A deploy or build can stop before the switch ("Prepare"). It waits up to ' + info.prepared_hours + ' hours (at most ' + info.max_prepared + ' at once).', [
+      'The release is checked, made read-only and linked to data/. Nothing from it runs until you run a command from the list below or switch to it. Switching asks the new release through PHP-FPM first (a 500 switches nothing), then checks the site over HTTP and puts the previous release back if it fails.'
+    ], 'How a prepared release works'));
     if (info.commands && info.commands.length) {
-      c.appendChild(el('p', 'jj-act-sub', 'Commands run as the site, with the release\'s own code, in the sandbox of its processes, for at most ' + Math.round(info.command_seconds / 60) +
-        ' minutes. They share data/ (storage, .env) with the live release: a cache command clears shared caches too, and a migration changes the database the live site is using. ' +
-        'A rollback of the code never rolls back the database; the backup taken before a migration is the way back.'));
+      c.appendChild(J.more('Commands run as the site, in a sandbox, for at most ' + Math.round(info.command_seconds / 60) + ' minutes.', [
+        'They share data/ (storage, .env) with the live release: a cache command clears shared caches too, and a migration changes the database the live site is using. A rollback of the code never rolls back the database; the backup taken before a migration is the way back.'
+      ], 'About commands'));
     } else {
       c.appendChild(el('p', 'jj-act-sub', 'This preset has no commands (plain PHP): prepare and switch only.'));
     }

@@ -2,7 +2,6 @@
   'use strict';
   var J = window.JJ;
   var box = document.getElementById('sites');
-  var tints = ['u1nceoqx', 'u1bxzfmi', 'ubj9ee2', 'u1n7mywy', 'uhams7u', 'upp8rme'];
   var pending = null;
 
   var server = '';
@@ -10,17 +9,23 @@
   function row(s, i) {
     var r = J.el('div', 'uzcumaa');
     var who = J.el('div', 'uai4ie8');
-    who.appendChild(J.el('span', 'd ' + tints[i % tints.length], s.domain.slice(0, 2).toUpperCase()));
+    var logo = J.siteLogo(s, 26);
+    var tile = J.el('span', 'jj-sitelogo');
+    tile.setAttribute('role', 'img'); tile.setAttribute('aria-label', logo.name);
+    tile.appendChild(logo.node);
+    who.appendChild(tile);
     var nm = J.el('a', 'u86xm2j', s.domain);
     nm.href = '/sites/' + encodeURIComponent(s.domain);
     who.appendChild(nm);
     r.appendChild(who);
     // What the site is (a coloured label) and what serves it (a quiet second line).
-    var KINDS = { static: 'Static', php: 'PHP', proxy: 'Proxy', app: 'App', balance: 'Balance' };
     var stack = J.el('span', 'jj-stack u1tur5bh');
-    stack.appendChild(J.el('span', 'jj-kind jj-kind-' + s.kind, KINDS[s.kind] || s.kind));
+    var label = J.el('span', 'jj-kind jj-kind-logo');
+    label.appendChild(J.siteLogo(s, 16).node);
+    label.appendChild(document.createTextNode(logo.name));
+    stack.appendChild(label);
     var detail = s.kind === 'proxy' ? 'port ' + s.port
-      : s.kind === 'app' ? (s.runtime === 'node' ? 'Node.js' : 'Go') + ' on port ' + s.port
+      : s.kind === 'app' ? 'port ' + s.port
       : s.kind === 'balance' ? (s.upstreams || []).length + ' servers'
       : (server ? server.charAt(0).toUpperCase() + server.slice(1) : '');
     if (detail) { stack.appendChild(J.el('span', 'jj-stack-sub', detail)); }
