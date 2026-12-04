@@ -1133,8 +1133,6 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-term { border-radius: 18px; border: 1.5px solid #2C2C32; background: #0B0B0D; overflow: hidden; }
 .jj-term[hidden] { display: none; }
 .jj-term-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #151519; border-bottom: 1.5px solid #2C2C32; }
-.jj-term-dots { display: inline-flex; gap: 6px; }
-.jj-term-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
 .jj-term-title { flex: 1; color: #8C8C94; font: 500 12px 'DM Mono', ui-monospace, monospace; }
 .jj-term-clear { border: 0; background: transparent; color: #8C8C94; font: 600 12px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .jj-term-clear:hover { color: #CFFF4A; }

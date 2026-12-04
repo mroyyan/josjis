@@ -70,9 +70,6 @@
     var dlg = J.modal(title, function (body) {
       var term = J.el('div', 'jj-term');
       var th = J.el('div', 'jj-term-head');
-      var dots = J.el('span', 'jj-term-dots');
-      ['#FF5F57', '#FEBC2E', '#28C840'].forEach(function (c) { var s = J.el('i'); s.style.background = c; dots.appendChild(s); });
-      th.appendChild(dots);
       th.appendChild(J.el('span', 'jj-term-title', site));
       var clear = J.el('button', 'jj-term-clear', 'Clear'); clear.type = 'button';
       th.appendChild(clear);

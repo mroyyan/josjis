@@ -1136,8 +1136,6 @@ body.pg-PanelDeployDark #deploy { display: none; }
 .jj-term { border-radius: 18px; border: 1.5px solid var(--jj-bd-2c2c32); background: var(--jj-bg-0b0b0d); overflow: hidden; }
 .jj-term[hidden] { display: none; }
 .jj-term-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--jj-bg-151519); border-bottom: 1.5px solid var(--jj-bd-2c2c32); }
-.jj-term-dots { display: inline-flex; gap: 6px; }
-.jj-term-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
 .jj-term-title { flex: 1; color: var(--jj-fg-8c8c94); font: 500 12px 'DM Mono', ui-monospace, monospace; }
 .jj-term-clear { border: 0; background: transparent; color: var(--jj-fg-8c8c94); font: 600 12px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .jj-term-clear:hover { color: var(--jj-fg-cfff4a); }
