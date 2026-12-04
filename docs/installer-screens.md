@@ -4,7 +4,7 @@ This page is produced by a test (`TestInstallerScreensDocumentIsCurrent` in cmd/
 messages of `josjis setup`, run against a pretend server, so it cannot drift from the code. The addresses, ports and
 keys are made up for the example. To update it after a change: `UPDATE_SCREENS=1 go test ./cmd/josjis -run TestInstallerScreensDocumentIsCurrent`.
 
-The menu is shown only when you run the installer on a terminal without `--access`. Give `--access ssh|wireguard|tailscale|public` to skip it.
+The menu is shown only when you run the installer on a terminal without `--access`. Give `--access ssh|wireguard|tailscale|public` to skip it (`josjis setup` takes the same `--access` for all but `ssh`, which needs nothing).
 See [private-access.md](private-access.md) for what each choice means.
 
 ## The menu
@@ -189,7 +189,7 @@ With `--access public --ip 15.232.145.55 --email owner@example.com`.
 ```text
 Installed. Now the public mode.
 
-Asking Let's Encrypt for a certificate for 15.232.145.55 (port 80 is used for a few seconds)...
+Asking Let's Encrypt for a certificate for 15.232.145.55 (port 80 is free: Josjis listens there for a few seconds)...
 
 =====================================================================
   THE PANEL IS NOW PUBLIC:  https://15.232.145.55:23456

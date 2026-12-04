@@ -127,7 +127,7 @@ while [ "$n" -gt 0 ]; do
       [ "$n" -gt 0 ] || die "$a needs a value"
       v="$1"; shift; n=$((n - 1))
       PUBLIC_OPTS=1; set -- "$@" "$a" "$v" ;;
-    --ip=*|--public-ip=*|--email=*|--allow-ip-lookup|--self-signed|--fallback-self-signed)
+    --ip=*|--public-ip=*|--email=*|--allow-ip-lookup|--self-signed|--fallback-self-signed|--allow-stop-webserver)
       PUBLIC_OPTS=1; set -- "$@" "$a" ;;
     --domain|--domain=*) die "a domain name is set after the install: in Settings, or with 'sudo josjis public enable --domain NAME' (see docs/public-mode.md). The installer uses the server's public IP address." ;;
     *) die "unknown argument '$a' (usage: sh install.sh [vX.Y.Z] [--access ssh|wireguard|tailscale|public] [--client NAME] [--ip ADDRESS] [--email ADDRESS])" ;;

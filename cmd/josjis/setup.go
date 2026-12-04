@@ -67,42 +67,69 @@ const (
 	svcUser  = "josjis"
 )
 
-func runSetup(args []string) error {
+// setupArgs is what the command line of `josjis setup` asks for.
+type setupArgs struct {
+	Refresh bool
+	Public  bool // --access public (or its alias --public)
+	Network string
+	Client  string
+	Opts    publicOpts
+}
+
+func parseSetupArgs(args []string) (setupArgs, error) {
+	var out setupArgs
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
-	public := fs.Bool("public", false, "also set up the opt-in public mode, at this server's public IP address; see docs/public-mode.md")
-	access := fs.String("access", "", "also set up a private network: wireguard or tailscale; see docs/private-access.md")
+	public := fs.Bool("public", false, "same as --access public")
+	access := fs.String("access", "", "how the panel is reached besides the SSH tunnel: public (opt-in public mode at this server's public IP address, see docs/public-mode.md), wireguard or tailscale (private networks, see docs/private-access.md)")
 	client := fs.String("client", "", "with --access wireguard: the name of the first device")
 	pf := registerPublicFlags(fs, false)
 	if err := fs.Parse(args); err != nil {
-		return usageError(err.Error())
+		return out, usageError(err.Error())
 	}
-	var sn *setupNetwork
 	switch *access {
 	case "":
+	case "public":
+		*public = true
 	case "wireguard", "tailscale":
 		if *public {
-			return usageError("--public and --access are two different ways; choose one")
+			return out, usageError("--access public and --access wireguard|tailscale are two different ways; choose one")
 		}
 		if *client != "" && (*access != "wireguard" || !validName(*client)) {
-			return usageError("--client NAME belongs to --access wireguard; a name uses letters, digits, - and _")
+			return out, usageError("--client NAME belongs to --access wireguard; a name uses letters, digits, - and _")
 		}
-		sn = &setupNetwork{Env: realPublicEnv(), Mode: *access, Client: *client}
+		out.Network = *access
 	default:
-		return usageError("--access is wireguard or tailscale here (public is --public; the SSH tunnel needs nothing)")
+		return out, usageError("--access is public, wireguard or tailscale here (the SSH tunnel needs nothing)")
 	}
-	if *access == "" && *client != "" {
-		return usageError("--client belongs to --access wireguard")
+	if out.Network == "" && *client != "" {
+		return out, usageError("--client belongs to --access wireguard")
 	}
-	var sp *setupPublic
+	out.Refresh, out.Client, out.Public = *refresh, *client, *public
 	if *public {
 		o, err := pf.opts()
 		if err != nil {
-			return err
+			return out, err
 		}
-		sp = &setupPublic{Env: realPublicEnv(), Opts: o}
-	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 {
-		return usageError("--ip, --email, --allow-ip-lookup, --self-signed and --fallback-self-signed belong to --public")
+		out.Opts = o
+	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 || *pf.allowStop {
+		return out, usageError("--ip, --email, --allow-ip-lookup, --self-signed, --fallback-self-signed and --allow-stop-webserver belong to --access public")
+	}
+	return out, nil
+}
+
+func runSetup(args []string) error {
+	sa, err := parseSetupArgs(args)
+	if err != nil {
+		return err
+	}
+	var sn *setupNetwork
+	if sa.Network != "" {
+		sn = &setupNetwork{Env: realPublicEnv(), Mode: sa.Network, Client: sa.Client}
+	}
+	var sp *setupPublic
+	if sa.Public {
+		sp = &setupPublic{Env: realPublicEnv(), Opts: sa.Opts}
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -110,7 +137,7 @@ func runSetup(args []string) error {
 	}
 	return doSetup(setupEnv{
 		Public: sp, Network: sn,
-		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
+		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: sa.Refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
