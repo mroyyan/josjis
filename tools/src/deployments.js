@@ -231,5 +231,40 @@
     }).catch(function (err) { line('Error: ' + err.message); go.disabled = false; });
   });
 
+  // The actions are rows with a title, a line of what they do and a button, like the Overview's Actions:
+  // pills in a row look like tabs, and nobody knows they act.
+  (function () {
+    var holder = document.querySelector('.dkey');
+    var out = document.getElementById('key-out');
+    if (!holder) { return; }
+    function actRow(title, text, btn, label, primary) {
+      var r = J.el('div', 'jj-act');
+      var t = J.el('div', 'jj-act-text');
+      t.appendChild(J.el('div', 'jj-act-title', title));
+      t.appendChild(J.el('div', 'jj-act-sub', text));
+      r.appendChild(t);
+      btn.className = 'envlink iconbtn' + (primary ? ' jj-actgo' : '');
+      btn.textContent = label;
+      r.appendChild(btn);
+      return r;
+    }
+    var rows = [
+      actRow('Deploy a branch or tag', 'Downloads it and switches the site to it.', document.getElementById('deploy-open'), 'Deploy now', true),
+      actRow('Deploy key', 'A read-only key, so this server can read a private repository.', keyBtn, 'Show key'),
+      actRow('Auto-deploy', 'Deploys by itself when you push to GitHub or GitLab.', hookBtn, 'Set up')
+    ];
+    var logsRow = actRow('App logs', 'The output of the running app.', document.getElementById('logs-btn'), 'Show logs');
+    logsRow.hidden = true;
+    rows.push(logsRow);
+    holder.textContent = '';
+    rows.forEach(function (r) { holder.appendChild(r); });
+    if (out) { holder.appendChild(out); }
+    // Only an app has logs.
+    J.get('/api/v1/sites').then(function (j) {
+      var s = j && (j.sites || []).filter(function (x) { return x.domain === site; })[0];
+      if (s && s.kind === 'app') { logsRow.hidden = false; }
+    });
+  })();
+
   loadReleases();
 })();
