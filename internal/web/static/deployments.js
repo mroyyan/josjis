@@ -241,12 +241,13 @@
           ? 'Auto-deploy is on (' + st.provider + ', branch ' + st.ref + '). To change it, fill this in again and choose where the repository is; you get a new webhook address and secret.'
           : 'Every push to the branch below deploys it by itself. You get a webhook address and a secret to paste into the repository\'s settings (Settings, Webhooks).'));
         var src = sourceFields(body);
+        var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
         var row = J.el('div', 'jj-ask-row');
         [['Set up for GitHub', 'github', 'fm-btn fm-primary'], ['Set up for GitLab', 'gitlab', 'fm-btn']].forEach(function (p) {
           var b = J.el('button', p[2], p[0]); b.type = 'button';
           b.addEventListener('click', function () {
             var v = src.read();
-            if (!v.repo) { src.repo.focus(); return; }
+            if (!v.repo) { msg.textContent = 'Type the repository first.'; src.repo.focus(); return; }
             close(); setHook(p[1]);
           });
           row.appendChild(b);
