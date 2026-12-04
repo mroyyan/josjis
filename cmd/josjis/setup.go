@@ -112,8 +112,8 @@ func parseSetupArgs(args []string) (setupArgs, error) {
 			return out, err
 		}
 		out.Opts = o
-	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 {
-		return out, usageError("--ip, --email, --allow-ip-lookup, --self-signed and --fallback-self-signed belong to --access public")
+	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 || *pf.allowStop {
+		return out, usageError("--ip, --email, --allow-ip-lookup, --self-signed, --fallback-self-signed and --allow-stop-webserver belong to --access public")
 	}
 	return out, nil
 }

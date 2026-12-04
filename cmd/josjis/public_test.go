@@ -84,6 +84,24 @@ type fakeHost struct {
 	asked    []string
 	sleeps   []time.Duration
 	now      time.Time
+
+	// The web server paths (publicweb_test.go).
+	runFail     map[string]error                                // a command that starts with the key fails
+	outFn       func(name string, args []string) (string, bool) // answers commands other than ss
+	probeErr    error
+	probeOff    bool // no Probe at all
+	duringIssue func(cs pubcert.ChallengeServer)
+	standalone  int      // how often the standalone listener (port 80) was used
+	presented   []string // path|body of every challenge presented
+}
+
+// fakeStandalone stands for the listener on port 80: it binds nothing.
+type fakeStandalone struct{ h *fakeHost }
+
+func (f fakeStandalone) Present(path, body string) (func(), error) {
+	f.h.standalone++
+	f.h.calls = append(f.h.calls, "standalone-listener on :80")
+	return func() { f.h.calls = append(f.h.calls, "standalone-listener closed") }, nil
 }
 
 func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
@@ -94,7 +112,13 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 		Root: h.root, IsUID: 0, Out: h.out, Now: func() time.Time { return h.now },
 		Sleep: func(d time.Duration) { h.sleeps = append(h.sleeps, d) },
 		Run: func(name string, args ...string) error {
-			h.calls = append(h.calls, name+" "+strings.Join(args, " "))
+			call := name + " " + strings.Join(args, " ")
+			h.calls = append(h.calls, call)
+			for pre, err := range h.runFail {
+				if strings.HasPrefix(call, pre) {
+					return err
+				}
+			}
 			switch {
 			case name == "systemctl" && len(args) > 0 && args[0] == "is-active":
 				if h.active {
@@ -106,7 +130,18 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 			}
 			return nil
 		},
-		Output: func(name string, args ...string) (string, error) { return h.ssOut, nil },
+		Output: func(name string, args ...string) (string, error) {
+			h.calls = append(h.calls, name+" "+strings.Join(args, " "))
+			if name == "ss" {
+				return h.ssOut, nil
+			}
+			if h.outFn != nil {
+				if out, ok := h.outFn(name, args); ok {
+					return out, nil
+				}
+			}
+			return "", nil
+		},
 		LookupIP: func(host string) ([]netip.Addr, error) {
 			l, ok := h.dns[host]
 			if !ok {
@@ -138,8 +173,21 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 			return a, nil
 		},
 		Port80Free: func() error { return h.port80 },
-		Issue: func(ctx context.Context, req pubcert.Request) (*pubcert.Result, error) {
+		Standalone: func() pubcert.ChallengeServer { return fakeStandalone{h} },
+		Issue: func(ctx context.Context, req pubcert.Request, cs pubcert.ChallengeServer) (*pubcert.Result, error) {
 			h.issued = append(h.issued, req)
+			if cs != nil {
+				const path, body = "/.well-known/acme-challenge/tok123", "tok123.thumb"
+				h.presented = append(h.presented, path+"|"+body)
+				stop, err := cs.Present(path, body)
+				if err != nil {
+					return nil, err
+				}
+				if h.duringIssue != nil {
+					h.duringIssue(cs)
+				}
+				stop()
+			}
 			if h.issueErr != nil {
 				return nil, h.issueErr
 			}
@@ -152,6 +200,13 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 			}
 			c, k := makePair(t, h.now.Add(v), req.Identifier)
 			return &pubcert.Result{ChainPEM: c, KeyPEM: k, NotAfter: h.now.Add(v)}, nil
+		},
+		Probe: func(host, path string) (string, error) {
+			h.calls = append(h.calls, "probe "+host+path)
+			if h.probeErr != nil {
+				return "", h.probeErr
+			}
+			return h.fakeWebServerAnswer(host, path)
 		},
 		Firewall: func(port int, add bool) (string, error) {
 			h.fwCalls = append(h.fwCalls, map[bool]string{true: "add ", false: "remove "}[add]+strconv.Itoa(port))
@@ -431,9 +486,9 @@ func TestWhenTheCertificateCannotBeHadNothingChangesUnlessSelfSignedIsAccepted(t
 func TestPort80BusyOrClosedLeadsToTheSameChoice(t *testing.T) {
 	h, e, o := ipHost(t)
 	h.port80 = errors.New("address already in use")
-	h.ssOut = "LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:((\"nginx\",pid=812,fd=6))\n"
+	h.ssOut = "LISTEN 0 511 0.0.0.0:80 0.0.0.0:* users:((\"haproxy\",pid=812,fd=6))\n"
 	err := enablePublic(e, o)
-	if err == nil || !strings.Contains(err.Error(), "port 80 is in use") || !strings.Contains(err.Error(), "nginx") || !strings.Contains(err.Error(), "No other service was touched") {
+	if err == nil || !strings.Contains(err.Error(), "port 80 is in use") || !strings.Contains(err.Error(), "haproxy") || !strings.Contains(err.Error(), "Nothing was touched") {
 		t.Fatalf("err: %v", err)
 	}
 	if len(h.issued) != 0 {

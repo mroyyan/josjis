@@ -68,8 +68,13 @@ type publicEnv struct {
 	Ask         func(question string) (string, error)
 	// Port80Free returns nil if nothing listens on port 80.
 	Port80Free func() error
-	// Issue gets a certificate from the certificate authority.
-	Issue func(ctx context.Context, req pubcert.Request) (*pubcert.Result, error)
+	// Standalone makes the listener used when port 80 is free (nil: the real one on port 80).
+	Standalone func() pubcert.ChallengeServer
+	// Probe asks this server's own port 80 for path with the Host header host and returns the
+	// body: the check that the web server really passes the challenge to Josjis.
+	Probe func(host, path string) (string, error)
+	// Issue gets a certificate from the certificate authority, proving control through cs.
+	Issue func(ctx context.Context, req pubcert.Request, cs pubcert.ChallengeServer) (*pubcert.Result, error)
 	Now   func() time.Time
 	Sleep func(time.Duration)
 	// Firewall opens or closes the panel port in the project's firewall, if it is active.
@@ -128,6 +133,9 @@ type publicOpts struct {
 	// NoRestart leaves restarting the panel to the caller; Quiet prints no banner; NoFallback
 	// never takes a self-signed certificate (failures change nothing).
 	NoRestart, Quiet, NoFallback bool
+	// AllowStopWebServer lets Josjis stop the web server on port 80 for the seconds of the check
+	// when it cannot work next to it, now and at every renewal (recorded in public.json).
+	AllowStopWebServer bool
 }
 
 type publicResult struct {
@@ -170,6 +178,9 @@ type publicState struct {
 	Cert    string         `json:"cert,omitempty"`
 	Email   string         `json:"email,omitempty"`
 	Renewal *renewalRecord `json:"renewal,omitempty"`
+	// AllowStopWebserver: the owner agreed (--allow-stop-webserver) that the web server on port 80
+	// is stopped for the seconds of a check as a last resort, also by the renewal timer.
+	AllowStopWebserver bool `json:"allow_stop_webserver,omitempty"`
 }
 
 type renewalRecord struct {
@@ -462,18 +473,11 @@ func (e publicEnv) installCert(chain, key []byte, identifier string) error {
 	return e.Run("chown", "root:"+svcUser, tlsCertPath)
 }
 
-// acmePreconditions checks what the certificate authority's check needs: port 80 open on this
-// server (host firewall) and free.
-func (e publicEnv) acmePreconditions() error {
+// acmeFirewall checks the host firewall lets the certificate authority reach port 80, now and at
+// every renewal. What is on port 80 is dealt with by issueCert (publicweb.go).
+func (e publicEnv) acmeFirewall() error {
 	if fwOn, fwOpen := e.FirewallInfo(); fwOn && !fwOpen[80] {
 		return errors.New("the firewall of this server is on and does not open port 80 to everyone. Let's Encrypt checks the address through port 80, now and at every renewal. Open it (Firewall page: allow tcp 80)")
-	}
-	if err := e.Port80Free(); err != nil {
-		who := ""
-		if out, oerr := e.Output("ss", "-H", "-ltnp", "sport = :80"); oerr == nil && strings.TrimSpace(out) != "" {
-			who = "\n  " + strings.TrimSpace(strings.Split(out, "\n")[0])
-		}
-		return fmt.Errorf("port 80 is in use (%v)%s\nLet's Encrypt checks the address through port 80 with a tiny temporary listener of Josjis, so port 80 must be free. No other service was touched. Stop what listens there for a minute, or choose the self-signed certificate", err, who)
 	}
 	return nil
 }
@@ -488,7 +492,7 @@ is not private", "unknown issuer"). That is expected. Compare the fingerprint in
 certificate details with the one above before you accept; if they match, you are talking to this
 server. Anyone who can sit between you and the server could present another certificate, so do
 not click through if the fingerprint differs. Get a trusted certificate later by running this
-command again once port 80 is free and open.
+command again once port 80 is open.
 `, id, fp)
 }
 
@@ -506,13 +510,13 @@ func (e publicEnv) getCertificate(id string, o publicOpts) (kind string, chain, 
 		kind, chain, key, err = self()
 		return
 	}
-	perr := e.acmePreconditions()
+	perr := e.acmeFirewall()
 	if perr == nil {
-		e.say("Asking Let's Encrypt for a certificate for %s (port 80 is used for a few seconds)...\n", id)
 		ctx, cancel := context.WithTimeout(context.Background(), issueTimeout)
 		defer cancel()
 		var res *pubcert.Result
-		if res, perr = e.Issue(ctx, pubcert.Request{Identifier: id, Email: o.Email}); perr == nil {
+		pol := stopPolicy{Allow: o.AllowStopWebServer, Ask: e.Interactive && e.Ask != nil}
+		if res, perr = e.issueCert(ctx, id, o.Email, pol); perr == nil {
 			return "letsencrypt", res.ChainPEM, res.KeyPEM, nil
 		}
 	}
@@ -632,7 +636,7 @@ func enableCore(e publicEnv, o publicOpts) (publicResult, error) {
 	if err != nil {
 		return zero, err
 	}
-	next := publicState{Mode: mode, Name: id, Cert: kind, Email: o.Email, Renewal: st.Renewal}
+	next := publicState{Mode: mode, Name: id, Cert: kind, Email: o.Email, Renewal: st.Renewal, AllowStopWebserver: o.AllowStopWebServer}
 	if mode == "domain" {
 		next.Name = o.Domain
 	}
@@ -831,6 +835,7 @@ func renewPublic(e publicEnv) error {
 		e.say("The public mode is off: nothing to renew.\n")
 		return nil
 	}
+	e.recoverACME() // a temporary block an earlier, killed run left in a web server
 	b, err := os.ReadFile(e.path(tlsCertPath))
 	var info pubcert.Info
 	if err == nil {
@@ -867,10 +872,11 @@ func renewPublic(e publicEnv) error {
 			last = serr
 			continue
 		}
-		if last = e.acmePreconditions(); last == nil {
+		if last = e.acmeFirewall(); last == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), issueTimeout)
 			var res *pubcert.Result
-			res, last = e.Issue(ctx, pubcert.Request{Identifier: st.Name, Email: st.Email})
+			// Unattended: a web server is stopped only if the owner agreed to that at enable time.
+			res, last = e.issueCert(ctx, st.Name, st.Email, stopPolicy{Allow: st.AllowStopWebserver})
 			cancel()
 			if last == nil {
 				if last = e.installCert(res.ChainPEM, res.KeyPEM, st.Name); last == nil {
@@ -889,7 +895,7 @@ func renewPublic(e publicEnv) error {
 	} else if !info.NotAfter.IsZero() {
 		left = "(it has ALREADY EXPIRED)"
 	}
-	return fmt.Errorf("the certificate for %s could not be renewed: %v\nThe old certificate stays in use %s. Fix the problem (port 80 free and open, also in the cloud firewall) and run: sudo josjis public renew", st.Name, last, left)
+	return fmt.Errorf("the certificate for %s could not be renewed: %v\nThe old certificate stays in use %s. Fix the problem (port 80 open, also in the cloud firewall; a web server on port 80 must be nginx, Apache or Caddy) and run: sudo josjis public renew", st.Name, last, left)
 }
 
 // addressStatus is the answer of `public status --json` and of GET /api/v1/panel/address.
@@ -1076,6 +1082,7 @@ func setName(e publicEnv, name string, backToIP bool) setNameResult {
 	} else {
 		o.Email = e.readState().Email
 	}
+	o.AllowStopWebServer = e.readState().AllowStopWebserver // unattended: only what the owner recorded
 	res, err := enableCore(e, o)
 	if err != nil {
 		return setNameResult{Error: err.Error()}
@@ -1146,9 +1153,9 @@ func (l *ipList) Set(v string) error {
 }
 
 type publicFlagSet struct {
-	domain, email                         *string
-	skipDNS, lookup, selfSigned, fallback *bool
-	ips                                   *ipList
+	domain, email                                    *string
+	skipDNS, lookup, selfSigned, fallback, allowStop *bool
+	ips                                              *ipList
 }
 
 // registerPublicFlags registers the flags the public mode takes. Without --domain the panel is
@@ -1164,6 +1171,7 @@ func registerPublicFlags(fs *flag.FlagSet, withDomain bool) publicFlagSet {
 	f.lookup = fs.Bool("allow-ip-lookup", false, "without asking, let Josjis ask checkip.amazonaws.com for this server's public address when nothing else finds it")
 	f.selfSigned = fs.Bool("self-signed", false, "use a self-signed certificate (browser warning, fingerprint shown) instead of Let's Encrypt")
 	f.fallback = fs.Bool("fallback-self-signed", false, "if Let's Encrypt cannot be used, take a self-signed certificate without asking")
+	f.allowStop = fs.Bool("allow-stop-webserver", false, "last resort when nginx, Apache or Caddy on port 80 cannot be worked next to: allow stopping it for the seconds of each Let's Encrypt check (also at renewals; the sites it serves are down meanwhile)")
 	f.ips = &ipList{}
 	fs.Var(f.ips, "ip", "this server's public address (default: detected and confirmed; required when nobody can be asked). With --domain: an address of this server not visible on its interfaces. Alias: --public-ip")
 	fs.Var(f.ips, "public-ip", "same as --ip")
@@ -1172,7 +1180,7 @@ func registerPublicFlags(fs *flag.FlagSet, withDomain bool) publicFlagSet {
 
 func (f publicFlagSet) opts() (publicOpts, error) {
 	o := publicOpts{Domain: strings.ToLower(strings.TrimSpace(*f.domain)), Email: strings.TrimSpace(*f.email), SkipDNS: *f.skipDNS,
-		AllowLookup: *f.lookup, SelfSigned: *f.selfSigned, FallbackSelfSigned: *f.fallback, IPs: *f.ips}
+		AllowLookup: *f.lookup, AllowStopWebServer: *f.allowStop, SelfSigned: *f.selfSigned, FallbackSelfSigned: *f.fallback, IPs: *f.ips}
 	return o, nil
 }
 
@@ -1225,12 +1233,13 @@ func realPublicEnv() publicEnv {
 			}
 			return l.Close()
 		},
-		Issue: func(ctx context.Context, req pubcert.Request) (*pubcert.Result, error) {
+		Probe: probePort80,
+		Issue: func(ctx context.Context, req pubcert.Request, cs pubcert.ChallengeServer) (*pubcert.Result, error) {
 			cl, err := pubcert.NewClient(acmeKeyPath, pubcert.LetsEncryptDirectory)
 			if err != nil {
 				return nil, err
 			}
-			return pubcert.Issue(ctx, cl, &pubcert.HTTPChallenge{}, req)
+			return pubcert.Issue(ctx, cl, cs, req)
 		},
 		Firewall: func(port int, add bool) (string, error) {
 			return actions.FirewallPanelPort(context.Background(), realActionsEnv(), port, add)
@@ -1377,4 +1386,32 @@ func runCountUsers(args []string) error {
 	}
 	fmt.Println(n)
 	return nil
+}
+
+// probePort80 asks this server's own port 80 for the challenge path, with the panel's name as the
+// Host, the way the certificate authority will (but over the loopback address).
+func probePort80(host, path string) (string, error) {
+	addr := "127.0.0.1:80"
+	if isIPv6(host) {
+		addr = "[::1]:80"
+	}
+	c := &http.Client{
+		Timeout:       5 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	req, err := http.NewRequest(http.MethodGet, "http://"+addr+path, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Host = hostToken(host)
+	resp, err := c.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("it answered %s", resp.Status)
+	}
+	return string(b), nil
 }

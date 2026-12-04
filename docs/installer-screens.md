@@ -189,7 +189,7 @@ With `--access public --ip 15.232.145.55 --email owner@example.com`.
 ```text
 Installed. Now the public mode.
 
-Asking Let's Encrypt for a certificate for 15.232.145.55 (port 80 is used for a few seconds)...
+Asking Let's Encrypt for a certificate for 15.232.145.55 (port 80 is free: Josjis listens there for a few seconds)...
 
 =====================================================================
   THE PANEL IS NOW PUBLIC:  https://15.232.145.55:23456
