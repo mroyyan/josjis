@@ -28,6 +28,7 @@ export const LIGHT = {
   'fg-ffffff': '#17171a',
   'fg-e6e6e6': '#26262b',
   'fg-d8d8dc': '#2e2e33',
+  'fg-d7d7db': '#2e2e33',
   'fg-d0d0d5': '#2e2e33',
   'fg-c9c9c9': '#3a3a40',
   'fg-c9c9ce': '#3a3a40',
@@ -74,6 +75,7 @@ export const LIGHT = {
   'bg-08080a': '#e6e3da', // behind the side menu
   'bg-0a0a0c': '#e6e3da',
   'bg-0b0b0d': '#faf9f6',
+  'bg-151519': '#f1efe9',
   'bg-0e0e10': '#f1efe8', // the page
   'bg-131317': '#f4f2ec', // the page panel next to the side menu
   'bg-151518': '#ffffff', // chart plot
