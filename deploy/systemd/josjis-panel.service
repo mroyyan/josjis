@@ -6,8 +6,12 @@ Wants=josjis-agent.service
 
 [Service]
 Type=simple
-# Listens on loopback only. Reach it with: ssh -L 8888:127.0.0.1:8888 you@server
-ExecStart=/usr/local/bin/josjis panel --listen 127.0.0.1:8888 --data /var/lib/josjis --agent-socket /run/josjis/agent.sock
+# Listens on loopback only. The port is chosen at install (a random one) and kept in
+# /etc/josjis/panel.env; an install from before that keeps 8888. Reach it with:
+#   ssh -L PORT:127.0.0.1:PORT you@server
+Environment=JOSJIS_LISTEN=127.0.0.1:8888
+EnvironmentFile=-/etc/josjis/panel.env
+ExecStart=/usr/local/bin/josjis panel --listen ${JOSJIS_LISTEN} --data /var/lib/josjis --agent-socket /run/josjis/agent.sock
 Restart=on-failure
 RestartSec=2s
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -496,6 +497,30 @@ func TestSyncCommands(t *testing.T) {
 	for _, args := range [][]string{{"sync", "set", "blog.example.com", "--to", "db2", "--every", "6", "--uploads"}, {"sync", "run", "blog.example.com"}, {"sync", "drop", "blog.example.com", "--yes"}} {
 		if err := r.do(args...); err != nil {
 			t.Fatalf("%v: %v", args, err)
+		}
+	}
+}
+
+func TestDefaultPanelURLReadsThePortOfThisMachine(t *testing.T) {
+	old := panelEnvFile
+	defer func() { panelEnvFile = old }()
+	dir := t.TempDir()
+	panelEnvFile = filepath.Join(dir, "none")
+	if got := DefaultPanelURL(); got != DefaultURL {
+		t.Fatalf("no file: %s", got)
+	}
+	for text, want := range map[string]string{
+		"JOSJIS_LISTEN=127.0.0.1:23456\n": "http://127.0.0.1:23456",
+		"JOSJIS_LISTEN=0.0.0.0:23456\n":   DefaultURL, // only loopback is ever written
+		"JOSJIS_LISTEN=127.0.0.1:80\n":    DefaultURL,
+		"garbage":                         DefaultURL,
+	} {
+		panelEnvFile = filepath.Join(dir, "panel.env")
+		if err := os.WriteFile(panelEnvFile, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := DefaultPanelURL(); got != want {
+			t.Errorf("%q: got %s want %s", text, got, want)
 		}
 	}
 }

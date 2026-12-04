@@ -35,7 +35,7 @@ func (e *Env) mcp(ctx context.Context, args []string) error {
 		base = e.Getenv("JOSJIS_URL")
 	}
 	if base == "" {
-		base = DefaultURL
+		base = DefaultPanelURL()
 	}
 	c, err := panelclient.New(base, tok, o.insecure)
 	if err != nil {

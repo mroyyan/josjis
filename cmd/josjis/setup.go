@@ -1,14 +1,19 @@
 package main
 
 import (
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"io/fs"
+	"math/big"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"josjis/deploy"
 )
@@ -23,12 +28,17 @@ type setupEnv struct {
 	Out   io.Writer
 	// UnitsOnly rewrites the unit files and nothing else.
 	UnitsOnly bool
+	// PickPort chooses the panel's port on a fresh install; nil means a random free one.
+	PickPort func() (int, error)
 }
 
 // writableDirs are the folders the agent's unit lists as writable.
 var writableDirs = []string{"/etc/caddy", "/etc/mysql", "/etc/postgresql", "/etc/php", "/etc/nginx", "/etc/apache2", "/var/www", "/etc/keepalived", "/etc/josjis-certs", "/etc/josjis-redis", "/var/lib/josjis-sftp"}
 
 const (
+	// panelEnv holds the panel's listen address. A fresh install gets a random port here;
+	// an install from before keeps the default of the unit (8888) because the file is absent.
+	panelEnv = "/etc/josjis/panel.env"
 	binPath  = "/usr/local/bin/josjis"
 	unitsDir = "/etc/systemd/system"
 	svcUser  = "josjis"
@@ -100,6 +110,8 @@ func doSetup(e setupEnv) error {
 	if err := installBinary(e.Self, e.path(binPath)); err != nil {
 		return err
 	}
+	_, statErr := os.Stat(e.path(filepath.Join(unitsDir, "josjis-panel.service")))
+	freshInstall := os.IsNotExist(statErr)
 	entries, err := fs.ReadDir(deploy.Units, "systemd")
 	if err != nil {
 		return err
@@ -113,19 +125,88 @@ func doSetup(e setupEnv) error {
 			return err
 		}
 	}
+	port, err := panelPort(e, freshInstall)
+	if err != nil {
+		return err
+	}
 	if err := e.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprint(e.Out, `Installed.
+	fmt.Fprintf(e.Out, `Installed.
 
 Next:
   sudo -u josjis josjis init-admin --data /var/lib/josjis
   sudo systemctl enable --now josjis-agent josjis-panel
 
-The panel listens on 127.0.0.1:8888 only. From your computer:
-  ssh -L 8888:127.0.0.1:8888 you@server
-`)
+The panel listens on 127.0.0.1:%[1]d only (the port was chosen at random; it is kept in %[2]s).
+From your computer:
+  ssh -L %[1]d:127.0.0.1:%[1]d you@server
+and open http://127.0.0.1:%[1]d
+`, port, panelEnv)
 	return nil
+}
+
+// panelPort returns the port the panel will use. A fresh install gets a random free port
+// above the well-known ones and below the range the system uses for outgoing connections,
+// written to panelEnv; an existing install keeps what it has (the file, or 8888 without it).
+func panelPort(e setupEnv, fresh bool) (int, error) {
+	file := e.path(panelEnv)
+	if b, err := os.ReadFile(file); err == nil {
+		if p := portFromEnv(string(b)); p > 0 {
+			return p, nil
+		}
+	}
+	if !fresh {
+		return 8888, nil
+	}
+	pick := e.PickPort
+	if pick == nil {
+		pick = randomFreePort
+	}
+	p, err := pick()
+	if err != nil {
+		return 0, fmt.Errorf("choosing a port for the panel: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return 0, err
+	}
+	if err := writeAtomic(file, []byte(fmt.Sprintf("JOSJIS_LISTEN=127.0.0.1:%d\n", p)), 0o644); err != nil {
+		return 0, err
+	}
+	return p, nil
+}
+
+// portFromEnv reads the port out of the JOSJIS_LISTEN line of the panel's environment file.
+func portFromEnv(text string) int {
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if v, ok := strings.CutPrefix(line, "JOSJIS_LISTEN="); ok {
+			if i := strings.LastIndex(v, ":"); i >= 0 {
+				if p, err := strconv.Atoi(strings.TrimSpace(v[i+1:])); err == nil && p >= 1024 && p <= 65535 {
+					return p
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// randomFreePort picks a port from 20000 to 31999 that nothing listens on now.
+func randomFreePort() (int, error) {
+	for i := 0; i < 100; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(12000))
+		if err != nil {
+			return 0, err
+		}
+		p := 20000 + int(n.Int64())
+		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+		if err != nil {
+			continue
+		}
+		_ = l.Close()
+		return p, nil
+	}
+	return 0, errors.New("no free port found")
 }
 
 // refreshUnits rewrites the unit files from the ones built into this program,

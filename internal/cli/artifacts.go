@@ -59,7 +59,7 @@ func (e *Env) artifactUpload(ctx context.Context, o *opts, pos []string) error {
 		base = e.Getenv("JOSJIS_URL")
 	}
 	if base == "" {
-		base = DefaultURL
+		base = DefaultPanelURL()
 	}
 	c, err := panelclient.New(base, "", o.insecure)
 	if err != nil {

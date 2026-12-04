@@ -141,3 +141,79 @@ func TestRefreshUnitsWritesOnlyUnitFilesAndReloads(t *testing.T) {
 		t.Error("a refresh ran without root")
 	}
 }
+
+func TestFreshInstallGetsARandomPortKeptInAnEnvFile(t *testing.T) {
+	e, _, root := fakeEnv(t)
+	out := e.Out.(*bytes.Buffer)
+	e.PickPort = func() (int, error) { return 23456, nil }
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "etc/josjis/panel.env"))
+	if err != nil || string(b) != "JOSJIS_LISTEN=127.0.0.1:23456\n" {
+		t.Fatalf("env file: %q %v", b, err)
+	}
+	unit, _ := os.ReadFile(filepath.Join(root, "etc/systemd/system/josjis-panel.service"))
+	for _, want := range []string{"EnvironmentFile=-/etc/josjis/panel.env", "--listen ${JOSJIS_LISTEN}", "Environment=JOSJIS_LISTEN=127.0.0.1:8888"} {
+		if !strings.Contains(string(unit), want) {
+			t.Errorf("unit lacks %q", want)
+		}
+	}
+	if !strings.Contains(out.String(), "ssh -L 23456:127.0.0.1:23456") {
+		t.Errorf("the port is not in the instructions:\n%s", out)
+	}
+}
+
+func TestAnExistingInstallKeepsItsPort(t *testing.T) {
+	// An install from before: the panel unit exists and there is no env file, so 8888 stays.
+	e, _, root := fakeEnv(t)
+	if err := os.MkdirAll(filepath.Join(root, "etc/systemd/system"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "etc/systemd/system/josjis-panel.service"), []byte("[Service]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.PickPort = func() (int, error) { t.Fatal("must not choose a port for an existing install"); return 0, nil }
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/josjis/panel.env")); err == nil {
+		t.Fatal("an existing install must not get a new port")
+	}
+	if !strings.Contains(e.Out.(*bytes.Buffer).String(), "ssh -L 8888:127.0.0.1:8888") {
+		t.Error("the old port is not in the instructions")
+	}
+}
+
+func TestARepeatedSetupKeepsTheChosenPort(t *testing.T) {
+	e, _, root := fakeEnv(t)
+	e.PickPort = func() (int, error) { return 24001, nil }
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	e.PickPort = func() (int, error) { t.Fatal("chosen again"); return 0, nil }
+	if err := doSetup(e); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "etc/josjis/panel.env"))
+	if !strings.Contains(string(b), "24001") {
+		t.Fatalf("port changed: %q", b)
+	}
+}
+
+func TestRandomFreePortIsInTheChosenRange(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		p, err := randomFreePort()
+		if err != nil || p < 20000 || p >= 32000 {
+			t.Fatalf("port %d: %v", p, err)
+		}
+	}
+	for text, want := range map[string]int{
+		"JOSJIS_LISTEN=127.0.0.1:23456\n": 23456, "# x\nJOSJIS_LISTEN=127.0.0.1:80\n": 0,
+		"JOSJIS_LISTEN=0.0.0.0:23456": 23456, "nonsense": 0, "JOSJIS_LISTEN=127.0.0.1:99999": 0,
+	} {
+		if got := portFromEnv(text); got != want {
+			t.Errorf("%q: got %d want %d", text, got, want)
+		}
+	}
+}

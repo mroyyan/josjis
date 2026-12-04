@@ -15,10 +15,10 @@ sudo systemctl enable --now josjis-agent josjis-panel
 The panel listens on `127.0.0.1` only. From your machine:
 
 ```sh
-ssh -L 8888:127.0.0.1:8888 you@server
+ssh -L PORT:127.0.0.1:PORT you@server   # PORT: see /etc/josjis/panel.env (8888 on an install from before the port was chosen at random)
 ```
 
-Then open `http://127.0.0.1:8888`.
+Then open `http://127.0.0.1:PORT`.
 
 Check the sandbox:
 

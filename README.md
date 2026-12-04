@@ -73,7 +73,7 @@ sudo systemctl enable --now josjis-agent josjis-panel
 The panel listens on `127.0.0.1:8888` only. From your own computer, open a tunnel and visit `http://127.0.0.1:8888`:
 
 ```sh
-ssh -L 8888:127.0.0.1:8888 you@your-server
+ssh -L PORT:127.0.0.1:PORT you@your-server   # PORT is printed at the end of the install (a random one; it is in /etc/josjis/panel.env)
 ```
 
 Sign in with the administrator you made and your authenticator app. The dashboard starts empty: its "Choose what to install" link opens a setup page where you pick the web server, runtime and database you want, with what each will cost in memory. Then, for WordPress, use **Sites → Add website → WordPress**.

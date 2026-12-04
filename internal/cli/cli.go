@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -32,8 +33,31 @@ type Env struct {
 	Interactive bool
 }
 
-// DefaultURL is where a panel listens unless told otherwise.
+// DefaultURL is where a panel listens unless told otherwise (an install from before the port
+// was chosen at random, and any machine where the panel's own file cannot be read).
 const DefaultURL = "http://127.0.0.1:8888"
+
+// panelEnvFile is where setup writes the panel's listen address on a fresh install.
+var panelEnvFile = "/etc/josjis/panel.env"
+
+// DefaultPanelURL is the address of the panel on this machine: the port in the panel's own
+// environment file if there is one, else DefaultURL.
+func DefaultPanelURL() string {
+	b, err := os.ReadFile(panelEnvFile)
+	if err != nil {
+		return DefaultURL
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "JOSJIS_LISTEN="); ok {
+			if h, port, ok := strings.Cut(strings.TrimSpace(v), ":"); ok && h == "127.0.0.1" {
+				if n, err := strconv.Atoi(port); err == nil && n >= 1024 && n <= 65535 {
+					return "http://127.0.0.1:" + port
+				}
+			}
+		}
+	}
+	return DefaultURL
+}
 
 // Names lists the client commands, so the main program knows which words are ours.
 var Names = map[string]bool{
@@ -191,7 +215,7 @@ func (e *Env) client(o *opts) (*panelclient.Client, error) {
 		base = panelclient.SavedBase()
 	}
 	if base == "" {
-		base = DefaultURL
+		base = DefaultPanelURL()
 	}
 	c, err := panelclient.New(base, tok, o.insecure)
 	if err != nil {
@@ -336,7 +360,7 @@ func (e *Env) login(ctx context.Context, args []string) error {
 		base = e.Getenv("JOSJIS_URL")
 	}
 	if base == "" {
-		base = DefaultURL
+		base = DefaultPanelURL()
 	}
 	c, err := panelclient.New(base, "", o.insecure)
 	if err != nil {
