@@ -144,6 +144,7 @@ func TestSSHKeysAddListRemoveRunAsTheUser(t *testing.T) {
 		t.Fatal("duplicate accepted")
 	}
 	h.calls = nil
+	allowSSH(t)
 	if _, err := SSHKeysAdd.Run(context.Background(), e, sshMustJSON(map[string]string{"key": k2})); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +161,7 @@ func TestSSHKeysAddListRemoveRunAsTheUser(t *testing.T) {
 		}
 	}
 	// Remove one: the other lines, comments and options stay byte for byte.
+	allowSSH(t)
 	if _, err := SSHKeysRemove.Run(context.Background(), e, sshMustJSON(map[string]any{"fingerprint": fp2})); err != nil {
 		t.Fatal(err)
 	}
@@ -173,6 +175,7 @@ func TestSSHKeysAddListRemoveRunAsTheUser(t *testing.T) {
 	if *h.file != keep {
 		t.Fatal("file changed")
 	}
+	allowSSH(t)
 	if _, err := SSHKeysRemove.Run(context.Background(), e, sshMustJSON(map[string]any{"fingerprint": fp1, "confirm_last": true})); err != nil {
 		t.Fatal(err)
 	}
@@ -217,6 +220,7 @@ func TestSSHKeysLimitsAndAccounts(t *testing.T) {
 	// No file yet: it is made.
 	h = &keyHome{}
 	e.Run = h
+	allowSSH(t)
 	if _, err := SSHKeysAdd.Run(context.Background(), e, sshMustJSON(map[string]string{"key": one})); err != nil || *h.file != one+"\n" {
 		t.Fatalf("%v", err)
 	}

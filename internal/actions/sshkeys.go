@@ -26,8 +26,8 @@ func init() {
 	RegisterDefs(SSHKeysList, SSHKeysAdd, SSHKeysRemove)
 	for k, v := range map[string]permissionInfo{
 		"ssh.keys.list":   {EffectRead, "Lists the SSH public keys that may sign in to the server's login account (the user with UID 1000)."},
-		"ssh.keys.add":    {EffectChange, "Adds one SSH public key (Ed25519, ECDSA or RSA of 3072 bits or more, without options) to the login account's authorized_keys, written as that user."},
-		"ssh.keys.remove": {EffectChange, "Removes one SSH public key from the login account's authorized_keys; the last key only with an explicit confirmation."},
+		"ssh.keys.add":    {EffectChange, "Adds one SSH public key (Ed25519, ECDSA or RSA of 3072 bits or more, without options) to the login account's authorized_keys, written as that user. Needs a one-time approval made on the server (`sudo josjis ssh-keys allow`), which the panel cannot give."},
+		"ssh.keys.remove": {EffectChange, "Removes one SSH public key from the login account's authorized_keys; the last key only with an explicit confirmation. Needs the same one-time approval made on the server."},
 	} {
 		permissionDocs[k] = v
 	}
@@ -326,6 +326,9 @@ var SSHKeysAdd = &Def{
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
+		if err := consumeSSHApproval(env.now()); err != nil {
+			return nil, err
+		}
 		if err := writeAuthKeys(ctx, env, a, text+line+"\n"); err != nil {
 			return nil, err
 		}
@@ -375,6 +378,9 @@ var SSHKeysRemove = &Def{
 		}
 		if len(parseAuthKeys(next)) == 0 && !p.ConfirmLast {
 			return nil, invalid("this is the last key: without it nobody can sign in with a key. Confirm to remove it anyway")
+		}
+		if err := consumeSSHApproval(env.now()); err != nil {
+			return nil, err
 		}
 		if err := writeAuthKeys(ctx, env, a, next); err != nil {
 			return nil, err
