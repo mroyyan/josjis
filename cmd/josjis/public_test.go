@@ -86,11 +86,13 @@ type fakeHost struct {
 	now      time.Time
 
 	// The web server paths (publicweb_test.go).
-	runFail     map[string]error                                // a command that starts with the key fails
-	outFn       func(name string, args []string) (string, bool) // answers commands other than ss
-	probeErr    error
-	probeOff    bool // no Probe at all
-	duringIssue func(cs pubcert.ChallengeServer)
+	runFail  map[string]error                                // a command that starts with the key fails
+	outFn    func(name string, args []string) (string, bool) // answers commands other than ss
+	probeErr error
+	probeOff bool // no Probe at all
+	// probeFailFirst: the first N probes fail, like a web server whose old workers still answer after a reload.
+	probeFailFirst int
+	duringIssue    func(cs pubcert.ChallengeServer)
 	// reuseAuthz: the CA still trusts an earlier validation, so the challenge is never presented.
 	reuseAuthz bool
 	standalone int      // how often the standalone listener (port 80) was used
@@ -205,6 +207,10 @@ func newFakeHost(t *testing.T) (*fakeHost, publicEnv) {
 		},
 		Probe: func(host, path string) (string, error) {
 			h.calls = append(h.calls, "probe "+host+path)
+			if h.probeFailFirst > 0 {
+				h.probeFailFirst--
+				return "", errors.New("it answered 404 Not Found")
+			}
 			if h.probeErr != nil {
 				return "", h.probeErr
 			}

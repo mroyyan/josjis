@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"josjis/internal/pubcert"
 )
@@ -225,7 +226,23 @@ func (p *proxyChallenge) Present(path, body string) (func(), error) {
 	}
 	// Ask through port 80 like the certificate authority does, before bothering it.
 	if e.Probe != nil {
-		got, perr := e.Probe(p.id, path)
+		// A reload is asynchronous: for a moment the old workers, which do not know the block, still
+		// answer. Ask again for a few seconds before deciding that the block does not work.
+		var got string
+		var perr error
+		for try := 0; try < probeTries; try++ {
+			if try > 0 {
+				if e.Sleep != nil {
+					e.Sleep(probeWait)
+				} else {
+					time.Sleep(probeWait)
+				}
+			}
+			got, perr = e.Probe(p.id, path)
+			if perr == nil && got == body {
+				break
+			}
+		}
 		if perr != nil || got != body {
 			cleanup()
 			if perr == nil {
@@ -236,6 +253,12 @@ func (p *proxyChallenge) Present(path, body string) (func(), error) {
 	}
 	return cleanup, nil
 }
+
+// probeTries and probeWait: how long the own check waits for a web server that has been told to reload.
+const (
+	probeTries = 8
+	probeWait  = 500 * time.Millisecond
+)
 
 // validACMEName accepts what an IP address or a DNS name can contain, so a name cannot carry
 // anything into a configuration file.

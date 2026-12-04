@@ -402,6 +402,22 @@ func TestNginxProbeFailureFallsBack(t *testing.T) {
 	h.untouched(t)
 }
 
+// nginx reloads asynchronously: a probe right after the reload may still reach the old workers.
+func TestProbeWaitsForTheReloadToTakeEffect(t *testing.T) {
+	h, e, o := ipHost(t)
+	h.useNginx(nil)
+	h.probeFailFirst = 3
+	if err := enablePublic(e, o); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(h.out.String(), "does not pass the challenge") || len(h.issued) != 1 || len(h.sleeps) < 3 {
+		t.Fatalf("%s\n%v %v", h.out, h.calls, h.sleeps)
+	}
+	if fileExists(h.root + nginxIP) {
+		t.Error("the block was left")
+	}
+}
+
 func TestNginxServerOfTheSameNameIsAClash(t *testing.T) {
 	for _, existing := range []string{
 		"server {\n\tlisten 80;\n\tserver_name 15.232.145.55 other.example.com;\n}\n",

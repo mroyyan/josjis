@@ -5,6 +5,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ## [Unreleased]
 
 ### Fixed
+- **Next to nginx the first check could fail right after the reload**: a reload is asynchronous, so for a moment the old workers (without the temporary block) still answered 404 and Josjis gave up the block (found on a real server: attempt 1 failed, attempt 2 passed 30 s later). Josjis now asks again, up to 8 times 0.5 s apart, before it decides that the block does not work.
+
+### Fixed
 - Next to nginx, Apache or Caddy the command no longer claims to add a temporary block when Let's Encrypt reuses an earlier validation (it then says "No new validation was needed" and touches nothing); the block message is printed only when a challenge is actually presented.
 
 ### Added
