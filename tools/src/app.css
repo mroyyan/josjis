@@ -1127,3 +1127,5 @@ body.pg-PanelDeployDark section.u1epn4fs > .dform { order: -4; }
 body.pg-PanelDeployDark section.u1epn4fs > .dlog { order: -3; }
 body.pg-PanelDeployDark section.u1epn4fs > .jj-morewrap { order: -2; }
 body.pg-PanelDeployDark section.u1epn4fs > .dkey { order: -1; }
+body.pg-PanelDeployDark #deploy { display: none; }
+.jj-prepare-opt { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; color: #E6E6E6; font: 500 14px 'DM Sans', system-ui, sans-serif; }

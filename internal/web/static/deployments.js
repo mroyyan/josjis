@@ -125,11 +125,69 @@
     }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   }
 
-  document.getElementById('deploy-open').addEventListener('click', function () {
-    var f = document.getElementById('deploy');
-    f.hidden = !f.hidden;
-    if (!f.hidden) { document.getElementById('repo').focus(); }
-  });
+  // What was typed last, so the deploy and auto-deploy dialogs start from it.
+  var dv = { repo: '', ref: 'main', dir: '' };
+  function field(ph, val) {
+    var i = J.el('input', 'field');
+    i.placeholder = ph; i.value = val || ''; i.autocomplete = 'off'; i.spellcheck = false; i.autocapitalize = 'none';
+    return i;
+  }
+  function frow(label, node, hint) {
+    var r = J.el('div', 'jj-frow');
+    r.appendChild(J.el('label', 'jj-flabel', label));
+    r.appendChild(node);
+    if (hint) { r.appendChild(J.el('div', 'jj-fhint', hint)); }
+    return r;
+  }
+  // The three things that say where the code is, shared by Deploy and Auto-deploy.
+  function sourceFields(body) {
+    var repo = field('https://github.com/owner/repo.git or git@github.com:owner/repo.git', dv.repo);
+    var ref = field('main', dv.ref);
+    var dir = field('Optional, for example dist', dv.dir);
+    body.appendChild(frow('Repository', repo, 'An HTTPS address, or an SSH address if you added the deploy key to the repository.'));
+    body.appendChild(frow('Branch or tag', ref));
+    body.appendChild(frow('Folder to publish', dir, 'Leave empty to publish the whole repository.'));
+    return {
+      repo: repo,
+      read: function () { dv.repo = repo.value.trim(); dv.ref = ref.value.trim() || 'main'; dv.dir = dir.value.trim(); return dv; }
+    };
+  }
+
+  function deployDialog() {
+    var hasPrepare = !!document.getElementById('prepare-only');
+    J.modal('Deploy from Git', function (body, close) {
+      var src = sourceFields(body);
+      var prep = null;
+      if (hasPrepare) {
+        var lab = J.el('label', 'jj-prepare-opt');
+        prep = J.el('input'); prep.type = 'checkbox';
+        lab.appendChild(prep);
+        lab.appendChild(document.createTextNode(' Prepare only (not live: run its commands, then switch)'));
+        body.appendChild(lab);
+      }
+      var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = J.el('button', 'fm-btn fm-primary jj-addgo', 'Deploy'); go.type = 'button';
+      go.addEventListener('click', function () {
+        var v = src.read();
+        if (!v.repo) { msg.textContent = 'Type the repository first.'; src.repo.focus(); return; }
+        var req = { repo: v.repo, ref: v.ref, dir: v.dir };
+        if (prep && prep.checked) { req.prepare = true; }
+        go.disabled = true; msg.textContent = '';
+        J.withCode(function () { return J.post(base + '/deploy', req); }).then(function (r) {
+          if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the deployment.'); }
+          close();
+          line('Downloading ' + v.ref + ' (nothing from the repository is run)...');
+          poll(r.data.job);
+        }).catch(function (err) {
+          if (err.message !== 'Cancelled.') { msg.textContent = err.message; }
+          go.disabled = false;
+        });
+      });
+      body.appendChild(go);
+      setTimeout(function () { src.repo.focus(); }, 0);
+    });
+  }
+  document.getElementById('deploy-open').addEventListener('click', deployDialog);
 
   document.getElementById('logs-btn').addEventListener('click', function () {
     J.get(base + '/app/logs').then(function (j) {
@@ -157,10 +215,7 @@
   hookBtn.type = 'button';
   keyBtn.parentNode.insertBefore(hookBtn, keyBtn.nextSibling);
   function setHook(v) {
-    var body = v === 'off' ? null : {
-      provider: v, repo: document.getElementById('repo').value.trim(),
-      ref: document.getElementById('ref').value.trim(), dir: document.getElementById('dir').value.trim()
-    };
+    var body = v === 'off' ? null : { provider: v, repo: dv.repo, ref: dv.ref, dir: dv.dir };
     return withCode('ok', function () {
       return body ? J.post(base + '/webhook', body) : fetch(base + '/webhook', {
         method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': J.csrf(), 'X-Requested-With': 'josjis' }
@@ -180,12 +235,17 @@
       var on = st && st.enabled;
       J.modal('Auto-deploy', function (body, close) {
         body.appendChild(J.el('p', 'jj-dtext', on
-          ? 'Auto-deploy is on (' + st.provider + ', ' + st.ref + '). Set it up again with the repository, branch and folder from the Deploy form, or turn it off.'
-          : 'Deploy by itself when you push. It uses the repository, branch and folder from the Deploy form.'));
+          ? 'Auto-deploy is on (' + st.provider + ', ' + st.ref + '). Choose a provider to set it up again, or turn it off.'
+          : 'Deploys by itself when you push to this branch. Choose where the push comes from.'));
+        var src = sourceFields(body);
         var row = J.el('div', 'jj-ask-row');
         [['GitHub', 'github', 'fm-btn fm-primary'], ['GitLab', 'gitlab', 'fm-btn fm-primary']].forEach(function (p) {
           var b = J.el('button', p[2], p[0]); b.type = 'button';
-          b.addEventListener('click', function () { close(); setHook(p[1]); });
+          b.addEventListener('click', function () {
+            var v = src.read();
+            if (!v.repo) { src.repo.focus(); return; }
+            close(); setHook(p[1]);
+          });
           row.appendChild(b);
         });
         if (on) {
@@ -201,7 +261,6 @@
   function poll(id) {
     J.get('/api/v1/jobs/' + id).then(function (j) {
       if (j && j.state === 'running') { setTimeout(function () { poll(id); }, 2000); return; }
-      document.getElementById('go').disabled = false;
       var prepared = j && j.state === 'ok' && j.result && j.result.result === 'prepared';
       line(prepared ? 'Done. Release ' + j.result.release + ' is prepared, not live: run its commands and switch on the Prepared releases card.'
         : j && j.state === 'ok' ? 'Done. The new release is live.' : 'Failed: ' + ((j && j.error) || 'the task did not finish.'));
@@ -209,27 +268,6 @@
       loadReleases();
     });
   }
-
-  document.getElementById('deploy').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var go = document.getElementById('go');
-    go.disabled = true;
-    var prep = document.getElementById('prepare-only');
-    var req = {
-      repo: document.getElementById('repo').value.trim(),
-      ref: document.getElementById('ref').value.trim(),
-      dir: document.getElementById('dir').value.trim()
-    };
-    if (prep && prep.checked) { req.prepare = true; }
-    withCode(document.getElementById('code').value.trim(), function () {
-      return J.post(base + '/deploy', req);
-    }).then(function (r) {
-      if (r.status !== 202) { throw new Error(r.data.error || 'Could not start the deployment.'); }
-      document.getElementById('code').value = '';
-      line('Downloading ' + document.getElementById('ref').value.trim() + ' (nothing from the repository is run)...');
-      poll(r.data.job);
-    }).catch(function (err) { line('Error: ' + err.message); go.disabled = false; });
-  });
 
   // The actions are rows with a title, a line of what they do and a button, like the Overview's Actions:
   // pills in a row look like tabs, and nobody knows they act.
