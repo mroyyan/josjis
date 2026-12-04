@@ -240,6 +240,49 @@ func (s *Server) handleMariaDisable(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(res)
 }
 
+type mariaAbandonRequest struct {
+	// Confirm is the selected server's own host name, typed: the agent checks it.
+	Confirm string `json:"confirm"`
+}
+
+// handleMariaAbandon takes the selected server out of replication for good
+// (mdbrepl.abandon): the way out of a replica that can neither be promoted nor
+// disabled. It never runs on the primary of the recorded pair, and the agent
+// refuses it on any primary.
+func (s *Server) handleMariaAbandon(w http.ResponseWriter, r *http.Request) {
+	var req mariaAbandonRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Confirm == "" {
+		writeError(w, http.StatusBadRequest, "type the server's name to confirm: this server stops being a replica and keeps only the data it has now")
+		return
+	}
+	sel := s.selectedServer(r)
+	if sel == "" {
+		sel = "local"
+	}
+	pair, has := s.mariaPair(r.Context())
+	if has && pair.PromotedAt == 0 && pair.Primary == sel {
+		writeError(w, http.StatusBadRequest, "this server is the primary of the pair: a primary is never abandoned (use disable on it)")
+		return
+	}
+	if !s.needReauth(w, r) {
+		return
+	}
+	res, ok := s.callAgentFor(w, r, "mdbrepl.abandon", map[string]string{"confirm": req.Confirm}, 3*time.Minute)
+	if !ok {
+		return
+	}
+	if has && pair.Replica == sel {
+		mdbFailoverMu.Lock()
+		_ = s.cfg.DB.DeleteSetting(r.Context(), mdbPairKey)
+		mdbFailoverMu.Unlock()
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(res)
+}
+
 // mariaPrimaryAnswer is what mdbrepl.primary hands the panel once.
 type mariaPrimaryAnswer struct {
 	Password     string            `json:"password"`
@@ -524,6 +567,7 @@ func init() {
 		mux.Handle("GET /api/v1/replication/mariadb", s.authed(store.RoleOperator, http.HandlerFunc(s.handleMariaStatus)))
 		mux.Handle("POST /api/v1/replication/mariadb", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleMariaSetup)))
 		mux.Handle("POST /api/v1/replication/mariadb/disable", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleMariaDisable)))
+		mux.Handle("POST /api/v1/replication/mariadb/abandon", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleMariaAbandon)))
 		mux.Handle("GET /api/v1/replication/mariadb/failover", s.authed(store.RoleOperator, http.HandlerFunc(s.handleMariaFailoverGet)))
 		mux.Handle("POST /api/v1/replication/mariadb/promote", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleMariaPromote)))
 	})

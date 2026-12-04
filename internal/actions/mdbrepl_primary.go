@@ -295,6 +295,9 @@ var MdbReplStatus = &Def{
 			return out, nil
 		}
 		out["installed"], out["running"], out["version"] = true, true, f[0]
+		if h, err := env.Proc.Hostname(); err == nil && mdbHostRe.MatchString(h) {
+			out["hostname"] = h // what mdbrepl.abandon asks to be typed
+		}
 		out["read_only"] = f[1] == "1"
 		if mdbGTIDListRe.MatchString(f[2]) {
 			out["gtid_binlog_pos"] = f[2]

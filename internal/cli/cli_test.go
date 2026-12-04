@@ -123,6 +123,11 @@ func newPanel(t *testing.T) *fakePanel {
 				return
 			}
 			reply(w, 202, map[string]string{"job": "j1"})
+		case "/api/v1/replication/mariadb/abandon":
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			p.lastBody = b
+			reply(w, 200, map[string]string{"result": "abandoned"})
 		case "/api/v1/replication/mariadb/disable":
 			reply(w, 200, map[string]string{"result": "disabled"})
 		case "/api/v1/replication/mariadb/failover":
@@ -451,6 +456,25 @@ func TestMariaDBReplicationCommands(t *testing.T) {
 	}
 	if err := r.do("replication", "mariadb", "disable", "--yes"); err != nil {
 		t.Fatal(err)
+	}
+	// abandon needs --yes and the typed host name, and says what it does when it does not get them.
+	before = len(p.seen)
+	for _, args := range [][]string{{"replication", "mariadb", "abandon"}, {"replication", "mariadb", "abandon", "--yes"}, {"replication", "mariadb", "abandon", "--confirm", "sg-vps-01"}} {
+		if err := r.do(args...); err == nil || !strings.Contains(err.Error(), "standalone") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if len(p.seen) != before {
+		t.Fatalf("a refused abandon reached the panel: %v", p.seen[before:])
+	}
+	if err := r.do("replication", "mariadb", "abandon", "--yes", "--confirm", "sg-vps-01"); err != nil || !strings.Contains(r.out.String(), "abandoned") {
+		t.Fatalf("%v\n%s", err, r.out.String())
+	}
+	p.mu.Lock()
+	b = p.lastBody
+	p.mu.Unlock()
+	if len(b) != 1 || b["confirm"] != "sg-vps-01" {
+		t.Fatalf("%v", b)
 	}
 }
 

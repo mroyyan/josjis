@@ -179,6 +179,14 @@
       c.appendChild(el('div', 'jj-wptask', 'GTID received ' + (j.gtid_io_pos || '–') + ' · applied ' + (j.gtid_slave_pos || '–') + (j.all_applied ? ' · everything received is applied' : '')));
       if (j.last_io_error) { c.appendChild(el('div', 'jj-act-sub', 'Last I/O error: ' + j.last_io_error)); }
       if (j.last_sql_error) { c.appendChild(el('div', 'jj-act-sub', 'Last SQL error: ' + j.last_sql_error)); }
+      // The way out of a replica that can be neither promoted nor disabled.
+      var ab = el('button', 'fm-btn fm-danger', 'Abandon this replica…');
+      ab.type = 'button';
+      ab.title = 'Turns replication off here for good; this server keeps its data and is no longer a copy';
+      ab.addEventListener('click', function () { mariaAbandon(j); });
+      var abs = el('div', 'jj-wptools jj-hooktools');
+      abs.appendChild(ab);
+      c.appendChild(abs);
     } else if (j.role === 'primary') {
       c.appendChild(el('div', 'jj-wptask', 'Binary log position ' + (j.gtid_binlog_pos || '–')));
       if (!j.replicas || !j.replicas.length) { c.appendChild(el('div', 'jj-act-sub', 'No replica is connected.')); }
@@ -188,6 +196,33 @@
       c.appendChild(el('div', 'jj-act-sub', 'No replication here. Set it up with josjis replication mariadb setup (see docs/replication.md); replication is not a backup.'));
     }
     mStatusHost.appendChild(c);
+  }
+
+  // Destructive for this server's role: it stops being a replica and stays a
+  // standalone, writable server with the data it has. The primary is never touched.
+  function mariaAbandon(j) {
+    J.modal('Abandon this replica?', function (body, close) {
+      body.appendChild(el('p', 'jj-dtext', 'Replication is turned off on this server for good: it stops following ' + (j.primary || 'the primary') + ', its replication settings and TLS files are removed, it becomes writable and MariaDB restarts. It keeps the data it has now, which may be incomplete or have local changes, and it is no longer a copy of anything. The primary is not touched.'));
+      body.appendChild(el('p', 'jj-dtext', 'Use it when the replica stopped (for example after a local write) and can be neither promoted nor disabled. To have a replica again, set replication up again on an empty server.'));
+      var want = j.hostname || '';
+      body.appendChild(el('p', 'jj-dtext', want ? 'Type this server’s name (' + want + ') to confirm:' : 'Type this server’s host name to confirm:'));
+      var typed = el('input', 'field'); typed.autocomplete = 'off'; typed.spellcheck = false;
+      body.appendChild(typed);
+      var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
+      var go = el('button', 'fm-btn jj-addgo fm-danger', 'Abandon this replica');
+      go.type = 'button';
+      go.addEventListener('click', function () {
+        var v = typed.value.trim();
+        if (!v || (want && v !== want)) { msg.textContent = 'Type the server’s name exactly.'; return; }
+        go.disabled = true; msg.textContent = '';
+        send('POST', MDB + '/abandon', { confirm: v }).then(function (r) {
+          if (r.status !== 200) { throw new Error((r.data && r.data.error) || 'The replica was not abandoned.'); }
+          close(); J.toast('Replication is off on this server.');
+          load();
+        }).catch(function (e) { go.disabled = false; if (e.message !== 'Cancelled.') { msg.textContent = e.message; } });
+      });
+      body.appendChild(go);
+    });
   }
 
   function mariaNodeLine(label, n) {

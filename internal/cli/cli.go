@@ -54,7 +54,8 @@ const Usage = `Talk to a panel (default http://127.0.0.1:8888, or JOSJIS_URL / -
   josjis replication mariadb        MariaDB replication on the selected server: "mariadb setup --primary local --replica NAME
                                     --primary-addr IP --replica-addr IP", "mariadb failover" (evidence, verdict, plan),
                                     "mariadb promote" (fences a running primary first) or, when the primary is gone,
-                                    "mariadb promote --confirm-primary-off --accept-lag REPLICA-NAME", "mariadb disable --yes"
+                                    "mariadb promote --confirm-primary-off --accept-lag REPLICA-NAME", "mariadb disable --yes",
+                                    "mariadb abandon --yes --confirm HOST-NAME" (a replica that cannot be promoted or disabled: turns replication off, keeps its data)
   josjis sync SITE                 copy of a site on another server: "sync set SITE --to NAME --every HOURS [--uploads] [--off]",
                                     "sync run SITE", "sync drop SITE --yes" (deletes the other server's copy)
   josjis artifacts SITE             builds from CI waiting for a site; "artifacts upload SITE FILE.tar.gz [--branch B]" (an artifact key from
@@ -101,7 +102,7 @@ type opts struct {
 	to                                         string
 	every                                      int
 	uploads, off, confirmOff                   bool
-	acceptLag                                  string
+	acceptLag, confirm                         string
 	keyFile, branch, name                      string
 	days, max                                  int
 	previewDomain, artifact                    string
@@ -127,6 +128,7 @@ func (o *opts) register(fs *flag.FlagSet) {
 	fs.BoolVar(&o.off, "off", false, "turn the schedule off (sync set, replication failover set)")
 	fs.BoolVar(&o.confirmOff, "confirm-primary-off", false, "failover promote: you have made sure the old primary is switched off or cut off")
 	fs.StringVar(&o.acceptLag, "accept-lag", "", "mariadb promote: the replica's server name, typed, to accept that the lost primary's last writes may be lost")
+	fs.StringVar(&o.confirm, "confirm", "", "mariadb abandon: the selected server's own host name, typed (shown by josjis replication mariadb)")
 	fs.StringVar(&o.keyFile, "key-file", "", "artifacts upload: file holding an artifact key (or set JOSJIS_ARTIFACT_KEY)")
 	fs.StringVar(&o.branch, "branch", "", "artifacts upload: the branch the build was made from")
 	fs.StringVar(&o.name, "name", "", "artifacts key-new: a name for the key")
@@ -287,7 +289,7 @@ func (e *Env) dispatch(ctx context.Context, c *panelclient.Client, o *opts, cmd 
 // isValueFlag tells the flags that take a value, so reorder keeps the value with its flag.
 func isValueFlag(a string) bool {
 	switch strings.TrimLeft(a, "-") {
-	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag",
+	case "primary", "replica", "primary-addr", "replica-addr", "to", "every", "key-file", "branch", "name", "days", "max", "preview-domain", "artifact", "accept-lag", "confirm",
 		"preset", "web-dir", "link", "health-path", "release", "backup-db", "repo", "ref":
 		return true
 	}
@@ -883,7 +885,7 @@ func (e *Env) failover(ctx context.Context, c *panelclient.Client, o *opts, pos 
 // pair, shows the promote evidence, runs the assisted promote or turns
 // replication off. A promote with unknown lag needs both confirmations.
 func (e *Env) mariaReplication(ctx context.Context, c *panelclient.Client, o *opts, pos []string) error {
-	usage := errors.New("usage: josjis replication mariadb | mariadb setup --primary local --replica NAME --primary-addr IP --replica-addr IP | mariadb failover | mariadb promote [--confirm-primary-off --accept-lag REPLICA] | mariadb disable --yes")
+	usage := errors.New("usage: josjis replication mariadb | mariadb setup --primary local --replica NAME --primary-addr IP --replica-addr IP | mariadb failover | mariadb promote [--confirm-primary-off --accept-lag REPLICA] | mariadb disable --yes | mariadb abandon --yes --confirm HOST-NAME")
 	const base = "/api/v1/replication/mariadb"
 	switch {
 	case len(pos) == 0:
@@ -894,7 +896,7 @@ func (e *Env) mariaReplication(ctx context.Context, c *panelclient.Client, o *op
 		if o.json {
 			return e.printJSON(out)
 		}
-		fmt.Fprintf(e.Stdout, "Role      %s\nVersion   %s\nRunning   %s\nRead-only %s\n", str(out["role"]), str(out["version"]), str(out["running"]), str(out["read_only"]))
+		fmt.Fprintf(e.Stdout, "Host      %s\nRole      %s\nVersion   %s\nRunning   %s\nRead-only %s\n", str(out["hostname"]), str(out["role"]), str(out["version"]), str(out["running"]), str(out["read_only"]))
 		if out["role"] == "replica" {
 			fmt.Fprintf(e.Stdout, "Primary   %s\nThreads   I/O %s, SQL %s\nBehind    %s s\nGTID      received %s, applied %s (all applied: %s)\n",
 				str(out["primary"]), str(out["io_running"]), str(out["sql_running"]), str(out["seconds_behind"]), str(out["gtid_io_pos"]), str(out["gtid_slave_pos"]), str(out["all_applied"]))
@@ -968,6 +970,15 @@ func (e *Env) mariaReplication(ctx context.Context, c *panelclient.Client, o *op
 		}
 		var out any
 		if err := c.Do(ctx, "POST", base+"/disable", map[string]string{}, &out); err != nil {
+			return err
+		}
+		return e.printJSON(out)
+	case len(pos) == 1 && pos[0] == "abandon":
+		if !o.yes || o.confirm == "" {
+			return errors.New("abandon takes the selected REPLICA out of replication for good: it stays a standalone, writable server with the data it has and is no longer a copy of the primary (the primary is never touched, and a primary is refused). Run it again with --yes --confirm HOST-NAME, the name that josjis replication mariadb shows as Host")
+		}
+		var out any
+		if err := c.Do(ctx, "POST", base+"/abandon", map[string]string{"confirm": o.confirm}, &out); err != nil {
 			return err
 		}
 		return e.printJSON(out)
