@@ -449,6 +449,7 @@ func (s *Server) handleMariaPromote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	extendWriteDeadline(w, 6*time.Minute+15*time.Second)
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Minute)
 	defer cancel()
 	actor, reauth := actorOf(r), sessionFrom(r).ReauthAt

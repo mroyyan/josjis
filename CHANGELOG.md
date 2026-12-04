@@ -5,6 +5,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ## [Unreleased]
 
 ### Fixed (found on a real server, 2026-12-04)
+- **A planned MariaDB promote (and a site removal that deletes files) could be cut off before the answer.** The server closes a response at 60 seconds, but the fenced promote waits up to 60 seconds for the replica (the old primary was fenced and, when the replica did not catch up, made writable again, but the caller saw a dropped connection), and a removal with `delete_files` may take six minutes. Handlers that wait for the agent longer now extend their own write deadline: the MariaDB and PostgreSQL promotes, `site.remove`, the sync copy drop, and any agent call with a limit over 30 seconds.
 - **A release command that failed was always reported as "stopped at its time limit"** (`timed_out`, the note and the audit line), whatever its exit code: the runner read its context after cancelling it. A failing `migrate` now shows its own exit code and no time-limit note.
 
 ## [0.37.0] - 2026-12-04

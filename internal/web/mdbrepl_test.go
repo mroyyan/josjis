@@ -184,9 +184,15 @@ func TestMariaPromoteFencesARunningPrimaryWaitsAndPromotes(t *testing.T) {
 	if strings.Contains(body(w), "sealed") || strings.Contains(body(w), `"password"`) {
 		t.Fatal("the sealed password is shown")
 	}
+	f.longestDeadline()
 	w = admin.do("POST", "/api/v1/replication/mariadb/promote", map[string]any{})
 	if w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, body(w))
+	}
+	// The fenced promote waits up to 60 s for the replica; the server's own
+	// 60 s write timeout must not close the connection before the answer.
+	if d := f.longestDeadline(); d < 6*time.Minute {
+		t.Fatalf("the promote asked for a write deadline of only %s", d)
 	}
 	if !strings.Contains(strings.Join(local.calls, "\n"), "mdbrepl.fence null by owner/admin") {
 		t.Fatalf("the primary was not fenced as the user: %v", local.calls)

@@ -221,6 +221,28 @@ func TestSiteRemoveForwardsDeleteFilesOnlyAsABoolean(t *testing.T) {
 	}
 }
 
+// A removal that deletes files may wait six minutes for the agent: the
+// server's 60 s write timeout must not cut the answer (found on a real
+// server with a planned promote, which waits up to 60 s too).
+func TestSiteRemoveWithFilesKeepsTheConnectionOpenForTheWholeWait(t *testing.T) {
+	f := setup(t, false)
+	admin := f.browser()
+	admin.signIn("owner")
+	f.longestDeadline()
+	if w := admin.do("DELETE", "/api/v1/sites/example.com", nil); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if d := f.longestDeadline(); d > 40*time.Second {
+		t.Fatalf("a quick removal asked for a deadline of %s", d)
+	}
+	if w := admin.do("DELETE", "/api/v1/sites/example.com", `{"delete_files":true}`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if d := f.longestDeadline(); d < 6*time.Minute {
+		t.Fatalf("the write deadline is %s: the connection would be cut at the server's 60 s", d)
+	}
+}
+
 func TestDatabasesNeedRolesAndNoSecretIsCached(t *testing.T) {
 	f := setup(t, false)
 	viewer, op, admin := f.browser(), f.browser(), f.browser()

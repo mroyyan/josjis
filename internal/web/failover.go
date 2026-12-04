@@ -461,6 +461,7 @@ func (s *Server) handleFailoverPromote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	extendWriteDeadline(w, 3*time.Minute+15*time.Second)
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
 	res, err := rep.Do(ctx, "pgrepl.promote", map[string]bool{"fence": true}, actorOf(r), sessionFrom(r).ReauthAt)

@@ -451,6 +451,7 @@ func (s *Server) handleSyncDrop(w http.ResponseWriter, r *http.Request) {
 	if !s.needReauth(w, r) {
 		return
 	}
+	extendWriteDeadline(w, 2*time.Minute+15*time.Second)
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
 	_, err := dst.Do(ctx, "sitesync.drop", map[string]string{"domain": d}, actorOf(r), sessionFrom(r).ReauthAt)

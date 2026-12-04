@@ -40,6 +40,15 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// extendWriteDeadline moves the write deadline of this one response d from
+// now. The server's WriteTimeout (60 s) is meant for ordinary requests; a
+// handler that waits for the agent longer than that (a site removal that
+// deletes files, a planned database promote) has to say so, or its client
+// sees the connection closed with no answer although the work went on.
+func extendWriteDeadline(w http.ResponseWriter, d time.Duration) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(d))
+}
+
 func actorOf(r *http.Request) wire.Actor {
 	u := userFrom(r)
 	return wire.Actor{User: u.Username, Role: string(u.Role), IP: clientIP(r)}
@@ -57,6 +66,11 @@ func (s *Server) callAgentFor(w http.ResponseWriter, r *http.Request, action str
 		return nil, false
 	}
 	// Quick calls are bounded here; long package jobs use runJob instead.
+	// The server's write timeout (60 s) would cut the connection before a
+	// longer call could answer, so the answer's deadline follows the limit.
+	if limit > 30*time.Second {
+		extendWriteDeadline(w, limit+15*time.Second)
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
 	res, err := ag.Do(ctx, action, params, actorOf(r), sessionFrom(r).ReauthAt)

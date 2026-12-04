@@ -49,15 +49,45 @@ func (f *fakeAgent) Do(ctx context.Context, action string, params any, actor wir
 	return json.RawMessage(`{"ok":true}`), nil
 }
 
+// deadlineRecorder records the write deadlines a handler asks for through
+// http.ResponseController, as the real server would apply them.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+	f *fixture
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(t time.Time) error {
+	d.f.dlMu.Lock()
+	defer d.f.dlMu.Unlock()
+	d.f.deadlines = append(d.f.deadlines, time.Until(t))
+	return nil
+}
+
+// longestDeadline is the longest write deadline asked for since the last call.
+func (f *fixture) longestDeadline() time.Duration {
+	f.dlMu.Lock()
+	defer f.dlMu.Unlock()
+	var m time.Duration
+	for _, d := range f.deadlines {
+		if d > m {
+			m = d
+		}
+	}
+	f.deadlines = nil
+	return m
+}
+
 type fixture struct {
-	t     *testing.T
-	s     *Server
-	h     http.Handler
-	db    *store.DB
-	box   *secretbox.Box
-	agent *fakeAgent
-	now   *time.Time
-	pass  map[string]string
+	dlMu      sync.Mutex
+	deadlines []time.Duration
+	t         *testing.T
+	s         *Server
+	h         http.Handler
+	db        *store.DB
+	box       *secretbox.Box
+	agent     *fakeAgent
+	now       *time.Time
+	pass      map[string]string
 	// remote is set by tests that manage other servers.
 	remote *remote.Manager
 	// remoteAnswers overrides what a fake remote server answers for an action.
@@ -179,7 +209,7 @@ func (b *browser) do(method, path string, body any, o ...opts) *httptest.Respons
 		}
 	}
 	w := httptest.NewRecorder()
-	b.f.h.ServeHTTP(w, r)
+	b.f.h.ServeHTTP(&deadlineRecorder{ResponseRecorder: w, f: b.f}, r)
 	for _, c := range w.Result().Cookies() {
 		if c.MaxAge < 0 || c.Value == "" {
 			delete(b.cookies, c.Name)
