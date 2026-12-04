@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"josjis/internal/actions"
 	"net/http"
 
@@ -53,7 +54,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if validate.PanelUsername(req.Username) != nil || len(req.Password) == 0 || len(req.Password) > auth.MaxPasswordBytes {
 		// Burn the same time as a real check.
-		_, _, _ = auth.VerifyPassword("x", s.dummyHash)
+		if _, _, err := s.verifyPassword(ctx, "x", s.dummyHash); errors.Is(err, errHashBusy) {
+			hashBusy(w)
+			return
+		}
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return
 	}
@@ -67,16 +71,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		hash = user.PassHash
 	}
-	ok, rehash, verr := auth.VerifyPassword(req.Password, hash)
+	ok, rehash, verr := s.verifyPassword(ctx, req.Password, hash)
+	if errors.Is(verr, errHashBusy) {
+		hashBusy(w) // nothing was checked: not a failed attempt
+		return
+	}
 	locked := err == nil && s.accountLocked(ctx, user, ip)
 	if err != nil || verr != nil || !ok || locked || user.Disabled {
 		if err == nil && !locked && !user.Disabled {
 			s.countFailure(ctx, user, ip)
-			s.audit(ctx, req.Username, "login", "password", ip, "denied", "")
+			s.auditAnon(ctx, req.Username, "login", "password", ip, "")
 		} else if err != nil {
-			s.audit(ctx, "unknown", "login", "password", ip, "denied", "no such user")
+			s.auditAnon(ctx, "unknown", "login", "password", ip, "no such user")
 		} else {
-			s.audit(ctx, req.Username, "login", "password", ip, "denied", "locked or disabled")
+			s.auditAnon(ctx, req.Username, "login", "password", ip, "locked or disabled")
 		}
 		writeError(w, http.StatusUnauthorized, badCredentials)
 		return

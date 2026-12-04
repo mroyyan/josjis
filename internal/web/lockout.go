@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"josjis/internal/ratelimit"
@@ -73,6 +75,12 @@ func (s *Server) countFailure(ctx context.Context, user *store.User, ip string) 
 		s.audit(ctx, user.Username, "account.lock", "", ip, "denied", "too many failures")
 		s.notifier.Notify("account.locked", user.Username, "Account "+user.Username+" was locked after repeated failed sign-ins (from "+ip+").")
 	}
+	if res.AggNewLock {
+		// Many addresses are guessing at this account: bearer tokens are not behind its lock, so they end too.
+		if n, err := s.cfg.DB.RevokeUserTokens(ctx, user.ID); err == nil && n > 0 {
+			s.audit(ctx, user.Username, "token.revoke.all", "", ip, "ok", "account-wide lock: "+itoa(int(n))+" API tokens revoked")
+		}
+	}
 	return res.Locked
 }
 
@@ -86,4 +94,61 @@ func (s *Server) recordSuccess(ctx context.Context, user *store.User, ip string)
 func tooMany(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "30")
 	writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
+}
+
+// anonAudit keeps the audit log from filling up with one row per failed anonymous sign-in: a
+// flood of wrong passwords or unknown usernames writes one row a minute per source bucket, with
+// the number of attempts it stands for. The first lock of an account (countFailure) and every
+// success are always written as rows of their own.
+type anonAudit struct {
+	mu sync.Mutex
+	m  map[string]*anonRow
+}
+
+type anonRow struct {
+	last    time.Time
+	skipped int
+}
+
+const (
+	anonAuditEvery = time.Minute
+	anonAuditKeys  = 10000
+)
+
+// auditAnon writes a denied sign-in to the audit log unless the same source bucket already has a
+// row of the same kind within the last minute, in which case it is only counted.
+func (s *Server) auditAnon(ctx context.Context, actor, action, target, ip, detail string) {
+	now := s.cfg.DB.Now()
+	key := ratelimit.Bucket(ip) + "|" + action + "|" + target
+	a := &s.anon
+	a.mu.Lock()
+	if a.m == nil {
+		a.m = map[string]*anonRow{}
+	}
+	row := a.m[key]
+	if row != nil && now.Sub(row.last) < anonAuditEvery {
+		row.skipped++
+		a.mu.Unlock()
+		return
+	}
+	skipped := 0
+	if row != nil {
+		skipped = row.skipped
+	}
+	if len(a.m) >= anonAuditKeys && row == nil {
+		for k, v := range a.m {
+			if now.Sub(v.last) >= anonAuditEvery {
+				delete(a.m, k)
+			}
+		}
+		if len(a.m) >= anonAuditKeys {
+			a.m = map[string]*anonRow{}
+		}
+	}
+	a.m[key] = &anonRow{last: now}
+	a.mu.Unlock()
+	if skipped > 0 {
+		detail = strings.TrimSpace(detail + " (" + itoa(skipped) + " more from this source in the last minute, not listed)")
+	}
+	s.audit(ctx, actor, action, target, ip, "denied", detail)
 }

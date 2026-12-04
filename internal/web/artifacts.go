@@ -190,6 +190,7 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusInternalServerError, "the build could not be stored")
 		return
 	}
+	s.expireWaiting(domain, dir)
 	if waiting := s.waitingArtifacts(dir); len(waiting) >= maxWaitingPerSite && !hasArtifact(waiting, sha) {
 		fail(http.StatusConflict, "there are already "+strconv.Itoa(maxWaitingPerSite)+" builds waiting for this site; an administrator must activate or discard some")
 		return
@@ -239,6 +240,7 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	s.artifacts.mu.Lock()
 	defer s.artifacts.mu.Unlock()
+	s.expireWaiting(domain, dir)
 	if waiting := s.waitingArtifacts(dir); len(waiting) >= maxWaitingPerSite && !hasArtifact(waiting, sha) {
 		fail(http.StatusConflict, "there are already "+strconv.Itoa(maxWaitingPerSite)+" builds waiting for this site; an administrator must activate or discard some")
 		return
@@ -325,6 +327,21 @@ func (s *Server) waitingArtifacts(dir string) []artifactMeta {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Uploaded > out[j].Uploaded })
 	return out
+}
+
+// waitingArtifactLife is how long a build that nobody activated keeps one of a site's slots.
+const waitingArtifactLife = 7 * 24 * time.Hour
+
+// expireWaiting removes builds that have waited longer than waitingArtifactLife, so abandoned
+// uploads (or a key's junk) cannot hold every slot of a site for good. It runs when an upload
+// finds the slots in use.
+func (s *Server) expireWaiting(domain, dir string) {
+	now := s.cfg.DB.Now().Unix()
+	for _, m := range s.waitingArtifacts(dir) {
+		if now-m.Uploaded > int64(waitingArtifactLife.Seconds()) {
+			s.removeArtifact(domain, m.SHA256)
+		}
+	}
 }
 
 // removeArtifact deletes a waiting build and its record.

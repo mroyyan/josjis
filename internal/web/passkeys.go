@@ -12,7 +12,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"josjis/internal/auth"
 	"josjis/internal/session"
 	"josjis/internal/store"
 	"josjis/internal/webauthn"
@@ -153,7 +152,11 @@ func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, user *s
 		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
 		return false
 	}
-	ok, _, err := auth.VerifyPassword(password, user.PassHash)
+	ok, _, err := s.verifyPassword(r.Context(), password, user.PassHash)
+	if errors.Is(err, errHashBusy) {
+		hashBusy(w) // nothing was checked: not a failed attempt
+		return false
+	}
 	if err == nil && ok {
 		return true
 	}
@@ -646,7 +649,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	user, why, err := s.verifyPasskey(r, &req, nil, "")
 	if err != nil {
 		if user == nil {
-			s.audit(r.Context(), "unknown", "login", "passkey-passwordless", ip, "denied", why)
+			s.auditAnon(r.Context(), "unknown", "login", "passkey-passwordless", ip, why)
 			writeError(w, http.StatusUnauthorized, badCredentials)
 			return
 		}

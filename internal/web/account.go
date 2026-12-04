@@ -34,15 +34,9 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if !s.userAllowed(user.Username, ip) {
-		w.Header().Set("Retry-After", "30")
-		writeError(w, http.StatusTooManyRequests, "too many attempts, wait a moment")
-		return
-	}
-	ok, _, err := auth.VerifyPassword(req.Current, user.PassHash)
-	if err != nil || !ok {
-		s.audit(r.Context(), user.Username, "account.password", "", ip, "denied", "wrong current password")
-		writeError(w, http.StatusForbidden, "the current password is wrong")
+	// The same path as the other password confirmations: rate limited, a wrong password counts
+	// towards the lock (and too many end the session), and the password checks are bounded.
+	if !s.confirmPassword(w, r, user, sess, "account.password", req.Current) {
 		return
 	}
 	if req.New == req.Current {
@@ -63,7 +57,8 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = s.cfg.DB.DeleteOtherSessions(r.Context(), user.ID, sess.ID)
-	s.audit(r.Context(), user.Username, "account.password", "", ip, "ok", "other sessions ended")
+	tokens, _ := s.cfg.DB.RevokeUserTokens(r.Context(), user.ID)
+	s.audit(r.Context(), user.Username, "account.password", "", ip, "ok", "other sessions ended, "+itoa(int(tokens))+" API tokens revoked")
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -271,6 +266,7 @@ func (s *Server) handleUserReset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.audit(r.Context(), admin.Username, "user.reset", u.Username, ip, "ok", "credentials replaced, sessions ended")
+	tokens, _ := s.cfg.DB.RevokeUserTokens(r.Context(), u.ID)
+	s.audit(r.Context(), admin.Username, "user.reset", u.Username, ip, "ok", "credentials replaced, sessions ended, "+itoa(int(tokens))+" API tokens revoked")
 	writeJSON(w, http.StatusOK, credentialsJSON(pw, c))
 }

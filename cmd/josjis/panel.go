@@ -215,11 +215,19 @@ func runPanel(args []string) error {
 
 	errc := make(chan error, 1)
 	go func() {
+		ln, err := net.Listen("tcp", *listen)
+		if err != nil {
+			errc <- err
+			return
+		}
+		// At most 256 connections at once and 16 from one address (loopback and trusted proxies
+		// are exempt from the second), so idle or slow ones cannot use up the descriptors.
+		ln = web.LimitListener(ln, web.MaxConns, web.MaxConnsPerAddr, proxies)
 		log.Info("panel listening", "addr", *listen, "tls", useTLS)
 		if useTLS {
-			errc <- hs.ListenAndServeTLS("", "")
+			errc <- hs.ServeTLS(ln, "", "")
 		} else {
-			errc <- hs.ListenAndServe()
+			errc <- hs.Serve(ln)
 		}
 	}()
 	select {

@@ -205,9 +205,12 @@ var ErrLastAdmin = errors.New("store: the last active administrator cannot be ch
 // SetPassword stores a new hash. mustChange forces the user to pick another
 // password at the next sign-in.
 func (d *DB) SetPassword(ctx context.Context, id int64, hash string, mustChange bool) error {
-	_, err := d.sql.ExecContext(ctx, `UPDATE users SET pass_hash = ?, must_change = ?, failed_count = 0, locked_until = 0 WHERE id = ?`,
+	_, err := d.sql.ExecContext(ctx, `UPDATE users SET pass_hash = ?, must_change = ?, failed_count = 0, locked_until = 0, failed_at = 0 WHERE id = ?`,
 		hash, boolInt(mustChange), id)
-	return err
+	if err != nil {
+		return err
+	}
+	return d.ResetFailures(ctx, id)
 }
 
 // ReplaceRecoveryCodes discards every recovery code of a user and stores new ones.

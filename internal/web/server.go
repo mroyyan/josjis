@@ -80,6 +80,8 @@ type Server struct {
 	apiLimit    *ratelimit.Limiter // general API requests per client address
 	jobs        *jobs
 	dummyHash   string
+	anon        anonAudit // aggregates the audit rows of failed anonymous sign-ins
+	hashes      hashGate  // bounds the password checks running at once
 	static      fs.FS
 	cookieName  string
 	adminer     adminerLinks
@@ -115,6 +117,7 @@ func New(cfg Config) *Server {
 		jobs:      newJobs(),
 		artifacts: newArtifactState(),
 		dummyHash: dummyHash(),
+		hashes:    newHashGate(),
 	}
 	s.ceremonies = webauthn.NewCeremonies(cfg.DB.Now)
 	for _, h := range cfg.AllowedHosts {

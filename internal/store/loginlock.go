@@ -29,6 +29,7 @@ type FailureResult struct {
 	AggCount    int  // failures of the account from every address
 	Locked      bool // the visitor is locked out now
 	NewLock     bool // this failure reached a threshold
+	AggNewLock  bool // ... the account-wide one (many addresses are guessing)
 }
 
 // LockPolicy sets the thresholds and how long a count at or past its threshold locks, in seconds.
@@ -85,6 +86,7 @@ func (d *DB) RecordLoginFailure(ctx context.Context, userID int64, bucket string
 		if rows >= MaxFailureRows {
 			res.Locked = aggLock > now
 			res.NewLock = aggN == p.AggAfter
+			res.AggNewLock = res.NewLock
 			return res, tx.Commit()
 		}
 	}
@@ -103,6 +105,7 @@ func (d *DB) RecordLoginFailure(ctx context.Context, userID int64, bucket string
 	res.BucketCount = bN
 	res.Locked = bLock > now || (aggLock > now && bSucc == 0)
 	res.NewLock = bN == p.BucketAfter || aggN == p.AggAfter
+	res.AggNewLock = aggN == p.AggAfter
 	return res, tx.Commit()
 }
 

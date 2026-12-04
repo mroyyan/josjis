@@ -54,6 +54,8 @@ ReadWritePaths=/var/lib/josjis
 Environment=GOMEMLIMIT=48MiB
 MemoryMax=96M
 TasksMax=128
+# The panel caps its own connections (256, 16 per address); this is the backstop for descriptors.
+LimitNOFILE=4096
 
 [Install]
 WantedBy=multi-user.target
