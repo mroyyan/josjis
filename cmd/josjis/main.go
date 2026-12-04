@@ -46,6 +46,8 @@ func main() {
 		err = runRollback(os.Args[2:])
 	case "setup":
 		err = runSetup(os.Args[2:])
+	case "uninstall":
+		err = runUninstall(os.Args[2:])
 	case "public":
 		err = runPublic(os.Args[2:])
 	case "access":
@@ -96,6 +98,8 @@ Usage:
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
   josjis setup        [--access public|wireguard|tailscale] [--ip ADDRESS] [--email ADDRESS]
                       install the binary and systemd units (root); --access public (alias --public) also sets up the opt-in public mode
+  josjis uninstall    [--keep-data | --purge-data]
+                      remove Josjis from this server (root); your sites and the panel's data stay unless --purge-data (docs/uninstall.md)
   josjis public       enable [--ip ADDR | --domain NAME] [--email ADDRESS] [--skip-dns-check] | disable | status | renew
                       the opt-in public mode of the panel: HTTPS with Let's Encrypt (root, see docs/public-mode.md)
   josjis access       status [--json] | ssh enable | wireguard enable|add-client NAME|remove-client NAME|list|disable | tailscale enable|disable

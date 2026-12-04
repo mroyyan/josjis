@@ -19,6 +19,7 @@ Start with the [project README](../README.md) for what Josjis is and how to inst
 |---|---|
 | [Private access](private-access.md) | SSH tunnel, WireGuard and Tailscale: setup, devices, troubleshooting |
 | [Public mode](public-mode.md) | The opt-in public address: Let's Encrypt for an IP address, port 80 next to a web server, renewal, a domain later, going back |
+| [Removing Josjis](uninstall.md) | `josjis uninstall`: what it removes, what stays (your sites, the panel data unless purged), the same by hand |
 | [Passkeys](passkeys.md) | Passwordless and second-factor sign-in with WebAuthn |
 
 ## Deploying and running sites

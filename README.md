@@ -158,7 +158,7 @@ The CI runner must be able to reach the panel: use the [public mode](docs/public
 
 ## Documentation
 
-Everything is indexed in **[docs/README.md](docs/README.md)**: getting started, access, deploying, databases and replication, several servers, security, API and CLI, design documents and status. Good first stops: [private access](docs/private-access.md), [public mode](docs/public-mode.md), [deploying](docs/deploy-git.md), [security](docs/security.md), [CLI](docs/cli.md), [API](docs/api.md), [changelog](CHANGELOG.md).
+Everything is indexed in **[docs/README.md](docs/README.md)**: getting started, access, deploying, databases and replication, several servers, security, API and CLI, design documents and status. Good first stops: [private access](docs/private-access.md), [removing Josjis](docs/uninstall.md), [public mode](docs/public-mode.md), [deploying](docs/deploy-git.md), [security](docs/security.md), [CLI](docs/cli.md), [API](docs/api.md), [changelog](CHANGELOG.md).
 
 ## Project
 
