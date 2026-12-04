@@ -24,6 +24,7 @@ import (
 	"josjis/internal/secretbox"
 	"josjis/internal/session"
 	"josjis/internal/store"
+	"josjis/internal/tlsreload"
 	"josjis/internal/version"
 	"josjis/internal/web"
 )
@@ -38,9 +39,9 @@ func runPanel(args []string) error {
 	listen := fs.String("listen", "127.0.0.1:8888", "address to listen on (loopback or private network only)")
 	data := fs.String("data", "/var/lib/josjis", "data directory")
 	sock := fs.String("agent-socket", "/run/josjis/agent.sock", "agent socket")
-	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS)")
+	certFile := fs.String("tls-cert", "", "TLS certificate (enables HTTPS); read again when the file changes, so a renewal needs no restart")
 	keyFile := fs.String("tls-key", "", "TLS key")
-	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address")
+	allowPublic := fs.Bool("allow-public", false, "DANGEROUS: allow listening on a public IP address; refused unless HTTPS is in effect (--tls-cert and --tls-key, or an https --public-origin)")
 	backupAt := fs.String("backup-daily", "", "make encrypted backups every day at this local time (HH:MM); off by default")
 	allowRoot := fs.Bool("allow-root", false, "DANGEROUS: allow running as root")
 	var extra listFlag
@@ -125,6 +126,11 @@ func runPanel(args []string) error {
 	// An https public origin means a reverse proxy ends TLS for the browser: the session cookie must then
 	// be Secure with the __Host- prefix and the panel must send HSTS, even though it listens on plain http.
 	secure := cookieSecure(useTLS, origin)
+	// A public address without HTTPS would send passwords over the internet in clear text and set
+	// cookies that are not Secure: --allow-public does not excuse that.
+	if err := netpolicy.CheckPublicTLS(*listen, secure); err != nil {
+		return err
+	}
 
 	rm, err := remote.New(db, *data)
 	if err != nil {
@@ -140,7 +146,12 @@ func runPanel(args []string) error {
 	debug.FreeOSMemory()
 	hs := srv.HTTPServer(*listen)
 	if useTLS {
-		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		// The pair is read again when its files change (a renewal), checked at most once a minute.
+		rl, err := tlsreload.New(*certFile, *keyFile, func(msg string, err error) { log.Warn(msg, "err", err) })
+		if err != nil {
+			return fmt.Errorf("TLS certificate: %w", err)
+		}
+		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: rl.GetCertificate}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -200,7 +211,7 @@ func runPanel(args []string) error {
 	go func() {
 		log.Info("panel listening", "addr", *listen, "tls", useTLS)
 		if useTLS {
-			errc <- hs.ListenAndServeTLS(*certFile, *keyFile)
+			errc <- hs.ListenAndServeTLS("", "")
 		} else {
 			errc <- hs.ListenAndServe()
 		}
