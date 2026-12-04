@@ -238,26 +238,38 @@
       var on = st && st.enabled;
       J.modal('Auto-deploy', function (body, close) {
         body.appendChild(J.el('p', 'jj-dtext', on
-          ? 'Auto-deploy is on (' + st.provider + ', branch ' + st.ref + '). To change it, fill this in again and choose where the repository is; you get a new webhook address and secret.'
+          ? 'Auto-deploy is on (' + st.provider + ', branch ' + st.ref + '). To change it, fill this in again; you get a new webhook address and secret.'
           : 'Every push to the branch below deploys it by itself. You get a webhook address and a secret to paste into the repository\'s settings (Settings, Webhooks).'));
         var src = sourceFields(body);
+        // The provider is read from the address; only when it cannot be (a self-hosted server) is it asked.
+        var prov = J.el('select', 'field'); prov.setAttribute('aria-label', 'Provider');
+        [['github', 'GitHub (or compatible)'], ['gitlab', 'GitLab']].forEach(function (o) { var op = J.el('option', '', o[1]); op.value = o[0]; prov.appendChild(op); });
+        var provRow = frow('Provider', prov, 'The address does not say which one this is. It decides how the push is signed.');
+        provRow.hidden = true;
+        body.appendChild(provRow);
+        function guess() {
+          var u = src.repo.value;
+          if (/github\.com[:/]/i.test(u)) { prov.value = 'github'; provRow.hidden = true; }
+          else if (/gitlab\.com[:/]/i.test(u)) { prov.value = 'gitlab'; provRow.hidden = true; }
+          else { provRow.hidden = !u.trim() || /^\s*$/.test(u); if (st && st.provider) { prov.value = st.provider; } }
+        }
+        src.repo.addEventListener('input', guess);
+        guess();
         var msg = J.el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
-        var row = J.el('div', 'jj-ask-row');
-        [['Set up for GitHub', 'github', 'fm-btn fm-primary'], ['Set up for GitLab', 'gitlab', 'fm-btn']].forEach(function (p) {
-          var b = J.el('button', p[2], p[0]); b.type = 'button';
-          b.addEventListener('click', function () {
-            var v = src.read();
-            if (!v.repo) { msg.textContent = 'Type the repository first.'; src.repo.focus(); return; }
-            close(); setHook(p[1]);
-          });
-          row.appendChild(b);
+        var go = J.el('button', 'fm-btn fm-primary jj-addgo', on ? 'Set up again' : 'Set up auto-deploy'); go.type = 'button';
+        go.addEventListener('click', function () {
+          var v = src.read();
+          if (!v.repo) { msg.textContent = 'Type the repository first.'; src.repo.focus(); return; }
+          close(); setHook(prov.value);
         });
+        body.appendChild(go);
         if (on) {
-          var off = J.el('button', 'fm-btn jj-confirm-go', 'Turn off'); off.type = 'button';
+          var row = J.el('div', 'jj-ask-row');
+          var off = J.el('button', 'fm-btn jj-confirm-go', 'Turn auto-deploy off'); off.type = 'button';
           off.addEventListener('click', function () { close(); setHook('off'); });
           row.appendChild(off);
+          body.appendChild(row);
         }
-        body.appendChild(row);
       });
     }).catch(function (e) { if (e && e.message !== 'Cancelled.') { J.toast(e.message, true); } });
   });
