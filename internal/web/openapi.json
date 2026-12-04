@@ -2039,6 +2039,34 @@
         "x-minimum-role": "operator"
       }
     },
+    "/api/v1/panel/access": {
+      "get": {
+        "operationId": "get_panel_access",
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "security:read"
+            ]
+          }
+        ],
+        "x-minimum-role": "operator",
+        "x-token-scope": "security:read"
+      }
+    },
     "/api/v1/panel/address": {
       "get": {
         "operationId": "get_panel_address",

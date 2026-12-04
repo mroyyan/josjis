@@ -71,6 +71,28 @@ var PanelPublicStatus = &Def{
 	},
 }
 
+// PanelAccessStatus reports how the panel is reached: ssh, public, wireguard or tailscale, with the
+// details of the active one. It only reads; the way is changed on the server (josjis access ...).
+var PanelAccessStatus = &Def{
+	Name: "panel.access.status", MinRole: RoleOperator, Timeout: 60 * time.Second,
+	Run: func(ctx context.Context, env *Env, raw json.RawMessage) (any, error) {
+		var none struct{}
+		if err := Decode(raw, &none); err != nil {
+			return nil, err
+		}
+		argv := []string{"--quiet", "--pipe", "--wait", "--collect", "--property=TimeoutStartSec=50", binPath, "access", "status", "--json"}
+		out, err := env.Run.Run(ctx, systemdRun, argv...)
+		if err != nil {
+			return nil, &Error{Code: CodeFailed, Message: "how the panel is reached could not be read"}
+		}
+		var v json.RawMessage
+		if json.Unmarshal(out, &v) != nil {
+			return nil, &Error{Code: CodeFailed, Message: "how the panel is reached could not be read"}
+		}
+		return v, nil
+	},
+}
+
 type setNameAnswer struct {
 	OK      bool   `json:"ok"`
 	Error   string `json:"error"`
@@ -146,7 +168,8 @@ var PanelPublicSetName = &Def{
 }
 
 func init() {
-	RegisterDefs(PanelPublicStatus, PanelPublicSetName)
+	RegisterDefs(PanelPublicStatus, PanelPublicSetName, PanelAccessStatus)
 	permissionDocs["panel.public.status"] = permissionInfo{EffectRead, "Reads how the panel is reached (private, at the server's IP address, or at a domain name), its address, the kind and expiry of its certificate, the last renewal result, and whether a candidate name points to this server (a DNS lookup)."}
+	permissionDocs["panel.access.status"] = permissionInfo{EffectRead, "Reads how the panel is reached (an SSH tunnel, the public address, a WireGuard private network or Tailscale): the address it listens on, the address to open, and for WireGuard the device names with their last connection time, for Tailscale the status text and address. It never shows a key and never changes the way: that is done on the server."}
 	permissionDocs["panel.public.set_name"] = permissionInfo{EffectChange, "Changes the name of a panel that is already public, to a domain name that points to this server, or back to its IP address. Only the name: it never turns a private panel public. It gets a certificate from Let's Encrypt for the new name first (port 80 is used for a few seconds) and changes nothing if that fails; then it rewrites the panel's address settings and restarts the panel a few seconds after answering."}
 }

@@ -322,6 +322,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/vip", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleVIPSet)))
 	mux.Handle("GET /api/v1/panel/address", s.authed(store.RoleOperator, http.HandlerFunc(s.handlePanelAddress)))
 	mux.Handle("PUT /api/v1/panel/address", s.authed(store.RoleAdmin, http.HandlerFunc(s.handlePanelAddressSet)))
+	mux.Handle("GET /api/v1/panel/access", s.api(store.RoleOperator, "security:read", http.HandlerFunc(s.handlePanelAccess)))
 	mux.Handle("GET /api/v1/security/crowdsec", s.api(store.RoleOperator, "security:read", http.HandlerFunc(s.handleCrowdSec)))
 	mux.Handle("GET /api/v1/security/hardening", s.api(store.RoleOperator, "security:read", http.HandlerFunc(s.handleHardening)))
 	mux.Handle("GET /api/v1/notifications", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleNotifyGet)))
