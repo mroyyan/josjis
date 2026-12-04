@@ -65,6 +65,11 @@ func ParsePublicOrigin(v string) (string, error) {
 			host = "[" + host + "]"
 		}
 	}
+	// An https IP address is a valid origin (the public mode by IP address): the panel works, only passkeys
+	// are unavailable there (rpFor refuses them at request time, since browsers refuse an IP as relying party id).
+	if h := strings.Trim(u.Hostname(), "[]"); u.Scheme == "https" && net.ParseIP(h) != nil {
+		return "https://" + strings.ToLower(host), nil
+	}
 	if _, o, err := passkeyScope(u.Scheme, host); err != nil {
 		return "", err
 	} else {

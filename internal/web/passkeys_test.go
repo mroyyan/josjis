@@ -535,10 +535,21 @@ func TestPasskeysNeedAHostNameAndSecureContext(t *testing.T) {
 	if o, err := ParsePublicOrigin("https://panel.example.com:8443"); err != nil || o != "https://panel.example.com:8443" {
 		t.Errorf("other port: %q %v", o, err)
 	}
-	for v, ok := range map[string]bool{"https://panel.example.com": true, "https://panel.example.com/x": false, "ftp://x.example.com": false, "https://1.2.3.4": false, "panel.example.com": false, "http://localhost:8888": true} {
+	for v, ok := range map[string]bool{"https://panel.example.com": true, "https://panel.example.com/x": false, "ftp://x.example.com": false, "https://1.2.3.4": true, "http://1.2.3.4": false, "https://1.2.3.4:23683": true, "panel.example.com": false, "http://localhost:8888": true} {
 		if _, err := ParsePublicOrigin(v); (err == nil) != ok {
 			t.Errorf("ParsePublicOrigin(%q): %v", v, err)
 		}
+	}
+}
+
+// The public mode by IP address starts the panel with an https IP origin: it must be accepted, and passkeys stay
+// unavailable there.
+func TestPublicOriginIPAddress(t *testing.T) {
+	if o, err := ParsePublicOrigin("https://108.137.73.108:23683"); err != nil || o != "https://108.137.73.108:23683" {
+		t.Errorf("ip origin: %q %v", o, err)
+	}
+	if _, _, err := passkeyScope("https", "108.137.73.108:23683"); err == nil {
+		t.Error("passkeys must stay refused at an IP address")
 	}
 }
 
