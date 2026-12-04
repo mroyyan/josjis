@@ -167,7 +167,7 @@ case "$SETUP_MODE" in
   *) set -- ;;
 esac
 # --- access end
-[ -n "$TAG" ] || TAG="$(latest)"
+[ -n "$TAG" ] || TAG="$(latest)" || TAG=""
 case "$TAG" in
   v[0-9]*) ;;
   *) die "could not determine a release version (got '$TAG')" ;;
@@ -179,8 +179,8 @@ trap 'rm -rf "$TMP"' EXIT INT TERM
 NAME="josjis-linux-$ARCH"
 
 echo "Installing Josjis $TAG ($ARCH)"
-fetch "$BASE/download/$TAG/$NAME" "$TMP/$NAME"
-fetch "$BASE/download/$TAG/SHA256SUMS" "$TMP/SHA256SUMS"
+fetch "$BASE/download/$TAG/$NAME" "$TMP/$NAME" || die "could not download $NAME for $TAG: is $TAG a published release and is the network up? (https://github.com/$REPO/releases)"
+fetch "$BASE/download/$TAG/SHA256SUMS" "$TMP/SHA256SUMS" || die "could not download SHA256SUMS for $TAG"
 
 # The checksum file lists every binary; check only ours, and require exactly one match.
 LINE="$(grep -E "^[0-9a-f]{64}  $NAME\$" "$TMP/SHA256SUMS" || true)"

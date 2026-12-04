@@ -6,6 +6,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ### Fixed
 
+* The installer says in a sentence what failed when a download fails (for example a version that does not exist) instead of ending with only curl's error and its exit code 22.
 * WireGuard: the panel now closes every connection that does not come from the tunnel's range (or from this server itself). Listening on the WireGuard address was not enough: a machine on the same network segment as the server could send packets for `10.88.0.1` through the network card and reach the sign-in page without any key. Found by running the real installer in a test VM with a client network namespace. `josjis access wireguard enable` now writes `--only-from SUBNET` into the panel's extra flags; the new panel flag `--only-from ADDRESS|CIDR` (repeatable, loopback always allowed) does it. A server already in WireGuard mode gets it by running `sudo josjis access wireguard enable` again.
 
 ## [0.38.0] - 2026-12-04
