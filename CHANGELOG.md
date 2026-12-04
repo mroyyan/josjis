@@ -7,6 +7,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ### Added
 - `josjis init-admin` shows the two-factor key as a QR code in the terminal (scan it with an authenticator app), above the text key and URI, which stay. It is drawn black on white so it works on dark and light themes. No QR (text only) with the new `--no-qr` flag, when the output is not a terminal, when `NO_COLOR` is set, or when the terminal is too narrow (a plain message says so). The recovery codes stay last on the screen, followed by a reminder to save them. The secret is only printed, never logged or written elsewhere.
 - `internal/qr`: a small QR code encoder (byte mode, level M, versions 1 to 10) written for Josjis with no new dependency and no copied code (see [third-party notices](docs/third-party.md)), and a terminal renderer. It is checked against the specification's tables and, when `qrencode` is installed, against `qrencode` itself.
+### Fixed
+- The installer says in a sentence what failed when a download fails (for example a version that does not exist) instead of ending with only curl's error and its exit code 22.
+- WireGuard: the panel now closes every connection that does not come from the tunnel's range (or from this server itself). Listening on the WireGuard address was not enough: a machine on the same network segment as the server could send packets for `10.88.0.1` through the network card and reach the sign-in page without any key. Found by running the real installer in a test VM with a client network namespace. `josjis access wireguard enable` now writes `--only-from SUBNET` into the panel's extra flags; the new panel flag `--only-from ADDRESS|CIDR` (repeatable, loopback always allowed) does it. A server already in WireGuard mode gets it by running `sudo josjis access wireguard enable` again.
 
 ## [0.38.0] - 2026-12-04
 

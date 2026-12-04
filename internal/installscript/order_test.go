@@ -33,3 +33,20 @@ func TestAccessIsDecidedBeforeAnythingIsDownloaded(t *testing.T) {
 		t.Error("a mode is still a stub")
 	}
 }
+
+// A download that fails (a tag that does not exist is a 404) must end with a plain sentence from
+// the installer, not only curl's own error and its exit code.
+func TestEveryDownloadFailureHasAPlainMessage(t *testing.T) {
+	b, err := os.ReadFile("../../install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, `fetch "`) && !strings.Contains(line, "|| die ") {
+			t.Errorf("a download without a message: %s", line)
+		}
+	}
+	if !strings.Contains(string(b), `TAG="$(latest)" || TAG=""`) {
+		t.Error("a failed lookup of the latest release must reach the 'could not determine a release version' message")
+	}
+}
