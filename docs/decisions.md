@@ -15,6 +15,7 @@
 | Static pages built from the designs, small vanilla JS on the JSON API, embedded | No framework or third-party script, one API for UI and tokens, strict CSP without inline code, no Node on the server |
 | Pure-Go SQLite for panel data | No database server, binary stays static |
 | First access through an SSH tunnel, panel on `127.0.0.1` | No extra software, not visible from the internet |
+| The panel stays private by default; public access is an explicit opt-in (`josjis public enable`, [public-mode.md](public-mode.md)) | A new user is not left wondering why it cannot be opened, and an owner who wants it gets a safe, reversible setup: a domain that must point here, Let's Encrypt, the panel's own port, an administrator with two-factor required first |
 | No default components: everything is chosen by the user | Matches the empty-panel concept |
 | Components come from the distribution's own repositories; a third-party repository only as an explicit, confirmed step with a built-in key | Signed and patched by the distribution. The exceptions are Sury (extra PHP versions, decision 9) and MongoDB's own repository (decision 10). OpenLiteSpeed is not planned (a design is kept in [openlitespeed-design.md](openlitespeed-design.md)) |
 | An install that would not fit in memory is refused unless forced | A kernel out-of-memory kill takes the database down; a refusal costs nothing. Measured on 256 and 512 MB servers |
