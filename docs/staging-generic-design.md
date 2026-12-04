@@ -2,7 +2,7 @@
 
 Staging for WordPress is described in [staging-design.md](staging-design.md): `wp.clone` makes the copy and `wp.push` puts it back, using WP-CLI and WordPress's tables. This document extends the same idea to **static, PHP (not WordPress) and app sites**: a staging copy of the **files, the environment and the database**, and a push of any of the three back to live.
 
-**Status.** Build steps 1 to 4 below are built and unit-tested against fakes (the in-memory file system and runners of `internal/actions/stage_test.go` and `stagepush_test.go`), not yet run on a real server. Step 5 (**schema only**) is built as an **additive** push (see "Schema only, as built" below) and is unit-tested only. "As built" at the end lists where the code differs from the design text above it.
+**Status.** Build steps 1 to 4 below are built and unit-tested against fakes (the in-memory file system and runners of `internal/actions/stage_test.go` and `stagepush_test.go`), run on real servers for static sites, PHP with MariaDB and PostgreSQL (see [todo.md](todo.md)); Go, Node.js and Python app sites are unit-tested only. Step 5 (**schema only**) is built as an **additive** push (see "Schema only, as built" below) and ran on a real server for MariaDB 11.8 and PostgreSQL 17. "As built" at the end lists where the code differs from the design text above it.
 
 Proxy and balance sites own no files and no data (they only point somewhere), so they have no staging.
 
@@ -116,7 +116,7 @@ Where the code makes a choice the text above left open, or differs from it:
 - No switch turns `noindex` off on a copy that is later unlinked (the Access tab keeps it; remove the site or edit the agent's record).
 - The tab shows for every PHP site, including WordPress ones, which are refused with a pointer to the WordPress tab.
 - A copy does not take the live site's aliases, redirects, filter rules, security headers or IP rules (only the password and `noindex`); an app's `data/` folder is not copied.
-- Nothing here has run on a real server: PostgreSQL's `DROP OWNED BY`, `SET ROLE` and restore of a `--clean` dump, the sandboxed `tar` of a real PHP site, `systemctl` and the health check are only exercised through fakes.
+- Not run on a real server: apps (Go, Node.js, Python), the maintenance page on all three web servers and the app health check. Static sites, PHP with MariaDB and PostgreSQL (`DROP OWNED BY`, `SET ROLE`, a `--clean` restore, the sandboxed `tar`) did run.
 
 ## Schema only, as built (step 5)
 

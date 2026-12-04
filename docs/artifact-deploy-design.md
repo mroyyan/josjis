@@ -1,6 +1,6 @@
 # Deploying a build from CI, and per-branch previews
 
-Status: **artifact mode, opt-in auto-activation and per-branch previews are built (unit-tested only, see "As built" below).**
+Status: **artifact mode, opt-in auto-activation and per-branch previews are built. Run on real servers: artifact upload and activation of a static site and of PHP release-mode sites, and auto-activation end to end (2026-12-04, uploads by `curl`). Unit-tested only: previews, an app activation, a real GitHub Actions run (see "As built" below and [todo.md](todo.md)).**
 
 ## Why it needs a design
 
@@ -69,7 +69,7 @@ What the code does, and where it made a choice the design left open.
 
 ## As built: auto-activation
 
-Status: unit-tested only (fakes, temporary folders); not run on a real server. Off by default for every site.
+Status: unit-tested (fakes, temporary folders) and run end to end on a real PHP release-mode site on 2026-12-04, which found and fixed a bug that made it never work (the panel acted as an actor the agent refused). Not run: a real GitHub Actions push, an app that fails its health check after an unattended switch, notifications to a real webhook. Off by default for every site.
 
 **What it is.** A site can be set to switch to a build by itself when the build was uploaded with `?branch=NAME` equal to **one configured branch**. Then `git push` -> GitHub Actions test and build -> upload with the artifact key -> live needs no person. Everything else stays as before: a build with another branch or none waits for an administrator with a fresh code. It is offered for static sites, apps and PHP sites in release mode (the sites that take builds). **For a PHP site it only switches**: no migration or command runs (a push never runs a command), so a release that needs a migration runs on the old schema until someone runs it; deploy such a release by hand (prepare, migrate, switch), or keep auto-activation off for that site.
 
