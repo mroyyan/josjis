@@ -28,6 +28,21 @@ var (
 	dockerImageRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,60}(/[a-z0-9][a-z0-9._-]{0,60}){0,4}(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(@sha256:[0-9a-f]{64})?$`)
 )
 
+// dockerImageHasHost reports whether an image name starts with a registry host
+// other than Docker Hub. Docker reads the first part as a host when it has a
+// dot, a colon, or is "localhost"; names the panel's own apps pin by digest
+// (n8n, from docker.io) never come through docker.run.
+func dockerImageHasHost(image string) bool {
+	first, _, ok := strings.Cut(image, "/")
+	if !ok {
+		return false // nginx, redis:7: Docker Hub's library
+	}
+	if first == "docker.io" {
+		return false
+	}
+	return first == "localhost" || strings.ContainsAny(first, ".:")
+}
+
 // dockerCaps is the whole list of capabilities a container may keep.
 var dockerCaps = []string{"CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER", "NET_BIND_SERVICE", "KILL"}
 
@@ -144,6 +159,9 @@ var DockerRun = &Def{
 		}
 		if len(p.Image) > 200 || !dockerImageRe.MatchString(p.Image) {
 			return nil, invalid("the image name is not valid")
+		}
+		if dockerImageHasHost(p.Image) {
+			return nil, invalid("only Docker Hub images are accepted (a name like nginx or acme/app); an image from another registry is not")
 		}
 		if p.HostPort != 0 {
 			if validate.UnprivilegedPort(p.HostPort) != nil {

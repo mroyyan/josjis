@@ -87,7 +87,7 @@ func TestDockerRunUsesFixedConservativeFlags(t *testing.T) {
 func TestDockerRunRefusesHostileInputWithoutRunningAnything(t *testing.T) {
 	bad := []string{
 		`{"name":"Web","image":"nginx"}`, `{"name":"web;ls","image":"nginx"}`, `{"name":"-rm","image":"nginx"}`, `{"name":"w","image":"nginx"}`,
-		`{"name":"web","image":"--privileged"}`, `{"name":"web","image":"nginx --privileged"}`, `{"name":"web","image":"UPPER/case"}`,
+		`{"name":"web","image":"evil.example/x/y"}`, `{"name":"web","image":"ghcr.io/acme/app:1.2.3"}`, `{"name":"web","image":"localhost/x"}`, `{"name":"web","image":"evil.example/x@sha256:` + strings.Repeat("a", 64) + `"}`, `{"name":"web","image":"--privileged"}`, `{"name":"web","image":"nginx --privileged"}`, `{"name":"web","image":"UPPER/case"}`,
 		`{"name":"web","image":"nginx","host_port":80,"container_port":80}`, `{"name":"web","image":"nginx","host_port":8080}`,
 		`{"name":"web","image":"nginx","container_port":80}`, `{"name":"web","image":"nginx","host_port":8080,"container_port":70000}`,
 		`{"name":"web","image":"nginx","memory_mb":8}`, `{"name":"web","image":"nginx","memory_mb":999999}`,
@@ -106,7 +106,7 @@ func TestDockerRunRefusesHostileInputWithoutRunningAnything(t *testing.T) {
 			}
 		}
 	}
-	good := []string{`{"name":"web","image":"nginx"}`, `{"name":"web","image":"ghcr.io/acme/app:1.2.3"}`, `{"name":"web","image":"redis@sha256:` + strings.Repeat("a", 64) + `"}`}
+	good := []string{`{"name":"web","image":"nginx"}`, `{"name":"web","image":"acme/app:1.2.3"}`, `{"name":"web","image":"docker.io/library/nginx"}`, `{"name":"web","image":"redis@sha256:` + strings.Repeat("a", 64) + `"}`}
 	for _, g := range good {
 		e, _ := dockerEnv(true, "")
 		if _, err := run(DockerRun, e, g); err != nil {
