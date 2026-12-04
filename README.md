@@ -79,7 +79,7 @@ sudo -u josjis josjis init-admin --data /var/lib/josjis      # create the first 
 sudo systemctl enable --now josjis-agent josjis-panel         # start the panel
 ```
 
-Sign in with the administrator and an authenticator app. The dashboard starts empty; its "Choose what to install" link opens the page where you pick a web server, runtime and database.
+`init-admin` asks for a password, then shows a QR code: scan it with your authenticator app (Google Authenticator, Authy, 1Password, Aegis...), or type the key printed under it (`--no-qr` prints the key only). It then shows ten recovery codes once: save them. Sign in with the administrator and the app's code. The dashboard starts empty; its "Choose what to install" link opens the page where you pick a web server, runtime and database.
 
 ### 1. SSH tunnel (the default, nothing to install)
 
