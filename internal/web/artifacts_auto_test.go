@@ -99,7 +99,7 @@ func autoFixture(t *testing.T) (*fixture, *browser, *autoAgent, string) {
 	f, admin := artFixture(t)
 	ag := &autoAgent{other: f.agent}
 	f.s.cfg.Agent = ag
-	key := admin.makeArtifactKey("example.com", "gh actions", 0)
+	key := admin.makeArtifactKey("example.com", "gh actions", 30)
 	return f, admin, ag, key
 }
 

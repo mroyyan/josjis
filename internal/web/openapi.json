@@ -2,7 +2,7 @@
   "components": {
     "securitySchemes": {
       "artifactKey": {
-        "description": "An artifact key (jja_...) for one site. Good for the upload route that carries it and nothing else; it cannot deploy.",
+        "description": "An artifact key (jja_...) for one site. Good for the upload route that carries it and no other route; it cannot activate a build, read or list anything. Where an administrator turned on auto-activation for the site (off by default), a build uploaded with it for the configured branch goes live without a person, so on such a site the key lives at most 30 days, can be pinned to one branch when it is made (branch) and can be limited to source addresses (allowed_sources).",
         "scheme": "bearer",
         "type": "http"
       },

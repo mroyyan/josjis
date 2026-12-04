@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -43,6 +44,10 @@ const (
 	maxArtifactKeysSite    = 10
 	maxWaitingPerSite      = 5
 	maxBranchLen           = 100
+	// A key that may put a build live by itself (pinned to a branch, or used on a site with
+	// auto-activation on) lives at most this long.
+	maxAutoKeyDays    = 30
+	maxAllowedSources = 16
 	// A slow upload of a large build may take a while; the server's usual 10
 	// second read limit is lifted for this one route only.
 	artifactUploadTime = 15 * time.Minute
@@ -53,6 +58,28 @@ type artifactState struct {
 	sem   chan struct{}      // uploads running at once
 	mu    sync.Mutex         // the staging folder
 	auto  sync.WaitGroup     // activations after an upload (tests wait for them)
+
+	slotMu sync.Mutex      // busy
+	busy   map[string]bool // sites with an upload running: one at a time per site
+}
+
+// siteSlot reserves the upload slot of one site, so two slow uploads to one site cannot take both
+// of the panel's global slots and block every other site.
+func (a *artifactState) siteSlot(domain string) (release func(), ok bool) {
+	a.slotMu.Lock()
+	defer a.slotMu.Unlock()
+	if a.busy == nil {
+		a.busy = map[string]bool{}
+	}
+	if a.busy[domain] {
+		return nil, false
+	}
+	a.busy[domain] = true
+	return func() {
+		a.slotMu.Lock()
+		delete(a.busy, domain)
+		a.slotMu.Unlock()
+	}, true
 }
 
 func newArtifactState() artifactState {
@@ -115,6 +142,11 @@ func (s *Server) artifactKey(next http.Handler) http.Handler {
 			writeError(w, http.StatusForbidden, "this key is for another site")
 			return
 		}
+		if len(rec.AllowCIDRs) > 0 && !sourceAllowed(rec.AllowCIDRs, ip) {
+			s.audit(r.Context(), "key:"+rec.Name, "artifact.denied", r.PathValue("domain"), ip, "denied", "the key may not be used from this address")
+			writeError(w, http.StatusForbidden, "this key may not be used from this address")
+			return
+		}
 		if !s.artifacts.limit.Allow("k"+strconv.FormatInt(rec.ID, 10)) || !s.artifacts.limit.Allow("i"+ip) {
 			w.Header().Set("Retry-After", "30")
 			writeError(w, http.StatusTooManyRequests, "too many uploads, wait a moment")
@@ -122,6 +154,47 @@ func (s *Server) artifactKey(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(contextWithKey(r, rec)))
 	})
+}
+
+// sourceAllowed says whether ip is inside one of the key's allowed ranges. An address that is not
+// one (an unreadable proxy header) is never allowed.
+func sourceAllowed(cidrs []string, ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap().WithZone("")
+	for _, c := range cidrs {
+		if p, err := netip.ParsePrefix(c); err == nil && p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseSources validates the allowed source addresses of a new key: addresses or CIDR ranges,
+// stored as masked prefixes. 0.0.0.0/0 and ::/0 say nothing and are refused.
+func parseSources(in []string) ([]string, error) {
+	if len(in) > maxAllowedSources {
+		return nil, errors.New("at most " + strconv.Itoa(maxAllowedSources) + " source addresses")
+	}
+	var out []string
+	for _, v := range in {
+		v = strings.TrimSpace(v)
+		p, err := netip.ParsePrefix(v)
+		if err != nil {
+			a, aerr := netip.ParseAddr(v)
+			if aerr != nil {
+				return nil, errors.New(strconv.Quote(v) + " is not an address or a CIDR range")
+			}
+			p = netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen())
+		}
+		if p.Bits() == 0 {
+			return nil, errors.New("a range that covers every address is no restriction; leave the list empty instead")
+		}
+		out = append(out, p.Masked().String())
+	}
+	return out, nil
 }
 
 func contextWithKey(r *http.Request, k *store.ArtifactKey) context.Context {
@@ -159,6 +232,16 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the branch name is not valid")
 		return
 	}
+	// A key pinned to a branch when it was made has no other: a build without a branch is that
+	// branch's, a build for another is refused.
+	if key.AutoBranch != "" {
+		if branch == "" {
+			branch = key.AutoBranch
+		} else if branch != key.AutoBranch {
+			fail(http.StatusForbidden, "this key is for the branch "+key.AutoBranch)
+			return
+		}
+	}
 	dir := s.artifactDir(domain)
 	if dir == "" {
 		writeError(w, http.StatusServiceUnavailable, "this panel keeps no data folder for builds")
@@ -169,6 +252,13 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusRequestEntityTooLarge, "the file is larger than the "+strconv.FormatInt(max>>20, 10)+" MiB limit")
 		return
 	}
+	release, free := s.artifacts.siteSlot(domain)
+	if !free {
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusTooManyRequests, "another upload for this site is running, try again shortly")
+		return
+	}
+	defer release()
 	select {
 	case s.artifacts.sem <- struct{}{}:
 		defer func() { <-s.artifacts.sem }()
@@ -261,7 +351,10 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"sha256": sha, "size": n, "files": sum.Files, "bytes": sum.Bytes, "branch": branch, "state": "waiting"})
 	// The one place a build can go live with no person present: only a build
 	// tagged with a branch, and the agent decides (autoActivate).
-	if branch != "" && s.cfg.Agent != nil {
+	if branch != "" && s.cfg.Agent != nil && key.ExpiresAt-key.CreatedAt > int64((maxAutoKeyDays*24*time.Hour+time.Hour).Seconds()) {
+		// Long-lived keys leak: only a key that expires within 30 days may put a build live by itself.
+		s.audit(r.Context(), "key:"+key.Name, "artifact.auto.skipped", domain, ip, "skipped", "sha256 "+sha+", branch "+branch+": the key is valid for more than 30 days, so it is not used for auto-activation; the build stays waiting")
+	} else if branch != "" && s.cfg.Agent != nil {
 		s.artifacts.auto.Add(1)
 		go func(ag Agent, keyName string) {
 			defer s.artifacts.auto.Done()
@@ -459,6 +552,9 @@ type artifactKeyView struct {
 	LastUsed int64  `json:"last_used"`
 	Expires  int64  `json:"expires"`
 	Active   bool   `json:"active"`
+	// Branch is the branch the key is pinned to ("" if none); AllowedSources the addresses it may be used from.
+	Branch         string   `json:"branch"`
+	AllowedSources []string `json:"allowed_sources"`
 }
 
 func (s *Server) handleArtifactKeyList(w http.ResponseWriter, r *http.Request) {
@@ -474,7 +570,11 @@ func (s *Server) handleArtifactKeyList(w http.ResponseWriter, r *http.Request) {
 	now := s.cfg.DB.Now().Unix()
 	out := make([]artifactKeyView, 0, len(list))
 	for _, k := range list {
-		out = append(out, artifactKeyView{k.ID, k.Name, k.Prefix, k.CreatedBy, k.CreatedAt, k.LastUsed, k.ExpiresAt, !k.Revoked && k.ExpiresAt > now})
+		src := k.AllowCIDRs
+		if src == nil {
+			src = []string{}
+		}
+		out = append(out, artifactKeyView{k.ID, k.Name, k.Prefix, k.CreatedBy, k.CreatedAt, k.LastUsed, k.ExpiresAt, !k.Revoked && k.ExpiresAt > now, k.AutoBranch, src})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"keys": out})
 }
@@ -482,6 +582,10 @@ func (s *Server) handleArtifactKeyList(w http.ResponseWriter, r *http.Request) {
 type artifactKeyRequest struct {
 	Name        string `json:"name"`
 	ExpiresDays int    `json:"expires_days"`
+	// Branch (optional) fixes the one branch the key may auto-activate, for its whole life.
+	Branch string `json:"branch"`
+	// AllowedSources (optional) are the addresses or CIDR ranges the key may be used from.
+	AllowedSources []string `json:"allowed_sources"`
 }
 
 func (s *Server) handleArtifactKeyCreate(w http.ResponseWriter, r *http.Request) {
@@ -503,12 +607,39 @@ func (s *Server) handleArtifactKeyCreate(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "the name must be 1 to 40 letters, digits, spaces, dots, dashes or underscores")
 		return
 	}
+	if req.Branch != "" && (len(req.Branch) > maxBranchLen || validate.GitRef(req.Branch) != nil) {
+		writeError(w, http.StatusBadRequest, "the branch name is not valid")
+		return
+	}
+	sources, err := parseSources(req.AllowedSources)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "allowed_sources: "+err.Error())
+		return
+	}
 	days := req.ExpiresDays
+	autoKey := req.Branch != ""
+	if s.cfg.Agent != nil && !autoKey {
+		// On a site that has auto-activation on, every new key may put a build live by itself.
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		// (If the setting cannot be read the key gets the usual life; the upload still refuses to
+		// auto-activate with a key that lives longer than 30 days.)
+		if st, err := s.autoStatus(ctx, s.cfg.Agent, d, actorOf(r)); err == nil && st.Enabled {
+			autoKey = true
+		}
+		cancel()
+	}
 	if days == 0 {
 		days = defaultArtifactKeyDays
+		if autoKey {
+			days = maxAutoKeyDays
+		}
 	}
 	if days < 1 || days > maxArtifactKeyDays {
 		writeError(w, http.StatusBadRequest, "expiry must be between 1 and "+strconv.Itoa(maxArtifactKeyDays)+" days")
+		return
+	}
+	if autoKey && days > maxAutoKeyDays {
+		writeError(w, http.StatusBadRequest, "a key that may put a build live by itself (one with a branch, or on a site with auto-activation on) lives at most "+strconv.Itoa(maxAutoKeyDays)+" days")
 		return
 	}
 	// Only a static site, an app or a PHP site in release mode takes a build;
@@ -542,14 +673,21 @@ func (s *Server) handleArtifactKeyCreate(w http.ResponseWriter, r *http.Request)
 	}
 	tok := artifactKeyPrefix + base64.RawURLEncoding.EncodeToString(b[:])
 	exp := now.Add(time.Duration(days) * 24 * time.Hour).Unix()
-	id, err := s.cfg.DB.CreateArtifactKey(r.Context(), d, req.Name, tok[:len(artifactKeyPrefix)+4], hashToken(tok), user.Username, exp)
+	id, err := s.cfg.DB.CreateArtifactKeyWith(r.Context(), d, req.Name, tok[:len(artifactKeyPrefix)+4], hashToken(tok), user.Username, exp, req.Branch, sources)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.audit(r.Context(), user.Username, "artifact.key.create", d, clientIP(r), "ok", req.Name)
+	detail := req.Name
+	if req.Branch != "" {
+		detail += ", branch " + req.Branch
+	}
+	if len(sources) > 0 {
+		detail += ", from " + strings.Join(sources, " ")
+	}
+	s.audit(r.Context(), user.Username, "artifact.key.create", d, clientIP(r), "ok", detail)
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "key": tok, "prefix": tok[:len(artifactKeyPrefix)+4], "domain": d, "expires": exp})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "key": tok, "prefix": tok[:len(artifactKeyPrefix)+4], "domain": d, "expires": exp, "branch": req.Branch, "allowed_sources": sources})
 }
 
 func (s *Server) handleArtifactKeyRevoke(w http.ResponseWriter, r *http.Request) {

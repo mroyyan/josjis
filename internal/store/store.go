@@ -301,6 +301,10 @@ var migrations = []string{
 		last_success INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (user_id, bucket)
 	) WITHOUT ROWID;`,
+	// 14: an artifact key may be pinned, when it is made, to the one branch it may auto-activate
+	// (auto_branch) and to a list of source addresses it may be used from (allow_cidrs, comma separated).
+	`ALTER TABLE artifact_keys ADD COLUMN auto_branch TEXT NOT NULL DEFAULT '';
+	ALTER TABLE artifact_keys ADD COLUMN allow_cidrs TEXT NOT NULL DEFAULT '';`,
 }
 
 func (d *DB) migrate(ctx context.Context) error {

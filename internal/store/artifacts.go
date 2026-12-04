@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 )
 
 // ArtifactKey is a per-site credential that allows exactly one thing: offering
@@ -19,27 +20,41 @@ type ArtifactKey struct {
 	LastUsed  int64
 	ExpiresAt int64
 	Revoked   bool
+	// AutoBranch, when set, is the only branch this key may auto-activate; it is fixed when the key is made.
+	AutoBranch string
+	// AllowCIDRs, when not empty, are the source addresses the key may be used from.
+	AllowCIDRs []string
 }
 
-const artifactKeyCols = `id, domain, name, prefix, created_by, created_at, last_used, expires_at, revoked`
+const artifactKeyCols = `id, domain, name, prefix, created_by, created_at, last_used, expires_at, revoked, auto_branch, allow_cidrs`
 
 func scanArtifactKey(row interface{ Scan(...any) error }) (*ArtifactKey, error) {
 	var k ArtifactKey
 	var revoked int
-	if err := row.Scan(&k.ID, &k.Domain, &k.Name, &k.Prefix, &k.CreatedBy, &k.CreatedAt, &k.LastUsed, &k.ExpiresAt, &revoked); err != nil {
+	var cidrs string
+	if err := row.Scan(&k.ID, &k.Domain, &k.Name, &k.Prefix, &k.CreatedBy, &k.CreatedAt, &k.LastUsed, &k.ExpiresAt, &revoked, &k.AutoBranch, &cidrs); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
 	k.Revoked = revoked == 1
+	if cidrs != "" {
+		k.AllowCIDRs = strings.Split(cidrs, ",")
+	}
 	return &k, nil
 }
 
 func (d *DB) CreateArtifactKey(ctx context.Context, domain, name, prefix, hash, createdBy string, expiresAt int64) (int64, error) {
+	return d.CreateArtifactKeyWith(ctx, domain, name, prefix, hash, createdBy, expiresAt, "", nil)
+}
+
+// CreateArtifactKeyWith also fixes the branch the key may auto-activate and the addresses it may
+// be used from (both optional).
+func (d *DB) CreateArtifactKeyWith(ctx context.Context, domain, name, prefix, hash, createdBy string, expiresAt int64, autoBranch string, cidrs []string) (int64, error) {
 	res, err := d.sql.ExecContext(ctx,
-		`INSERT INTO artifact_keys(domain,name,prefix,hash,created_by,created_at,last_used,expires_at,revoked) VALUES (?,?,?,?,?,?,0,?,0)`,
-		domain, name, prefix, hash, createdBy, d.Now().Unix(), expiresAt)
+		`INSERT INTO artifact_keys(domain,name,prefix,hash,created_by,created_at,last_used,expires_at,revoked,auto_branch,allow_cidrs) VALUES (?,?,?,?,?,?,0,?,0,?,?)`,
+		domain, name, prefix, hash, createdBy, d.Now().Unix(), expiresAt, autoBranch, strings.Join(cidrs, ","))
 	if err != nil {
 		return 0, err
 	}
