@@ -36,6 +36,7 @@ make vuln     # govulncheck
 make ui       # regenerate the web UI from design/source (Node 20+, tools/build.mjs)
 make ui-check # build it twice, check the output is identical
 make e2e      # opt-in browser tests against a running panel (tools/e2e/README.md)
+node tools/e2e/readme-shots.mjs   # retake docs/img/*.png from a panel with sample data (same JJ_* variables as make e2e)
 make fuzz     # short fuzz run on the input validators
 ```
 
