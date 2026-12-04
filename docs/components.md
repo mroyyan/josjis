@@ -48,7 +48,7 @@ Interface: create database and user, delete, backup, restore, size.
 |---|---|---|
 | Firewall (nftables) | MVP | Default deny |
 | CrowdSec | MVP | Detects and blocks attacker IPs, uses community blocklists |
-| Private network | MVP | Optional: WireGuard (lightest), Tailscale, or Headscale. Initial access is still through an SSH tunnel |
+| Private network | Built | Chosen in the installer or with `josjis access`: WireGuard (Josjis sets it up) or Tailscale (guidance only; Josjis does not install it). Headscale works through the Tailscale mode. The default is still an SSH tunnel; see [private-access.md](private-access.md) |
 
 ## Adding a new component
 

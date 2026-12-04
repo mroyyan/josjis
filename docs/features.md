@@ -15,7 +15,7 @@ Markers: **MVP** = in the first version. **Later** = after the foundation is sta
 | Four-step wizard: access and 2FA, components, tuning, installation | MVP |
 | Access step: choose how to access (SSH tunnel or private network), then mandatory 2FA setup with backup codes | MVP |
 | Empty dashboard for a new panel, with a prompt to start setup | MVP |
-| First access through an SSH tunnel, panel listens only on `127.0.0.1` | MVP |
+| First access through an SSH tunnel, panel listens only on `127.0.0.1` on a random port (an opt-in public mode exists, see [public-mode.md](public-mode.md)) | MVP |
 | Install or swap components after installation | MVP |
 | Basic server hardening (SSH, automatic updates, default-deny firewall), optional and recommended by the wizard | MVP |
 | Non-interactive installation via a configuration file | Later |
