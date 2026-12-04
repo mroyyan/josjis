@@ -31,6 +31,87 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 	return len(p), nil // never block the child
 }
 
+const (
+	// endsHead and endsTail are how much of a long output endsBuffer keeps:
+	// the start (what the command announced) and the end (where its error is).
+	endsHead = 16 * 1024
+	endsTail = 48 * 1024
+)
+
+// endsBuffer keeps the first endsHead and the last endsTail bytes of what is
+// written and counts the bytes in between.
+type endsBuffer struct {
+	head []byte
+	tail []byte // a ring of endsTail bytes once full
+	pos  int    // where the next tail byte goes, once the ring is full
+	cut  int64
+}
+
+func (e *endsBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := endsHead - len(e.head); room > 0 {
+		k := min(room, len(p))
+		e.head = append(e.head, p[:k]...)
+		p = p[k:]
+	}
+	for len(p) > 0 {
+		if len(e.tail) < endsTail {
+			k := min(endsTail-len(e.tail), len(p))
+			e.tail = append(e.tail, p[:k]...)
+			p = p[k:]
+			continue
+		}
+		k := min(endsTail-e.pos, len(p))
+		copy(e.tail[e.pos:], p[:k])
+		e.cut += int64(k)
+		e.pos = (e.pos + k) % endsTail
+		p = p[k:]
+	}
+	return n, nil // never block the child
+}
+
+// Bytes is the head, a marker with the number of bytes left out (when any),
+// and the tail in order.
+func (e *endsBuffer) Bytes() []byte {
+	tail := append(append([]byte{}, e.tail[e.pos:]...), e.tail[:e.pos]...)
+	if e.cut == 0 {
+		return append(append([]byte{}, e.head...), tail...)
+	}
+	out := append([]byte{}, e.head...)
+	out = append(out, fmt.Sprintf("\n[... %d bytes cut ...]\n", e.cut)...)
+	return append(out, tail...)
+}
+
+// EndsRunner is a Runner that keeps the start and the end of a long output
+// (and says how much it cut) instead of only the start.
+type EndsRunner interface {
+	RunEnds(ctx context.Context, bin string, args ...string) (out []byte, cut int64, err error)
+}
+
+// RunEnds is Run, keeping the first 16 KiB and the last 48 KiB of the output.
+func (SystemRunner) RunEnds(ctx context.Context, bin string, args ...string) ([]byte, int64, error) {
+	if !allowedBinaries[bin] || filepath.Clean(bin) != bin {
+		return nil, 0, fmt.Errorf("actions: %q is not an allowed program", bin)
+	}
+	for _, a := range args {
+		if strings.ContainsRune(a, 0) {
+			return nil, 0, errors.New("actions: NUL byte in argument")
+		}
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive"}
+	cmd.Dir = "/"
+	var out endsBuffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err := cmd.Run()
+	b := out.Bytes()
+	if err != nil {
+		logFailure(bin, err, b)
+	}
+	return b, out.cut, err
+}
+
 // SystemRunner runs programs without a shell, with a minimal environment.
 type SystemRunner struct{}
 

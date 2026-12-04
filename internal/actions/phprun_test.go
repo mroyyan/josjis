@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -610,5 +611,59 @@ func TestAGitDeployAndAnArtifactCanStopAtPrepared(t *testing.T) {
 	sha2 := st.put(t, "example.com", good(t))
 	if _, err := run(ArtifactActivate, st.e, `{"domain":"example.com","sha256":"`+sha2+`","prepare":true}`); err == nil || !strings.Contains(err.Error(), "release mode") {
 		t.Fatalf("%v", err)
+	}
+}
+
+// endsRig is a runner that keeps the ends of a long output, like SystemRunner.
+type endsRig struct{ *cmdRunner }
+
+func (r endsRig) RunEnds(ctx context.Context, bin string, args ...string) ([]byte, int64, error) {
+	var b endsBuffer
+	out, err := r.cmdRunner.Run(ctx, bin, args...)
+	b.Write(out)
+	return b.Bytes(), b.cut, err
+}
+
+func TestEndsBufferKeepsTheStartAndTheEnd(t *testing.T) {
+	var b endsBuffer
+	total := 0
+	for i := 0; total < 300000; i++ {
+		line := []byte(fmt.Sprintf("line %06d\n", i))
+		// odd chunk sizes, so the ring wraps in the middle of lines
+		for len(line) > 0 {
+			k := min(len(line), 3+i%5)
+			b.Write(line[:k])
+			line = line[k:]
+		}
+		total += 12
+	}
+	out := string(b.Bytes())
+	if !strings.HasPrefix(out, "line 000000\n") || !strings.HasSuffix(out, fmt.Sprintf("line %06d\n", total/12-1)) {
+		t.Fatalf("ends lost: %q ... %q", out[:30], out[len(out)-30:])
+	}
+	if want := fmt.Sprintf("[... %d bytes cut ...]", total-endsHead-endsTail); !strings.Contains(out, want) || b.cut != int64(total-endsHead-endsTail) {
+		t.Fatalf("marker: cut %d, want %s", b.cut, want)
+	}
+	if len(out) > endsHead+endsTail+60 {
+		t.Fatalf("too long: %d", len(out))
+	}
+	var s endsBuffer
+	s.Write([]byte("hello"))
+	if string(s.Bytes()) != "hello" || s.cut != 0 {
+		t.Fatalf("%q", s.Bytes())
+	}
+}
+
+func TestAFailedMigrationShowsTheEndOfItsOutput(t *testing.T) {
+	e, _, c := preparedRig(t)
+	c.out = []byte(strings.Repeat("migrating table\n", 8000) + "SQLSTATE[23000]: the real error pass hunter2-db-pass\n")
+	c.err = exitErr(1)
+	e.Run = endsRig{c}
+	res, err := runCmd(e, `{"domain":"shop.example.com","release":"`+prepID+`","command":"config-cache"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OutputCut || !strings.Contains(res.Output, "the real error") || strings.Contains(res.Output, "hunter2-db-pass") || !strings.Contains(res.Note, "last 48 KiB") {
+		t.Fatalf("%v %q %q", res.OutputCut, res.Output, res.Note)
 	}
 }

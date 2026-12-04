@@ -741,7 +741,17 @@ var ReleaseRun = &Def{
 		argv := releaseRunArgv(s, phpCLIFor(env, s), dest, m.Writable, cmd.Argv)
 		rctx, cancel := context.WithTimeout(ctx, releaseRunLimit+30*time.Second)
 		start := releaseRunNow()
-		out, rerr := env.Run.Run(rctx, systemdRun, argv...)
+		var out []byte
+		var rerr error
+		var cutBytes int64
+		if er, ok := env.Run.(EndsRunner); ok {
+			out, cutBytes, rerr = er.RunEnds(rctx, systemdRun, argv...)
+		} else {
+			out, rerr = env.Run.Run(rctx, systemdRun, argv...)
+			if len(out) >= maxOutput {
+				cutBytes = -1 // the runner kept only the start; the size is not known
+			}
+		}
 		elapsed := releaseRunNow().Sub(start)
 		// Read the context before cancel: afterwards its error is always set
 		// ("canceled"), which made every failing command look timed out.
@@ -759,9 +769,12 @@ var ReleaseRun = &Def{
 		}
 		res.OK = rerr == nil
 		res.Output, res.OutputCut = runOutput(out, knownSecrets(env, runEnvFiles(s, dest)))
-		if len(out) >= maxOutput {
+		if cutBytes < 0 {
 			res.OutputCut = true
 			res.Note = "the output was longer than 64 KiB; only its first 64 KiB were kept"
+		} else if cutBytes > 0 {
+			res.OutputCut = true
+			res.Note = "the output was longer than 64 KiB; the first 16 KiB and the last 48 KiB were kept (" + strconv.FormatInt(cutBytes, 10) + " bytes in between were cut)"
 		}
 		switch {
 		case res.TimedOut:
