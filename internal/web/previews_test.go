@@ -108,6 +108,7 @@ func TestAnArtifactPreviewNeedsAWaitingBuildAndPassesItsHash(t *testing.T) {
 	if w := f.upload(pvSite, sha, key, b, "?branch=feature/x"); w.Code != 201 {
 		t.Fatal(w.Code)
 	}
+	settle(f)
 	f.agent.replies["preview.create"] = `{"domain":"` + pvCopy + `","preview":true}`
 	admin.reauth("owner")
 	if w := admin.do("POST", "/api/v1/sites/"+pvSite+"/previews", map[string]string{"branch": "feature/x", "sha256": sha}); w.Code != 202 {

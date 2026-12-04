@@ -22,8 +22,11 @@ import (
 //	josjis artifacts activate SITE SHA256                   needs a session and a code
 //	josjis artifacts discard SITE SHA256
 //	josjis artifacts keys SITE | key-new SITE --name N [--days D] | key-revoke SITE ID
+//	josjis artifacts auto SITE                              whether a tagged build goes live by itself
+//	josjis artifacts auto SITE --on --branch B --yes        turn that on (a code is asked for)
+//	josjis artifacts auto SITE --off                        turn it off
 
-const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 [--prepare] | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] | artifacts key-revoke SITE ID"
+const artifactUsage = "usage: josjis artifacts SITE | artifacts upload SITE FILE.tar.gz [--branch NAME] [--key-file FILE] | artifacts activate SITE SHA256 [--prepare] | artifacts discard SITE SHA256 | artifacts keys SITE | artifacts key-new SITE --name NAME [--days N] | artifacts key-revoke SITE ID | artifacts auto SITE [--on --branch NAME --yes | --off]"
 
 // artifactKey reads the artifact key from a file or the environment, never from
 // an argument, where ps would show it.
@@ -94,7 +97,7 @@ func (e *Env) artifactUpload(ctx context.Context, o *opts, pos []string) error {
 		_, err := e.Stdout.Write(out)
 		return err
 	}
-	fmt.Fprintf(e.Stdout, "Waiting for an administrator to activate it: sha256 %s\n", sha)
+	fmt.Fprintf(e.Stdout, "Stored, sha256 %s. It waits for an administrator to activate it, unless the site has auto-activation turned on for this build's branch: then it goes live by itself.\n", sha)
 	return nil
 }
 
@@ -108,6 +111,7 @@ func (e *Env) artifacts(ctx context.Context, c *panelclient.Client, o *opts, pos
 		if o.json {
 			return e.printJSON(out)
 		}
+		e.printAuto(out)
 		rows := [][]string{{"SHA256", "UPLOADED", "SIZE", "FILES", "KEY", "BRANCH"}}
 		list, _ := out["artifacts"].([]any)
 		for _, it := range list {
@@ -124,6 +128,8 @@ func (e *Env) artifacts(ctx context.Context, c *panelclient.Client, o *opts, pos
 		}
 		table(e.Stdout, rows)
 		return nil
+	case len(pos) == 2 && pos[0] == "auto":
+		return e.artifactAuto(ctx, c, o, pos[1])
 	case len(pos) == 3 && pos[0] == "activate":
 		body := map[string]any{}
 		if o.prepare {
@@ -185,4 +191,79 @@ func unixDay(v any) string {
 		return "-"
 	}
 	return time.Unix(int64(f), 0).Format("2006-01-02")
+}
+
+// printAuto says whether builds go live by themselves, from the artifact list's "auto".
+func (e *Env) printAuto(out map[string]any) {
+	a, _ := out["auto"].(map[string]any)
+	if a == nil {
+		return
+	}
+	if on, _ := a["enabled"].(bool); on {
+		fmt.Fprintf(e.Stdout, "Auto-activation: ON for branch %s (a build uploaded with that branch goes live by itself)\n", str(a["branch"]))
+	} else {
+		fmt.Fprintln(e.Stdout, "Auto-activation: off (an administrator activates each build)")
+		if r, _ := a["reason"].(string); r != "" {
+			fmt.Fprintf(e.Stdout, "  It was %s.\n", r)
+		}
+	}
+	if f, _ := a["failures"].(float64); f > 0 {
+		fmt.Fprintf(e.Stdout, "  Failed activations in a row: %d\n", int(f))
+	}
+}
+
+const autoWarning = `Auto-activation lets whoever holds an artifact key for this site change what it serves, with no one in the loop:
+a build uploaded with the branch tag goes live by itself. Only builds tagged with exactly that branch do; a failed
+build is put back; three failures in a row switch it off. A PHP site in release mode is only switched: no migration
+runs. Keep the key as a CI secret that only the protected branch can read.`
+
+// artifactAuto shows, turns on (one branch, typed confirmation, a fresh code) or off the opt-in.
+func (e *Env) artifactAuto(ctx context.Context, c *panelclient.Client, o *opts, site string) error {
+	path := "/api/v1/sites/" + segment(site) + "/artifacts/auto"
+	switch {
+	case o.on && o.off:
+		return errors.New("choose --on or --off, not both")
+	case o.on:
+		if o.branch == "" {
+			return errors.New("--on needs --branch NAME: only builds uploaded with that branch go live by themselves")
+		}
+		if o.confirm != "" && o.confirm != site {
+			return errors.New("--confirm must be the site's domain")
+		}
+		if !o.yes && o.confirm == "" {
+			fmt.Fprintln(e.Stderr, autoWarning)
+			return errors.New("add --yes to confirm (or --confirm " + site + ")")
+		}
+		var out map[string]any
+		if err := c.Do(ctx, "PUT", path, map[string]any{"enabled": true, "branch": o.branch, "confirm": site}, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		fmt.Fprintf(e.Stdout, "Auto-activation is ON for %s, branch %s.\n", site, o.branch)
+		if w, _ := out["warning"].(string); w != "" {
+			fmt.Fprintln(e.Stdout, "Note: "+w)
+		}
+		return nil
+	case o.off:
+		var out map[string]any
+		if err := c.Do(ctx, "PUT", path, map[string]any{"enabled": false}, &out); err != nil {
+			return err
+		}
+		if o.json {
+			return e.printJSON(out)
+		}
+		fmt.Fprintf(e.Stdout, "Auto-activation is off for %s.\n", site)
+		return nil
+	}
+	var out map[string]any
+	if err := c.Do(ctx, "GET", "/api/v1/sites/"+segment(site)+"/artifacts", nil, &out); err != nil {
+		return err
+	}
+	if o.json {
+		return e.printJSON(out["auto"])
+	}
+	e.printAuto(out)
+	return nil
 }

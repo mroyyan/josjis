@@ -52,6 +52,7 @@ type artifactState struct {
 	limit *ratelimit.Limiter // uploads per key and per address
 	sem   chan struct{}      // uploads running at once
 	mu    sync.Mutex         // the staging folder
+	auto  sync.WaitGroup     // activations after an upload (tests wait for them)
 }
 
 func newArtifactState() artifactState {
@@ -256,6 +257,15 @@ func (s *Server) handleArtifactUpload(w http.ResponseWriter, r *http.Request) {
 	_ = s.cfg.DB.TouchArtifactKey(r.Context(), key.ID, s.cfg.DB.Now().Unix())
 	s.audit(r.Context(), "key:"+key.Name, "artifact.upload", domain, ip, "ok", "sha256 "+sha+", "+strconv.FormatInt(n, 10)+" bytes, "+strconv.Itoa(sum.Files)+" files"+branchNote(branch))
 	writeJSON(w, http.StatusCreated, map[string]any{"sha256": sha, "size": n, "files": sum.Files, "bytes": sum.Bytes, "branch": branch, "state": "waiting"})
+	// The one place a build can go live with no person present: only a build
+	// tagged with a branch, and the agent decides (autoActivate).
+	if branch != "" && s.cfg.Agent != nil {
+		s.artifacts.auto.Add(1)
+		go func(ag Agent, keyName string) {
+			defer s.artifacts.auto.Done()
+			s.autoActivate(ag, domain, sha, branch, keyName, ip)
+		}(s.cfg.Agent, key.Name)
+	}
 }
 
 func branchNote(b string) string {
@@ -352,7 +362,18 @@ func (s *Server) handleArtifactList(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []artifactMeta{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"artifacts": list, "max_bytes": s.artifactMax()})
+	out := map[string]any{"artifacts": list, "max_bytes": s.artifactMax()}
+	auto := autoState{}
+	if s.cfg.Agent != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		var err error
+		if auto, err = s.autoStatus(ctx, s.cfg.Agent, d, actorOf(r)); err != nil {
+			out["auto_error"] = true
+		}
+	}
+	out["auto"] = auto
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleArtifactDiscard(w http.ResponseWriter, r *http.Request) {
@@ -550,6 +571,7 @@ func init() {
 	extraRoutes = append(extraRoutes, func(s *Server, mux *http.ServeMux) {
 		mux.Handle("PUT /api/v1/sites/{domain}/artifacts/{sha256}", s.artifactKey(http.HandlerFunc(s.handleArtifactUpload)))
 		mux.Handle("GET /api/v1/sites/{domain}/artifacts", s.api(store.RoleOperator, "deployments:read", http.HandlerFunc(s.handleArtifactList)))
+		mux.Handle("PUT /api/v1/sites/{domain}/artifacts/auto", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleArtifactAuto)))
 		mux.Handle("DELETE /api/v1/sites/{domain}/artifacts/{sha256}", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleArtifactDiscard)))
 		mux.Handle("POST /api/v1/sites/{domain}/artifacts/{sha256}/activate", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleArtifactActivate)))
 		mux.Handle("GET /api/v1/sites/{domain}/artifact-keys", s.authed(store.RoleAdmin, http.HandlerFunc(s.handleArtifactKeyList)))
