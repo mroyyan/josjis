@@ -87,11 +87,19 @@
 
   function newKey() {
     J.modal('New artifact key for ' + site, function (body, close) {
-      body.appendChild(el('p', 'jj-dtext', 'The key can do one thing: offer a build to this site. It cannot deploy, read anything or call any other part of the panel. It is shown once and stored only as a hash.'));
-      var name = el('input', 'field'); name.placeholder = 'Name, for example github-actions'; name.maxLength = 40; name.autocomplete = 'off'; name.setAttribute('aria-label', 'Key name');
-      body.appendChild(name);
-      var days = el('input', 'field'); days.placeholder = 'Days until it expires (default 90, at most 365)'; days.inputMode = 'numeric'; days.autocomplete = 'off'; days.setAttribute('aria-label', 'Days until the key expires');
-      body.appendChild(days);
+      function frow(label, node, hint) {
+        var r = el('div', 'jj-frow');
+        r.appendChild(el('label', 'jj-flabel', label));
+        r.appendChild(node);
+        if (hint) { r.appendChild(el('div', 'jj-fhint', hint)); }
+        return r;
+      }
+      body.appendChild(el('p', 'jj-dtext', 'Your CI uses this key to upload a finished build to this site. It cannot deploy anything else, read data, or reach any other part of the panel.'));
+      var name = el('input', 'field'); name.placeholder = 'github-actions'; name.maxLength = 40; name.autocomplete = 'off'; name.spellcheck = false;
+      body.appendChild(frow('Name', name, 'So you can tell the keys apart later.'));
+      var days = el('input', 'field'); days.placeholder = '90'; days.inputMode = 'numeric'; days.autocomplete = 'off';
+      body.appendChild(frow('Valid for (days)', days, 'Up to 365. Empty means 90.'));
+      body.appendChild(el('p', 'jj-fhint', 'The key is shown once and only its hash is stored.'));
       var msg = el('div', 'jj-dmsg'); msg.setAttribute('role', 'alert'); body.appendChild(msg);
       var go = el('button', 'fm-btn fm-primary jj-addgo', 'Create the key'); go.type = 'button';
       go.addEventListener('click', function () {
