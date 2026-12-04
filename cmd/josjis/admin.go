@@ -31,6 +31,7 @@ func runInitAdmin(args []string) error {
 	fs := flag.NewFlagSet("init-admin", flag.ContinueOnError)
 	data := fs.String("data", "/var/lib/josjis", "data directory")
 	name := fs.String("user", "owner", "administrator username")
+	noQR := fs.Bool("no-qr", false, "do not draw a QR code for the two-factor key (the key is printed as text)")
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
@@ -72,14 +73,14 @@ func runInitAdmin(args []string) error {
 	fmt.Println()
 	fmt.Println("Administrator created:", *name)
 	fmt.Println()
-	fmt.Println("1. Add this key to your authenticator app (or paste the URI into a QR generator you trust):")
-	fmt.Println("   ", c.OTPAuthURI)
-	fmt.Println("   key:", c.SecretBase32)
+	stdoutScreen(*noQR).printTOTP(c.OTPAuthURI, c.SecretBase32)
 	fmt.Println()
 	fmt.Println("2. Save these recovery codes somewhere safe. Each works once and they are not shown again:")
 	for _, r := range c.RecoveryCodes {
 		fmt.Println("   ", r)
 	}
+	fmt.Println()
+	fmt.Println("Do not close this window before the recovery codes are saved: if you lose your authenticator app, they are the only way back in.")
 	return nil
 }
 

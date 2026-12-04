@@ -5,6 +5,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ## [Unreleased]
 
 ### Added
+- `josjis init-admin` shows the two-factor key as a QR code in the terminal (scan it with an authenticator app), above the text key and URI, which stay. It is drawn black on white so it works on dark and light themes. No QR (text only) with the new `--no-qr` flag, when the output is not a terminal, when `NO_COLOR` is set, or when the terminal is too narrow (a plain message says so). The recovery codes stay last on the screen, followed by a reminder to save them. The secret is only printed, never logged or written elsewhere.
 - `internal/qr`: a small QR code encoder (byte mode, level M, versions 1 to 10) written for Josjis with no new dependency and no copied code (see [third-party notices](docs/third-party.md)), and a terminal renderer. It is checked against the specification's tables and, when `qrencode` is installed, against `qrencode` itself.
 
 ## [0.38.0] - 2026-12-04

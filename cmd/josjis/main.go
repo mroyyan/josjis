@@ -108,7 +108,7 @@ Usage:
                       talk to a panel from the command line (see: josjis help)
   josjis rollback     go back to the previous program after an update (root)
   josjis backup-decrypt --key FILE --in FILE [--out FILE]
-  josjis init-admin   [--data DIR] [--user NAME]
+  josjis init-admin   [--data DIR] [--user NAME] [--no-qr]
   josjis ssh-keys allow [--minutes 10]
                       approve one SSH key change from the panel, on this server (root)
   josjis unlock-user  --user NAME [--data DIR]   clear the lock of an account (root or the josjis user)
