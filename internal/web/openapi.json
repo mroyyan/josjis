@@ -3481,6 +3481,38 @@
         "x-token-scope": "deployments:read"
       }
     },
+    "/api/v1/sites/{domain}/artifacts/auto": {
+      "put": {
+        "operationId": "put_sites_domain_artifacts_auto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "403": {
+            "description": "The role or token scope is not enough, or a fresh second factor is needed (code reauth_required)."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/sites/{domain}/artifacts/{sha256}": {
       "delete": {
         "operationId": "delete_sites_domain_artifacts_sha256",

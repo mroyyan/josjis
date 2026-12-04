@@ -160,6 +160,7 @@ func TestUploadStoresAnInertArchiveAndAuditsIt(t *testing.T) {
 	if w.Code != 201 {
 		t.Fatalf("%d %s", w.Code, body(w))
 	}
+	settle(f) // a tagged build makes the panel ask the agent whether the site auto-activates
 	files := stagedFiles(t, f, "example.com")
 	if len(files) != 2 || !strings.HasPrefix(strings.Join(files, ","), sha) {
 		t.Fatalf("staged: %v", files)
@@ -177,8 +178,12 @@ func TestUploadStoresAnInertArchiveAndAuditsIt(t *testing.T) {
 			t.Errorf("audit lacks %q", want)
 		}
 	}
-	// Nothing was sent to the agent: an upload never runs anything.
+	// Nothing but a read of the auto-activation setting went to the agent (a
+	// tagged build only): an upload never runs anything.
 	for _, c := range f.agent.calls {
+		if strings.HasPrefix(c, "artifact.auto.status") {
+			continue
+		}
 		if strings.HasPrefix(c, "artifact.") || strings.HasPrefix(c, "deploy.") {
 			t.Fatalf("the upload reached the agent: %s", c)
 		}
