@@ -38,25 +38,29 @@
 
 Not a panel decision, but a per-app user choice. What remains to be decided is whether the first runtime driver (Go) supports both from the start or native first. Native is lighter, containers are better isolated.
 
-### 2. Optional private network
-
-Decided and built: WireGuard and Tailscale (Tailscale as guidance only, see the table). Headscale works through the Tailscale mode but is not set up by Josjis.
-
 ### 3. Tuning profile thresholds
 
 The RAM limits for the Tiny, Small, Medium, and Large profiles in [performance.md](performance.md) are preliminary and need adjusting based on measurements.
 
+## Decided in detail
+
+These were open in the first design. They are decided; the table above has the short version.
+
+### 2. Optional private network
+
+Decided and built: WireGuard and Tailscale (Tailscale as guidance only, see the table). Headscale works through the Tailscale mode but is not set up by Josjis.
+
 ### 4. How components are installed
 
-From the distro's official package repo and the project's official repo, with signature verification. The supported distros still need to be decided (Ubuntu LTS and Debian first).
+From the distribution's own package repositories, with the signatures apt checks. A third-party repository is used only as an explicit, confirmed step with a signing key built into the program: Sury for extra PHP versions (decision 9) and MongoDB's own repository (decision 10). Supported systems: Debian 12 and 13 and Ubuntu 24.04, on amd64 and arm64 (MongoDB only where the vendor builds it).
 
 ### 5. PHP support
 
-PHP has no build step. The deploy model needs to be decided (file sync, `composer install`, one FPM pool per website).
+A PHP site gets its own PHP-FPM pool and system user, a PHP version per site, and limits from a safe list. PHP has no build step, so the deploy models are: files uploaded by the file manager or SFTP; a build from CI offered with an artifact key (the main way); a Git deploy of a branch that already holds the finished files, including `vendor/`; and **release mode** for Laravel and Symfony (read-only releases, a persistent `data/` folder, prepared releases, a fixed list of release commands run as the site, rollback). Nothing runs `composer install` or a build on the server: see [php-deploy-design.md](php-deploy-design.md) and [deploy-git.md](deploy-git.md).
 
 ### 6. Panel data storage
 
-Local SQLite. A backup plan and data-key encryption are needed.
+Local SQLite (pure Go, no server), under the service user's data folder with mode 0700. Secrets the panel must read again (TOTP seeds, webhook secrets, stored credentials) are sealed with XChaCha20-Poly1305 under `master.key`, which lives beside the database. Backups of the panel's data and of sites and databases are encrypted, with a key that can be used offline (`josjis backup-decrypt`). The audit log is hash-chained. What a compromised panel can read is described in [threat-model.md](threat-model.md).
 
 ### 7. License
 

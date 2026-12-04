@@ -86,7 +86,7 @@ Installed only if you choose it, from the distribution's own repositories (`crow
 
 ## Vulnerability disclosure
 
-[`SECURITY.md`](../SECURITY.md) holds the reporting policy, the scope and the known limits. Its contact address and PGP key are still to be published.
+[`SECURITY.md`](../SECURITY.md) holds the reporting policy, the scope and the known limits. Reports go through GitHub's private vulnerability reporting (the repository's Security tab); there is no e-mail address or PGP key.
 
 ## When one site is hacked
 

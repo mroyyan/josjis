@@ -2,9 +2,11 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. Report privately to the maintainers. A contact address and PGP key will be listed here before the first public release.
+Please do not open a public issue for security problems. Report privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** (private vulnerability reporting, <https://github.com/mroyyan/josjis/security/advisories/new>). Only the maintainers can see the report, and it stays private until a fix is released. There is no e-mail address or PGP key for reports.
 
-Include the version or commit, steps to reproduce, and the impact you expect.
+Include the version or commit, steps to reproduce, and the impact you expect. A panel that is reachable from the internet (the opt-in public mode) makes a report about sign-in, sessions, rate limits, the certificate handling or the installer especially valuable: say if you tested against a public panel you own.
+
+You get an answer within a few days. This is a small project run by one maintainer, so there is no bounty; reporters are credited in the release notes unless they prefer not to be.
 
 ## Scope
 

@@ -158,7 +158,7 @@ Everything is indexed in **[docs/README.md](docs/README.md)**: getting started, 
 
 ## Project
 
-- **Report a vulnerability** privately, not in a public issue: see [SECURITY.md](SECURITY.md). (A contact address is still to be published there.)
+- **Report a vulnerability** privately, not in a public issue: see [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting: the repository's Security tab, Report a vulnerability).
 - **Contribute or build it:** [development](docs/development.md) (build, layout, checks) and [testing](docs/testing.md) (`make test`, fuzzing, end-to-end tests, trying a change on a real server).
 - **Versions:** SemVer, one `VERSION` file and a changelog entry for every change; the last release is v0.38.0 and the work since is listed under "Unreleased" in the [changelog](CHANGELOG.md).
 
