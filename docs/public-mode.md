@@ -1,6 +1,6 @@
 # Public mode (opt-in)
 
-By default the panel is **private**: it listens on `127.0.0.1` only, on a random port, and you reach it through an SSH tunnel or a private network such as Tailscale. That is the safest way and it stays the default.
+By default the panel is **private**: it listens on `127.0.0.1` only, on a random port, and you reach it through an SSH tunnel or a private network (WireGuard or Tailscale, see [private-access.md](private-access.md)). That is the safest way and it stays the default. Only one way is on at a time: `sudo josjis access wireguard enable` (or `tailscale`, or `ssh`) switches the public mode off cleanly, and `sudo josjis public enable` switches a private network off.
 
 Public mode is the official, supported way to open the panel to the internet when you really want that: **the server's public IP address**, HTTPS with a free Let's Encrypt certificate for that address, on the panel's own port. A domain name can be added later. It is off until you turn it on, and one command turns it off again.
 

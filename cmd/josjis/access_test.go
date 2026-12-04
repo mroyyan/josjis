@@ -55,7 +55,7 @@ func TestAccessMessageWithAPublicAddress(t *testing.T) {
 	for _, want := range []string{
 		"ssh -L 23456:127.0.0.1:23456 ubuntu@15.232.145.55", "http://127.0.0.1:23456", "init-admin --data /var/lib/josjis",
 		"sudo systemctl enable --now josjis-agent josjis-panel", "/etc/josjis/panel.env",
-		"Cannot reach it? Use the tunnel above, or Tailscale, or the opt-in public mode:", "docs/public-mode.md",
+		"josjis access wireguard enable", "josjis access tailscale enable", "docs/private-access.md", "docs/public-mode.md",
 	} {
 		if !strings.Contains(m, want) {
 			t.Errorf("missing %q in:\n%s", want, m)

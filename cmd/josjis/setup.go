@@ -38,6 +38,15 @@ type setupEnv struct {
 	SudoUser string
 	// Public, when set, also sets up the public mode (setup --public).
 	Public *setupPublic
+	// Network, when set, also sets up a private network (setup --access wireguard|tailscale).
+	Network *setupNetwork
+}
+
+// setupNetwork is the private network requested with setup --access.
+type setupNetwork struct {
+	Env    publicEnv
+	Mode   string // wireguard or tailscale
+	Client string // the first WireGuard device
 }
 
 // setupPublic is the public mode requested with setup --public.
@@ -62,9 +71,28 @@ func runSetup(args []string) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
 	public := fs.Bool("public", false, "also set up the opt-in public mode, at this server's public IP address; see docs/public-mode.md")
+	access := fs.String("access", "", "also set up a private network: wireguard or tailscale; see docs/private-access.md")
+	client := fs.String("client", "", "with --access wireguard: the name of the first device")
 	pf := registerPublicFlags(fs, false)
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
+	}
+	var sn *setupNetwork
+	switch *access {
+	case "":
+	case "wireguard", "tailscale":
+		if *public {
+			return usageError("--public and --access are two different ways; choose one")
+		}
+		if *client != "" && (*access != "wireguard" || !validName(*client)) {
+			return usageError("--client NAME belongs to --access wireguard; a name uses letters, digits, - and _")
+		}
+		sn = &setupNetwork{Env: realPublicEnv(), Mode: *access, Client: *client}
+	default:
+		return usageError("--access is wireguard or tailscale here (public is --public; the SSH tunnel needs nothing)")
+	}
+	if *access == "" && *client != "" {
+		return usageError("--client belongs to --access wireguard")
 	}
 	var sp *setupPublic
 	if *public {
@@ -81,8 +109,8 @@ func runSetup(args []string) error {
 		return err
 	}
 	return doSetup(setupEnv{
-		Public: sp,
-		Self:   self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
+		Public: sp, Network: sn,
+		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -166,6 +194,20 @@ func doSetup(e setupEnv) error {
 		pe.Root, pe.IsUID, pe.Out = e.Root, e.IsUID, e.Out
 		fmt.Fprint(e.Out, "Installed. Now the public mode.\n\n")
 		return enablePublic(pe, e.Public.Opts)
+	}
+	if e.Network != nil {
+		// Like the public mode: nothing is started here, and the panel is private in every case.
+		pe := e.Network.Env
+		pe.Root, pe.IsUID, pe.Out = e.Root, e.IsUID, e.Out
+		fmt.Fprint(e.Out, "Installed. Now the private network.\n\n")
+		if e.Network.Mode == "wireguard" {
+			return enableWireGuard(pe, wgOpts{Client: e.Network.Client})
+		}
+		return enableTailscale(pe)
+	}
+	if mode, _, _ := (publicEnv{Root: e.Root}).currentMode(); mode == "wireguard" || mode == "tailscale" {
+		fmt.Fprintf(e.Out, "Installed.\n\nThe panel is on a private network (%s) and stays so.\nSee: sudo josjis access status   (go back to the SSH tunnel: sudo josjis access ssh enable)\n", mode)
+		return nil
 	}
 	if c, ok := (publicEnv{Root: e.Root}).readPanelEnv(); ok && c.isPublic() {
 		fmt.Fprintf(e.Out, "Installed.\n\nThe panel is in public mode and stays so: %s\nSee: josjis public status   (turn it off: sudo josjis public disable)\n", c.origin())

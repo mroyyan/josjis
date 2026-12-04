@@ -3,7 +3,7 @@
 #
 #   curl -fsSLO https://github.com/mroyyan/josjis/releases/latest/download/install.sh
 #   less install.sh    # read it first
-#   sudo sh install.sh [vX.Y.Z] [--access public|ssh]
+#   sudo sh install.sh [vX.Y.Z] [--access ssh|wireguard|tailscale|public]
 #
 # Nothing is started. After this, create the administrator and enable the services
 # as printed at the end. The panel is private (loopback only) unless you opt in:
@@ -13,7 +13,9 @@
 # sets up the public mode as well: HTTPS with a Let's Encrypt certificate for the server's public
 # IP address, on the panel's own port (a domain name can be set later, in Settings). On a terminal,
 # without --access, a short menu asks. --access ssh (the default) keeps the panel private.
-# Read docs/public-mode.md first.
+# Read docs/public-mode.md first. The private networks (--access wireguard [--client NAME],
+# --access tailscale) are explained in docs/private-access.md; the panel stays unreachable from the
+# internet in both.
 set -eu
 
 REPO="mroyyan/josjis"
@@ -44,24 +46,27 @@ fi
 
 # --- access begin (internal/installscript tests run this part)
 # How the panel will be reached. One function per mode; a new mode is one more function and one
-# more line in the `case` below. Arguments: an optional version, `--access MODE`, and the options
-# of the public mode, which are passed on to `josjis setup --public`.
+# more line in the `case` below. Arguments: an optional version, `--access MODE`, `--client NAME`
+# (the first WireGuard device) and the options of the public mode. What is decided here is passed on
+# to `josjis setup` as SETUP_MODE: public, wireguard, tailscale or nothing (ssh).
 TAG=""
 ACCESS=""
+CLIENT=""
 PUBLIC_OPTS=0
 TTY="${JOSJIS_TTY:-/dev/tty}"
+SETUP_MODE=""
 
 # ssh: the panel stays private; `josjis setup` prints the tunnel instructions at the end.
 access_ssh() { :; }
 
 # public: the panel gets a certificate for the server's public IP address and listens on it.
-access_public() { SETUP_PUBLIC=1; }
+access_public() { SETUP_MODE=public; }
 
-# wireguard, tailscale: not built yet.
-access_unavailable() {
-  echo "error: $1 is not available yet in this version. Use the SSH tunnel (--access ssh) or the public address (--access public)." >&2
-  exit 1
-}
+# wireguard: a private network with the owner's devices; `josjis setup` makes the keys and the QR code.
+access_wireguard() { SETUP_MODE=wireguard; }
+
+# tailscale: the panel listens on the server's Tailscale address; `josjis setup` guides the sign-in.
+access_tailscale() { SETUP_MODE=tailscale; }
 
 # The questions are read from the terminal itself, because the script may be piped from curl.
 access_prompt() {
@@ -69,17 +74,27 @@ access_prompt() {
 
 How do you want to reach the panel?
 
-  1) SSH tunnel (recommended)
-     The panel stays private on this server. From your computer you open a tunnel with ssh and
-     browse to http://127.0.0.1:PORT. Nothing is exposed to the internet.
+PRIVATE: nothing is open to the internet, only you can reach the panel.
 
-  2) Public address
-     The panel is reachable from anywhere at https://SERVER-IP:PORT, with a free Let's Encrypt
-     certificate for the address. You must open port 80 and the panel's port in your cloud
-     firewall, and every account needs two-factor authentication. Read docs/public-mode.md.
+  1) SSH tunnel (recommended if you are unsure)
+     Nothing to install. You open a secure tunnel from your computer with one ssh command
+     whenever you want to use the panel.
 
-  3) WireGuard (private VPN)    not available yet in this version
-  4) Tailscale (private network) not available yet in this version
+  2) WireGuard (private network)
+     For you if you want to open the panel from your phone and laptop without typing a command.
+     Installs the small WireGuard program from your system; you get a QR code to scan with the
+     free WireGuard app.
+
+  3) Tailscale (private network)
+     For you if you already use Tailscale, or want the easiest sign-in. You need a free Tailscale
+     account and the Tailscale program on this server (the installer shows how).
+
+PUBLIC: anyone on the internet can see the sign-in page.
+
+  4) Public address
+     The panel is reachable from anywhere at https://SERVER-IP:PORT. You must open port 80 and the
+     panel's port in your cloud firewall, and every account needs two-factor authentication.
+     Read docs/public-mode.md first.
 
 MENU
   printf 'Choose 1-4 [1]: ' >&2
@@ -87,9 +102,9 @@ MENU
   read -r ans <"$TTY" || ans=""
   case "$ans" in
     ""|1) ACCESS=ssh ;;
-    2) ACCESS=public ;;
-    3) ACCESS=wireguard ;;
-    4) ACCESS=tailscale ;;
+    2) ACCESS=wireguard ;;
+    3) ACCESS=tailscale ;;
+    4) ACCESS=public ;;
     *) die "'$ans' is not a choice" ;;
   esac
 }
@@ -103,6 +118,10 @@ while [ "$n" -gt 0 ]; do
       [ "$n" -gt 0 ] || die "--access needs a value"
       ACCESS="$1"; shift; n=$((n - 1)) ;;
     --access=*) ACCESS="${a#--access=}" ;;
+    --client)
+      [ "$n" -gt 0 ] || die "--client needs a value"
+      CLIENT="$1"; shift; n=$((n - 1)) ;;
+    --client=*) CLIENT="${a#--client=}" ;;
     --public) ACCESS=public ;;
     --ip|--public-ip|--email)
       [ "$n" -gt 0 ] || die "$a needs a value"
@@ -111,24 +130,42 @@ while [ "$n" -gt 0 ]; do
     --ip=*|--public-ip=*|--email=*|--allow-ip-lookup|--self-signed|--fallback-self-signed)
       PUBLIC_OPTS=1; set -- "$@" "$a" ;;
     --domain|--domain=*) die "a domain name is set after the install: in Settings, or with 'sudo josjis public enable --domain NAME' (see docs/public-mode.md). The installer uses the server's public IP address." ;;
-    *) die "unknown argument '$a' (usage: sh install.sh [vX.Y.Z] [--access public|ssh|wireguard|tailscale] [--ip ADDRESS] [--email ADDRESS])" ;;
+    *) die "unknown argument '$a' (usage: sh install.sh [vX.Y.Z] [--access ssh|wireguard|tailscale|public] [--client NAME] [--ip ADDRESS] [--email ADDRESS])" ;;
   esac
 done
-if [ -z "$ACCESS" ] && [ "$PUBLIC_OPTS" -eq 0 ] && (: <"$TTY") 2>/dev/null; then
+if [ -z "$ACCESS" ] && [ "$PUBLIC_OPTS" -eq 0 ] && [ -z "$CLIENT" ] && (: <"$TTY") 2>/dev/null; then
   access_prompt
 fi
-[ -n "$ACCESS" ] || { [ "$PUBLIC_OPTS" -eq 1 ] && ACCESS=public || ACCESS=ssh; }
-SETUP_PUBLIC=0
+if [ -z "$ACCESS" ]; then
+  if [ "$PUBLIC_OPTS" -eq 1 ]; then ACCESS=public
+  elif [ -n "$CLIENT" ]; then ACCESS=wireguard
+  else ACCESS=ssh; fi
+fi
+if [ -n "$CLIENT" ]; then
+  [ "$ACCESS" = wireguard ] || die "--client NAME belongs to --access wireguard"
+  case "$CLIENT" in
+    *[!A-Za-z0-9_-]*|-*|"") die "a device name uses letters, digits, - and _ (for example: phone)" ;;
+  esac
+  [ "${#CLIENT}" -le 32 ] || die "a device name is at most 32 characters"
+fi
 case "$ACCESS" in
   public) access_public ;;
   ssh)
     [ "$PUBLIC_OPTS" -eq 0 ] || die "--ip, --email and the like belong to --access public"
     access_ssh ;;
-  wireguard|tailscale) access_unavailable "$ACCESS" ;;
-  *) die "unknown access mode '$ACCESS' (public, ssh, wireguard or tailscale)" ;;
+  wireguard|tailscale)
+    [ "$PUBLIC_OPTS" -eq 0 ] || die "--ip, --email and the like belong to --access public"
+    "access_$ACCESS" ;;
+  *) die "unknown access mode '$ACCESS' (ssh, wireguard, tailscale or public)" ;;
 esac
-# What is passed to `josjis setup`: --public and the options for the public mode, or nothing.
-if [ "$SETUP_PUBLIC" -eq 1 ]; then set -- --public "$@"; else set --; fi
+# What is passed to `josjis setup`: --public and the options for the public mode, --access with the
+# private network, or nothing (the SSH tunnel).
+case "$SETUP_MODE" in
+  public) set -- --public "$@" ;;
+  wireguard) if [ -n "$CLIENT" ]; then set -- --access wireguard --client "$CLIENT"; else set -- --access wireguard; fi ;;
+  tailscale) set -- --access tailscale ;;
+  *) set -- ;;
+esac
 # --- access end
 [ -n "$TAG" ] || TAG="$(latest)"
 case "$TAG" in

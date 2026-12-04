@@ -41,3 +41,16 @@ func (s *Server) handlePanelAddressSet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(res)
 }
+
+// handlePanelAccess reports how the panel is reached: an SSH tunnel, a public address, WireGuard or
+// Tailscale (see docs/api.md). It only reads. The way is changed on the server (sudo josjis access ...),
+// never from the panel. A session or a token with the security:read scope.
+func (s *Server) handlePanelAccess(w http.ResponseWriter, r *http.Request) {
+	res, ok := s.callAgentFor(w, r, "panel.access.status", struct{}{}, 45*time.Second)
+	if !ok {
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(res)
+}

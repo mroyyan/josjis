@@ -66,6 +66,11 @@ func TestAccessParsing(t *testing.T) {
 		{"public with equals", []string{"--access=public", "--ip=15.232.145.55"}, "ACCESS=public TAG= ARGS=--public --ip=15.232.145.55"},
 		{"public with options", []string{"v1.0.0", "--access", "public", "--ip", "15.232.145.55", "--email", "a@b.co", "--allow-ip-lookup", "--fallback-self-signed"}, "ACCESS=public TAG=v1.0.0 ARGS=--public --ip 15.232.145.55 --email a@b.co --allow-ip-lookup --fallback-self-signed"},
 		{"--public is an alias", []string{"--public", "--self-signed"}, "ACCESS=public TAG= ARGS=--public --self-signed"},
+		{"wireguard", []string{"--access", "wireguard"}, "ACCESS=wireguard TAG= ARGS=--access wireguard"},
+		{"wireguard with a device name", []string{"v1.2.3", "--access=wireguard", "--client", "my-phone_2"}, "ACCESS=wireguard TAG=v1.2.3 ARGS=--access wireguard --client my-phone_2"},
+		{"wireguard client with equals", []string{"--access", "wireguard", "--client=laptop"}, "ACCESS=wireguard TAG= ARGS=--access wireguard --client laptop"},
+		{"a device name alone means wireguard", []string{"--client", "phone"}, "ACCESS=wireguard TAG= ARGS=--access wireguard --client phone"},
+		{"tailscale", []string{"--access=tailscale"}, "ACCESS=tailscale TAG= ARGS=--access tailscale"},
 		{"public options alone mean public", []string{"--ip", "15.232.145.55"}, "ACCESS=public TAG= ARGS=--public --ip 15.232.145.55"},
 	} {
 		out, errs, code := runAccess(t, nil, c.args...)
@@ -84,8 +89,15 @@ func TestAccessRefusals(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"wireguard", []string{"--access", "wireguard"}, "wireguard is not available yet in this version"},
-		{"tailscale", []string{"--access=tailscale"}, "tailscale is not available yet in this version"},
+		{"client with ssh", []string{"--access", "ssh", "--client", "phone"}, "belongs to --access wireguard"},
+		{"client with tailscale", []string{"--access", "tailscale", "--client", "phone"}, "belongs to --access wireguard"},
+		{"bad device name", []string{"--access", "wireguard", "--client", "a b"}, "device name uses letters"},
+		{"device name with a dash first", []string{"--access", "wireguard", "--client", "-x"}, "device name uses letters"},
+		{"device name with shell characters", []string{"--access", "wireguard", "--client", "x;reboot"}, "device name uses letters"},
+		{"device name too long", []string{"--access", "wireguard", "--client", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "at most 32"},
+		{"client without a value", []string{"--client"}, "needs a value"},
+		{"public options with wireguard", []string{"--access", "wireguard", "--ip", "1.2.3.4"}, "belong to --access public"},
+		{"public options with tailscale", []string{"--access", "tailscale", "--email", "a@b.co"}, "belong to --access public"},
 		{"unknown mode", []string{"--access", "carrier-pigeon"}, "unknown access mode"},
 		{"a domain is not for the installer", []string{"--access", "public", "--domain", "p.example.com"}, "set after the install"},
 		{"domain with equals", []string{"--domain=p.example.com"}, "set after the install"},
@@ -113,9 +125,10 @@ func TestAccessMenuOnATerminal(t *testing.T) {
 	}{
 		{"\n", "ACCESS=ssh TAG= ARGS=", 0},
 		{"1\n", "ACCESS=ssh TAG= ARGS=", 0},
-		{"2\n", "ACCESS=public TAG= ARGS=--public", 0},
-		{"3\n", "", 1},
-		{"4\n", "", 1},
+		{"2\n", "ACCESS=wireguard TAG= ARGS=--access wireguard", 0},
+		{"3\n", "ACCESS=tailscale TAG= ARGS=--access tailscale", 0},
+		{"4\n", "ACCESS=public TAG= ARGS=--public", 0},
+		{"5\n", "", 1},
 		{"9\n", "", 1},
 	} {
 		a := c.answer
@@ -123,12 +136,12 @@ func TestAccessMenuOnATerminal(t *testing.T) {
 		if code != c.code || out != c.want {
 			t.Errorf("answer %q: code %d out %q err %q", c.answer, code, out, errs)
 		}
-		if !strings.Contains(errs, "How do you want to reach the panel?") || !strings.Contains(errs, "SSH tunnel") || !strings.Contains(errs, "Public address") || !strings.Contains(errs, "not available yet in this version") {
+		if !strings.Contains(errs, "How do you want to reach the panel?") || !strings.Contains(errs, "SSH tunnel") || !strings.Contains(errs, "Public address") || !strings.Contains(errs, "WireGuard") || !strings.Contains(errs, "Tailscale") || strings.Contains(errs, "not available yet") {
 			t.Errorf("answer %q: the menu does not explain the choices:\n%s", c.answer, errs)
 		}
 	}
 	// With --access (or public options) there is no question.
-	a := "2\n"
+	a := "4\n"
 	if out, errs, code := runAccess(t, &a, "--access", "ssh"); code != 0 || out != "ACCESS=ssh TAG= ARGS=" || strings.Contains(errs, "How do you want") {
 		t.Errorf("asked although --access was given: %q %q", out, errs)
 	}
