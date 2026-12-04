@@ -159,9 +159,10 @@ func enableTailscale(e publicEnv) error {
 	if err := e.writeDropin(tsUnit); err != nil {
 		return err
 	}
-	extra := ""
+	// The 100.x address is local to the whole machine: only Tailscale's own range may connect.
+	extra := "--only-from " + tailscaleRange
 	if dns != "" {
-		extra = "--allow-host " + hostPort(dns, port)
+		extra += " --allow-host " + hostPort(dns, port)
 	}
 	c, err := e.setPanelListen(hostPort(ip.String(), port), extra)
 	if err != nil {
@@ -285,6 +286,9 @@ func (e publicEnv) tsStatus(st accessState) tsStatus {
 	}
 	return out
 }
+
+// tailscaleRange is the address range Tailscale gives its devices (carrier-grade NAT space).
+const tailscaleRange = "100.64.0.0/10"
 
 // disableTailscaleCore removes the drop-in and puts the panel back on loopback. Tailscale stays.
 func disableTailscaleCore(e publicEnv) (bool, error) {

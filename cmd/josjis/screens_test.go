@@ -68,12 +68,12 @@ func TestSetupWithAPrivateNetworkSetsItUp(t *testing.T) {
 	n2.tools["tailscale"] = true
 	n2.tsIPs = []string{"100.101.102.103"}
 	out, err = setupOn(t, n2, &setupNetwork{Env: n2.e, Mode: "tailscale"}, nil)
-	if err != nil || !strings.Contains(out, "PRIVATE NETWORK (TAILSCALE) IS ON") || n2.read(panelEnv) != "JOSJIS_LISTEN=100.101.102.103:23456\n" {
+	if err != nil || !strings.Contains(out, "PRIVATE NETWORK (TAILSCALE) IS ON") || n2.read(panelEnv) != "JOSJIS_LISTEN=100.101.102.103:23456\nJOSJIS_EXTRA=--only-from 100.64.0.0/10\n" {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	// A repeated plain setup keeps the private network and says so
 	out, err = setupOn(t, n2, nil, nil)
-	if err != nil || !strings.Contains(out, "private network (tailscale) and stays so") || n2.read(panelEnv) != "JOSJIS_LISTEN=100.101.102.103:23456\n" {
+	if err != nil || !strings.Contains(out, "private network (tailscale) and stays so") || n2.read(panelEnv) != "JOSJIS_LISTEN=100.101.102.103:23456\nJOSJIS_EXTRA=--only-from 100.64.0.0/10\n" {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }

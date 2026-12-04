@@ -788,7 +788,7 @@ func TestTailscaleLoginShowsTheLinkAndWaitsForTheAddress(t *testing.T) {
 	if len(n.sleeps) < 1 {
 		t.Error("did not wait")
 	}
-	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=100.101.102.103:23456\nJOSJIS_EXTRA=--allow-host panel-server.tail1234.ts.net:23456\n" {
+	if got := n.read(panelEnv); got != "JOSJIS_LISTEN=100.101.102.103:23456\nJOSJIS_EXTRA=--only-from 100.64.0.0/10 --allow-host panel-server.tail1234.ts.net:23456\n" {
 		t.Errorf("panel.env %q", got)
 	}
 	if got := n.read(dropinFile); !strings.Contains(got, "After=tailscaled.service") || !strings.Contains(got, "Wants=tailscaled.service") {
@@ -955,7 +955,7 @@ func (n *netHost) checkClean(t *testing.T, mode, trail string) {
 	cfg := parsePanelEnv(s.env)
 	switch mode {
 	case "public":
-		if !strings.HasPrefix(cfg.Listen, "0.0.0.0:23456") || s.dropin || s.wgFiles || n.accessState().WireGuard != nil || n.accessState().Tailscale != nil {
+		if strings.Contains(s.env, "--only-from") || !strings.HasPrefix(cfg.Listen, "0.0.0.0:23456") || s.dropin || s.wgFiles || n.accessState().WireGuard != nil || n.accessState().Tailscale != nil {
 			t.Errorf("%s: public leftovers %+v %+v", trail, s, n.accessState())
 		}
 	case "wireguard":
@@ -963,7 +963,7 @@ func (n *netHost) checkClean(t *testing.T, mode, trail string) {
 			t.Errorf("%s: wireguard state %+v", trail, s)
 		}
 	case "tailscale":
-		if cfg.Listen != "100.101.102.103:23456" || strings.Contains(s.env, "--allow-public") || !s.dropin || !strings.Contains(n.read(dropinFile), "tailscaled") || s.wgFiles || n.accessState().WireGuard != nil {
+		if cfg.Listen != "100.101.102.103:23456" || !strings.Contains(cfg.Extra, "--only-from "+tailscaleRange) || strings.Contains(cfg.Extra, "10.88.0.0") || strings.Contains(s.env, "--allow-public") || !s.dropin || !strings.Contains(n.read(dropinFile), "tailscaled") || s.wgFiles || n.accessState().WireGuard != nil {
 			t.Errorf("%s: tailscale state %+v", trail, s)
 		}
 	case "ssh":
