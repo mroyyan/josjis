@@ -1,6 +1,6 @@
 # Deploying a build from CI, and per-branch previews
 
-Status: **artifact mode and per-branch previews are built (unit-tested only, see "As built" below).**
+Status: **artifact mode, opt-in auto-activation and per-branch previews are built (unit-tested only, see "As built" below).**
 
 ## Why it needs a design
 
@@ -26,7 +26,7 @@ An uploaded artifact appears in the panel (and `josjis` CLI) as "waiting". An ad
 
 Two controls make this practical without breaking the rule:
 
-* **Auto-activate for static sites** only, off by default, chosen by the administrator per site. A static site's files are served, never executed, so the risk of an unattended switch is limited to its content. PHP sites and apps never auto-activate.
+* **Auto-activation** (decided later: built as an opt-in for every site that takes builds, see "As built: auto-activation"). The first draft limited it to static sites; the owner wanted the plain `git push` -> CI -> live flow with nobody in the loop, so it is offered for static sites, apps and PHP sites in release mode, always off by default, and narrowed in the ways listed there.
 * **A signed statement from CI** (optional): the artifact's SHA-256 can be pinned in a GitHub or GitLab release or tag that the panel already trusts through the webhook secret. Activation then only needs the person to click, not to compare hashes.
 
 ## Per-branch previews
@@ -48,7 +48,7 @@ A preview is a second, temporary site built from a branch.
 
 ## Open questions
 
-* Whether auto-activation of static sites is worth the extra setting.
+* ~~Whether auto-activation of static sites is worth the extra setting.~~ Answered: built, as an opt-in for every site that takes builds (below).
 * Whether to support GitHub's artifact attestations as the proof of origin for an upload.
 
 ## As built: artifact mode
@@ -65,7 +65,27 @@ What the code does, and where it made a choice the design left open.
 
 **Waiting builds** are listed by `GET /api/v1/sites/{domain}/artifacts` (operator; the `deployments:read` token scope) and discarded by `DELETE .../artifacts/{sha256}` (administrator). The Deployments tab has a "Builds from CI" card and a keys card; the CLI has `josjis artifacts ...` ([cli.md](cli.md)).
 
-**Not built.** Auto-activation of static sites (the open question; the answer here is no: an unattended switch is exactly the thing the design is careful about, and it would need its own setting and tests). The signed statement from CI (a pinned hash in a release or tag). GitHub artifact attestations. Artifacts for PHP sites in the old layout (a PHP site takes builds only in release mode, built in phase 1 of [php-deploy-design.md](php-deploy-design.md), unit-tested only). Artifacts on another managed server: the build is kept on the server that runs the panel, so the Deployments card is hidden when another server is selected.
+**Not built.** The signed statement from CI (a pinned hash in a release or tag). GitHub artifact attestations. Artifacts for PHP sites in the old layout (a PHP site takes builds only in release mode, built in phase 1 of [php-deploy-design.md](php-deploy-design.md), unit-tested only). Artifacts on another managed server: the build is kept on the server that runs the panel, so the Deployments card is hidden when another server is selected.
+
+## As built: auto-activation
+
+Status: unit-tested only (fakes, temporary folders); not run on a real server. Off by default for every site.
+
+**What it is.** A site can be set to switch to a build by itself when the build was uploaded with `?branch=NAME` equal to **one configured branch**. Then `git push` -> GitHub Actions test and build -> upload with the artifact key -> live needs no person. Everything else stays as before: a build with another branch or none waits for an administrator with a fresh code. It is offered for static sites, apps and PHP sites in release mode (the sites that take builds). **For a PHP site it only switches**: no migration or command runs (a push never runs a command), so a release that needs a migration runs on the old schema until someone runs it; deploy such a release by hand (prepare, migrate, switch), or keep auto-activation off for that site.
+
+**The setting.** `Site.AutoActivate {enabled, branch, failures, reason}` in the agent's site record. Only the agent action `artifact.auto.set` writes it (and the brake, below): administrator, **fresh second factor**, the site's **domain typed again** (the agent checks it, not only the panel), a non-empty branch name checked like any branch name (`validate.GitRef`, at most 100 characters). Turning it off needs the same administrator and second factor (no typed domain needed; if one is given it must match). The panel's route is `PUT /api/v1/sites/{domain}/artifacts/auto` (administrator session only). An artifact key, an API token, an operator, a webhook and every other caller cannot set it, and no request body of another action can carry it (`site.add` and the rest do not know the field; tests). A token with `deployments:read` can read the state (`auto` in the artifact list), nothing more.
+
+**The activation.** After a build is stored, and only if it carries a branch, the upload handler asks the agent `artifact.activate.auto` (the only place in the panel that names it; a test fails if another file does). The panel first reads the setting (`artifact.auto.status`), so a site that has not opted in is left alone without noise. The agent then **checks everything again**: the setting is on, the branch the caller names equals the configured one, the waiting build exists, and the branch recorded next to the archive (`<sha256>.json`, opened without following links) equals it too. If not it refuses (`forbidden`) and does nothing. If so it runs the same routine as `artifact.activate`: the hash check on its own copy, the scan, unpacking under `os.Root`, tree verification, switch, health check (an app that does not start puts the previous release back and the failed one is removed), pruning, rollback kept. The action is **not Sensitive** (no one is there to give a code); it is an operator-level action that the panel calls as the actor `artifact key <name>`, like `deploy.auto` for webhooks. Its safety is in the record check, not in the role: a panel that is wrong or compromised gets nothing on a site that did not opt in, or for another branch. What it cannot defend against is a panel that forges both the branch in the request and the staged record for a site that did opt in; that panel could already upload any build, and the key holder can do the same by design.
+
+**Existing guards stay.** Size and file limits, the scan, one task at a time, the lock. If another task holds the slot the build **stays waiting**, an audit row `skipped` and a notification `artifact.auto_waiting` record it, and nothing is queued or failed. A refused build (another branch) stays waiting too, with an audit row.
+
+**Brake.** A failed auto-activation (unpack error, an app that does not start, disk full...) puts the previous release back and adds one to `failures`; a success sets it to zero; a refusal does not count. At **three in a row** the agent sets `enabled` to false with a `reason` ("switched off after 3 failed activations in a row"), the panel writes an audit row `artifact.auto.brake` and sends the notification `artifact.auto_off`, and later builds wait for an administrator until it is turned on again. A broken pipeline therefore cannot loop.
+
+**Audit and notifications.** Every attempt is audited with the actor `artifact key <name>`, action `artifact.activate.auto`, and the build's hash and branch in the detail: `started`, then `ok`, `failed`, `refused` (another branch, agent refusal) or `skipped` (busy). The agent's own log has the same actor. Notifications through the existing webhook (no secrets, no key): `artifact.auto_activated` (live), `artifact.auto_waiting` (busy), `artifact.auto_off` (the brake); a failed activation is the generic `job.failed` ("build ... (branch ...) was not activated: ..."). Setting and clearing it is audited as `artifact.auto.set` by the administrator.
+
+**What a leaked artifact key can now do** (the point of the opt-in): on a site with auto-activation **off**, nothing new: it can only put inert builds in the waiting list. On a site with it **on**, whoever holds the key (a leaked CI secret, a workflow that runs untrusted code with the secret) can **change the site's code** by uploading a build tagged with the configured branch, and it goes live within seconds. They cannot name another branch to widen it, turn it on, read anything, or reach any other route; a build that fails its health check is put back; three failures switch it off; the old release stays for `deploy.rollback`. Mitigations, in order of strength: it is **off by default** and only an administrator with a fresh code and the typed domain turns it on; it is **pinned to one branch** (use a protected branch, so only reviewed code can be tagged with it and the secret is only given to runs on it); the key is per site, expires (90 days by default) and is revocable; the **brake**; **audit and notifications** of every activation, so a surprise shows. Do not turn it on for a site whose workflow runs on pull requests from forks or gives the key to untrusted steps. For a PHP site remember the missing migration.
+
+**Not built.** Auto-activation on a schedule or from a webhook, per-key branches, a signed statement from CI (still open), a longer queue when the server is busy (the build waits for a person).
 
 ## As built: per-branch previews
 

@@ -168,9 +168,35 @@ Building on the server costs memory and gives build tools access to the host. Th
 
 1. An administrator makes an **artifact key** for the site (Deployments tab, "Artifact keys", or `josjis artifacts key-new SITE --name github`), with a fresh authenticator code. It is shown once. It can do one thing: `PUT /api/v1/sites/{domain}/artifacts/{sha256}`. It cannot deploy, read anything or call another route, and it expires in 90 days unless you choose otherwise.
 2. CI uploads the build. The panel checks that the body's SHA-256 is the one in the address, that the file is a gzip tar of at most 256 MiB with only files and folders (no absolute names, `..`, links or device files), and keeps it **inert** in its own folder. The site keeps serving the old release.
-3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. An administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback. For an app, the same check as a Git deploy follows the start: an app that does not run and answer on its port is put back to the previous release.
+3. The build shows as **waiting** on the Deployments tab and in `josjis artifacts SITE`. (With auto-activation on for its branch it goes live by itself; see below.) Otherwise an administrator **activates** it with a fresh authenticator code, after comparing the hash with what CI printed. The agent unpacks it into a new release, switches the site and keeps the old release for rollback. For an app, the same check as a Git deploy follows the start: an app that does not run and answer on its port is put back to the previous release.
 
-An API token can never start a deploy, and neither can an artifact key: the only way a build goes live is a person's code.
+An API token can never start a deploy, and neither can an artifact key: unless you turn on auto-activation (below), the only way a build goes live is a person's code.
+
+### Auto-activation: push, test, build, live, with no one in the loop (opt-in)
+
+Off by default, per site. An administrator turns it on for **one branch** (Deployments tab, or `josjis artifacts auto SITE --on --branch main --yes`), with a fresh authenticator code and the site's domain typed again. From then on a build uploaded with `?branch=main` (the `branch` tag) is activated by the server itself, as soon as it is stored: the same unpacking, health check and put-back of the previous release as an administrator's activation, the old release kept for rollback. A build with another branch, or none, still waits for an administrator. Turn it off with `josjis artifacts auto SITE --off` (a code is asked for).
+
+What you give up: **whoever holds the artifact key can change what the site serves**, by uploading a build tagged with that branch. So: use a protected branch, give the key only to workflow runs on that branch (a GitHub environment with required branches), never to runs on pull requests from forks, and revoke the key if it leaks. Three failed activations in a row (a build that does not start, a broken archive) switch it off by itself and send a notification; every activation is in the audit log as "artifact key NAME" with the build's hash and branch. If another task is running when the build arrives, it stays waiting (a notification says so); activate it by hand. **A PHP site in release mode is only switched: no migration runs**, so a release that needs one must be deployed by hand (prepare, migrate, switch), or leave auto-activation off for that site. Details and the threat model: [artifact-deploy-design.md](artifact-deploy-design.md#as-built-auto-activation).
+
+```yaml
+name: test-build-deploy
+on:
+  push:
+    branches: [main]            # the branch the site is set to auto-activate
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production     # holds the secrets; restrict it to the main branch
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test && npm run build   # tests first: a failing test stops the upload
+      - run: tar -czf build.tar.gz -C dist .
+      - name: Upload; the server activates it
+        env:
+          JOSJIS_ARTIFACT_KEY: ${{ secrets.JOSJIS_ARTIFACT_KEY }}
+          JOSJIS_URL: ${{ secrets.JOSJIS_URL }}
+        run: ./josjis artifacts upload example.com build.tar.gz --branch "${{ github.ref_name }}"
+```
 
 ### GitHub Actions
 

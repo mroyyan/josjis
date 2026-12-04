@@ -49,6 +49,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] MySQL or MariaDB driver
 - [x] Low-RAM servers: a memory check before every install refuses what would not fit (CrowdSec and ClamAV included) unless forced
 - [x] Artifact mode for deploys (build in CI): a per-site upload key that can only offer a build, activation by an administrator with a fresh second factor ([artifact-deploy-design.md](artifact-deploy-design.md); run on a real server for a static site; apps are unit-tested only)
+- [x] Opt-in auto-activation of a build from CI (`git push` -> GitHub Actions -> upload -> live with no one in the loop): off by default per site, pinned to one branch, enabled only with a fresh second factor and the typed domain, rechecked in the agent, put-back on failure, switched off after three failures in a row, audited ([artifact-deploy-design.md](artifact-deploy-design.md#as-built-auto-activation); unit-tested only)
 - [x] Outgoing webhook alerts
 - [x] A command-line client (`josjis status`, `josjis api ...`) and an MCP server
 - [x] GitHub and GitLab webhooks
