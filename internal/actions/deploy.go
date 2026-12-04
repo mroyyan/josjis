@@ -203,6 +203,7 @@ func cloneArgv(repo, ref, dest, keyPath string) []string {
 		"--property=ProtectKernelTunables=yes", "--property=ProtectControlGroups=yes",
 		"--property=RestrictNamespaces=yes", "--property=LockPersonality=yes",
 		"--property=RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
+		linkLocalDeny,
 		"--property=MemoryMax=256M", "--property=TasksMax=64", "--property=RuntimeMaxSec=240",
 		"--property=ReadWritePaths=" + dest,
 		"--setenv=HOME=/tmp", "--setenv=GIT_TERMINAL_PROMPT=0",

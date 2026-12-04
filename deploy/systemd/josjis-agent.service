@@ -57,6 +57,9 @@ AmbientCapabilities=
 Environment=GOMEMLIMIT=32MiB
 MemoryMax=64M
 TasksMax=64
+# One descriptor per open folder level in a walk (at most 512 deep), the
+# socket and its few connections, and the files of a stream: far under this.
+LimitNOFILE=4096
 
 [Install]
 WantedBy=multi-user.target

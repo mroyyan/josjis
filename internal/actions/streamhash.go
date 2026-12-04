@@ -71,6 +71,13 @@ func copyVerified(env *Env, src, dst string, mode os.FileMode, h hash.Hash, want
 	return out.Close()
 }
 
+// linkLocalDeny is added to every short-lived unit that is allowed network
+// access (downloads, git clones, WP-CLI, release commands): link-local
+// addresses are where cloud providers keep the instance metadata service
+// (169.254.169.254, with credentials), and nothing these units do needs them.
+// Loopback (the databases) and private ranges are not affected.
+const linkLocalDeny = "--property=IPAddressDeny=169.254.0.0/16 fe80::/10"
+
 // Caps for files a site (or its user) controls and the agent reads whole.
 const (
 	// smallSiteFile bounds wp-config.php and similar configuration files.

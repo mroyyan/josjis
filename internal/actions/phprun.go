@@ -455,7 +455,7 @@ func releaseRunArgv(s Site, php, dest string, writable []string, argv []string) 
 		"--property=ProtectProc=invisible", "--property=ProcSubset=pid",
 		"--property=RestrictNamespaces=yes", "--property=RestrictRealtime=yes", "--property=RestrictSUIDSGID=yes", "--property=LockPersonality=yes",
 		"--property=SystemCallArchitectures=native", "--property=SystemCallFilter=@system-service", "--property=SystemCallFilter=~@privileged @resources",
-		"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "--property=SocketBindDeny=any",
+		"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6", "--property=SocketBindDeny=any", linkLocalDeny,
 		"--property=TemporaryFileSystem=/var/www:ro", "--property=BindReadOnlyPaths=" + root,
 		"--property=ReadWritePaths=" + root + "/data", "--property=ReadWritePaths=-" + root + "/tmp",
 	}

@@ -43,6 +43,8 @@ func sandboxArgv(writable string, network bool, cmd ...string) []string {
 	}
 	if !network {
 		a = append(a, "--property=PrivateNetwork=yes")
+	} else {
+		a = append(a, linkLocalDeny)
 	}
 	return append(a, cmd...)
 }

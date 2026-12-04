@@ -81,6 +81,8 @@ func wpcliArgv(domain, php string, network bool, args ...string) []string {
 	}
 	if !network {
 		a = append(a, "--property=PrivateNetwork=yes")
+	} else {
+		a = append(a, linkLocalDeny)
 	}
 	a = append(a, php, "-d", "memory_limit=256M", "-d", "display_errors=0", wpcliPath,
 		"--path="+root+"/public", "--no-color", "--skip-plugins", "--skip-themes")

@@ -47,6 +47,11 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# The panel never needs link-local addresses, where cloud providers keep the
+# instance metadata service (169.254.169.254): a request the panel makes for a
+# user (a webhook, a notification) cannot reach it. Loopback and the
+# private ranges (a relay, a replica) are not affected.
+IPAddressDeny=169.254.0.0/16 fe80::/10
 ReadWritePaths=/var/lib/josjis
 
 # Keep it small. The Go runtime starts collecting harder before the limit, so
@@ -54,6 +59,10 @@ ReadWritePaths=/var/lib/josjis
 Environment=GOMEMLIMIT=48MiB
 MemoryMax=96M
 TasksMax=128
+# The listener may be reachable from the internet: bound the descriptors one
+# flood of connections can use (the default of 1024 soft / 524288 hard is
+# either too tight for load or no bound at all).
+LimitNOFILE=8192
 
 [Install]
 WantedBy=multi-user.target
