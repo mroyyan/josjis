@@ -51,6 +51,8 @@ type publicEnv struct {
 	Root  string
 	IsUID int
 	Out   io.Writer
+	// Force makes renew order a new certificate although the current one is not due (renew --force).
+	Force bool
 	// Run runs a command and shows its output; Output returns what it printed.
 	Run    func(name string, args ...string) error
 	Output func(name string, args ...string) (string, error)
@@ -841,7 +843,7 @@ func renewPublic(e publicEnv) error {
 	if err == nil {
 		info, err = pubcert.Parse(b)
 	}
-	if err == nil && !pubcert.NeedsRenewal(info, e.now()) {
+	if err == nil && !e.Force && !pubcert.NeedsRenewal(info, e.now()) {
 		e.say("The certificate for %s is valid until %s: no renewal needed yet.\n", st.Name, info.NotAfter.UTC().Format("2006-01-02 15:04 UTC"))
 		return nil
 	}
@@ -1108,6 +1110,12 @@ func runPublic(args []string) error {
 	case "disable":
 		return disablePublic(e)
 	case "renew":
+		fs := flag.NewFlagSet("public renew", flag.ContinueOnError)
+		force := fs.Bool("force", false, "renew now even though the certificate is not due (Let's Encrypt limits duplicate orders to a few per week: use it only to test)")
+		if err := fs.Parse(rest); err != nil {
+			return usageError(err.Error())
+		}
+		e.Force = *force
 		return renewPublic(e)
 	case "status":
 		fs := flag.NewFlagSet("public status", flag.ContinueOnError)

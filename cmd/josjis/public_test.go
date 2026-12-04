@@ -805,6 +805,12 @@ func TestRenewalDecisionsAndOutcomes(t *testing.T) {
 	if err := renewPublic(e); err != nil || len(h.issued) != 0 || !strings.Contains(h.out.String(), "no renewal needed") {
 		t.Fatalf("not due: %v %v", err, h.issued)
 	}
+	// --force renews a certificate that is not due.
+	h, e = enableAndAge(t, nil, 72*time.Hour)
+	e.Force = true
+	if err := renewPublic(e); err != nil || len(h.issued) != 1 {
+		t.Fatalf("forced: %v %v", err, h.issued)
+	}
 	// 120 h in: 40 h left, due.
 	h, e = enableAndAge(t, nil, 120*time.Hour)
 	oldCert := h.read(tlsCertPath)
