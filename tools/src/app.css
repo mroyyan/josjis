@@ -1107,7 +1107,7 @@ body.pg-PanelDeployDark .dlog { flex: 0 0 auto; min-height: 120px; max-height: 3
 body.pg-PanelDeployDark section.u1epn4fs { align-self: flex-start; }
 
 /* Deployments as a bento: a row of tiles, then cards in two columns. */
-body.pg-PanelDeployDark .jj-deploytiles { margin: 0 0 20px; }
+body.pg-PanelDeployDark .jj-deploytiles { margin: 0; } /* the page frame already puts its gap between rows */
 body.pg-PanelDeployDark .ul7e0yt { display: block; column-count: 2; column-gap: 20px; }
 body.pg-PanelDeployDark .ul7e0yt > *, body.pg-PanelDeployDark .u18p3o6 > * { break-inside: avoid; margin: 0 0 20px; width: 100%; box-sizing: border-box; }
 body.pg-PanelDeployDark .u18p3o6 { display: contents; }
