@@ -4,6 +4,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Added
+- `sudo josjis public renew --force` orders a new certificate although the current one is not due, to test the renewal on a real server. Let's Encrypt allows only a few duplicate orders per week; the unattended timer never uses it.
+
 ### Fixed
 - **Public mode could not start the panel**: `public enable` writes `JOSJIS_LISTEN=0.0.0.0:PORT` (a cloud server's public IP is not on any interface), but the bind policy refused an unspecified address even with `--allow-public`, so the panel exited at once with "refusing to listen on a public or unspecified address". `--allow-public` now accepts `0.0.0.0` and `::`; without it they are still refused, and host names and multicast always are. Found on a real server (VM2, first real public run).
 - **Public mode by IP address could not start the panel (second cause)**: `--public-origin https://IP:PORT` was refused with "passkeys need the panel to be opened by a host name", because the origin check applied the passkey rule. An https IP origin is accepted now; passkeys stay unavailable at an IP address (refused at request time, as before).
