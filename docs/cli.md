@@ -65,6 +65,22 @@ The password and the code are never read from arguments, files or pipes: `josjis
 `system:read`, `services:read`, `services:write`, `components:read`, `sites:read`, `deployments:read`, `databases:read`, `backups:read`, `firewall:read`, `security:read` and `update:read` (`metrics:read` exists too, for Prometheus scrapers only; the CLI does not use it). Read scopes are enough for `status`, `sites`, `components`, `databases`, `backups`, `firewall`, `hardening` and `update check`; `services restart` needs `services:write`. `audit` and `users` are for administrators with a session.
 
 
+## On the server: how the panel is reached
+
+These commands run as root on the server and do not talk to the panel. See [private-access.md](private-access.md).
+
+```
+sudo josjis access status [--json]
+sudo josjis access ssh enable
+sudo josjis access wireguard enable [--client NAME] [--endpoint ADDRESS] [--subnet 10.88.0.0/24]
+sudo josjis access wireguard add-client NAME [--endpoint ADDRESS]
+sudo josjis access wireguard remove-client NAME
+sudo josjis access wireguard list | status | disable
+sudo josjis access tailscale enable | status | disable
+```
+
+`TS_AUTHKEY` in the environment (`sudo TS_AUTHKEY=... josjis access tailscale enable`) signs a server in to Tailscale without a link. The installer takes `--access ssh|wireguard|tailscale|public` and, for WireGuard, `--client NAME` (the first device). Only one way is on at a time; `enable` switches cleanly.
+
 ## On the server: unlock an account
 
 `sudo -u josjis josjis unlock-user --user NAME [--data /var/lib/josjis]` clears every failure count and lock of the account (all source addresses and the account-wide total) and writes an `account.unlock` row to the audit log. It works on the database directly and is the way back in for a locked-out owner; run it as root or as the user that owns the data directory (the same as `init-admin`). It does not reset the password or the second factor.

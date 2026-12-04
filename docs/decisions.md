@@ -8,7 +8,9 @@
 | Self-hosted, the panel is installed on the user's server | Data and credentials never pass through third parties |
 | Panel is empty on install, the user chooses components | Clean server, small attack surface |
 | Security takes priority over features | The panel has root access, so it is a target |
-| Panel access through a private network (Tailscale first) | The panel port is not visible from the internet |
+| Panel access through a private network (Tailscale first) | The panel port is not visible from the internet. **WireGuard and Tailscale are both built** ([private-access.md](private-access.md)), next to the SSH tunnel, in the installer and with `josjis access`. Changing the way is done on the server only |
+| Josjis does not install Tailscale or add its repository | A third-party repository needs a built-in signing key whose fingerprint is verified from two independent official sources; for Tailscale only the package server itself serves the key, so there is none. Josjis prints Tailscale's own install instructions and waits (2026-12-04). It can be revisited when Tailscale publishes a fingerprint on a second channel |
+| WireGuard: the first device's key is made on the server | A beginner needs no tools: the key is shown once as a QR code and text, never stored, and only the public key and a preshared key stay on the server |
 | CrowdSec for IP protection | Community blocklists, agent and bouncer architecture |
 | Driver architecture per category | Add components without changing the core |
 | Go, one binary with two modes (panel and agent) | Static binary, lightweight, easy to audit |

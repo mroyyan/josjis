@@ -78,6 +78,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |
 | `GET /security/permissions`, `/security/hardening`, `/security/crowdsec` | admin, operator, operator | read-only |
 | `GET /vip`, `POST /vip` | operator, admin | floating address for the entry server; fresh 2FA to change |
+| `GET /panel/access` | operator | how the panel is reached (SSH tunnel, public, WireGuard, Tailscale) with the details of the active way; **token** `security:read`; read-only (see below) |
 | `GET /panel/address`, `PUT /panel/address` | operator, admin | how the panel is reached and its certificate; `PUT` changes only the NAME of a panel that is already public (see below). Sessions only, never tokens |
 | `GET /replication`, `POST /replication`, `POST /replication/promote`, `POST /replication/disable` | operator, admin | PostgreSQL replication between two servers; see [replication.md](replication.md). Fresh 2FA to change; setup runs as a job |
 | `GET /replication/failover` | operator | assisted failover: `{configured, plan, state, evidence, assessment{verdict,summary,can_promote,blockers,notes}}`; looks at the primary from the replica's server, the panel's server and the primary's agent |
@@ -339,6 +340,34 @@ Review of 0.35.0: `PUT /account/passkeys/policy` with `refuse_synced: false`, `P
 * `/adminer/{token}/...` answers `410` from any address or browser other than the one that opened it.
 * **Token scope `sites:read`** is broad: it reads the site list, access and error logs, activity, scheduled task logs, SFTP account names and process lists with their arguments. Treat a token that has it as able to read those.
 
+
+## Panel access (private networks)
+
+`GET /api/v1/panel/access` (operator or administrator session, or a token with `security:read`) says how the panel is reached. It only reads: the way is changed on the server (`sudo josjis access ...`, see [private-access.md](private-access.md)), never through the API. No key is ever in the answer. Only the details of the active way are present:
+
+```json
+{
+  "mode": "wireguard",
+  "listen": "10.88.0.1:23456",
+  "port": 23456,
+  "url": "http://10.88.0.1:23456",
+  "summary": "Private network (WireGuard): reachable only from devices that have a WireGuard key of this server.",
+  "panel_running": true,
+  "wireguard": {
+    "interface": "wg-josjis",
+    "subnet": "10.88.0.0/24",
+    "server_address": "10.88.0.1",
+    "udp_port": 41234,
+    "interface_up": true,
+    "endpoint": "15.232.145.55",
+    "clients": [
+      {"name": "phone", "address": "10.88.0.2", "created": "2026-12-04T12:00:00Z", "last_handshake": "2026-12-04T12:31:08Z"}
+    ]
+  }
+}
+```
+
+`mode` is `ssh`, `public`, `wireguard` or `tailscale`. `last_handshake` is empty for a device that never connected. For `tailscale` the object `tailscale` is `{"installed": true, "ip": "100.101.102.103", "dns_name": "panel-server.tailnet.ts.net", "status": "<first lines of tailscale status>"}`; for `public` the object `public` is the answer of `GET /panel/address` (below); for `ssh` there is no detail object and `url` is the loopback address to reach through the tunnel.
 
 ## Panel address (public mode)
 
