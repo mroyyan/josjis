@@ -69,6 +69,8 @@ func runAgent(args []string) error {
 		return err
 	}
 	env := &actions.Env{Run: actions.SystemRunner{}, Proc: actions.OSProc{}, Files: actions.DefaultFS(), Sites: actions.OSSiteFiles{}}
+	// Sites recorded before the product field existed get theirs once (the record only).
+	actions.BackfillSiteProducts(env, log)
 	// Database browser sessions end on their own; this makes sure of it, also after a restart.
 	jctx, stopJanitor := context.WithCancel(context.Background())
 	defer stopJanitor()
