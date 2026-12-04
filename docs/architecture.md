@@ -3,8 +3,8 @@
 ## Overview
 
 ```
- Browser (over a private network)
-        │  HTTPS + 2FA
+ Browser (tunnel, private network or opt-in public HTTPS)
+        │  password + 2FA
         ▼
  ┌───────────────┐        ┌──────────────────────┐
  │  Web UI / API │  unix  │  Agent (root)         │
@@ -25,7 +25,7 @@
 
 ### 1. Web UI and API (non-root)
 
-- Runs as a regular user and listens only on a private network interface.
+- Runs as a regular user. It listens on `127.0.0.1` (or a private network address) unless the owner opts in to the [public mode](public-mode.md), and the panel refuses a public address without HTTPS.
 - Handles login, 2FA, sessions, roles, and presentation.
 - **Never runs commands on the server.** It only asks the agent to perform actions.
 
@@ -69,12 +69,13 @@ Configuration is generated from **templates** with validated values. User-suppli
 
 The panel is installed empty, so first access must not depend on additional software.
 
-- By default the panel listens only on `127.0.0.1`.
-- First access is through an **SSH tunnel** (`ssh -L`). No extra software and no extra RAM.
-- In the wizard, the user may install a private network as an optional component: WireGuard (lightest), Tailscale, or Headscale. The panel can then listen on that private network interface.
-- Listening on any other interface happens only if the user deliberately configures it, and the panel shows a warning.
-- Ports 80 and 443 are opened only if the user installs a web server and adds a website.
-- The panel is designed not to be locked to a single provider: the contract is "a specific private network interface".
+- By default the panel listens only on `127.0.0.1`, on a **random port** chosen at install (20000 to 31999, kept in `/etc/josjis/panel.env`; installs from before keep 8888).
+- The default way in is an **SSH tunnel** (`ssh -L`). No extra software and no extra RAM.
+- The installer (or `sudo josjis access ...` later) can instead set up a private network: **WireGuard** (Josjis makes the interface, keys and QR code) or **Tailscale** (Josjis only guides: it does not install it). The panel then listens on that private address. See [private-access.md](private-access.md).
+- **Public mode** is an explicit opt-in: the panel listens on the server's public address with HTTPS (a Let's Encrypt certificate for the IP address, obtained by Josjis' own ACME client, or a domain name set later). Off by default; `josjis public disable` goes back. See [public-mode.md](public-mode.md).
+- Only one of these is on at a time, and changing it is done on the server only, never from the panel.
+- Ports 80 and 443 are opened only if the user installs a web server and adds a website (public mode uses port 80 for a few seconds at each certificate issuance).
+- The panel is designed not to be locked to a single provider: the contract is "an address the panel listens on".
 
 ## Tech stack
 

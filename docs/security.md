@@ -5,7 +5,7 @@ Security is a design requirement. This document lists the rules that must not be
 ## Principles that must not be broken
 
 1. **Separate the processes.** The UI runs without root. A small privileged agent accepts only actions from a fixed list.
-2. **The panel is not exposed to the internet.** By default it listens only on `127.0.0.1` (access through an SSH tunnel). A private network or an IP allowlist applies only if the user configures it.
+2. **The panel is private by default.** It listens only on `127.0.0.1`, on a random port (an SSH tunnel, or a private network chosen at install). Opening it to the internet is an explicit opt-in ([public mode](public-mode.md)), which needs HTTPS and refuses to start without it.
 3. **2FA is mandatory** for all users, with a login attempt limit. The second factor is an authenticator code or, optionally, a passkey ([passkeys.md](passkeys.md)).
 4. **One Linux user per website**, and apps run sandboxed.
 5. **No arbitrary command execution.** All actions go through templates and validated parameters. No string is ever concatenated into a shell.
@@ -21,7 +21,7 @@ Security is a design requirement. This document lists the rules that must not be
 
 | Threat | Defense |
 |---|---|
-| Brute force against panel login and SSH | Not publicly exposed, 2FA, attempt limits |
+| Brute force against panel login and SSH | Private by default, 2FA, attempt limits and locks per account and source address (see [public exposure](#public-exposure-of-the-panel-review-of-2026-12-04)) |
 | Scanners and bots hitting websites | CrowdSec, default-deny firewall |
 | Web UI vulnerabilities (XSS, CSRF, injection) | Non-root UI, strict validation, security headers, CSRF tokens |
 | Command injection through user input | Named actions with typed parameters, no shell |
@@ -56,7 +56,7 @@ Full details in [api.md](api.md). The main rules:
 
 - The API and the UI use the same service layer and agent action list. The API has no extra privileges.
 - Tokens have narrow scopes, an expiry, and an optional IP restriction. The secret is shown only once and stored as a hash.
-- Tokens cannot do 2FA, so sensitive actions become pending requests that an Admin must approve in the UI with 2FA.
+- Tokens cannot do 2FA, so they have no routes for sensitive actions at all (a design with pending requests that an Admin approves in the UI was considered and is not built).
 - There is no endpoint for running shell commands, and no reading secrets through the API.
 - Every call is recorded in the audit log with the actor and IP address.
 - Rate limiting and temporary IP blocking for repeated invalid tokens.
@@ -86,7 +86,7 @@ Installed only if you choose it, from the distribution's own repositories (`crow
 
 ## Vulnerability disclosure
 
-Provide a `SECURITY.md` in the repo with a reporting contact and a disclosure policy before the first public release.
+[`SECURITY.md`](../SECURITY.md) holds the reporting policy, the scope and the known limits. Its contact address and PGP key are still to be published.
 
 ## When one site is hacked
 
@@ -214,7 +214,7 @@ New agent action `artifact.activate` (admin, fresh code, a background task). Par
 
 ### Opt-in auto-activation
 
-Three agent actions (`artifact.auto.set`, `artifact.auto.status`, `artifact.activate.auto`; unit-tested only). The setting is `Site.AutoActivate` in the agent's site record, off by default.
+Three agent actions (`artifact.auto.set`, `artifact.auto.status`, `artifact.activate.auto`; unit-tested, and run end to end on two real servers on 2026-12-04, which found that it never worked before the fix of that day, see [todo.md](todo.md)). The setting is `Site.AutoActivate` in the agent's site record, off by default.
 
 * **`artifact.auto.set`**: administrator, **Sensitive** (fresh code), parameters `domain`, `enabled`, `branch`, `confirm`. Enabling needs a non-empty branch (`validate.GitRef`, 100 characters at most) and `confirm` equal to the domain, checked by the agent. Turning off is the same role and code. It is the only writer of the field besides the brake; `site.add`, `site.options` and the other actions decode strictly and do not know it. The panel route is `PUT /sites/{domain}/artifacts/auto` (`authed` administrator: tokens and artifact keys never reach it).
 * **`artifact.activate.auto`**: operator level, **not Sensitive**, parameters `domain`, `sha256`, `branch`. Called by the panel's upload handler as the actor `artifact key NAME`, and by nothing else (a test fails if another source file names it; no route takes it from a request body). The agent refuses (`forbidden`) unless the setting is on, the call's branch equals the configured one, the build is waiting and the branch in its staged record (opened with `O_NOFOLLOW`, 64 KiB at most) equals it. Then it is `artifactRelease`, the routine of `artifact.activate`, with the branch written to the release record; a PHP release is only switched (no command). It is classed as a change in the permission list and is an exception to nothing in `TestRegistryInvariants` (it is not Sensitive, so the "Sensitive needs administrator" rule does not apply); the reason it needs no second factor is that nobody is there to give one, and what protects it is the record check, not the role.
@@ -222,13 +222,13 @@ Three agent actions (`artifact.auto.set`, `artifact.auto.status`, `artifact.acti
 * **What a leaked key can do** is in the threat model: change the code of a site that opted in, for the one configured branch, and nothing else.
 
 
-## PHP sites in release mode (unit-tested only)
+## PHP sites in release mode (run on a real server with Nginx; Apache and Caddy not yet)
 
 New agent actions `site.releases` (administrator, fresh code) and `site.releases.info` (operator, read); `deploy.run`, `deploy.rollback` and `artifact.activate` accept a PHP site in release mode (docs/php-deploy-design.md, phase 1; [deploy-git.md](deploy-git.md#php-sites-release-mode)). Parameters are typed: a preset from a closed list, a web folder that is `public` or nothing, persistent paths that pass a closed pattern (relative, plain characters, no `..`, no dotfile but `.env` and `.env.local`, no overlap with each other, with the writable folders, the web root or the code a release brings, at most five besides the preset's), a health path that passes the balanced sites' pattern.
 
 * **Nothing from a build runs** as part of a deploy: no `composer`, `npm`, `artisan`, `bin/console` or `php` (a framework command from a fixed list can be run as a separate action, below). The check after a switch is `curl` as `nobody` in a throwaway unit against the site through the local web server; it reads only the status code.
 * **The release is root's**, read-only to the site, with every execute bit dropped; only the preset's writable folder (`bootstrap/cache` or `var/cache`) is the site's. A build holding `.git`, the site's data (`storage/`, `.env`, ...), a link, a device or a pipe is refused as a whole.
-* **The links into `data/`** are made by root after those checks, in the root-owned release, with a target computed from a checked path, and owned by the site's user; no root code follows them afterwards (see the threat model, "Root inside a site's folder"). Nginx gets `disable_symlinks if_not_owner` for these sites; Apache keeps `SymLinksIfOwnerMatch`; Caddy has no equivalent. All three still need a real-server check.
+* **The links into `data/`** are made by root after those checks, in the root-owned release, with a target computed from a checked path, and owned by the site's user; no root code follows them afterwards (see the threat model, "Root inside a site's folder"). Nginx gets `disable_symlinks if_not_owner` for these sites; Apache keeps `SymLinksIfOwnerMatch`; Caddy has no equivalent. The Nginx rule was checked on a real server (a planted link to `/etc/passwd` is refused); the Apache and Caddy variants were not.
 * **The switch** re-renders, validates and reloads only the web server, and nothing changes when it refuses; PHP-FPM is not reloaded, so other sites are not touched.
 * **Not defended:** what the PHP of an activated build does (as for an app); a site that renames its own `releases/` aside (it owns its folder).
 
