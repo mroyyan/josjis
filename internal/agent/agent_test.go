@@ -244,6 +244,16 @@ func TestInvalidParamsAreRejectedBeforeAnythingRuns(t *testing.T) {
 	}
 }
 
+// An automatic activation from a CI upload asks as "artifact key NAME": the agent must take it
+// (found on a real server: it was refused as an invalid actor, so no build ever went live by itself).
+func TestArtifactKeyActorIsAccepted(t *testing.T) {
+	h := start(t, nil)
+	a := wire.Actor{User: "artifact key CI main", Role: "operator", IP: "127.0.0.1"}
+	if _, err := h.do("system.info", nil, a, 0); code(err) == actions.CodeBadRequest {
+		t.Fatalf("refused: %v", err)
+	}
+}
+
 func TestInvalidActorsAndIDs(t *testing.T) {
 	h := start(t, nil)
 	badActors := []wire.Actor{

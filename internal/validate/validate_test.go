@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestAgentActor(t *testing.T) {
+	for _, ok := range []string{"owner", "scheduler", "artifact key ci-main", "artifact key CI Build 2", "artifact key a"} {
+		if err := AgentActor(ok); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "artifact key ", "artifact key  x", "artifact key x\ny", "artifact key " + strings.Repeat("a", 41), "Artifact key x", "artifact keyx", "key:ci-main", "owner\nadmin"} {
+		if err := AgentActor(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestDomain(t *testing.T) {
 	good := []string{"example.com", "a.b.example.co.id", "xn--bcher-kva.example", "my-site.example.org", "a1.io"}
 	bad := []string{

@@ -197,7 +197,7 @@ func (s *Server) process(req *wire.Request) wire.Response {
 		return fail("", actions.CodeBadRequest, "invalid request id")
 	}
 	id := req.ID
-	if err := validate.PanelUsername(req.Actor.User); err != nil {
+	if err := validate.AgentActor(req.Actor.User); err != nil {
 		return fail(id, actions.CodeBadRequest, "invalid actor")
 	}
 	role := actions.Role(req.Actor.Role)

@@ -90,6 +90,18 @@ func UnprivilegedPort(n int) error {
 	return nil
 }
 
+var artifactActorRe = regexp.MustCompile(`^artifact key [A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$`)
+
+// AgentActor validates the name the panel gives the agent as the one asking: a panel account name,
+// or "artifact key NAME" for an automatic activation started by a CI upload (key names may hold
+// capitals and spaces). It is only ever written to the audit log.
+func AgentActor(s string) error {
+	if artifactActorRe.MatchString(s) {
+		return nil
+	}
+	return PanelUsername(s)
+}
+
 // PanelUsername validates a panel account name.
 func PanelUsername(s string) error {
 	if len(s) < 3 || len(s) > 32 {
