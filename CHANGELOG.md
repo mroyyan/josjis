@@ -4,6 +4,9 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+### Added
+- `internal/qr`: a small QR code encoder (byte mode, level M, versions 1 to 10) written for Josjis with no new dependency and no copied code (see [third-party notices](docs/third-party.md)), and a terminal renderer. It is checked against the specification's tables and, when `qrencode` is installed, against `qrencode` itself.
+
 ## [0.38.0] - 2026-12-04
 
 Reaching the panel (a random port, a choice of private ways or an opt-in public address), hardening for a panel that may face the internet, and CI as the main way to deploy. What ran on a real server and what only ran against fakes is marked in each entry and listed in [docs/todo.md](docs/todo.md); read it before relying on a new feature.

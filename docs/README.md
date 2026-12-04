@@ -63,6 +63,7 @@ Start with the [project README](../README.md) for what Josjis is and how to inst
 |---|---|
 | [Architecture](architecture.md) | Panel, agent, drivers, access, stack |
 | [Decisions](decisions.md) | What was decided and why, and what is still open |
+| [Third-party code and notices](third-party.md) | What is vendored or copied (nothing, so far), and where the QR encoder comes from |
 | [Development](development.md) | Build from source, layout, checks |
 | [Testing](testing.md) | Automated tests, fuzzing, end-to-end tests, trying a change on a real server |
 
