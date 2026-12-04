@@ -26,11 +26,21 @@ func TestCheckBind(t *testing.T) {
 	}
 }
 
-func TestAllowPublicIsExplicitAndNeverCoversUnspecified(t *testing.T) {
+func TestAllowPublicIsExplicit(t *testing.T) {
 	if err := CheckBind("203.0.113.40:8888", true); err != nil {
 		t.Errorf("public IP with explicit allow should pass: %v", err)
 	}
-	for _, a := range []string{"0.0.0.0:8888", "[::]:8888", "localhost:8888"} {
+	// Public mode listens on all addresses (a cloud server's public IP is not on an interface),
+	// but only with the explicit allow.
+	for _, a := range []string{"0.0.0.0:8888", "[::]:8888"} {
+		if err := CheckBind(a, false); err == nil {
+			t.Errorf("%q must be refused without allowPublic", a)
+		}
+		if err := CheckBind(a, true); err != nil {
+			t.Errorf("%q must pass with allowPublic (public mode): %v", a, err)
+		}
+	}
+	for _, a := range []string{"localhost:8888", "224.0.0.1:8888", ":8888"} {
 		if err := CheckBind(a, true); err == nil {
 			t.Errorf("%q must be refused even with allowPublic", a)
 		}

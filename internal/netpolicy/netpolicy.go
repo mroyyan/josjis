@@ -32,9 +32,11 @@ func mustPrefixes(list ...string) []netip.Prefix {
 }
 
 // CheckBind validates a "host:port" listen address. Only loopback and private
-// network addresses are accepted. Host names, empty hosts and unspecified
-// addresses (0.0.0.0, ::) are always refused. allowPublic must be set by an
-// explicit operator decision to accept any other IP address.
+// network addresses are accepted. Host names, empty hosts and multicast
+// addresses are always refused. allowPublic must be set by an explicit operator
+// decision to accept any other IP address, including the unspecified ones
+// (0.0.0.0, ::): public mode needs them, because on a cloud server the public
+// address is translated by the provider and is not on any interface.
 func CheckBind(addr string, allowPublic bool) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -48,7 +50,7 @@ func CheckBind(addr string, allowPublic bool) error {
 		return fmt.Errorf("netpolicy: host must be an IP address, got %q", host)
 	}
 	ip = ip.Unmap()
-	if ip.IsUnspecified() || ip.IsMulticast() {
+	if ip.IsMulticast() || (ip.IsUnspecified() && !allowPublic) {
 		return ErrPublic
 	}
 	for _, p := range allowedPrefixes {
