@@ -79,7 +79,7 @@ sudo josjis access wireguard list | status | disable
 sudo josjis access tailscale enable | status | disable
 ```
 
-`TS_AUTHKEY` in the environment (`sudo TS_AUTHKEY=... josjis access tailscale enable`) signs a server in to Tailscale without a link. The installer takes `--access ssh|wireguard|tailscale|public` and, for WireGuard, `--client NAME` (the first device). Only one way is on at a time; `enable` switches cleanly.
+`TS_AUTHKEY` in the environment (`sudo TS_AUTHKEY=... josjis access tailscale enable`) signs a server in to Tailscale without a link. `josjis setup` takes `--access public|wireguard|tailscale` (and `--client NAME`; for public also `--ip` and `--email`; `--public` still works as an alias of `--access public`). The installer takes `--access ssh|wireguard|tailscale|public` and, for WireGuard, `--client NAME` (the first device). Only one way is on at a time; `enable` switches cleanly.
 
 ## On the server: unlock an account
 

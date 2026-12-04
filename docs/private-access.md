@@ -18,6 +18,7 @@ sudo sh install.sh --access tailscale
 sudo josjis access wireguard enable      # on a server that is already installed
 sudo josjis access tailscale enable
 sudo josjis access ssh enable            # back to the tunnel
+sudo josjis setup --access wireguard     # what the installer runs for you (also --access tailscale|public)
 sudo josjis access status
 ```
 

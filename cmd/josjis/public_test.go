@@ -1116,7 +1116,7 @@ func TestSetupPublicSetsEverythingUpBeforeTheFirstStart(t *testing.T) {
 }
 
 func TestSetupPublicFlagsBelongTogether(t *testing.T) {
-	if err := runSetup([]string{"--ip", "15.232.145.55"}); err == nil || !strings.Contains(err.Error(), "--public") {
+	if err := runSetup([]string{"--ip", "15.232.145.55"}); err == nil || !strings.Contains(err.Error(), "--access public") {
 		t.Fatalf("err: %v", err)
 	}
 	if err := runSetup([]string{"--domain", "x.example.com"}); err == nil {

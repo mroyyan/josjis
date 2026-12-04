@@ -80,15 +80,34 @@ func TestSetupWithAPrivateNetworkSetsItUp(t *testing.T) {
 
 func TestSetupFlagsForTheNetworkModes(t *testing.T) {
 	for _, args := range [][]string{
-		{"--access", "carrier-pigeon"}, {"--access", "public"}, {"--access", "ssh"}, {"--client", "phone"},
+		{"--access", "carrier-pigeon"}, {"--access", "ssh"}, {"--client", "phone"},
 		{"--access", "tailscale", "--client", "phone"}, {"--access", "wireguard", "--client", "a b"},
-		{"--access", "wireguard", "--public"},
+		{"--access", "wireguard", "--public"}, {"--access", "public", "--client", "x"},
 	} {
-		if err := runSetup(args); err == nil {
+		if _, err := parseSetupArgs(args); err == nil {
 			t.Errorf("%v accepted", args)
 		} else if _, ok := err.(usageError); !ok {
 			t.Errorf("%v: not a usage error: %v", args, err)
 		}
+	}
+}
+
+func TestSetupAccessPublicIsAcceptedAndPublicIsAnAlias(t *testing.T) {
+	for _, args := range [][]string{
+		{"--access", "public", "--ip", "15.232.145.55", "--email", "a@example.com"},
+		{"--public", "--ip", "15.232.145.55", "--email", "a@example.com"},
+		{"--access=public", "--public", "--public-ip", "15.232.145.55", "--email", "a@example.com"},
+	} {
+		sa, err := parseSetupArgs(args)
+		if err != nil || !sa.Public || sa.Network != "" || sa.Opts.Email != "a@example.com" || len(sa.Opts.IPs) != 1 || sa.Opts.IPs[0].String() != "15.232.145.55" {
+			t.Errorf("%v: %+v %v", args, sa, err)
+		}
+	}
+	if sa, err := parseSetupArgs([]string{"--access", "wireguard", "--client", "phone"}); err != nil || sa.Public || sa.Network != "wireguard" || sa.Client != "phone" {
+		t.Errorf("%+v %v", sa, err)
+	}
+	if _, err := parseSetupArgs([]string{"--ip", "15.232.145.55"}); err == nil || !strings.Contains(err.Error(), "--access public") {
+		t.Errorf("%v", err)
 	}
 }
 
@@ -155,7 +174,7 @@ This page is produced by a test (` + "`TestInstallerScreensDocumentIsCurrent`" +
 messages of ` + "`josjis setup`" + `, run against a pretend server, so it cannot drift from the code. The addresses, ports and
 keys are made up for the example. To update it after a change: ` + "`UPDATE_SCREENS=1 go test ./cmd/josjis -run TestInstallerScreensDocumentIsCurrent`" + `.
 
-The menu is shown only when you run the installer on a terminal without ` + "`--access`" + `. Give ` + "`--access ssh|wireguard|tailscale|public`" + ` to skip it.
+The menu is shown only when you run the installer on a terminal without ` + "`--access`" + `. Give ` + "`--access ssh|wireguard|tailscale|public`" + ` to skip it (` + "`josjis setup`" + ` takes the same ` + "`--access`" + ` for all but ` + "`ssh`" + `, which needs nothing).
 See [private-access.md](private-access.md) for what each choice means.
 
 `)

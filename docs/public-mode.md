@@ -14,7 +14,7 @@ What protects it: every account needs a password **and** an authenticator code (
 
 ## Prerequisites
 
-1. **An administrator already exists.** Run `sudo -u josjis josjis init-admin --data /var/lib/josjis` first. The panel has no web page that creates the first account, so a public panel without an account would simply be unusable; the command refuses to go on without one (during `setup --public` the services are not running yet, so it goes on and tells you to create the administrator before the first start).
+1. **An administrator already exists.** Run `sudo -u josjis josjis init-admin --data /var/lib/josjis` first. The panel has no web page that creates the first account, so a public panel without an account would simply be unusable; the command refuses to go on without one (during `setup --access public` the services are not running yet, so it goes on and tells you to create the administrator before the first start).
 2. **Port 80 is free** while the certificate is obtained and at each renewal, and open from the internet. If another web server listens on port 80, the command stops and says what listens there; it never stops or changes other services. If this server's host firewall (the Josjis Firewall page) is on, it must allow tcp 80.
 3. **The cloud firewall** (Lightsail firewall, EC2 security group, or similar) must allow **tcp 80 and the panel port**. That firewall is not part of the server and Josjis cannot change it.
 4. A public IPv4 (or IPv6) address on the server. A cloud server often has only a private address on its network interface; Josjis finds the public one as described below and asks you to confirm it.
@@ -37,7 +37,7 @@ Existing install (after `init-admin`):
 sudo josjis public enable --ip 15.232.145.55 --email you@example.com
 ```
 
-`josjis setup --public [--ip A] [--email E]` does the same inside `setup`. The options:
+`josjis setup --access public [--ip A] [--email E]` does the same inside `setup` (`--public` is an alias; the installer passes it on for `install.sh --access public`). The options:
 
 | Option | Meaning |
 | --- | --- |

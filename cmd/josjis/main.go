@@ -94,9 +94,9 @@ Usage:
   josjis panel        [--listen 127.0.0.1:8888] [--data DIR] [--agent-socket PATH] [--allow-host HOST:PORT]...
                       [--tls-cert FILE --tls-key FILE]
   josjis agent        [--socket PATH] [--group NAME] [--panel-user NAME] [--audit FILE]
-  josjis setup        [--public --domain NAME [--email ADDRESS]]
-                      install the binary and systemd units (root); --public also sets up the opt-in public mode
-  josjis public       enable --domain NAME [--email ADDRESS] [--skip-dns-check] [--public-ip ADDR] | disable | status
+  josjis setup        [--access public|wireguard|tailscale] [--ip ADDRESS] [--email ADDRESS]
+                      install the binary and systemd units (root); --access public (alias --public) also sets up the opt-in public mode
+  josjis public       enable [--ip ADDR | --domain NAME] [--email ADDRESS] [--skip-dns-check] | disable | status | renew
                       the opt-in public mode of the panel: HTTPS with Let's Encrypt (root, see docs/public-mode.md)
   josjis access       status [--json] | ssh enable | wireguard enable|add-client NAME|remove-client NAME|list|disable | tailscale enable|disable
                       how the panel is reached: SSH tunnel, a private network (WireGuard, Tailscale) or public (root, see docs/private-access.md)
