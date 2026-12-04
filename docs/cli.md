@@ -41,7 +41,7 @@ josjis api POST /api/v1/sites '{"domain":"example.com","kind":"static","port":0}
 sudo josjis ssh-keys allow --minutes 10   # on the server, as root: lets the panel add or remove ONE SSH key within 10 minutes (the panel cannot do this itself)
 ```
 
-Add `--json` to print the raw answer for scripts. The panel address is `--url`, `JOSJIS_URL`, the one you last signed in to, or `http://127.0.0.1:8888`. Reach a remote panel through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`); the panel only accepts the Host names it was started with (`--allow-host`).
+Add `--json` to print the raw answer for scripts. The panel address is `--url`, `JOSJIS_URL`, the one you last signed in to, or `http://127.0.0.1:8888`. On the server itself in [public mode](public-mode.md) the address is the public one (`https://DOMAIN:PORT`, read from `/etc/josjis/panel.env`). Reach a remote panel through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 you@server`); the panel only accepts the Host names it was started with (`--allow-host`).
 
 ## Two ways to sign in
 

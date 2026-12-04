@@ -3,5 +3,5 @@ package deploy
 
 import "embed"
 
-//go:embed systemd/*.service
+//go:embed systemd/*.service systemd/*.timer
 var Units embed.FS

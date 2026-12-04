@@ -78,6 +78,7 @@ Bearer tokens (`Authorization: Bearer jj_...`) reach only the routes marked **to
 | `GET /notifications`, `POST /notifications`, `POST /notifications/test` | admin | the webhook address is write-only |
 | `GET /security/permissions`, `/security/hardening`, `/security/crowdsec` | admin, operator, operator | read-only |
 | `GET /vip`, `POST /vip` | operator, admin | floating address for the entry server; fresh 2FA to change |
+| `GET /panel/address`, `PUT /panel/address` | operator, admin | how the panel is reached and its certificate; `PUT` changes only the NAME of a panel that is already public (see below). Sessions only, never tokens |
 | `GET /replication`, `POST /replication`, `POST /replication/promote`, `POST /replication/disable` | operator, admin | PostgreSQL replication between two servers; see [replication.md](replication.md). Fresh 2FA to change; setup runs as a job |
 | `GET /replication/failover` | operator | assisted failover: `{configured, plan, state, evidence, assessment{verdict,summary,can_promote,blockers,notes}}`; looks at the primary from the replica's server, the panel's server and the primary's agent |
 | `PUT /replication/failover` | admin | `{"enabled","primary","replica","primary_addr"}` (servers: `local` or a registered name; address private IPv4); fresh 2FA |
@@ -337,3 +338,47 @@ Review of 0.35.0: `PUT /account/passkeys/policy` with `refuse_synced: false`, `P
 * `POST /hooks/{domain}` reads at most 1 MiB (`413` above), checks the headers before the body, and allows four deliveries in flight (`503` with `Retry-After`).
 * `/adminer/{token}/...` answers `410` from any address or browser other than the one that opened it.
 * **Token scope `sites:read`** is broad: it reads the site list, access and error logs, activity, scheduled task logs, SFTP account names and process lists with their arguments. Treat a token that has it as able to read those.
+
+
+## Panel address (public mode)
+
+The panel is private by default. When an administrator has turned the opt-in [public mode](public-mode.md) on, on the server, the panel is reached at its IP address or at a domain name, with a Let's Encrypt (or self-signed) certificate. These two routes show that and change the name. They are for browser sessions: an API token gets 401 or 403.
+
+`GET /api/v1/panel/address` (operator or administrator; optional `?name=panel.example.com` to ask whether a candidate name points to this server, a DNS lookup):
+
+```json
+{
+  "mode": "ip",
+  "url": "https://15.232.145.55:23456",
+  "name": "15.232.145.55",
+  "ip": "15.232.145.55",
+  "port": 23456,
+  "certificate": {
+    "kind": "letsencrypt",
+    "for": "ip",
+    "valid_until": "2026-12-10T12:00:00Z",
+    "days_left": 5,
+    "hours_left": 120,
+    "renewal_due": false,
+    "fingerprint_sha256": "4A:0E:...:BF"
+  },
+  "renewal": {
+    "result": "ok",
+    "last_attempt": "2026-12-08T03:30:00Z",
+    "error": "",
+    "timer_enabled": true,
+    "note": ""
+  },
+  "candidate": {"name": "panel.example.com", "resolves_here": true, "reason": ""}
+}
+```
+
+`mode` is `private` (then `url` and `name` are empty), `ip` or `domain`. `certificate.kind` is `letsencrypt`, `self-signed` or `none`; `for` is `ip`, `name` or empty. `renewal.result` is `ok`, `failed` or `never`; after a failed renewal `note` says that the old certificate stays in use until `valid_until` (or that it has expired). `candidate` is present only with `?name=`; when `resolves_here` is false, `reason` says why in words.
+
+`PUT /api/v1/panel/address` (administrator session, a fresh second factor, never a token). Body `{"name": "panel.example.com", "confirm": "panel.example.com"}`: the new name typed twice. To go back to the IP address send `{"name": "", "confirm": "ip"}`. The panel must already be public: a private panel is refused (400), because making it public is done only on the server. A name that does not resolve to this server is refused with the reason. The certificate is obtained first (port 80 is used for a few seconds); if that fails nothing changes and the error says why. Answer:
+
+```json
+{"mode": "domain", "name": "panel.example.com", "url": "https://panel.example.com:23456", "certificate": "letsencrypt", "changed": true, "restart_in_seconds": 4}
+```
+
+The panel service restarts about 4 seconds after the answer is sent (the old address stops working then); open `url`. The call can take up to a few minutes while the certificate is issued. Audited as `panel.public.set_name`.

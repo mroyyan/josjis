@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,7 @@ func fakeEnv(t *testing.T) (setupEnv, *[]string, string) {
 	var calls []string
 	return setupEnv{
 		Root: root, Self: self, IsUID: 0, Out: &bytes.Buffer{},
+		Addrs: func() []netip.Addr { return nil }, Outbound: func() netip.Addr { return netip.Addr{} },
 		Run: func(name string, args ...string) error {
 			calls = append(calls, name+" "+strings.Join(args, " "))
 			if name == "id" {

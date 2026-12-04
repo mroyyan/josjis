@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"math/big"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,19 @@ type setupEnv struct {
 	UnitsOnly bool
 	// PickPort chooses the panel's port on a fresh install; nil means a random free one.
 	PickPort func() (int, error)
+	// Addrs lists the addresses of the network interfaces and Outbound the one used to reach the
+	// internet; nil means the real ones. SudoUser names the account to show in the ssh command.
+	Addrs    func() []netip.Addr
+	Outbound func() netip.Addr
+	SudoUser string
+	// Public, when set, also sets up the public mode (setup --public).
+	Public *setupPublic
+}
+
+// setupPublic is the public mode requested with setup --public.
+type setupPublic struct {
+	Env  publicEnv
+	Opts publicOpts
 }
 
 // writableDirs are the folders the agent's unit lists as writable.
@@ -47,15 +61,28 @@ const (
 func runSetup(args []string) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
+	public := fs.Bool("public", false, "also set up the opt-in public mode, at this server's public IP address; see docs/public-mode.md")
+	pf := registerPublicFlags(fs, false)
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
+	}
+	var sp *setupPublic
+	if *public {
+		o, err := pf.opts()
+		if err != nil {
+			return err
+		}
+		sp = &setupPublic{Env: realPublicEnv(), Opts: o}
+	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 {
+		return usageError("--ip, --email, --allow-ip-lookup, --self-signed and --fallback-self-signed belong to --public")
 	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	return doSetup(setupEnv{
-		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh,
+		Public: sp,
+		Self:   self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -132,17 +159,26 @@ func doSetup(e setupEnv) error {
 	if err := e.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprintf(e.Out, `Installed.
-
-Next:
-  sudo -u josjis josjis init-admin --data /var/lib/josjis
-  sudo systemctl enable --now josjis-agent josjis-panel
-
-The panel listens on 127.0.0.1:%[1]d only (the port was chosen at random; it is kept in %[2]s).
-From your computer:
-  ssh -L %[1]d:127.0.0.1:%[1]d you@server
-and open http://127.0.0.1:%[1]d
-`, port, panelEnv)
+	if e.Public != nil {
+		// The services are not started by setup, so nothing is exposed before the administrator
+		// exists; if the panel is already running (a repeated run), the administrator is required.
+		pe := e.Public.Env
+		pe.Root, pe.IsUID, pe.Out = e.Root, e.IsUID, e.Out
+		fmt.Fprint(e.Out, "Installed. Now the public mode.\n\n")
+		return enablePublic(pe, e.Public.Opts)
+	}
+	if c, ok := (publicEnv{Root: e.Root}).readPanelEnv(); ok && c.isPublic() {
+		fmt.Fprintf(e.Out, "Installed.\n\nThe panel is in public mode and stays so: %s\nSee: josjis public status   (turn it off: sudo josjis public disable)\n", c.origin())
+		return nil
+	}
+	addrs, outbound := e.Addrs, e.Outbound
+	if addrs == nil {
+		addrs = interfaceAddrs
+	}
+	if outbound == nil {
+		outbound = outboundAddr
+	}
+	fmt.Fprint(e.Out, accessMessage(port, chooseServerAddr(addrs(), outbound()), sshUser(e.SudoUser)))
 	return nil
 }
 

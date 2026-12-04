@@ -41,11 +41,23 @@ const DefaultURL = "http://127.0.0.1:8888"
 var panelEnvFile = "/etc/josjis/panel.env"
 
 // DefaultPanelURL is the address of the panel on this machine: the port in the panel's own
-// environment file if there is one, else DefaultURL.
+// environment file if there is one, else DefaultURL. In the opt-in public mode (the panel
+// listens on all addresses with TLS) it is the public origin, because the panel answers only
+// there.
 func DefaultPanelURL() string {
 	b, err := os.ReadFile(panelEnvFile)
 	if err != nil {
 		return DefaultURL
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "JOSJIS_EXTRA="); ok {
+			f := strings.Fields(v)
+			for i, w := range f {
+				if w == "--public-origin" && i+1 < len(f) && strings.HasPrefix(f[i+1], "https://") {
+					return f[i+1]
+				}
+			}
+		}
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "JOSJIS_LISTEN="); ok {

@@ -63,18 +63,20 @@ less install.sh     # read it first
 sudo sh install.sh
 ```
 
-It checks the download against its published checksum, installs the program, and starts nothing. Then follow the two lines it prints:
+It checks the download against its published checksum, installs the program, and starts nothing. On a terminal it asks how you want to reach the panel (SSH tunnel, or the public address); `--access ssh|public` answers that up front. Then follow the two lines it prints:
 
 ```sh
 sudo -u josjis josjis init-admin --data /var/lib/josjis     # create the first administrator
 sudo systemctl enable --now josjis-agent josjis-panel
 ```
 
-The panel listens on `127.0.0.1:8888` only. From your own computer, open a tunnel and visit `http://127.0.0.1:8888`:
+The panel is **private**: it listens on `127.0.0.1` only, on a random port that is printed at the end of the install (with your server's address and the exact commands; it is also in `/etc/josjis/panel.env`). From your own computer, open a tunnel and visit `http://127.0.0.1:PORT`:
 
 ```sh
-ssh -L PORT:127.0.0.1:PORT you@your-server   # PORT is printed at the end of the install (a random one; it is in /etc/josjis/panel.env)
+ssh -L PORT:127.0.0.1:PORT you@your-server
 ```
+
+Cannot reach it? Use the tunnel above, or Tailscale, or the opt-in **public mode** (HTTPS with a Let's Encrypt certificate for the server's public IP address, on the panel's own port; off by default, one command to turn it off): answer "public address" in the install menu, run `sudo sh install.sh --access public`, or `sudo josjis public enable` on an existing install. A domain name can be set later in Settings. Read [public mode](docs/public-mode.md) first.
 
 Sign in with the administrator you made and your authenticator app. The dashboard starts empty: its "Choose what to install" link opens a setup page where you pick the web server, runtime and database you want, with what each will cost in memory. Then, for WordPress, use **Sites → Add website → WordPress**.
 
@@ -82,14 +84,14 @@ Updates come from **Settings → Updates**: the download is checked, test-starte
 
 ## Good to know
 
-- **Access.** An SSH tunnel is the simplest way in. A private network such as WireGuard or Tailscale also works; the panel refuses to listen on a public address.
+- **Access.** An SSH tunnel is the simplest way in. A private network such as WireGuard or Tailscale also works. The panel refuses to listen on a public address unless you opt in to the [public mode](docs/public-mode.md).
 - **Lost authenticator.** Each account has single-use recovery codes. Keep them somewhere safe.
 - **Backups.** They are encrypted on the server. Keep a copy of the recovery key somewhere else: without it, backups cannot be read if the server is lost.
 - **What is installed.** Packages come from your distribution's own repositories, checked by apt. The one exception is optional: if you want several PHP versions side by side, you can add the third-party Sury repository from Components (explained there, with its signing key built into Josjis). MongoDB, which no distribution packages, comes the same way from MongoDB's own repository, only on Debian 12/13 amd64 and Ubuntu 24.04 (not yet tested on a real system). WordPress comes from wordpress.org and WP-CLI from its official release, both verified before use.
 
 ## Help and more
 
-[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Security model](docs/security.md) · [Passkeys](docs/passkeys.md) · [Uptime and status page](docs/uptime.md) · [Prometheus](docs/prometheus.md) · [Auto-heal](docs/autoheal.md) · [Request filter](docs/waf-design.md) · [Sites as a file](docs/iac.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
+[Components](docs/components.md) · [Several servers](docs/multi-server.md) · [Replication](docs/replication.md) · [Webhooks](docs/webhooks.md) · [Public mode](docs/public-mode.md) · [Security model](docs/security.md) · [Passkeys](docs/passkeys.md) · [Uptime and status page](docs/uptime.md) · [Prometheus](docs/prometheus.md) · [Auto-heal](docs/autoheal.md) · [Request filter](docs/waf-design.md) · [Sites as a file](docs/iac.md) · [Threat model](docs/threat-model.md) · [Performance](docs/performance.md) · [Changelog](CHANGELOG.md)
 
 Found a vulnerability? Please report it privately: see [SECURITY.md](SECURITY.md).
 

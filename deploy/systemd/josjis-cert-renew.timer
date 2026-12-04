@@ -1,0 +1,14 @@
+[Unit]
+Description=JosJis panel certificate renewal, daily (public mode)
+Documentation=https://github.com/mroyyan/josjis/blob/main/docs/public-mode.md
+
+[Timer]
+# Short-lived certificates for an IP address last about 6 days and are renewed when less than 2
+# remain, so a daily check leaves two or three tries. A missed run (the server was off) is made up.
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=30min
+Persistent=true
+Unit=josjis-cert-renew.service
+
+[Install]
+WantedBy=timers.target
