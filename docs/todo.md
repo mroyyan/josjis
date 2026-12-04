@@ -112,7 +112,7 @@ What is known and not done after 0.37.1 (the last release) and the work on `main
 ## Build and tooling
 
 - **`node tools/fonts.mjs` and `livepages.mjs` fail now and then** with `design/build/fonts.css` missing when they are chained after `uibuild.mjs`; running them again works. Find out why (a race with the output folder being rewritten?) and make `make ui` one step.
-- **README screenshots** are retaken with `node tools/e2e/readme-shots.mjs` (see `docs/testing.md`); retake them after a UI change, from a panel built from the same version (the sidebar shows the panel version, and the 2026-12-04 set shows v0.37.1).
+- **README screenshots** are retaken with `node tools/e2e/readme-shots.mjs` (see `docs/testing.md`); retake them after a UI change, from a panel built from the same version (the sidebar shows the panel version; the 2026-12-04 set was taken from a panel built as v0.38.0).
 - **MinIO no longer publishes container images**, so the S3 test instructions in `docs/` should name `rclone serve s3` instead. The opt-in test is `go test ./internal/s3 -run TestLiveS3` with the `JJ_S3_*` variables (see the comment in `internal/s3/s3_live_test.go`).
 - Remove the leftover `.claude/worktrees` of the agents that built 0.33.
 
