@@ -10,6 +10,9 @@ import (
 // PanelFirewallLabel names the rule that opens the panel's port when it is made public.
 const PanelFirewallLabel = "JosJis panel"
 
+// WireGuardFirewallLabel names the rule that opens the UDP port of the private WireGuard network.
+const WireGuardFirewallLabel = "JosJis WireGuard"
+
 // FirewallPortInfo says whether the firewall of this project is active and which TCP ports it
 // opens to every address. It reads the confirmed state only, so it works without the agent.
 func FirewallPortInfo(env *Env) (enabled bool, open map[int]bool) {
@@ -35,8 +38,18 @@ func FirewallPortInfo(env *Env) (enabled bool, open map[int]bool) {
 // "absent". An opening cannot lock anyone out, so it is made permanent at once, without the
 // confirmation window a risky change gets. Only the rule labelled PanelFirewallLabel is touched.
 func FirewallPanelPort(ctx context.Context, env *Env, port int, add bool) (string, error) {
+	return firewallOpenPort(ctx, env, "tcp", PanelFirewallLabel, port, add)
+}
+
+// FirewallWireGuardPort does the same for the UDP port of the WireGuard access mode (rule labelled
+// WireGuardFirewallLabel). Only that rule is touched, and only if the firewall is active.
+func FirewallWireGuardPort(ctx context.Context, env *Env, port int, add bool) (string, error) {
+	return firewallOpenPort(ctx, env, "udp", WireGuardFirewallLabel, port, add)
+}
+
+func firewallOpenPort(ctx context.Context, env *Env, proto, label string, port int, add bool) (string, error) {
 	if port < 1024 || port > 65535 {
-		return "", errors.New("the panel port must be between 1024 and 65535")
+		return "", errors.New("the port must be between 1024 and 65535")
 	}
 	c, pending := loadFw(env)
 	if !c.Enabled {
@@ -47,7 +60,7 @@ func FirewallPanelPort(ctx context.Context, env *Env, port int, add bool) (strin
 	}
 	idx := -1
 	for i, r := range c.Rules {
-		if r.Label == PanelFirewallLabel && r.Proto == "tcp" && r.Port == port && r.Source == "" {
+		if r.Label == label && r.Proto == proto && r.Port == port && r.Source == "" {
 			idx = i
 		}
 	}
@@ -57,7 +70,7 @@ func FirewallPanelPort(ctx context.Context, env *Env, port int, add bool) (strin
 	case !add && idx < 0:
 		return "absent", nil
 	case add:
-		c.Rules = append(c.Rules, FwRule{ID: newFwID(), Proto: "tcp", Port: port, Label: PanelFirewallLabel})
+		c.Rules = append(c.Rules, FwRule{ID: newFwID(), Proto: proto, Port: port, Label: label})
 	default:
 		c.Rules = append(c.Rules[:idx:idx], c.Rules[idx+1:]...)
 	}
