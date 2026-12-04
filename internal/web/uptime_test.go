@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -362,6 +363,10 @@ func TestStatusPageIsOffByDefault(t *testing.T) {
 	}
 }
 
+// leak503 matches the result code 503 only where it is written as a code (HTTP 503, code 503,
+// "code":503, status 503), never as digits inside a time or an identifier.
+var leak503 = regexp.MustCompile(`(?i)\b(http|code|status)\b[^0-9a-z]{0,4}503\b`)
+
 func TestStatusPageShowsOnlyWhatIsPublicAndLeaksNothing(t *testing.T) {
 	u := uptimeFixture(t)
 	pub := goodMon()
@@ -401,10 +406,15 @@ func TestStatusPageShowsOnlyWhatIsPublicAndLeaksNothing(t *testing.T) {
 			t.Errorf("page lacks %q", want)
 		}
 	}
-	for _, bad := range []string{"blog.example.com", "internal-health-path", "SECRETKEYWORD", "Hidden admin", "internal-corp", "Paused", "refused", "503", "https://", "127.0.0.1", "<script"} {
+	for _, bad := range []string{"blog.example.com", "internal-health-path", "SECRETKEYWORD", "Hidden admin", "internal-corp", "Paused", "refused", "https://", "127.0.0.1", "<script"} {
 		if strings.Contains(page, bad) {
 			t.Errorf("the public page leaks %q", bad)
 		}
+	}
+	// The result code is looked for as a code, not as a bare number: times and random values on the
+	// page can contain the digits 503 by chance.
+	if leak503.MatchString(page) {
+		t.Errorf("the public page leaks the result code: %q", leak503.FindString(page))
 	}
 	if len(strings.Split(page, `<li class="`)) != 91 {
 		t.Errorf("expected 90 bars, got %d", len(strings.Split(page, `<li class="`))-1)
@@ -434,10 +444,13 @@ func TestStatusPageShowsOnlyWhatIsPublicAndLeaksNothing(t *testing.T) {
 	if err := json.Unmarshal(j.Body.Bytes(), &out); err != nil || out.Status != "major" || len(out.Components) != 1 || len(out.Incidents) != 1 {
 		t.Fatalf("json: %v %s", err, body(j))
 	}
-	for _, bad := range []string{"blog.example.com", "internal", "SECRETKEYWORD", "refused", "503", "Hidden"} {
+	for _, bad := range []string{"blog.example.com", "internal", "SECRETKEYWORD", "refused", "Hidden"} {
 		if strings.Contains(body(j), bad) {
 			t.Errorf("the JSON leaks %q", bad)
 		}
+	}
+	if leak503.MatchString(body(j)) || strings.Contains(body(j), `"Code"`) || strings.Contains(body(j), `"code"`) {
+		t.Errorf("the JSON leaks the result code: %s", body(j))
 	}
 	if !strings.Contains(j.Header().Get("Content-Security-Policy"), "default-src 'none'") || !strings.Contains(j.Header().Get("Cache-Control"), "no-store") {
 		t.Errorf("json headers: %v", j.Header())
