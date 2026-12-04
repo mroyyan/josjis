@@ -119,7 +119,7 @@ Josjis checks every few seconds and goes on as soon as the "tailscale" program e
 	if !e.Interactive {
 		return fmt.Errorf("Tailscale is not installed. Install it from %s, then run this again: sudo josjis access tailscale enable", tsInstallURL)
 	}
-	e.say("(Waiting up to 10 minutes. Press Ctrl-C to stop; run this again whenever you are ready.)\n")
+	e.say("(Waiting up to 10 minutes. Press Ctrl-C to stop waiting: nothing is changed by stopping. The panel stays\nprivate on this server (SSH tunnel) until you run this again: sudo josjis access tailscale enable)\n")
 	for i := 0; i < tsInstallLoops; i++ {
 		e.Sleep(3 * time.Second)
 		if e.have("tailscale") {

@@ -140,6 +140,13 @@ func TestAccessMenuOnATerminal(t *testing.T) {
 			t.Errorf("answer %q: the menu does not explain the choices:\n%s", c.answer, errs)
 		}
 	}
+	// A wrong answer is asked again twice, with a plain sentence, then the installer stops.
+	// (The test terminal is a file that is read again from its start each time, so the same wrong
+	// answer comes back every time.)
+	bad := "x\n"
+	if out, errs, code := runAccess(t, &bad); code != 1 || out != "" || strings.Count(errs, "Please type 1, 2, 3 or 4") != 2 || strings.Count(errs, "Choose 1-4") != 3 || !strings.Contains(errs, "no valid choice after 3 tries") {
+		t.Errorf("wrong answers: %d %q\n%s", code, out, errs)
+	}
 	// With --access (or public options) there is no question.
 	a := "4\n"
 	if out, errs, code := runAccess(t, &a, "--access", "ssh"); code != 0 || out != "ACCESS=ssh TAG= ARGS=" || strings.Contains(errs, "How do you want") {

@@ -67,6 +67,18 @@ the internet: sudo josjis access wireguard enable, or sudo josjis access tailsca
 https://github.com/mroyyan/josjis/blob/main/docs/private-access.md
 ```
 
+## Running the installer again
+
+On a server that is already installed and has an administrator, the first-time steps are not shown again.
+
+```text
+Josjis 0.38.0 is installed here and an administrator exists: your settings and data are unchanged.
+(The program and its unit files were refreshed. A running panel keeps the old version until it is
+restarted: sudo systemctl restart josjis-agent josjis-panel)
+
+How the panel is reached: sudo josjis access status   (listens on 127.0.0.1:23456, the SSH tunnel)
+```
+
 ## 2) WireGuard: the end message
 
 With `--client phone`. The key and QR code are shown once. The WireGuard program and the QR tool are installed from the distribution first if they are missing.

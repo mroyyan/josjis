@@ -34,7 +34,7 @@ func setupOn(t *testing.T, n *netHost, sn *setupNetwork, sp *setupPublic) (strin
 	var out bytes.Buffer
 	run := n.e.Run
 	err := doSetup(setupEnv{
-		Root: n.root, Self: self, IsUID: 0, Out: &out, Network: sn, Public: sp, SudoUser: "ubuntu",
+		Root: n.root, Self: self, IsUID: 0, Out: &out, Network: sn, Public: sp, SudoUser: "ubuntu", Admins: n.e.Admins,
 		PickPort: func() (int, error) { return 23456, nil },
 		Addrs:    func() []netip.Addr { return parseAddrs([]string{"127.0.0.1", serverIP}) }, Outbound: func() netip.Addr { return netip.MustParseAddr(serverIP) },
 		Run: func(name string, args ...string) error {
@@ -182,11 +182,18 @@ See [private-access.md](private-access.md) for what each choice means.
 
 	// SSH tunnel
 	n := screenHost(t)
+	n.h().admins = 0
 	out, err := setupOn(t, n, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	block("1) SSH tunnel: the end message", "Nothing is installed besides Josjis. The panel listens on this server only.", out)
+	n.h().admins = 1
+	out, err = setupOn(t, n, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block("Running the installer again", "On a server that is already installed and has an administrator, the first-time steps are not shown again.", out)
 
 	// WireGuard
 	n = screenHost(t)

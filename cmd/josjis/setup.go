@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"josjis/internal/version"
 	"math/big"
 	"net"
 	"net/netip"
@@ -38,6 +39,8 @@ type setupEnv struct {
 	SudoUser string
 	// Public, when set, also sets up the public mode (setup --public).
 	Public *setupPublic
+	// Admins counts the administrators (nil: unknown, the first-time steps are shown).
+	Admins func() (int, error)
 	// Network, when set, also sets up a private network (setup --access wireguard|tailscale).
 	Network *setupNetwork
 }
@@ -136,7 +139,7 @@ func runSetup(args []string) error {
 		return err
 	}
 	return doSetup(setupEnv{
-		Public: sp, Network: sn,
+		Public: sp, Network: sn, Admins: countAccounts,
 		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: sa.Refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
@@ -239,6 +242,17 @@ func doSetup(e setupEnv) error {
 	if c, ok := (publicEnv{Root: e.Root}).readPanelEnv(); ok && c.isPublic() {
 		fmt.Fprintf(e.Out, "Installed.\n\nThe panel is in public mode and stays so: %s\nSee: josjis public status   (turn it off: sudo josjis public disable)\n", c.origin())
 		return nil
+	}
+	if e.Admins != nil {
+		if n, err := e.Admins(); err == nil && n > 0 {
+			fmt.Fprintf(e.Out, `Josjis %s is installed here and an administrator exists: your settings and data are unchanged.
+(The program and its unit files were refreshed. A running panel keeps the old version until it is
+restarted: sudo systemctl restart josjis-agent josjis-panel)
+
+How the panel is reached: sudo josjis access status   (listens on 127.0.0.1:%d, the SSH tunnel)
+`, version.Current(), port)
+			return nil
+		}
 	}
 	addrs, outbound := e.Addrs, e.Outbound
 	if addrs == nil {

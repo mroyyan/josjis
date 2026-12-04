@@ -167,7 +167,7 @@ func validDomain(d string) error {
 func validPublicIP(a netip.Addr) error {
 	a = a.Unmap()
 	if !publicRoutable(a) {
-		return fmt.Errorf("%s is a private or reserved address: it cannot be reached from the internet and no certificate authority would issue for it. Use this server's public address", a)
+		return fmt.Errorf("%s is a private or reserved address: it cannot be reached from the internet and no certificate authority would issue for it. Use this server's public address.", a)
 	}
 	return nil
 }

@@ -97,16 +97,21 @@ PUBLIC: anyone on the internet can see the sign-in page.
      Read docs/public-mode.md first.
 
 MENU
-  printf 'Choose 1-4 [1]: ' >&2
-  ans=""
-  read -r ans <"$TTY" || ans=""
-  case "$ans" in
-    ""|1) ACCESS=ssh ;;
-    2) ACCESS=wireguard ;;
-    3) ACCESS=tailscale ;;
-    4) ACCESS=public ;;
-    *) die "'$ans' is not a choice" ;;
-  esac
+  tries=0
+  while :; do
+    printf 'Choose 1-4 [1]: ' >&2
+    ans=""
+    read -r ans <"$TTY" || ans=""
+    case "$ans" in
+      ""|1) ACCESS=ssh; return 0 ;;
+      2) ACCESS=wireguard; return 0 ;;
+      3) ACCESS=tailscale; return 0 ;;
+      4) ACCESS=public; return 0 ;;
+    esac
+    tries=$((tries + 1))
+    [ "$tries" -lt 3 ] || die "no valid choice after 3 tries. Run it again, or skip the menu with --access ssh|wireguard|tailscale|public"
+    echo "Please type 1, 2, 3 or 4 (or press Enter for 1)." >&2
+  done
 }
 
 n=$#
@@ -170,7 +175,7 @@ esac
 [ -n "$TAG" ] || TAG="$(latest)" || TAG=""
 case "$TAG" in
   v[0-9]*) ;;
-  *) die "could not determine a release version (got '$TAG')" ;;
+  *) die "could not find the latest release version: is the network up and github.com reachable? You can name a version yourself: sh install.sh vX.Y.Z" ;;
 esac
 case "$TAG" in *[!A-Za-z0-9._-]*) die "invalid version '$TAG'" ;; esac
 
@@ -185,7 +190,7 @@ fetch "$BASE/download/$TAG/SHA256SUMS" "$TMP/SHA256SUMS" || die "could not downl
 # The checksum file lists every binary; check only ours, and require exactly one match.
 LINE="$(grep -E "^[0-9a-f]{64}  $NAME\$" "$TMP/SHA256SUMS" || true)"
 [ "$(printf '%s\n' "$LINE" | grep -c .)" -eq 1 ] || die "no checksum for $NAME in SHA256SUMS"
-(cd "$TMP" && printf '%s\n' "$LINE" | sha256sum -c - >/dev/null) || die "checksum mismatch, refusing to install"
+(cd "$TMP" && printf '%s\n' "$LINE" | sha256sum -c - >/dev/null 2>&1) || die "checksum mismatch, refusing to install"
 echo "Checksum OK"
 
 # --- provenance begin (tools/test-install-provenance.sh runs this part with a fake gh)

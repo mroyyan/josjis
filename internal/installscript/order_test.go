@@ -47,6 +47,6 @@ func TestEveryDownloadFailureHasAPlainMessage(t *testing.T) {
 		}
 	}
 	if !strings.Contains(string(b), `TAG="$(latest)" || TAG=""`) {
-		t.Error("a failed lookup of the latest release must reach the 'could not determine a release version' message")
+		t.Error("a failed lookup of the latest release must reach the 'could not find the latest release version' message")
 	}
 }
