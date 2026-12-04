@@ -4,6 +4,10 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-04
+
+Fixes and real-server notes from running PHP release commands, site removal with files, the planned MariaDB promote and the failover alert on two real servers. What stays untested is in [docs/todo.md](docs/todo.md).
+
 ### Documentation
 - Real-server notes of 2026-12-04 for PHP release commands (phase 2), site removal with files, the planned MariaDB promote, the failover alert and the two-minute rule ([docs/todo.md](docs/todo.md), [docs/php-deploy-design.md](docs/php-deploy-design.md), [docs/replication.md](docs/replication.md)).
 
