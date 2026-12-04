@@ -241,6 +241,10 @@ var WordPressInstall = &Def{
 			}
 			return nil, &Error{Code: CodeFailed, Message: msg}
 		}
+		if err := setSiteProduct(env, p.Domain, productWordPress); err != nil {
+			undo()
+			return nil, &Error{Code: CodeFailed, Message: "the site record could not be saved, so everything was undone"}
+		}
 		return map[string]string{"domain": p.Domain, "url": "https://" + p.Domain + "/", "login": "https://" + p.Domain + "/wp-admin/", "database": db, "admin_user": p.AdminUser}, nil
 	},
 }

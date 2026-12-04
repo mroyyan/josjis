@@ -1109,6 +1109,9 @@ var SiteReleases = &Def{
 			}
 			s, err := changeSite(ctx, env, p.Domain, false, func(s *Site) error {
 				s.Releases, s.WebDir, s.Links, s.HealthPath = false, "", nil, ""
+				if s.Product == productLaravel {
+					s.Product = "" // release mode set it; an app install's product stays
+				}
 				return nil
 			}, nil)
 			if err != nil {
@@ -1164,6 +1167,13 @@ var SiteReleases = &Def{
 				s.HealthPath = *p.HealthPath
 			}
 			s.Releases = true
+			// The laravel preset is Laravel; front-controller and plain are generic.
+			// Only the product that release mode set is ever changed here.
+			if np == "laravel" {
+				s.Product = productLaravel
+			} else if s.Product == productLaravel {
+				s.Product = ""
+			}
 			return nil
 		}, func(s Site, ws webServer) error {
 			uid, webGID, err := phpSiteOwners(ctx, env, s)

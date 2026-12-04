@@ -176,6 +176,11 @@ var WPClone = &Def{
 				return nil, wpFail("the addresses could not be changed, so the copy was removed", out)
 			}
 		}
+		// The copy is a WordPress site too.
+		if err := setSiteProduct(env, p.Target, productWordPress); err != nil {
+			undo()
+			return nil, &Error{Code: CodeFailed, Message: "the site record could not be saved, so the copy was removed"}
+		}
 		if p.Staging {
 			if out, err := runWPCLI(ctx, env, p.Target, "", false, "option", "update", "blog_public", "0"); err != nil {
 				undo()

@@ -95,6 +95,11 @@ type Site struct {
 	// (redis_instance.go) instead of the shared one. Only with RedisCache.
 	RedisInstance bool   `json:"redis_instance,omitempty"`
 	Preset        string `json:"preset,omitempty"`
+	// Product is the application the site runs, for the panel to show the right
+	// logo: one of the siteProducts. Only the code sets it (an install of WordPress
+	// or a one-click app, release mode with the laravel preset); no request body
+	// can. A product this build does not know, in an old file, is kept as it is.
+	Product string `json:"product,omitempty"`
 	// StagingOf names the live site this WordPress site is a staging copy of,
 	// recorded by wp.clone (staging) or wp.link. Only a recorded pair can be
 	// pushed to live (wp.push); removing either site forgets the pair.
@@ -442,6 +447,40 @@ func caddyRedirects(b *strings.Builder, s Site) {
 	if len(s.Redirects) > 0 {
 		fmt.Fprintf(b, "\n%s {\n%s\tredir https://%s{uri} permanent\n}\n", strings.Join(s.Redirects, ", "), caddyTLS(s), s.Domain)
 	}
+}
+
+// The values of Site.Product.
+const (
+	productWordPress = "wordpress"
+	productLaravel   = "laravel"
+	productSymfony   = "symfony"
+	productNextcloud = "nextcloud"
+	productJoomla    = "joomla"
+	productN8n       = "n8n"
+)
+
+// siteProducts is the closed set of Site.Product values.
+var siteProducts = []string{productWordPress, productLaravel, productSymfony, productNextcloud, productJoomla, productN8n}
+
+// setSiteProduct records (or, with an empty product, forgets) the application a
+// site runs. It changes the record only: the web server's files do not depend on it.
+func setSiteProduct(env *Env, domain, product string) error {
+	if product != "" && !contains(siteProducts, product) {
+		return errors.New("unknown product")
+	}
+	sitesMu.Lock()
+	defer sitesMu.Unlock()
+	list, err := loadSites(env)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		if list[i].Domain == domain {
+			list[i].Product = product
+			return saveSites(env, list)
+		}
+	}
+	return errors.New("no such site")
 }
 
 func loadSites(env *Env) ([]Site, error) {

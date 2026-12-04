@@ -159,6 +159,10 @@ func n8nInstall(ctx context.Context, env *Env, p appInstallParams, app *oneClick
 		undo()
 		return nil, &Error{Code: CodeFailed, Message: app.Name + " " + why + ", so the container was stopped and everything was undone"}
 	}
+	if err := setSiteProduct(env, p.Domain, productN8n); err != nil {
+		undo()
+		return nil, &Error{Code: CodeFailed, Message: "the site record could not be saved, so everything was undone"}
+	}
 	return map[string]string{"domain": p.Domain, "app": app.ID, "version": app.Version, "url": "https://" + p.Domain + "/",
 		"login": "https://" + p.Domain + app.Login, "container": name, "volume": vol, "admin_user": p.AdminEmail,
 		"memory_mb": strconv.Itoa(limits.MemoryMB)}, nil

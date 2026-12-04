@@ -659,6 +659,17 @@ var AppInstall = &Def{
 				_, _ = changeSite(ctx, env, p.Domain, false, func(x *Site) error { x.Preset = prev; return nil }, nil)
 			}
 		}
+		// The product is recorded beside the preset and goes back with it.
+		if err := setSiteProduct(env, p.Domain, app.ID); err != nil {
+			undoPreset()
+			undo()
+			return nil, &Error{Code: CodeFailed, Message: "the site record could not be saved, so everything was undone"}
+		}
+		undoPresetOnly := undoPreset
+		undoPreset = func() {
+			_ = setSiteProduct(env, p.Domain, "")
+			undoPresetOnly()
+		}
 		// Swap the placeholder for the installed app.
 		old := base + "/.josjis-placeholder"
 		_ = env.Files.RemoveAll(old)
