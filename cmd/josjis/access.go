@@ -147,8 +147,10 @@ nothing outside this server can reach it until you choose how.
 	b.WriteString(`
 Then sign in with the administrator and your authenticator app.
 
-Cannot reach it? Use the tunnel above, or Tailscale, or the opt-in public mode:
-see docs/public-mode.md (https://github.com/mroyyan/josjis/blob/main/docs/public-mode.md)
+Do not want to type the tunnel command each time? Choose a private network instead, still closed to
+the internet: sudo josjis access wireguard enable, or sudo josjis access tailscale enable
+(docs/private-access.md). The opt-in public address is in docs/public-mode.md.
+https://github.com/mroyyan/josjis/blob/main/docs/private-access.md
 `)
 	return b.String()
 }
