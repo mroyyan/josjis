@@ -61,24 +61,20 @@ const (
 func runSetup(args []string) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	refresh := fs.Bool("refresh-units", false, "only rewrite the systemd unit files (used by updates); installs nothing else")
-	public := fs.Bool("public", false, "also set up the opt-in public mode (needs --domain); see docs/public-mode.md")
-	domain, email, skipDNS, ips := publicFlags(fs)
+	public := fs.Bool("public", false, "also set up the opt-in public mode, at this server's public IP address; see docs/public-mode.md")
+	pf := registerPublicFlags(fs, false)
 	if err := fs.Parse(args); err != nil {
 		return usageError(err.Error())
 	}
 	var sp *setupPublic
 	if *public {
-		o, err := parsePublicFlags("setup", []string{"--domain", *domain, "--email", *email})
+		o, err := pf.opts()
 		if err != nil {
 			return err
 		}
-		if o.Domain == "" {
-			return usageError("--public needs --domain NAME (the name that points to this server)")
-		}
-		o.SkipDNS, o.ExtraIPs = *skipDNS, *ips
 		sp = &setupPublic{Env: realPublicEnv(), Opts: o}
-	} else if *domain != "" || *email != "" || *skipDNS || len(*ips) > 0 {
-		return usageError("--domain, --email, --skip-dns-check and --public-ip belong to --public")
+	} else if *pf.email != "" || *pf.skipDNS || *pf.lookup || *pf.selfSigned || *pf.fallback || len(*pf.ips) > 0 {
+		return usageError("--ip, --email, --allow-ip-lookup, --self-signed and --fallback-self-signed belong to --public")
 	}
 	self, err := os.Executable()
 	if err != nil {
