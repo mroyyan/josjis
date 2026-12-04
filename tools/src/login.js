@@ -11,6 +11,17 @@
   var recovery = false;
   var defaultMsg = msg.textContent;
 
+  // Say where this page was opened from, not a fixed address: a tunnel, a private network or a public HTTPS address.
+  (function () {
+    var hint = document.querySelector('.uyzxt05');
+    if (!hint) { return; }
+    var h = window.location.hostname, kind;
+    if (window.location.protocol === 'https:') { kind = 'secure connection'; }
+    else if (h === '127.0.0.1' || h === 'localhost' || h === '[::1]') { kind = 'SSH tunnel'; }
+    else { kind = 'private network'; }
+    hint.textContent = window.location.origin + ' \u00b7 ' + kind;
+  })();
+
   // The code is asked for in a dialog after the password step, not on the form.
   var codeGroup = boxWrap.parentElement;
   var dlg = document.createElement('dialog');
