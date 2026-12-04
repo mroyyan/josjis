@@ -297,7 +297,7 @@ func (s *Server) Handler() http.Handler {
 		writeError(w, http.StatusNotFound, "not found")
 	})
 
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(s.static)))
+	mux.Handle("GET /static/", s.staticFiles())
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /logs", func(w http.ResponseWriter, r *http.Request) { s.serveHTML(w, r, "logs.html") })
