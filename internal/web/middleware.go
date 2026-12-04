@@ -38,12 +38,21 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 
 func dummyHash() string { return auth.DummyHash() }
 
+// loggablePath is a request path that may be written to a log: the address of a database
+// browser session is a bearer secret, so only its prefix is kept.
+func loggablePath(p string) string {
+	if strings.HasPrefix(p, adminerPrefix) {
+		return adminerPrefix + "[redacted]"
+	}
+	return p
+}
+
 // recoverer turns a panic into a plain 500 without leaking details.
 func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if v := recover(); v != nil {
-				s.cfg.Log.Error("panic in handler", "path", r.URL.Path)
+				s.cfg.Log.Error("panic in handler", "path", loggablePath(r.URL.Path))
 				writeError(w, http.StatusInternalServerError, "internal error")
 			}
 		}()

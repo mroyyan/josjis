@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"josjis/internal/ratelimit"
 	"josjis/internal/wire"
 	"net/http"
 	"net/http/cookiejar"
@@ -40,6 +41,34 @@ type adminerLink struct {
 	expires time.Time
 	user    string
 	session string // the panel session that opened it; the link dies with it
+	// The address is a bearer capability, so it also works only from where it was opened: the
+	// opener's address bucket and browser. (The panel session cookie cannot be asked for: the pages
+	// run in a sandbox without an origin, so the browser does not send it with their requests.)
+	bucket string
+	ua     string
+	end    time.Time // the agent's own end of the session: the address never outlives it
+}
+
+const (
+	// An address nobody has opened yet is good for a few minutes only; one in use lives while it
+	// is used and ends after this much idle time (and never after the session's own end).
+	adminerFirstUse = 3 * time.Minute
+	adminerIdle     = 10 * time.Minute
+)
+
+// touch extends a link that is in use, up to the end of its session.
+func (a *adminerLinks) touch(tok string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if l, ok := a.m[tok]; ok {
+		n := time.Now().Add(adminerIdle)
+		if !l.end.IsZero() && n.After(l.end) {
+			n = l.end
+		}
+		if n.After(l.expires) {
+			l.expires = n
+		}
+	}
 }
 
 type adminerLinks struct {
@@ -223,7 +252,13 @@ func (s *Server) handleAdminerStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	s.adminer.add(tok, &adminerLink{id: st.ID, port: st.Port, key: st.Key, client: cl, expires: time.Unix(st.Expires, 0), user: userFrom(r).Username, session: sessionFrom(r).ID})
+	end := time.Unix(st.Expires, 0)
+	exp := time.Now().Add(adminerFirstUse)
+	if exp.After(end) {
+		exp = end
+	}
+	s.adminer.add(tok, &adminerLink{id: st.ID, port: st.Port, key: st.Key, client: cl, expires: exp, end: end, user: userFrom(r).Username, session: sessionFrom(r).ID,
+		bucket: ratelimit.Bucket(clientIP(r)), ua: r.UserAgent()})
 	s.audit(r.Context(), userFrom(r).Username, "db.adminer.open", engine+"/"+name, clientIP(r), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{"url": adminerPrefix + tok + "/" + landing, "token": tok, "expires": st.Expires})
 }
@@ -275,9 +310,21 @@ func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.apiLimit.AllowAddr(clientIP(r)) {
+		w.Header().Set("Retry-After", "10")
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
 	var l *adminerLink
 	if adminerTokenRe.MatchString(tok) {
 		l, _ = s.adminer.get(tok)
+	}
+	// Only from where it was opened: the address alone is not enough. A request from elsewhere
+	// is answered like an ended session and leaves the real one alone.
+	if l != nil && (ratelimit.Bucket(clientIP(r)) != l.bucket || r.UserAgent() != l.ua) {
+		s.cfg.Log.Warn("an adminer address was used from another address or browser", "link", l.id)
+		http.Error(w, "This database session has ended. Open it again from the Databases page.", http.StatusGone)
+		return
 	}
 	// The address is only good while the panel session that opened it is: signing out,
 	// revoking the session or removing the user ends it too.
@@ -291,6 +338,7 @@ func (s *Server) handleAdminerProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This database session has ended. Open it again from the Databases page.", http.StatusGone)
 		return
 	}
+	s.adminer.touch(tok)
 	rest := strings.TrimPrefix(r.URL.Path, adminerPrefix+tok)
 	if rest == "" {
 		rest = "/"
