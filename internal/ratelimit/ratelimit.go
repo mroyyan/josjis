@@ -4,6 +4,7 @@ package ratelimit
 
 import (
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 )
@@ -71,35 +72,20 @@ func (l *Limiter) evict(now time.Time) {
 	if len(l.m) < l.maxKeys {
 		return
 	}
-	type kv struct {
-		k string
-		t time.Time
+	// The median of the last-use times, found by sorting a copy of the times (n log n, once per
+	// halving): everything at or before it goes, so a full table frees about half its slots and
+	// the next many new keys cost nothing.
+	times := make([]int64, 0, len(l.m))
+	for _, b := range l.m {
+		times = append(times, b.last.UnixNano())
 	}
-	list := make([]kv, 0, len(l.m))
+	slices.Sort(times)
+	cutoff := times[len(times)/2]
 	for k, b := range l.m {
-		list = append(list, kv{k, b.last})
-	}
-	// Selection by age without importing sort for a tiny hot path.
-	cutoff := oldestMedian(list, func(e kv) time.Time { return e.t })
-	for _, e := range list {
-		if !e.t.After(cutoff) {
-			delete(l.m, e.k)
+		if b.last.UnixNano() <= cutoff {
+			delete(l.m, k)
 		}
 	}
-}
-
-func oldestMedian[T any](list []T, at func(T) time.Time) time.Time {
-	times := make([]time.Time, len(list))
-	for i, e := range list {
-		times[i] = at(e)
-	}
-	// insertion sort is fine: eviction is rare and the cap is small
-	for i := 1; i < len(times); i++ {
-		for j := i; j > 0 && times[j].Before(times[j-1]); j-- {
-			times[j], times[j-1] = times[j-1], times[j]
-		}
-	}
-	return times[len(times)/2]
 }
 
 // Len returns the number of tracked keys.

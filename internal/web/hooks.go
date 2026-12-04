@@ -190,7 +190,7 @@ func ParseTrustedProxyHops(n int) (int, error) {
 // not loopback the header is ignored. Without this, one noisy sender would use up the shared rate
 // limit and block real deliveries.
 func (s *Server) hookClientIP(r *http.Request) string {
-	return hookClientIPHops(r, s.cfg.TrustedProxyHops)
+	return visitorAddrTrusted(r, s.cfg.TrustedProxyHops, s.cfg.TrustedProxies)
 }
 
 func hookClientIPHops(r *http.Request, hops int) string { return visitorAddr(r, hops) }
