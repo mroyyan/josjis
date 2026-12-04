@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"math/big"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,11 @@ type setupEnv struct {
 	UnitsOnly bool
 	// PickPort chooses the panel's port on a fresh install; nil means a random free one.
 	PickPort func() (int, error)
+	// Addrs lists the addresses of the network interfaces and Outbound the one used to reach the
+	// internet; nil means the real ones. SudoUser names the account to show in the ssh command.
+	Addrs    func() []netip.Addr
+	Outbound func() netip.Addr
+	SudoUser string
 }
 
 // writableDirs are the folders the agent's unit lists as writable.
@@ -55,7 +61,7 @@ func runSetup(args []string) error {
 		return err
 	}
 	return doSetup(setupEnv{
-		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh,
+		Self: self, IsUID: os.Geteuid(), Out: os.Stdout, UnitsOnly: *refresh, SudoUser: os.Getenv("SUDO_USER"),
 		Run: func(name string, a ...string) error {
 			c := exec.Command(name, a...)
 			c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
@@ -132,17 +138,14 @@ func doSetup(e setupEnv) error {
 	if err := e.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprintf(e.Out, `Installed.
-
-Next:
-  sudo -u josjis josjis init-admin --data /var/lib/josjis
-  sudo systemctl enable --now josjis-agent josjis-panel
-
-The panel listens on 127.0.0.1:%[1]d only (the port was chosen at random; it is kept in %[2]s).
-From your computer:
-  ssh -L %[1]d:127.0.0.1:%[1]d you@server
-and open http://127.0.0.1:%[1]d
-`, port, panelEnv)
+	addrs, outbound := e.Addrs, e.Outbound
+	if addrs == nil {
+		addrs = interfaceAddrs
+	}
+	if outbound == nil {
+		outbound = outboundAddr
+	}
+	fmt.Fprint(e.Out, accessMessage(port, chooseServerAddr(addrs(), outbound()), sshUser(e.SudoUser)))
 	return nil
 }
 
