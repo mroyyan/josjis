@@ -747,6 +747,7 @@ var SiteRemove = &Def{
 		redisForgetSite(ctx, env, p.Domain)
 		redisInstanceForget(ctx, env, p.Domain) // and its own Redis instance
 		removeSFTP(ctx, env, p.Domain)          // its SFTP accounts, users and folder mounts go too
+		forgetSiteState(ctx, env, p.Domain)     // auto-deploy, deploy key, scheduled tasks, saved push environment
 		if err := saveSites(env, next); err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the site list could not be saved"}
 		}
