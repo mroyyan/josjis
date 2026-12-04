@@ -323,12 +323,16 @@ func artifactRelease(ctx context.Context, env *Env, srcDomain, sha string, site 
 	if free, ferr := syncFree(artifactCopyDir); ferr == nil && uint64(sum.Bytes)*2+(256<<20) > free {
 		return nil, &Error{Code: CodeFailed, Message: "there is not enough free disk space to unpack this artifact"}
 	}
-	id := stamp(env)
+	releaseIDMu.Lock()
+	id := freeReleaseID(env, base, nil)
 	dest := base + "/releases/" + id
 	if env.Files.Exists(dest) {
+		releaseIDMu.Unlock()
 		return nil, invalid("a release with this time already exists; try again")
 	}
-	if err := env.Files.MkdirAll(dest, 0o755); err != nil {
+	mkErr := env.Files.MkdirAll(dest, 0o755)
+	releaseIDMu.Unlock()
+	if mkErr != nil {
 		return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
 	}
 	cleanup := func() { _ = env.Files.RemoveAll(dest); _ = env.Files.Remove(base + "/releases/" + id + ".json") }

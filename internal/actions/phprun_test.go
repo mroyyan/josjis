@@ -667,3 +667,39 @@ func TestAFailedMigrationShowsTheEndOfItsOutput(t *testing.T) {
 		t.Fatalf("%v %q %q", res.OutputCut, res.Output, res.Note)
 	}
 }
+
+func TestTwoPreparesInOneSecondGetTwoSortedIDs(t *testing.T) {
+	e, fs, r := phpRig(t, laravelSite) // the clock is frozen: every call is in the same second
+	r.onRun = func(c string) {
+		if strings.Contains(c, " clone ") {
+			laravelBuild(fs, c[strings.LastIndex(c, " ")+1:])
+		}
+	}
+	var ids []string
+	for i := 0; i < 3; i++ {
+		res, err := run(DeployRun, e, `{"domain":"shop.example.com","repo":"https://github.com/acme/shop.git","ref":"deploy/main","prepare":true}`)
+		if err != nil {
+			t.Fatalf("prepare %d: %v", i, err)
+		}
+		id, _ := res.(map[string]any)["release"].(string)
+		ids = append(ids, id)
+	}
+	for i, id := range ids {
+		if !releaseIDRe.MatchString(id) || id == "initial" {
+			t.Fatalf("id %q breaks the id rules", id)
+		}
+		if i > 0 && ids[i] <= ids[i-1] {
+			t.Fatalf("ids not unique and sorted: %v", ids)
+		}
+		if !meta(t, fs, id).Prepared {
+			t.Fatalf("%s is not prepared", id)
+		}
+	}
+	if ids[0] != liveID {
+		t.Fatalf("the first id is not the clock's second: %v", ids)
+	}
+	// Each can be discarded by its own name.
+	if _, err := run(ReleaseDiscard, e, `{"domain":"shop.example.com","release":"`+ids[1]+`"}`); err != nil {
+		t.Fatal(err)
+	}
+}

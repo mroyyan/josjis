@@ -292,9 +292,12 @@ func TestActivateTwiceMakesTwoReleases(t *testing.T) {
 	if _, err := run(ArtifactActivate, g.e, `{"domain":"example.com","sha256":"`+sha+`"}`); err != nil {
 		t.Fatal(err)
 	}
-	// Same second: refused rather than overwritten.
-	if _, err := run(ArtifactActivate, g.e, `{"domain":"example.com","sha256":"`+sha+`"}`); err == nil {
-		t.Fatal("a second activation in the same second replaced the release")
+	// Same second: a new release with the next free second, the first one kept.
+	if _, err := run(ArtifactActivate, g.e, `{"domain":"example.com","sha256":"`+sha+`"}`); err != nil {
+		t.Fatalf("a second activation in the same second was refused: %v", err)
+	}
+	if !g.fs.Exists("/var/www/example.com/releases/20261201-103002") || !g.fs.Exists("/var/www/example.com/releases/20261201-103003") {
+		t.Fatalf("the two activations did not make two releases: %v", g.fs.dirs)
 	}
 	g.e.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 31, 0, 0, time.UTC) }
 	if _, err := run(ArtifactActivate, g.e, `{"domain":"example.com","sha256":"`+sha+`"}`); err != nil {

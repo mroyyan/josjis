@@ -5,6 +5,7 @@ All notable changes, newest first. Versions follow [SemVer](docs/versioning.md).
 ## [Unreleased]
 
 ### Fixed
+- **Two prepares in the same second no longer fail.** A release id is the time to the second, so a second prepare (Git or build) in the same second was refused with "try again". The id is now the next free second (same format, still sorted by time, so every rule for `releases/<id>` is unchanged), and choosing it and creating the folder is one locked step.
 - **A release command keeps the end of its output.** Only the first 64 KiB was kept, so the end of a long migration (where its error is) was lost. The agent now keeps the first 16 KiB and the last 48 KiB with a "[... N bytes cut ...]" marker; secret filtering and escape stripping are unchanged.
 
 ## [0.37.1] - 2026-12-04

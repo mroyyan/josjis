@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -26,6 +27,31 @@ const (
 	deployTimeout = 5 * time.Minute
 	unprivileged  = 65534 // nobody: owns a release while it is being downloaded
 )
+
+// releaseIDMu makes choosing a release id and creating its folder one step, so
+// two prepares at the same moment get two ids.
+var releaseIDMu sync.Mutex
+
+// freeReleaseID is the id of a new release: the time to the second, or, when a
+// release (a folder or its record) or what taken says is in use has that id,
+// the next second that is free. The ids stay in the same format, sorted by
+// time, and never repeat, so two prepares in one second both work. At most a
+// few releases exist at once, so the id is at most a few seconds ahead.
+func freeReleaseID(env *Env, base string, taken func(id string) bool) string {
+	t := time.Now().UTC()
+	if env.Now != nil {
+		t = env.Now().UTC()
+	}
+	for i := 0; i < 600; i++ {
+		id := t.Format("20060102-150405")
+		d := base + "/releases/" + id
+		if !env.Files.Exists(d) && !env.Files.Exists(d+".json") && (taken == nil || !taken(id)) {
+			return id
+		}
+		t = t.Add(time.Second)
+	}
+	return t.Format("20060102-150405") // every second is taken: the caller's own check refuses it
+}
 
 var releaseIDRe = regexp.MustCompile(`^(initial|[0-9]{8}-[0-9]{6})$`)
 
@@ -314,11 +340,10 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if strings.HasPrefix(p.Repo, "git@") && !env.Files.Exists(keyPath) {
 			return nil, invalid("create the deploy key first")
 		}
-		now := time.Now().UTC()
-		if env.Now != nil {
-			now = env.Now().UTC()
-		}
-		id := now.Format("20060102-150405")
+		releaseIDMu.Lock()
+		id := freeReleaseID(env, base, func(id string) bool {
+			return env.Files.Exists(webRoot + "/.deploy-" + site.Domain + "-" + id)
+		})
 		dest := base + "/releases/" + id
 		// download is where the downloader writes. A PHP site's folder is the
 		// site's, 0750 for the web server's group, so the downloader cannot even
@@ -331,9 +356,12 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			download = webRoot + "/.deploy-" + site.Domain + "-" + id
 		}
 		if env.Files.Exists(dest) || env.Files.Exists(download) {
+			releaseIDMu.Unlock()
 			return nil, invalid("a release with this time already exists; try again")
 		}
-		if err := env.Files.MkdirAll(download, 0o755); err != nil {
+		err = env.Files.MkdirAll(download, 0o755)
+		releaseIDMu.Unlock() // the folder is made: no other call can choose this id now
+		if err != nil {
 			return nil, &Error{Code: CodeFailed, Message: "the release folder could not be created"}
 		}
 		cleanup := func() {
@@ -390,7 +418,7 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 		if site.Kind == "php" {
 			// Checked, prepared, recorded, switched and checked over HTTP; on any
 			// failure the new release is removed and the old one stays live.
-			return phpRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: now.Unix(), Commit: cloneCommit(out)}, p.Prepare)
+			return phpRelease(ctx, env, site.Domain, id, ReleaseMeta{Repo: p.Repo, Ref: p.Ref, Created: nowOf(env).Unix(), Commit: cloneCommit(out)}, p.Prepare)
 		}
 		if site.Kind == "app" {
 			root := dest
@@ -403,7 +431,7 @@ func runDeployKey(ctx context.Context, env *Env, p deployParams, keyDomain strin
 			}
 		}
 		commit := cloneCommit(out)
-		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: now.Unix(), Commit: commit})
+		meta, _ := json.Marshal(ReleaseMeta{ID: id, Repo: p.Repo, Ref: p.Ref, Dir: p.Dir, Created: nowOf(env).Unix(), Commit: commit})
 		if err := env.Files.WriteAtomic(base+"/releases/"+id+".json", meta, releaseRecordMode); err != nil {
 			cleanup()
 			return nil, &Error{Code: CodeFailed, Message: "the release could not be recorded"}
