@@ -41,6 +41,8 @@ New sections "Public exposure" in [docs/threat-model.md](docs/threat-model.md) a
 - **Two prepares in the same second no longer fail.** A release id is the time to the second, so a second prepare (Git or build) in the same second was refused with "try again". The id is now the next free second (same format, still sorted by time, so every rule for `releases/<id>` is unchanged), and choosing it and creating the folder is one locked step.
 - **A release command keeps the end of its output.** Only the first 64 KiB was kept, so the end of a long migration (where its error is) was lost. The agent now keeps the first 16 KiB and the last 48 KiB with a "[... N bytes cut ...]" marker; secret filtering and escape stripping are unchanged.
 
+- **A successful sign-in no longer ends the lock of another address.** `RecordLoginSuccess` cleared the failures and locks of every address of the account, so a guesser who was locked for a minute got a fresh budget the moment the owner signed in from elsewhere (found on a scratch panel on a real server: a lock set from VM1 was gone 40 seconds into its minute after a sign-in from VM2). A success now clears the account-wide count and lock and its own address only.
+
 ## [0.37.1] - 2026-12-04
 
 Fixes and real-server notes from running PHP release commands, site removal with files, the planned MariaDB promote and the failover alert on two real servers. What stays untested is in [docs/todo.md](docs/todo.md).

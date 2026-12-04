@@ -128,8 +128,10 @@ func (d *DB) LoginLocked(ctx context.Context, userID int64, bucket string, now i
 	return aggLock > now && bSucc == 0, nil
 }
 
-// RecordLoginSuccess clears the failures of the address and of the account and remembers the
-// address as one the owner signs in from.
+// RecordLoginSuccess clears the account-wide count and lock and the failures of this address, and
+// remembers the address as one the owner signs in from. The failures and locks of other addresses
+// stay: a guesser's lock must not end because the owner signed in from somewhere else (found on a
+// real server: a sign-in from one address cleared another address's lock after 40 of its 60 seconds).
 func (d *DB) RecordLoginSuccess(ctx context.Context, userID int64, bucket string, now int64) error {
 	tx, err := d.sql.BeginTx(ctx, nil)
 	if err != nil {
@@ -137,9 +139,6 @@ func (d *DB) RecordLoginSuccess(ctx context.Context, userID int64, bucket string
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET failed_count = 0, locked_until = 0, failed_at = 0 WHERE id = ?`, userID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE login_failures SET failed_count = 0, locked_until = 0 WHERE user_id = ? AND bucket <> ?`, userID, bucket); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO login_failures(user_id, bucket, failed_count, locked_until, last_failure, last_success) VALUES (?,?,0,0,0,?)

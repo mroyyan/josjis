@@ -155,3 +155,17 @@ func TestFailureRowsAreCapped(t *testing.T) {
 		t.Fatal("rows past the cap were kept")
 	}
 }
+
+// A sign-in from the owner's address must not end the lock of a guesser's address.
+func TestSuccessElsewhereKeepsAGuessersLock(t *testing.T) {
+	f := setup(t, false)
+	failLogins(f, "203.0.113.5:1", "owner", 6)
+	o := f.browser()
+	o.ip = "198.51.100.7:1"
+	o.signIn("owner")
+	st := f.browser()
+	st.ip = "203.0.113.5:9"
+	if w := st.password("owner"); w.Code != 401 {
+		t.Fatalf("the guesser's lock ended with the owner's sign-in: %d", w.Code)
+	}
+}
