@@ -25,7 +25,7 @@ Goal: an empty, secure panel that can be installed and reached.
 - [x] RAM, CPU, and disk detection to choose a tuning profile
 - [x] Install script, release checksums and a build provenance attestation (a separate release-signing key is not built)
 - [x] First-run wizard
-- [x] Shared service layer for UI and API, with audit log (the UI calls the same `/api/v1` routes and the same agent action list)
+- [x] One path for UI and API, with audit log. Checked in the code (2026-12-04): the browser pages are static files (`internal/web/static/*.js`) that call only `/api/v1/...` routes, and every one of those routes is registered once in `internal/web/server.go` or an `extraRoutes` `init()` behind `authed` (browser session), `api` (session or token, `internal/web/tokens.go`), `public` (sign-in steps) or `artifactKey`; there is no second, UI-only route for an action (`TestEveryAPIRouteIsGuarded` in `internal/web/routes_audit_test.go`; the CLI and the MCP server use the same routes). A route calls the agent through `callAgent` with the caller's actor and the session's last second-factor time, and the agent's closed action list (`internal/actions`, `Default()`) decides role and fresh-code rules again, so a token or a session of the same role gets the same answer, except that a token is capped at operator, has no fresh code and reaches only the `api` routes. Two exceptions that are not a second path to an action: `GET /metrics/prometheus` answers tokens only, and `/adminer/{token}/...` is a page opened with the address that an administrator's session asked for. There is no separate service layer package: the "layer" is the route handlers plus the agent's action list
 
 ## Phase 2: First useful slice
 
@@ -41,7 +41,7 @@ Goal: deploy a Go application from Git, safely.
 - [x] Add website, automatic SSL
 - [x] Deploy from Git: deploy key, build log, releases, rollback
 - [x] Encrypted environment variables
-- [x] `/api/v1` API: scoped tokens, jobs and SSE, pending requests for sensitive actions, OpenAPI specification (partly)
+- [x] `/api/v1` API: scoped tokens, jobs and SSE (`GET /jobs/{id}/events`), OpenAPI specification (routes, roles and scopes only, generated from the route table). Not built, although earlier versions of this line said so: pending requests for sensitive actions (a token simply has no route for an action that needs a fresh second factor; see [api.md](api.md) and [security.md](security.md))
 - [x] CrowdSec (optional, from the distribution repositories)
 - [x] Encrypted backups and cron jobs
 
@@ -61,7 +61,7 @@ Goal: deploy a Go application from Git, safely.
 ## Phase 4: Extras
 
 - [x] PHP-FPM
-- [x] Several PHP versions side by side, with a version chosen per site, from the Sury repository as an explicit step with a pinned signing key ([decisions.md](decisions.md)). Not yet: choosing the version when a site is created, and the memory estimate per version
+- [x] Several PHP versions side by side, with a version chosen per site, from the Sury repository as an explicit step with a pinned signing key ([decisions.md](decisions.md)). The Add website wizard and `POST /sites` (`php_version`) choose the version when a site is created. Not yet: the memory estimate per version
 - [x] Backups: a daily schedule on the Backups page and copies to S3-compatible storage (not built: SFTP, and keeping only the newest copies remotely)
 - [x] Aliases and redirect names per site, scheduled tasks per PHP site, request statistics and per-site logs, and Adminer for one database at a time
 - [x] Redis
